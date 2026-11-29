@@ -48,8 +48,9 @@ export interface Apparatus {
    */
   asset?: string;
   physics?: Physics;
+  render?: Render;
   heating?: Heating;
-  source: Source;
+  source: Source1;
   confidence: Confidence;
   review: Review;
   /**
@@ -77,6 +78,44 @@ export interface Physics {
   notes?: string;
 }
 /**
+ * 正立面渲染尺寸锚点：真实外形尺寸 mm（容量/SVG 比例联合校准）+ SVG 液位锚点，驱动台面真实比例与液面/倾倒物理
+ */
+export interface Render {
+  /**
+   * 器材真实高度 mm（规格值）
+   */
+  height_mm: number;
+  /**
+   * 器材真实最大宽度 mm（规格值）
+   */
+  width_mm: number;
+  /**
+   * SVG viewBox 内器材底部所在高度比例（0=顶 1=底），用于对齐台面基线
+   */
+  baseline_frac: number;
+  /**
+   * SVG viewBox 内瓶口所在高度比例，倾角临界角物理锚点
+   */
+  mouth_frac: number;
+  /**
+   * SVG 内资产示意液位比例（若资产内嵌写死液体层，表现层据此遮罩）
+   */
+  liquid_top_frac?: number;
+  source?: Source;
+}
+/**
+ * 尺寸来源（器材规格或资产实测）
+ */
+export interface Source {
+  kind: "authoritative_db" | "official_doc" | "literature" | "cameo_fact" | "computed" | "asset_spec";
+  ref: string;
+  endpoint?: string | null;
+  license?: string | null;
+  version?: string | null;
+  snapshot_date?: string | null;
+  sha256?: string | null;
+}
+/**
  * 加热器材的热源参数（物理层、带来源；驱动热演化 dT/dt，不进化学事实层、不冒充求解结果）
  */
 export interface Heating {
@@ -92,9 +131,9 @@ export interface Heating {
    * 适用范围与限制（如明火禁用于易燃物）
    */
   applicability?: string;
-  source: Source;
+  source: Source1;
 }
-export interface Source {
+export interface Source1 {
   kind: "authoritative_db" | "official_doc" | "literature" | "cameo_fact" | "computed" | "asset_spec";
   ref: string;
   endpoint?: string | null;

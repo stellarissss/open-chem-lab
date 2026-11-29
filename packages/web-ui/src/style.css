@@ -80,8 +80,91 @@ select { width: 100%; padding: 6px 8px; border: 1px solid #d8d0c0; border-radius
 .heat-card__ok { color: #2f6b4f; font-weight: 700; margin-top: 4px; }
 @keyframes splash-pulse { 0% { transform: translateX(0); } 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-2px); } 100% { transform: translateX(0); } }
 
-/* 008 自由实验台：写实台面 + 架子 + 临近浮动按钮 + 倾角倾倒液面物理 */
+/* 012 正立面实验台主视图：柜体+台面+试剂架，器材立于台面基线（重力竖直向下） */
 .topbar__meta { font-size: 12px; color: #b8c6bc; margin-left: auto; }
+
+.bench-scene { position: relative; width: 100%; overflow: hidden; touch-action: none; user-select: none;
+  background: #eef0ea; border: 2px solid #b8a98c; border-radius: 8px; }
+.bench-scene__canvas { position: absolute; left: 0; top: 0; transform-origin: top left; }
+.bench-scene__bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* 上层试剂架的试剂瓶（无限源）：CSS 描边瓶身，颜色由溶液色驱动 */
+.shelf-bottle { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column;
+  align-items: center; gap: 1px; padding: 0; background: transparent; border: none; cursor: pointer; width: 34px; }
+.shelf-bottle__neck { width: 8px; height: 8px; background: #d8d8d2; border: 1px solid #3a3a38; border-bottom: none; }
+.shelf-bottle__body { width: 26px; height: 34px; border: 1.5px solid #3a3a38; border-radius: 3px 3px 5px 5px;
+  box-shadow: inset -3px 0 4px rgba(255,255,255,0.4); }
+.shelf-bottle__label { font-size: 8px; color: #23201b; background: rgba(255,253,248,0.85); white-space: nowrap; }
+.shelf-bottle:hover .shelf-bottle__body { border-color: #2f6b4f; box-shadow: 0 0 6px #2f6b4f; }
+/* 试剂架下方器材柜陈列 */
+.cabinet-item { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column;
+  align-items: center; gap: 1px; width: 60px; padding: 2px; background: rgba(255,253,248,0.75);
+  border: 1px solid #d8d0c0; border-radius: 5px; font-size: 8px; cursor: pointer; }
+.cabinet-item img { width: 30px; height: 40px; object-fit: contain; }
+.cabinet-item:hover { border-color: #2f6b4f; }
+/* 台面器材：底部对齐台面基线（top 由 y=GROUND_Y−h 决定） */
+.bench-piece { position: absolute; display: flex; flex-direction: column; align-items: center; cursor: grab; }
+.bench-piece:active { cursor: grabbing; }
+.bench-piece--selected { filter: drop-shadow(0 0 4px #2f6b4f); }
+.bench-piece--pouring { filter: drop-shadow(0 0 6px #b8860b); z-index: 5; }
+.bench-piece__vessel { position: relative; width: 100%; height: 100%; transform-origin: center bottom; }
+/* 写实比例优先：SVG 按 apparatus 卡的真实 mm 宽高比拉伸填充（tikz-chemlab 部分资产宽高比偏胖，fill 后回到真实比例）。 */
+.bench-piece__vessel img { width: 100%; height: 100%; object-fit: fill; pointer-events: none; -webkit-user-drag: none; }
+.bench-piece__liquid { position: absolute; left: 18%; right: 18%; bottom: 8%; opacity: 0.55;
+  clip-path: polygon(0 0, 100% 0, 90% 100%, 10% 100%); border-radius: 3px 3px 10px 10px; pointer-events: none; }
+.bench-piece__meta { position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 4px; white-space: nowrap;
+  background: rgba(255,253,248,0.92); border: 1px solid #d8d0c0; border-radius: 5px;
+  padding: 1px 5px; font-size: 10px; }
+.bench-piece__label { font-weight: 600; }
+.bench-piece__close { margin-left: auto; font-size: 11px; line-height: 1; padding: 0 3px;
+  background: transparent; color: #8a8272; border: none; }
+.bench-piece__close:hover { color: #7a3b3b; }
+.scene-hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 9;
+  display: flex; align-items: center; gap: 10px; background: rgba(29,43,37,0.92); color: #f4f1ea;
+  padding: 8px 14px; border-radius: 8px; font-size: 12px; white-space: nowrap; }
+.scene-hint button { background: #2f6b4f; border-color: #2f6b4f; color: #fff; }
+.scene-hint--heat { background: rgba(107,58,29,0.94); }
+.scene-hint--heat button { background: #a3521c; border-color: #a3521c; }
+/* 012 容器本体现象层：溶液透明、胶体半透明、沉淀/晶体不透明，均按求解状态渲染 */
+.bench-piece__svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.bench-piece__svg svg { width: 100%; height: 100%; }
+.bench-piece__contents { position: absolute; left: 12%; right: 12%; bottom: 6%; overflow: hidden;
+  border-radius: 3px 3px 10px 10px; pointer-events: none; }
+.vfx-liquid { position: absolute; inset: 0; mix-blend-mode: multiply; }
+.vfx-layers { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.vfx-layers > div { border-top: 1px solid rgba(0,0,0,0.18); }
+.vfx-diffusion { position: absolute; left: 10%; top: 0; width: 45%; height: 100%;
+  background: radial-gradient(ellipse at 30% 20%, rgba(180,40,90,0.9), transparent 70%);
+  filter: blur(2px); animation: vfx-diffuse 3s ease-out forwards; }
+@keyframes vfx-diffuse { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(2.2); opacity: 0; } }
+.vfx-colloid { position: absolute; inset: 0; backdrop-filter: blur(1px); }
+.vfx-precipitate { position: absolute; left: 4%; right: 4%; bottom: 0; border-radius: 40% 40% 8px 8px;
+  box-shadow: inset 0 3px 4px rgba(255,255,255,0.25); animation: vfx-settle 1.2s ease-out; }
+@keyframes vfx-settle { from { transform: translateY(-8px); opacity: 0.3; } to { transform: translateY(0); opacity: 1; } }
+.vfx-crystals { position: absolute; inset: 0;
+  background: repeating-linear-gradient(45deg, rgba(255,255,255,0.6) 0 2px, transparent 2px 7px); }
+.vfx-convection { position: absolute; inset: 0;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,0) 0 8px, rgba(255,255,255,0.18) 8px 10px);
+  animation: vfx-convect 1.8s ease-in-out infinite alternate; }
+@keyframes vfx-convect { from { transform: translateX(-4px); } to { transform: translateX(4px); } }
+.vfx-bubbles { position: absolute; inset: 0;
+  background: radial-gradient(circle at 25% 85%, rgba(255,255,255,0.85) 0 2px, transparent 3px),
+              radial-gradient(circle at 55% 70%, rgba(255,255,255,0.8) 0 2.5px, transparent 3.5px),
+              radial-gradient(circle at 75% 90%, rgba(255,255,255,0.75) 0 1.5px, transparent 2.5px),
+              radial-gradient(circle at 40% 55%, rgba(255,255,255,0.7) 0 2px, transparent 3px);
+  animation: vfx-rise 1.1s linear infinite; }
+.vfx-bubbles--boil { background-size: 70% 70%; animation-duration: 0.5s; }
+@keyframes vfx-rise { from { transform: translateY(6px); } to { transform: translateY(-10px); opacity: 0.2; } }
+.vfx-thermal { position: absolute; inset: 0; mix-blend-mode: screen; }
+.vfx-splash { position: absolute; left: 50%; top: 30%; width: 60%; height: 60%; transform: translateX(-50%);
+  background: radial-gradient(circle at 20% 60%, rgba(200,60,50,0.9) 0 3px, transparent 4px),
+              radial-gradient(circle at 50% 40%, rgba(200,60,50,0.85) 0 2.5px, transparent 3.5px),
+              radial-gradient(circle at 80% 65%, rgba(200,60,50,0.8) 0 3px, transparent 4px);
+  animation: vfx-splash 0.7s ease-out forwards; }
+@keyframes vfx-splash { from { transform: translate(-50%, 8px); } to { transform: translate(-50%, -14px); opacity: 0; } }
+/* 保留：临近浮动按钮 / 加热火焰（012 复用） */
+
+/* 008 自由实验台：写实台面 + 架子（旧俯视样式，012 起不再用于主视图，保留兼容） */
 .help-list { font-size: 12px; line-height: 1.7; padding-left: 20px; margin: 8px 0; }
 
 .bench-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 14px; }

@@ -14,6 +14,18 @@
     "max_pressure_kPa": 101.3,
     "notes": "硼硅酸盐玻璃；急冷急热可能炸裂（表现层后果，不进化学事实层）"
   },
+  "render": {
+    "height_mm": 95,
+    "width_mm": 78,
+    "baseline_frac": 0.97,
+    "mouth_frac": 0.07,
+    "liquid_top_frac": 0.54,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规 250mL 烧杯规格（高约 95mm / 口径约 78mm）；SVG viewBox 67.85×80.606 锚点实测",
+      "endpoint": null, "license": null, "version": null, "snapshot_date": "2026-11-29", "sha256": null
+    }
+  },
   "source": {
     "kind": "asset_spec",
     "ref": "实验室常规硼硅酸盐烧杯规格",

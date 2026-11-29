@@ -1,7 +1,10 @@
 {
   "schema_version": "st.apparatus.v1",
   "apparatus_id": "dropper",
-  "names": { "zh": "胶头滴管", "en": "Dropper" },
+  "names": {
+    "zh": "胶头滴管",
+    "en": "Dropper"
+  },
   "type": "dropper",
   "capacity_mL": 2,
   "graduations": [],
@@ -23,7 +26,31 @@
     "snapshot_date": "2026-11-25",
     "sha256": null
   },
-  "confidence": { "level": "verified", "note": "标准实验器材规格" },
-  "review": { "status": "signed_off", "reviewer": "stellarisssa", "date": "2026-11-25", "ai_crosscheck": null },
-  "rule_revision": 1
+  "confidence": {
+    "level": "verified",
+    "note": "标准实验器材规格"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-11-25",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "render": {
+    "height_mm": 90,
+    "width_mm": 9,
+    "baseline_frac": 0.95,
+    "mouth_frac": 0.02,
+    "liquid_top_frac": 0.75,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规胶头滴管（长约90mm）；SVG viewBox 21.361×217.195 锚点实测",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-11-29",
+      "sha256": null
+    }
+  }
 }

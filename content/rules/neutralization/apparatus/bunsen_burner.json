@@ -1,7 +1,10 @@
 {
   "schema_version": "st.apparatus.v1",
   "apparatus_id": "bunsen_burner",
-  "names": { "zh": "本生灯", "en": "Bunsen Burner" },
+  "names": {
+    "zh": "本生灯",
+    "en": "Bunsen Burner"
+  },
   "type": "burner",
   "max_temp_K": 1773.15,
   "sealable": false,
@@ -33,7 +36,30 @@
     "snapshot_date": "2026-11-29",
     "sha256": null
   },
-  "confidence": { "level": "extracted", "note": "造型/类别来自 tikz-chemlab 权威宏；标称功率为典型量级估算、标为表现层近似，具体值经用户签核后可用于热演化输入" },
-  "review": { "status": "signed_off", "reviewer": "stellarisssa", "date": "2026-11-29", "ai_crosscheck": null },
-  "rule_revision": 1
+  "confidence": {
+    "level": "extracted",
+    "note": "造型/类别来自 tikz-chemlab 权威宏；标称功率为典型量级估算、标为表现层近似，具体值经用户签核后可用于热演化输入"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-11-29",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "render": {
+    "height_mm": 130,
+    "width_mm": 95,
+    "baseline_frac": 0.97,
+    "mouth_frac": 0.27,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规本生灯（高约130mm/带加热网宽约95mm）；SVG viewBox 126.201×168.72 锚点实测",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-11-29",
+      "sha256": null
+    }
+  }
 }

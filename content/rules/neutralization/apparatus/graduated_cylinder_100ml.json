@@ -1,10 +1,24 @@
 {
   "schema_version": "st.apparatus.v1",
   "apparatus_id": "graduated_cylinder_100ml",
-  "names": { "zh": "量筒 100 mL", "en": "Graduated Cylinder 100 mL" },
+  "names": {
+    "zh": "量筒 100 mL",
+    "en": "Graduated Cylinder 100 mL"
+  },
   "type": "graduated_cylinder",
   "capacity_mL": 100,
-  "graduations": [10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
+  "graduations": [
+    10,
+    20,
+    30,
+    40,
+    50,
+    60,
+    70,
+    80,
+    90,
+    100
+  ],
   "max_temp_K": 323.15,
   "sealable": false,
   "asset": "assets/apparatus/graduated-cylinder.svg",
@@ -23,7 +37,31 @@
     "snapshot_date": "2026-11-25",
     "sha256": null
   },
-  "confidence": { "level": "verified", "note": "标准实验器材规格" },
-  "review": { "status": "signed_off", "reviewer": "stellarisssa", "date": "2026-11-25", "ai_crosscheck": null },
-  "rule_revision": 1
+  "confidence": {
+    "level": "verified",
+    "note": "标准实验器材规格"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-11-25",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "render": {
+    "height_mm": 250,
+    "width_mm": 32,
+    "baseline_frac": 0.98,
+    "mouth_frac": 0.04,
+    "liquid_top_frac": 0.62,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规 100mL 量筒（高约250mm/外径约32mm）；SVG viewBox 28.036×72.682 锚点实测",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-11-29",
+      "sha256": null
+    }
+  }
 }

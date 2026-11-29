@@ -4,6 +4,7 @@ import {
   fillRatio, integratePour, liquidCounterRotation, tiltFromPointer,
   type PourState, type VesselGeometry,
 } from "./benchPhysics";
+import { alphaOver, cssRgba, transformVisual } from "./phenomenaVisual";
 // 写实 SVG 经 ?url 导入：Vite 在 dev 与 Docker build 都把资产拷入产物（旧范式已验证可行）。
 import beakerSvg from "../../../assets/apparatus/beaker_250ml.svg?url";
 import cylinderSvg from "../../../assets/apparatus/graduated-cylinder.svg?url";
@@ -74,6 +75,15 @@ export interface ReagentOption {
 }
 
 /** 器材架条目：apparatus 卡派生。 */
+/** 正立面渲染锚点（apparatus 卡 render 字段，单一事实源）。 */
+export interface ApparatusRender {
+  height_mm: number;
+  width_mm: number;
+  baseline_frac: number;
+  mouth_frac: number;
+  liquid_top_frac?: number;
+}
+
 export interface ApparatusOption {
   apparatus_id: string;
   names: { zh: string; en: string };
@@ -81,16 +91,26 @@ export interface ApparatusOption {
   capacity_mL?: number;
   asset?: string;
   graduations?: number[];
+  render?: ApparatusRender;
   heating?: { power_W: number; kind: string; applicability?: string };
 }
 
-/** 容器几何（mm），来自 apparatus 卡容量与写实比例，用于倾角物理。 */
-const GEOMETRY: Record<string, VesselGeometry> = {
-  beaker_250ml: { mouthWidth_mm: 78, height_mm: 95, capacity_mL: 250 },
-  graduated_cylinder_100ml: { mouthWidth_mm: 26, height_mm: 160, capacity_mL: 100 },
-  reagent_bottle: { mouthWidth_mm: 22, height_mm: 110, capacity_mL: 250 },
-  dropper: { mouthWidth_mm: 4, height_mm: 90, capacity_mL: 2 },
-};
+/**
+ * 正立面实验台场景坐标（viewBox 1200×660，与 assets/scene/lab_bench.svg 对齐）。
+ * x=台面左右位置；y=离台面高度（向上为正的语义，DOM top 向下），重力恒定竖直向下。
+ * 器材底部对齐台面基线 GROUND_Y，不再浮于俯视 XY 平面。
+ */
+export const SCENE_W = 1200;
+export const SCENE_H = 660;
+export const GROUND_Y = 462;       // 台面上表面（器材底部基线）
+export const BENCH_LEFT = 40;
+export const BENCH_RIGHT = 1160;
+/** 统一标尺：真实 mm → 场景 px。1mm ≈ 0.9px（250mL 烧杯 95mm→约 86px 高，写实可读）。 */
+export const MM_TO_PX = 0.9;
+
+/** 试剂瓶几何（场景元素，非 apparatus 卡；容量/比例来自常规试剂瓶规格）。 */
+const REAGENT_BOTTLE_GEOMETRY: VesselGeometry = { mouthWidth_mm: 22, height_mm: 110, capacity_mL: 250 };
+/** 未带 render 卡的兜底几何（仅过渡，正常由卡驱动）。 */
 const DEFAULT_GEOMETRY: VesselGeometry = { mouthWidth_mm: 40, height_mm: 90, capacity_mL: 100 };
 
 /** 台面上一件器材实例（试剂瓶与容器统一，皆为可摆放容器）。 */
@@ -206,24 +226,64 @@ export function rectsOverlap(
   return ax < bx + bw + gap && ax + aw + gap > bx && ay < by + bh + gap && ay + ah + gap > by;
 }
 
+/** 在台面基线（GROUND_Y）上自左向右找不重叠空位；器材底部永远对齐台面。 */
+function findFreeSpot(items: BenchItem[], w: number, h: number): { x: number; y: number } {
+  const y = GROUND_Y - h;
+  let x = BENCH_LEFT + 12;
+  for (let tries = 0; tries < 80; tries++) {
+    const clash = items.some((it) => rectsOverlap(x, y, w, h, it.x, it.y, it.w, it.h));
+    if (!clash) return { x, y };
+    x += w + 14;
+    // 台面排满也不叠放：继续向右延伸（玩家可拖回紧凑排列），容器永不压在另一容器上。
+  }
+  return { x, y };
+}
+
 function centerDist(a: BenchItem, b: BenchItem): number {
   return Math.hypot((a.x + a.w / 2) - (b.x + b.w / 2), (a.y + a.h / 2) - (b.y + b.h / 2));
 }
 
+/** 从 apparatus 卡 render 字段取容器几何（mm）：口径来自 width_mm，高度来自 height_mm，容量来自卡。 */
 export function geometryOf(item: BenchItem): VesselGeometry {
-  return GEOMETRY[item.apparatus_id] ?? DEFAULT_GEOMETRY;
+  if (item.apparatus_id === "reagent_bottle") return REAGENT_BOTTLE_GEOMETRY;
+  const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === item.apparatus_id);
+  if (ap?.render) {
+    return {
+      mouthWidth_mm: ap.render.width_mm,
+      height_mm: ap.render.height_mm,
+      capacity_mL: ap.capacity_mL ?? DEFAULT_GEOMETRY.capacity_mL,
+    };
+  }
+  return DEFAULT_GEOMETRY;
 }
 
-/** 液面表现色（presentation 层；精确变色由求解后的现象指令派生）。 */
+/**
+ * 器材显示尺寸（场景 px）：由 apparatus 卡真实尺寸 mm × 统一标尺换算，
+ * 高宽比来自卡（卡已按 SVG 比例校准），杜绝统一 96×118 框失真。
+ */
+export function sizeFromCard(ap: ApparatusOption | undefined): { w: number; h: number } {
+  if (ap?.render) {
+    const h = Math.round(ap.render.height_mm * MM_TO_PX);
+    const w = Math.round(ap.render.width_mm * MM_TO_PX);
+    return { w, h };
+  }
+  return { w: 86, h: 96 }; // 兜底仅过渡
+}
+
+/**
+ * 容器液体表现色：优先用求解现象指令派生的连续混色（st.phenomenon.v1 color_change），
+ * 无求解结果时诚实降级为无色透明（不再硬编码物质色映射——那是 012 要清除的病根）。
+ */
 export function liquidColorOf(item: BenchItem): string | null {
-  const explicit = item.reagent?.solution_color;
-  if (explicit && explicit !== "无色") return explicit;
-  const ids = item.contents.map((c) => c.compound_id);
-  if (ids.includes("phenolphthalein")) return "#f2b8c6";
-  if (ids.includes("sulfuric_acid_conc")) return "#d9c27a";
-  if (ids.includes("naoh") || ids.includes("koh")) return "#cfe3d8";
-  if (ids.includes("hcl")) return "#e8dfc9";
-  return null;
+  const panel = useLab.getState().panelByContainer[item.instance_id];
+  if (panel?.phenomena?.length) {
+    const v = transformVisual(panel.phenomena);
+    if (v.liquid && v.liquid[3] > 0.01) {
+      const acc = v.overlays.reduce((a, o) => alphaOver(a, o), v.liquid);
+      return cssRgba(acc, 0.62); // 溶液透明
+    }
+  }
+  return null; // 无色溶液透明，不虚构颜色
 }
 
 /** 就近检测：两容器足够近 → 返回倾倒操作锚点（临近交互范式）。
@@ -289,7 +349,7 @@ export const useLab = create<LabState>((set, get) => ({
     }
   },
 
-  items: [], benchW: 900, benchH: 460,
+  items: [], benchW: SCENE_W, benchH: SCENE_H,
   selectedId: null, mode: "idle", nearby: null,
   pourSourceId: null, pourTargetId: null, dragId: null, dragOffset: null, heating: null,
   panelByContainer: {}, selectedPanel: null, temperatureHistory: {}, loading: false, error: null, opCount: 0,
@@ -297,21 +357,16 @@ export const useLab = create<LabState>((set, get) => ({
 
   placeFromRack: (kind, id) => {
     const items = get().items;
-    const w = 96, h = 118;
-    let x = 40, y = 40;
-    for (let tries = 0; tries < 80; tries++) {
-      const clash = items.some((it) => rectsOverlap(x, y, w, h, it.x, it.y, it.w, it.h));
-      if (!clash) break;
-      x += w + 16;
-      if (x + w > get().benchW - 20) { x = 40; y += h + 16; }
-    }
     let item: BenchItem;
     if (kind === "reagent") {
       const reagent = get().reagents.find((r) => r.compound_id === id);
       if (!reagent) return;
+      const w = Math.round(REAGENT_BOTTLE_GEOMETRY.mouthWidth_mm * MM_TO_PX);
+      const h = Math.round(REAGENT_BOTTLE_GEOMETRY.height_mm * MM_TO_PX);
+      const pos = findFreeSpot(items, w, h);
       item = {
         instance_id: nextId("reagent"), apparatus_id: "reagent_bottle", kind: "reagent_bottle",
-        label: reagent.label, x, y, w, h, rotation: 0, volume_mL: 250, temperature_K: ENV_TEMPERATURE_K,
+        label: reagent.label, x: pos.x, y: pos.y, w, h, rotation: 0, volume_mL: 250, temperature_K: ENV_TEMPERATURE_K,
         contents: [{ compound_id: reagent.compound_id, concentration_mol_L: reagent.concentration_mol_L, volume_L: 0.25 }],
         reagent, asset: ASSET_URLS.reagent_bottle,
       };
@@ -319,18 +374,20 @@ export const useLab = create<LabState>((set, get) => ({
       const ap = get().apparatus.find((a) => a.apparatus_id === id);
       if (!ap) return;
       const isHeater = ap.type === "burner" || ap.type === "hot_plate";
+      const { w, h } = sizeFromCard(ap);
+      const pos = findFreeSpot(items, w, h);
       item = {
         instance_id: nextId(isHeater ? "burner" : "vessel"), apparatus_id: ap.apparatus_id,
         kind: isHeater ? "heater" : "vessel",
-        label: ap.names.zh, x, y, w, h, rotation: 0, volume_mL: 0, temperature_K: ENV_TEMPERATURE_K,
+        label: ap.names.zh, x: pos.x, y: pos.y, w, h, rotation: 0, volume_mL: 0, temperature_K: ENV_TEMPERATURE_K,
         contents: [],
-        asset: ASSET_URLS[ap.apparatus_id] ?? "/assets/apparatus/beaker_250ml.svg",
+        asset: ASSET_URLS[ap.apparatus_id] ?? beakerSvg,
         power_W: isHeater ? (ap.heating?.power_W ?? DEFAULT_BURNER_POWER_W) : undefined,
         lit: isHeater ? false : undefined,
       };
     }
     set({ items: [...items, item], selectedId: item.instance_id });
-    void get().reportOp("place", { target_instance_id: item.instance_id, payload: { position_mm: { x, y } } });
+    void get().reportOp("place", { target_instance_id: item.instance_id, payload: { position_mm: { x: item.x, y: GROUND_Y - item.y } } });
   },
 
   startDrag: (instanceId, px, py) => {
@@ -343,19 +400,22 @@ export const useLab = create<LabState>((set, get) => ({
   moveDrag: (px, py) => {
     const { dragId, items, dragOffset } = get();
     if (!dragId || !dragOffset) return;
-    let x = px - dragOffset.dx, y = py - dragOffset.dy;
-    x = Math.max(0, Math.min(get().benchW - 96, x));
-    y = Math.max(0, Math.min(get().benchH - 118, y));
     const item = items.find((i) => i.instance_id === dragId);
     if (!item) return;
-    // 热源与容器允许视觉接近/叠放（火焰本就在容器底部）——不按普通重叠拒绝。
-    // 这符合真实实验室「本生灯置于容器下方」的摆放，也是邻近加热范式的前提。
+    // 正立面：x 为台面左右位置；重力竖直向下。容器之间禁止叠放（同一台面基线水平相邻）。
+    // 唯一的垂直例外：容器置于本生灯正上方（由加热网/容器架支撑）——此时 y 抬到热源顶部。
+    const x = Math.max(BENCH_LEFT, Math.min(BENCH_RIGHT - item.w, px - dragOffset.dx));
+    let y = GROUND_Y - item.h;
+    const supportHeater = items.find((it) =>
+      it.kind === "heater" && item.kind === "vessel" && x < it.x + it.w && x + item.w > it.x);
+    if (supportHeater) y = GROUND_Y - Math.round(supportHeater.h * 0.55) - item.h; // 容器底置于本生灯加热网高度
     const clash = items.some((it) => {
       if (it.instance_id === dragId) return false;
       const heaterVessel = (item.kind === "heater" && it.kind === "vessel")
         || (item.kind === "vessel" && it.kind === "heater");
-      if (heaterVessel) return false;
-      return rectsOverlap(x, y, item.w, item.h, it.x, it.y, it.w, it.h);
+      if (heaterVessel) return false; // 热源-容器对允许垂直叠放（容器在上、热源在下）
+      // 容器之间禁止叠放：水平投影重叠即拒绝（含被架高的容器）
+      return x < it.x + it.w + 2 && x + item.w + 2 > it.x;
     });
     if (clash) return;
     set({ items: items.map((it) => it.instance_id === dragId ? { ...it, x, y } : it) });
@@ -563,5 +623,16 @@ export function itemFill(item: BenchItem): number {
   return fillRatio({ volume_mL: item.volume_mL, tilt_deg: item.rotation }, geometryOf(item));
 }
 
+/** 容器本体的完整视觉状态（由求解现象指令派生，无指令=空）。 */
+export function visualOf(item: BenchItem) {
+  const panel = useLab.getState().panelByContainer[item.instance_id];
+  return panel?.phenomena?.length ? transformVisual(panel.phenomena) : null;
+}
+
 /** 单帧倾倒积分（纯函数出口，供组件帧循环与测试）。 */
 export const pourTick = integratePour;
+
+/** 开发期测试钩子（import.meta.env.DEV，生产构建 tree-shake 掉）：供 e2e 注入求解状态验证现象渲染。 */
+if (import.meta.env.DEV) {
+  (window as unknown as Record<string, unknown>).__stLab = useLab;
+}

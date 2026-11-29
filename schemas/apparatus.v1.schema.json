@@ -34,6 +34,10 @@
       "description": "写实 2D 资产引用（tikz-chemlab 输出物路径，见 01 第四节）"
     },
     "physics": { "$ref": "#/$defs/Physics" },
+    "render": {
+      "$ref": "#/$defs/Render",
+      "description": "正立面渲染尺寸锚点：真实外形尺寸 mm（容量/SVG 比例联合校准）+ SVG 液位锚点，驱动台面真实比例与液面/倾倒物理"
+    },
     "heating": { "$ref": "#/$defs/Heating" },
     "source": { "$ref": "#/$defs/Source" },
     "confidence": { "$ref": "#/$defs/Confidence" },
@@ -64,6 +68,20 @@
         "thermal_shock_sensitive": { "type": "boolean", "description": "是否耐热骤变（炸裂后果前提）" },
         "max_pressure_kPa": { "type": "number", "exclusiveMinimum": 0, "description": "最大耐压（密闭后果）" },
         "notes": { "type": "string" }
+      }
+    },
+    "Render": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "正立面渲染几何：真实外形尺寸（mm）与 SVG viewBox 液锚，均来自器材规格/资产比例，供表现层按统一标尺换算 px、供物理层算容量与液位；不硬编码统一框",
+      "required": ["height_mm", "width_mm", "baseline_frac", "mouth_frac"],
+      "properties": {
+        "height_mm": { "type": "number", "exclusiveMinimum": 0, "description": "器材真实高度 mm（规格值）" },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0, "description": "器材真实最大宽度 mm（规格值）" },
+        "baseline_frac": { "type": "number", "minimum": 0, "maximum": 1, "description": "SVG viewBox 内器材底部所在高度比例（0=顶 1=底），用于对齐台面基线" },
+        "mouth_frac": { "type": "number", "minimum": 0, "maximum": 1, "description": "SVG viewBox 内瓶口所在高度比例，倾角临界角物理锚点" },
+        "liquid_top_frac": { "type": "number", "minimum": 0, "maximum": 1, "description": "SVG 内资产示意液位比例（若资产内嵌写死液体层，表现层据此遮罩）" },
+        "source": { "$ref": "#/$defs/Source", "description": "尺寸来源（器材规格或资产实测）" }
       }
     },
     "Heating": {

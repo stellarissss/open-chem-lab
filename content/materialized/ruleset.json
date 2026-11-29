@@ -645,6 +645,22 @@
         "max_pressure_kPa": 101.3,
         "notes": "硼硅酸盐玻璃；急冷急热可能炸裂（表现层后果，不进化学事实层）"
       },
+      "render": {
+        "height_mm": 95,
+        "width_mm": 78,
+        "baseline_frac": 0.97,
+        "mouth_frac": 0.07,
+        "liquid_top_frac": 0.54,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规 250mL 烧杯规格（高约 95mm / 口径约 78mm）；SVG viewBox 67.85×80.606 锚点实测",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-11-29",
+          "sha256": null
+        }
+      },
       "source": {
         "kind": "asset_spec",
         "ref": "实验室常规硼硅酸盐烧杯规格",
@@ -714,7 +730,22 @@
         "date": "2026-11-29",
         "ai_crosscheck": null
       },
-      "rule_revision": 1
+      "rule_revision": 1,
+      "render": {
+        "height_mm": 130,
+        "width_mm": 95,
+        "baseline_frac": 0.97,
+        "mouth_frac": 0.27,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规本生灯（高约130mm/带加热网宽约95mm）；SVG viewBox 126.201×168.72 锚点实测",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-11-29",
+          "sha256": null
+        }
+      }
     },
     {
       "schema_version": "st.apparatus.v1",
@@ -754,7 +785,23 @@
         "date": "2026-11-25",
         "ai_crosscheck": null
       },
-      "rule_revision": 1
+      "rule_revision": 1,
+      "render": {
+        "height_mm": 90,
+        "width_mm": 9,
+        "baseline_frac": 0.95,
+        "mouth_frac": 0.02,
+        "liquid_top_frac": 0.75,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规胶头滴管（长约90mm）；SVG viewBox 21.361×217.195 锚点实测",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-11-29",
+          "sha256": null
+        }
+      }
     },
     {
       "schema_version": "st.apparatus.v1",
@@ -805,7 +852,23 @@
         "date": "2026-11-25",
         "ai_crosscheck": null
       },
-      "rule_revision": 1
+      "rule_revision": 1,
+      "render": {
+        "height_mm": 250,
+        "width_mm": 32,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.04,
+        "liquid_top_frac": 0.62,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规 100mL 量筒（高约250mm/外径约32mm）；SVG viewBox 28.036×72.682 锚点实测",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-11-29",
+          "sha256": null
+        }
+      }
     }
   ],
   "physics_constants": [
@@ -1249,5 +1312,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "1027ac1ab81bb07e8e74ba296214de9d125138061c45aa0f1643d620a71382e3"
+  "ruleset_sha256": "b1cb8174e2e1982481fd58805a6a7ed253fa401e7bf07e0ab0749affea9d4e6c"
 }

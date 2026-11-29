@@ -8,7 +8,7 @@ import { useLab } from "./lab";
 import type { PhenomenonDirective } from "@st/protocol";
 import "./style.css";
 
-/** 自由实验台主界面（008 范式重构）：台面手动操作 + 物种面板 + 现象渲染，无预设按钮/配比/时间轴/报告。 */
+/** 正立面实验台主视图（012）：场景柜架取用 + 台面手动操作 + 容器本体现象渲染，无预设按钮/配比/时间轴/报告。 */
 export default function App() {
   const { status, version, protocol, uptimeMs, refresh } = useHealth();
   const { selectedPanel, loading, error, opCount, items, selectedId } = useLab();
@@ -27,7 +27,7 @@ export default function App() {
   return (
     <div className="shell">
       <header className="topbar">
-        <span className="brand">ST Crucible · 自由实验台</span>
+        <span className="brand">ST Crucible · 正立面实验台</span>
         <span className={`badge badge--${status}`}>● {label}</span>
         <span className="topbar__meta">操作事件 {opCount}</span>
       </header>
@@ -57,10 +57,10 @@ export default function App() {
 
           <h2>玩法说明</h2>
           <ol className="help-list">
-            <li>从左侧架子点选试剂瓶/器材，放到台面空位。</li>
-            <li>把两个容器拖到足够近，交界处浮现「倾倒」按钮；点它进入倾角控制，移动鼠标倾倒，液面始终水平。</li>
-            <li>把本生灯拖到容器下方，点「🔥点火」持续加热——温度按热容/功率实时演化，抵达沸点会沸腾蒸发、浓度上升。</li>
-            <li>再点「熄火」或拖走热源即停；温度轴与物种面板记录每次求解，可继续叠加操作。</li>
+            <li>从场景内上层试剂架点选试剂瓶、下层器材架点选器材（取之不尽），放到台面空位——器材立于台面，不会叠放。</li>
+            <li>把两个容器拖到足够近，交界处浮现「倾倒」按钮；点它进入倾角控制，移动鼠标倾倒，重力竖直向下、液面保持水平。</li>
+            <li>把本生灯放台面，再把容器拖到它正上方（由加热网支撑），点「🔥点火」持续加热——温度实时演化、沸点沸腾蒸发。</li>
+            <li>再点「熄火」或移走即停；温度轴与物种面板记录每次求解，可继续叠加操作。</li>
           </ol>
           <p className="notice">
             自由探索：没有预设配比、固定顺序、体积滑条或写死升温。倒什么、倒多少、加热多久，全由你的操作决定；温度入求解，后果如实呈现。

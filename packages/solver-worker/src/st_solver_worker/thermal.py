@@ -226,10 +226,11 @@ def thermal_settle(
             "schema_version": "st.phenomenon.v1",
             "directive_id": f"{container_id}-boiling-{timestamp_ms}",
             "container_id": container_id,
-            "type": "boiling",
+            "type": "gas_bubble",  # 沸腾 = 剧烈气泡，归并到协议合法类型（12 类无 boiling）
             "timestamp_ms": timestamp_ms,
             "intensity": round(min(1.0, step["evaporated_mL"] / max(volume_before_mL, 1e-6) * 50), 6),
             "physics": {
+                "boiling": True,  # 区分沸腾与普通气泡（表现层据此渲染翻滚+蒸汽）
                 "temperature_K": round(step["temperature_K"], 4),
                 "boiling_point_C": round(step["boiling_point_C"], 4),
                 "evaporated_mL": round(step["evaporated_mL"], 6),

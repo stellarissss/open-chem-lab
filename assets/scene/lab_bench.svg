@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" role="img" aria-label="正立面实验台主视图：下部柜体、中部台面、上部两层试剂架">
+  <!--
+    正立面实验台主视图（spec-012）。ST Crucible 自绘写实工程线稿，纯 path/rect，零 text。
+    语义锚点（供表现层对齐，坐标即 viewBox 坐标）：
+      groundY = 470      台面上表面（器材底部基线）
+      shelf1Y = 300      试剂架第一层隔板下沿
+      shelf2Y = 150      试剂架第二层隔板下沿
+      benchLeft/Right = 40 / 1160   台面左右边界
+    柜体：下部 y 470..660，四组柜门+抽屉；试剂架：上部 y 40..380，两侧立柱+两层隔板。
+  -->
+  <defs>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e7dcc4"/>
+      <stop offset="1" stop-color="#cbb994"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2f1ec"/>
+      <stop offset="1" stop-color="#d9d8d2"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="#3a3a38" stroke-width="2" stroke-linejoin="round">
+    <!-- 台面上表面（厚板） -->
+    <rect x="24" y="462" width="1152" height="18" fill="url(#wood)"/>
+    <path d="M24 480h1152"/>
+    <!-- 台面挡水沿 -->
+    <path d="M24 462V452h1152v10"/>
+    <!-- 下部柜体：外框 -->
+    <rect x="40" y="480" width="1120" height="170" fill="url(#metal)"/>
+    <!-- 四组柜体单元 -->
+    <g>
+      <!-- 单元1 -->
+      <rect x="40" y="480" width="270" height="170"/>
+      <rect x="58" y="494" width="234" height="40"/>
+      <path d="M148 494v40"/>
+      <rect x="58" y="546" width="234" height="88"/>
+      <path d="M175 546v88"/>
+      <path d="M150 578h12M196 578h12"/>
+      <!-- 单元2 -->
+      <rect x="310" y="480" width="270" height="170"/>
+      <rect x="328" y="494" width="234" height="40"/>
+      <path d="M418 494v40"/>
+      <rect x="328" y="546" width="234" height="88"/>
+      <path d="M445 546v88"/>
+      <path d="M420 578h12M466 578h12"/>
+      <!-- 单元3 -->
+      <rect x="580" y="480" width="270" height="170"/>
+      <rect x="598" y="494" width="234" height="40"/>
+      <path d="M688 494v40"/>
+      <rect x="598" y="546" width="234" height="88"/>
+      <path d="M715 546v88"/>
+      <path d="M690 578h12M736 578h12"/>
+      <!-- 单元4 -->
+      <rect x="850" y="480" width="310" height="170"/>
+      <rect x="868" y="494" width="274" height="40"/>
+      <path d="M958 494v40"/>
+      <rect x="868" y="546" width="274" height="88"/>
+      <path d="M1005 546v88"/>
+      <path d="M980 578h12M1026 578h12"/>
+    </g>
+    <!-- 柜体支脚 -->
+    <path d="M40 650v8M1160 650v8M310 650v8M580 650v8M850 650v8"/>
+    <!-- 上部试剂架：两侧立柱 -->
+    <rect x="60" y="40" width="16" height="412" fill="url(#metal)"/>
+    <rect x="1124" y="40" width="16" height="412" fill="url(#metal)"/>
+    <!-- 试剂架两层隔板（带厚度） -->
+    <rect x="60" y="288" width="1080" height="14" fill="url(#wood)"/>
+    <rect x="60" y="138" width="1080" height="14" fill="url(#wood)"/>
+    <!-- 顶层冠板 -->
+    <rect x="52" y="34" width="1096" height="12" fill="url(#wood)"/>
+    <!-- 隔板下的挂钩示意（细线，不承载交互） -->
+    <path stroke-width="1" d="M80 302v14M1100 302v14"/>
+  </g>
+</svg>
