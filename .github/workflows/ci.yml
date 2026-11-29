@@ -27,6 +27,8 @@ jobs:
         run: pnpm build
       - name: 倾角倾倒物理单测（临界角/托里拆利/液面水平/体积守恒）
         run: packages/gateway/node_modules/.bin/tsx tests/bench-physics/test.mjs
+      - name: 调度器单测（关注度单调/帧预算回队/稳态缓存命中与失效/事件唤醒）
+        run: packages/gateway/node_modules/.bin/tsx tests/scheduler/test.mts
 
   content-validate:
     runs-on: ubuntu-latest
@@ -84,9 +86,16 @@ jobs:
       - name: 部署可达 e2e（solver 绑定非回环，gateway 跨地址可调）
         run: packages/solver-worker/.venv/bin/python tests/e2e/deploy_reachability.py
 
-      # M2 自由台面（spec-008）：数据驱动 + 操作原语 + 定向求解 + 三态如实 + 范式护栏，
+      # M2 实时求解调度（spec-009）：热演化物理（牛顿冷却解析解/沸点-气压/蒸发守恒/温度入求解）
+      - name: 热演化物理单测（spec-009）
+        run: |
+          PYTHONPATH=packages/solver-worker/src \
+          ST_REPO_ROOT=. \
+          packages/solver-worker/.venv/bin/python tests/thermal-physics/test.py
+
+      # M2 自由台面 + 实时求解（spec-008/009）：数据驱动 + 操作原语 + 定向求解 + 热演化 + 调度 + 三态如实 + 范式护栏，
       # 真实启动 gateway(tsx) + solver-worker，经 /api/v1/* 走通新范式核心循环。
-      - name: 全链路集成验收 e2e（spec-008 自由台面）
+      - name: 全链路集成验收 e2e（spec-009 实时求解调度）
         run: packages/solver-worker/.venv/bin/python tests/e2e/full_pipeline.py
 
       # M2（用户裁决）：报告汇编门禁——数值零加工、来源闭合、三态如实、幂等。

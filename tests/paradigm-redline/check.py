@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""范式红线门禁（008）：静态扫描 web-ui，禁止旧演示层以任何形式复活。
+"""范式红线门禁（008 + 009）：静态扫描 web-ui，禁止旧演示层与写死演化以任何形式复活。
 
 红线依据 01 §7.1 / §一：禁预设配比、预设反应单元、实验会话、按钮化操作、
-写死数值冒充操作；一切以物质为本体、手动操作、实时求解。本门禁把「范式偏移」
-从文档约定变成机器判定——任何 Agent 想加回预设按钮/体积滑条/时间轴/报告入口，
+写死数值冒充操作；一切以物质为本体、手动操作、实时求解。009 起追加：禁前端
+本地写死升温/预计算温度轴（温度必须来自求解）。本门禁把「范式偏移」从文档约定
+变成机器判定——任何 Agent 想加回预设按钮/体积滑条/时间轴/报告入口/写死升温，
 都会在这里红灯。
 
 判定规则（正向即通过）：
@@ -11,8 +12,10 @@
    loadTimeline / /api/v1/timeline / generateReport / Report 组件 / Timeline 组件 /
    REAGENTS 硬编码表 / 加入顺序下拉 / 体积滑条。
 2. 不含求解库直连或硬编码求解端口（沿用 spec-007 静态护栏）。
-3. 正向存在新范式标识：临近交互范式、倾角物理、container_state 定向订阅、
-   从 ruleset 派生的 catalog 取数。
+3. 不含写死的本地温度演化：温度只能来自 /bench/thermal 求解响应，禁止前端
+   对 temperature_K 做本地算术递增（009 范式红线）。
+4. 正向存在新范式标识：临近交互范式、倾角物理、container_state 定向订阅、
+   ruleset catalog 取数、热演化端点与临近加热范式（009）。
 
 用法：python3 tests/paradigm-redline/check.py [repo_root]
 依赖：仅标准库。
@@ -51,6 +54,9 @@ FORBIDDEN = [
     (r"\b水入浓酸\b|\b浓酸入水\b", "错误操作演示按钮"),
     (r"8765|localhost:\d{4}|127\.0\.0\.1:\d{4}", "硬编码求解端口"),
     (r"from\s+[\"']st_solver_worker|import\s+phreeqpython", "web-ui 直连求解库"),
+    # 009：前端禁止本地写死升温（温度必须来自 /bench/thermal 求解响应）
+    (r"temperature_K\s*\+=|temperature_K\s*=\s*[^;]*temperature_K\s*\+|temperature_K\s*-\s*\d+\s*\*\s*dt\b", "前端写死本地温度递增"),
+    (r"预计算温度|presetTemperature|temperaturePreset|温度\s*=\s*\d+\s*\+\s*\d+\s*\*\s*t\b", "预计算温度轴"),
 ]
 
 # 新范式正向标识：至少各出现一处（防止空实现蒙混）。
@@ -60,6 +66,9 @@ REQUIRED = [
     (r"container_state", "容器状态定向订阅"),
     (r"/api/v1/bench/catalog", "ruleset 驱动的目录取数"),
     (r"rotate\(.*rotation|rotate\(.*tilt|liquidCounterRotation", "液面水平反向旋转"),
+    (r"/api/v1/bench/thermal|tickHeat", "热演化求解接入（009 温度来自求解）"),
+    (r"detectHeatingNearby|nearby-action--heat", "临近加热范式（009 本生灯）"),
+    (r"temperatureHistory", "温度演化历史（求解点、非预计算）"),
 ]
 
 

@@ -34,6 +34,7 @@ SCHEMA_MAP = {
     "apparatus": "apparatus.v1.schema.json",
     "reaction_rule": "reaction_rule.v1.schema.json",
     "solution_speciation": "solution_speciation.v1.schema.json",
+    "thermal_constants": "thermal_constants.v1.schema.json",
 }
 
 errors: list[str] = []
@@ -106,10 +107,13 @@ def guard_apparatus(data: dict, path: Path) -> None:
         fail(f"护栏拒绝 {path.name}: verified 器材须 signed_off")
     if data.get("rule_revision", 0) < 1:
         fail(f"护栏拒绝 {path.name}: rule_revision 须 >=1")
-    if data.get("capacity_mL", 0) <= 0:
-        fail(f"护栏拒绝 {path.name}: capacity_mL 须 > 0")
+    is_heat_source = data.get("type") in ("burner", "hot_plate")
+    if not is_heat_source and data.get("capacity_mL", 0) <= 0:
+        fail(f"护栏拒绝 {path.name}: 容器类 apparatus 的 capacity_mL 须 > 0")
+    if is_heat_source and not data.get("heating"):
+        fail(f"护栏拒绝 {path.name}: 热源类 apparatus 须有 heating 参数（功率带来源）")
     grads = data.get("graduations", [])
-    if any(g > data["capacity_mL"] for g in grads):
+    if grads and any(g > data.get("capacity_mL", 0) for g in grads):
         fail(f"护栏拒绝 {path.name}: 刻度值超出容量")
 
 
@@ -203,11 +207,14 @@ def main() -> int:
     for path in sorted(rules_dir.rglob("*.json")):
         rel = path.relative_to(root)
         # 由目录判断类型：compounds/ 下为 compound，apparatus/ 下为 apparatus，
-        # rules/ 下为 reaction_rule（注意 apparatus 判断须在 rules 之前，二者同属 rules/ 子树）。
+        # physics/ 下为 thermal_constants，rules/ 下为 reaction_rule
+        # （注意 apparatus/physics 判断须在 rules 之前，二者同属 rules/ 子树）。
         if "compounds" in path.parts:
             kind = "compound"
         elif "apparatus" in path.parts:
             kind = "apparatus"
+        elif "physics" in path.parts:
+            kind = "thermal_constants"
         elif "rules" in path.parts:
             kind = "reaction_rule"
         else:
@@ -221,8 +228,9 @@ def main() -> int:
             guard_compound(data, path)
         elif kind == "apparatus":
             guard_apparatus(data, path)
-        else:
+        elif kind == "reaction_rule":
             guard_rule(data, path, seen_rules)
+        # thermal_constants：schema 校验已覆盖结构，护栏在物理单测中做（数值自检）
 
     total = sum(checked.values())
     if not total:

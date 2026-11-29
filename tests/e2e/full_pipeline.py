@@ -193,13 +193,51 @@ def main() -> int:
            "[红线] 覆盖外物质未如实降级")
         print(f"[pipeline] OK 三态出口: 覆盖外 → {dspec['outcome']} (reason 保留)")
 
-        # ---- 环节 6：范式红线静态护栏（web-ui 无旧演示层）----
+        # ---- 环节 5.5：009 热演化（牛顿冷却/沸点/蒸发/温度入求解 + 调度缓存）----
+        thermal, _ = http_json("POST", GATEWAY + "/api/v1/bench/thermal", {
+            "container_id": "heat-beaker",
+            "substances": [{"compound_id": "hcl", "concentration_mol_L": 0.1, "volume_L": 0.25}],
+            "temperature_K": 340.0, "power_W": 300, "dt_s": 12,
+            "env_temperature_K": 298.15, "pressure_mmHg": 760,
+            "timestamp_ms": 1000,
+        })
+        eq(thermal["temperature_K"] > 340.0, "[热] 加热后温度应上升")
+        eq(99 < thermal["boiling_point_C"] < 101, f"[热] 标准压沸点≈100°C（实测 {thermal['boiling_point_C']:.2f}）")
+        eq(thermal["speciation"]["outcome"] == "solved", "[热] 温度入求解出口应 solved")
+        eq(abs(thermal["energy"]["energy_balance_J"]) < 1e-6, "[热] 能量账本应守恒")
+        eq(any(d["type"] == "temperature_change" for d in thermal["directives"]),
+           "[热] 温度偏离应派生 temperature_change 指令")
+        # 低压沸点下降（气压影响沸点，物理真实）
+        lowp, _ = http_json("POST", GATEWAY + "/api/v1/bench/thermal", {
+            "container_id": "heat-lowp", "substances": [],
+            "temperature_K": 298.15, "power_W": 0, "dt_s": 0,
+            "pressure_mmHg": 250,
+        })
+        eq(lowp["boiling_point_C"] < thermal["boiling_point_C"],
+           f"[热] 低压沸点应下降（250mmHg {lowp['boiling_point_C']:.1f}°C < 760mmHg {thermal['boiling_point_C']:.1f}°C）")
+        # 调度统计：事件唤醒已计数；稳态重复输入命中缓存免算
+        st0, _ = http_json("GET", GATEWAY + "/api/v1/bench/scheduler-stats")
+        http_json("POST", GATEWAY + "/api/v1/bench/container-state",
+                  {"container_id": "steady-A", "substances": [
+                      {"compound_id": "naoh", "concentration_mol_L": 0.1, "volume_L": 1}]})
+        http_json("POST", GATEWAY + "/api/v1/bench/container-state",
+                  {"container_id": "steady-A", "substances": [
+                      {"compound_id": "naoh", "concentration_mol_L": 0.1, "volume_L": 1}]})
+        st1, _ = http_json("GET", GATEWAY + "/api/v1/bench/scheduler-stats")
+        eq(st1["submitted"] > st0["submitted"], "[调度] 事件唤醒应计数 submitted")
+        eq(st1["cacheHits"] > st0["cacheHits"], "[调度] 稳态重复输入应命中缓存")
+        print(f"[pipeline] OK 热演化+调度: T={thermal['temperature_K']:.2f}K, "
+              f"沸点={thermal['boiling_point_C']:.1f}°C, pH={thermal['speciation']['ph']:.3f}, "
+              f"缓存命中={st1['cacheHits']}")
+
+        # ---- 环节 6：范式红线静态护栏（web-ui 无旧演示层/写死升温）----
         ui_src = ROOT / "packages/web-ui/src"
         offenders: list[str] = []
         forbidden = [r"\bPRESETS\b", r"\bsolveHeat\b", r"\bloadTimeline\b",
                      r"/api/v1/timeline", r"\bgenerateReport\b", r"\bREAGENTS\b",
                      r"8765|localhost:\d{4}|127\.0\.0\.1:\d{4}",
-                     r"from\s+['\"]st_solver_worker|import\s+phreeqpython"]
+                     r"from\s+['\"]st_solver_worker|import\s+phreeqpython",
+                     r"temperature_K\s*\+=|temperature_K\s*=\s*[^;]*temperature_K\s*\+"]
         for p in ui_src.rglob("*"):
             if p.is_file() and p.suffix in {".ts", ".tsx", ".js"}:
                 text = p.read_text(encoding="utf-8", errors="ignore")
@@ -207,9 +245,9 @@ def main() -> int:
                     if re.search(pat, text):
                         offenders.append(f"{p.relative_to(ROOT)}:{pat}")
         eq(not offenders, f"[范式] web-ui 旧演示层/直连残留: {offenders}")
-        print("[pipeline] OK 范式护栏: web-ui 无预设配比/时间轴/报告/硬编码药品架/直连求解库")
+        print("[pipeline] OK 范式护栏: web-ui 无预设配比/时间轴/报告/硬编码药品架/直连求解库/写死升温")
 
-        print("[pipeline] 通过：M2 自由台面核心循环 + 数据驱动 + 操作原语 + 定向求解 + 三态如实")
+        print("[pipeline] 通过：M2 自由台面 + 实时求解调度 + 热演化 + 数据驱动 + 操作原语 + 定向求解 + 三态如实")
         return 0
     except AssertionError as e:
         print(f"[pipeline] FAIL {e}", file=sys.stderr)

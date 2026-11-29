@@ -3,6 +3,7 @@ import { useHealth } from "./health";
 import SpeciesPanel from "./SpeciesPanel";
 import BenchView from "./BenchView";
 import VesselView from "./VesselView";
+import TemperatureAxis from "./TemperatureAxis";
 import { useLab } from "./lab";
 import type { PhenomenonDirective } from "@st/protocol";
 import "./style.css";
@@ -36,6 +37,7 @@ export default function App() {
           <BenchView />
           <VesselView directives={directives} solvable={solvable}
             label={selectedItem ? `容器 ${selectedItem.label}` : "未选中容器"} />
+          <TemperatureAxis containerId={selectedId} />
           <SpeciesPanel
             data={selectedPanel}
             systemLabel={selectedItem ? `容器 ${selectedItem.label} · 实时求解` : "点选容器查看"}
@@ -56,12 +58,12 @@ export default function App() {
           <h2>玩法说明</h2>
           <ol className="help-list">
             <li>从左侧架子点选试剂瓶/器材，放到台面空位。</li>
-            <li>把两个容器拖到足够近，交界处浮现「倾倒」按钮。</li>
-            <li>点按钮进入倾角控制，移动鼠标让容器倾斜——倾角越大流得越快，液面始终水平。</li>
-            <li>点「结束倾倒并求解」查看物种面板与现象；可继续叠加操作。</li>
+            <li>把两个容器拖到足够近，交界处浮现「倾倒」按钮；点它进入倾角控制，移动鼠标倾倒，液面始终水平。</li>
+            <li>把本生灯拖到容器下方，点「🔥点火」持续加热——温度按热容/功率实时演化，抵达沸点会沸腾蒸发、浓度上升。</li>
+            <li>再点「熄火」或拖走热源即停；温度轴与物种面板记录每次求解，可继续叠加操作。</li>
           </ol>
           <p className="notice">
-            自由探索：没有预设配比、没有固定顺序、没有体积滑条。倒什么、倒多少、什么顺序，全由你的操作决定；后果如实呈现。
+            自由探索：没有预设配比、固定顺序、体积滑条或写死升温。倒什么、倒多少、加热多久，全由你的操作决定；温度入求解，后果如实呈现。
           </p>
 
           <h2>诚实计算</h2>

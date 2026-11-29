@@ -1,0 +1,39 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "bunsen_burner",
+  "names": { "zh": "本生灯", "en": "Bunsen Burner" },
+  "type": "burner",
+  "max_temp_K": 1773.15,
+  "sealable": false,
+  "asset": "assets/apparatus/bunsen_burner.svg",
+  "physics": {
+    "thermal_shock_sensitive": false,
+    "notes": "明火加热；带加热网格承载容器；火焰最高温约 1500°C（天然气/空气，预混完全燃烧），实际传给容器功率远低于标称燃烧功率，热损由热演化模型的 h·A 表现层近似吸收"
+  },
+  "heating": {
+    "power_W": 300,
+    "kind": "flame",
+    "applicability": "明火热源；标称燃烧功率约 300 W（实验室小型本生灯典型量级，可调）；不用于易燃/挥发性物质；传给容器的有效功率由热演化模型按散热折算，标称值仅作 P_heat 输入、非精确输出",
+    "source": {
+      "kind": "official_doc",
+      "ref": "实验室小型本生灯燃气燃烧功率典型量级（标称值，量级估算；绝对数值标为表现层近似、来源锚定，非权威测定值）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-11-29",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规本生灯规格（tikz-chemlab pst-labo bunsenBurner 造型；标称功率量级估算）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-11-29",
+    "sha256": null
+  },
+  "confidence": { "level": "extracted", "note": "造型/类别来自 tikz-chemlab 权威宏；标称功率为典型量级估算、标为表现层近似，具体值经用户签核后可用于热演化输入" },
+  "review": { "status": "signed_off", "reviewer": "stellarisssa", "date": "2026-11-29", "ai_crosscheck": null },
+  "rule_revision": 1
+}

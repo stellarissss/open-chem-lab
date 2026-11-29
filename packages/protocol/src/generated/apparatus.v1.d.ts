@@ -48,6 +48,7 @@ export interface Apparatus {
    */
   asset?: string;
   physics?: Physics;
+  heating?: Heating;
   source: Source;
   confidence: Confidence;
   review: Review;
@@ -74,6 +75,24 @@ export interface Physics {
    */
   max_pressure_kPa?: number;
   notes?: string;
+}
+/**
+ * 加热器材的热源参数（物理层、带来源；驱动热演化 dT/dt，不进化学事实层、不冒充求解结果）
+ */
+export interface Heating {
+  /**
+   * 标称热功率 W（标称值、来源锚定；非精确输出功率）
+   */
+  power_W: number;
+  /**
+   * 热源类型：明火/电热/水浴/油浴
+   */
+  kind?: "flame" | "electric" | "water_bath" | "oil_bath";
+  /**
+   * 适用范围与限制（如明火禁用于易燃物）
+   */
+  applicability?: string;
+  source: Source;
 }
 export interface Source {
   kind: "authoritative_db" | "official_doc" | "literature" | "cameo_fact" | "computed" | "asset_spec";

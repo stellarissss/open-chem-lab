@@ -29,11 +29,11 @@
 | 维度 | 当前已实现 | 规划目标 |
 |---|---|---|
 | 化学体系 | 中和体系 1 个；可玩物质以 `content/materialized/ruleset.json` 为准（含水溶剂特例），反应规则以同文件为准 | 1000+ 可验算物种下限、长线不封顶；真实反应由物种网络涌现；典型危险反应（活泼金属入水、爆炸等）走终态半定量+定性现象的诚实覆盖 |
-| 求解 | phreeqpython 水溶液主解 + chempy 真对拍 + 三态出口；纯水/稀释/温度依赖已守门；**当前为单次快照求解，实时演化未实现** | **实时求解**：状态变化驱动重算 + 稳态冻结 + 焦点配额（009 落地）；SciPy 长线、Cantera/reaktoro-service 多相高温高压与瞬态动力学 |
+| 求解 | phreeqpython 水溶液主解 + chempy 真对拍 + 三态出口；纯水/稀释/温度依赖已守门；**009 起实时求解**：事件唤醒 + 关注度评分 + 帧预算队列 + 稳态内容寻址缓存（gateway 内 `scheduler.ts`），温度入求解、沸腾蒸发按气压演化 | SciPy 长线、Cantera/reaktoro-service 多相高温高压与瞬态动力学 |
 | 台面契约 | 008 已发布 `st.bench_world.v1` / `st.operation_event.v1` / `st.container_state.v1`（WS 按 `container_id` 定向），类型生成与 gateway 接入完成；`bench_snapshot` 待 010 | `bench_snapshot`（010 前后取代旧实验报告） |
-| 现象 | `st.phenomenon.v1` 协议预留 12 类，当前实装 3 类（指示剂连续混色 / 温升 / 飞溅）；其余类别只有枚举无实现 | 12 类逐步实装（沸腾/气泡/沉淀/火焰/分层等），扩类走协议版本升级；现象始终由求解状态实时派生 |
-| 表现 | React/PixiJS 容器内现象 + 写实 2D SVG 资产 + 物种面板；**旧范式演示 UI（预设按钮/预置时间轴）废弃中** | **自由 2D 台面**（拖放/取放/倾倒转移）+ 台面快照 + 图鉴与进度；自适应调度器（关注度分数 / 16.7ms 帧预算）在 009 落地；固定 60fps 目标 |
-| 玩法 | 008 已落地**自由台面核心循环**（拖放/倾角倾倒/临近操作/实时求解），旧演示 UI（预设配比/错误按钮/时间轴/报告入口）前端已全删；求解侧 report/timeline 过渡保留至 010 | 逐滴/加热/搅拌/称量配液/测温/固定气液装置（009–011）；危险后果写实发生、不阻止；物质为本体、无「实验」单位 |
+| 现象 | `st.phenomenon.v1` 协议预留 12 类，当前实装 4 类（指示剂连续混色 / 温升 / 飞溅 / **沸腾**）；其余类别只有枚举无实现 | 12 类逐步实装（气泡/沉淀/火焰/分层等），扩类走协议版本升级；现象始终由求解状态实时派生 |
+| 表现 | React/PixiJS 容器内现象 + 写实 2D SVG 资产 + 物种面板；**自由 2D 台面**（拖放/倾角倾倒/临近操作）+ 温度轴；消息入口只入队、表现层按 rAF 节奏插值渲染，与求解耗时解耦 | **自由 2D 台面** + 台面快照 + 图鉴与进度；固定 60fps 目标（009 自适应调度落地） |
+| 玩法 | 008 自由台面核心循环（拖放/倾角倾倒/临近操作）+ **009 实时演化**：本生灯加热（拖放+点火）、温度入求解、沸腾/蒸发失水、气压影响沸点；旧演示 UI（预设配比/错误按钮/时间轴/报告入口）前端已全删 | 逐滴/搅拌/称量配液/测温/固定气液装置（010–011）；危险后果写实发生、不阻止；物质为本体、无「实验」单位 |
 
 > 上表"当前已实现"栏随切片推进由回写同步（见 `03-DocDD-Process.md` 2.3）；任一数值以指向的权威文件为准，不在本表复写易变数字。
 
@@ -131,7 +131,12 @@ flowchart TB
 
 **求解职责二分**：phreeqpython 承担一般水溶液/电解质体系（绝大多数反应）；reaktoro-service 承担多相/固相/气相、高温高压、复杂体系平衡终态；燃烧/爆炸的**瞬态动力学**由 Cantera 负责。**主链是唯一事实源入口**，两服务不并行重复求解同一体系。数值步长由 SciPy LSODA/BDF 的局部误差 + `rtol`/`atol` 决定、内置刚性检测自动切 BDF↔Adams，**无硬编码时间阈值**（CVODES 为可选加速）。
 
-**自适应调度**：关注度分数 = `视野内 + 刚被操作 + 有可见现象 + 用户聚焦`；高分高频高精度、低分降频/冻结/缓存；按 16.7ms 帧预算动态配额。验收：焦点内诚实求解（不虚构不硬编码）、帧率恒 ≥ 60fps、焦点外算力随关注度单调下降、新增体系无需改调度代码。
+**自适应调度（009 落地于 `packages/gateway/src/scheduler.ts`，独立模块、依赖注入可替换）**：事件唤醒（操作/加热 tick/焦点切换入队，**非轮询**）→ 关注度评分 = `视野内 + 刚被操作 + 有可见现象 + 用户聚焦` → 按 16.7ms 帧预算动态配额出队批量求解（高分高频、低分降频/冻结）→ 稳态内容寻址键命中缓存即免算、状态变化即失效 → 经 `container_state` 按 `container_id` 定向推送。表现层消息入口只入队、按自身 rAF 节奏插值渲染（消息到达与渲染解耦，避免高频推送压垮主线程）。验收：焦点内诚实求解（不虚构不硬编码）、帧率恒 ≥ 60fps、焦点外算力随关注度单调下降、新增体系无需改调度代码。
+
+**热演化与相变物理（009，与化学事实层分列的物理层，全部来源锚定）**：
+- 加热/冷却：`dT/dt = (P_heat − h·A·(T − T_env)) / (m·cp)`——`P_heat` 取 apparatus 卡标称功率（本生灯，带来源），`m`/`cp` 取内容物质量与比热容（`cp_water = 4.184 J/(g·K)`，IAPWS/教科书权威值），`h·A` 散热系数为表现层近似并标注；**无写死 ΔT**。
+- 沸点随气压：`T_bp = B/(A − log10(P_mmHg)) − C`（Antoine 方程 NIST/CRC mmHg-°C 惯例，水 `A=8.07131, B=1730.63, C=233.426`，1–100°C；标准大气压 760mmHg→100.02°C，珠峰 250mmHg→约 71°C）。**惯例陷阱**：NIST(mmHg/°C) 与 DIPPR(bar/K) 常数不可互换，以 100°C→760mmHg 自检。
+- 沸腾与蒸发：温度达沸点即钳制（相变平台），多余热量按蒸发潜热 `ΔHvap_water = 40.65 kJ/mol @373.15K`（=2257 kJ/kg，IAPWS/NIST）汽化→**体积减少、溶质浓度上升**→重新进入 `solve()` 驱动 pH/平衡实时演化。沸腾现象由过热状态派生。所有常数为物理层带来源值，不进化学事实层、不冒充求解结果。
 
 **刻意不引入**：Neo4j、Kafka、Elasticsearch、Kubernetes、独立 ML 服务、Nx/Turbo、Yjs、Service Worker/IndexedDB —— 单机自托管是硬门槛，每多一个组件都增加部署与运维成本。
 
@@ -158,10 +163,11 @@ flowchart TB
 | 实体 | 作用 | 关键字段 |
 |---|---|---|
 | `compound` | 可玩物质卡（凡入库必须可玩） | `names`(中英双语)、`formula`、`properties`、`safety`、`playable:true`、`source`、`confidence`、`review` |
-| `apparatus` | 实验台器材（参数单一事实源，驱动 2D SVG/容量/物理约束） | `capacity_mL`、`graduations`、`max_temp_K`、`sealable`、`asset`、`physics` |
+| `apparatus` | 实验台器材（参数单一事实源，驱动 2D SVG/容量/物理约束） | `capacity_mL`、`graduations`、`max_temp_K`、`sealable`、`asset`、`physics`；加热器材加 `heating`（`power_W` 标称功率带来源、`kind` 热源类型） |
 | `reaction_rule` | 条件化真实反应（核心） | `equilibrium`/`kinetics`/`thermo`(定量)、`applicability`、`numerics`、`effects`、`source`/`confidence`/`ai_crosscheck`、`data_class` |
+| `thermal_constants` | 热演化与相变物理常数（`st.thermal_constants.v1`，物理层，与化学事实层分列、来源锚定） | `constants`（`antoine_water` A/B/C+convention、`water_cp`、`water_enthalpy_vaporization`、`heat_loss_coeff` 等，auth 源 NIST/IAPWS；标为近似者明确标注） |
 | `solution_speciation` | 每容器隐藏化学态（不可见反应也真实发生） | `species[]`、`ph`、`ionic_strength`、`temperature_K`、`equilibria`、`hidden_reactions`、`outcome`（三态出口）、`confidence`、`indicators`（实际加入的指示剂，供现象派生）、`physics_note` |
-| `phenomenon` | 现象类别注册表（`st.phenomenon.v1` 指令）：协议预留 12 类，当前实装 3 类（见第一节能力现状表） | `type`、`trigger`（可观测状态触发器）、`关联物理量` |
+| `phenomenon` | 现象类别注册表（`st.phenomenon.v1` 指令）：协议预留 12 类，当前实装 4 类（见第一节能力现状表） | `type`、`trigger`（可观测状态触发器）、`关联物理量` |
 | `bench_world` | 自由台面世界状态（`st.bench_world.v1`）：器材/试剂瓶统一实例、位置/倾角/内容，前端权威 | `apparatus_instances[]`、`bench_bounds`、`ruleset_version` |
 | `operation_event` | 操作原语事件（`st.operation_event.v1`）：取放/倾倒/倾角，物理量由操作产生无预设配比 | `event_id`、`op_type`、`source/target_instance_id`、`payload`、`timestamp_ms` |
 | `container_state` | 容器实时状态 WS 定向推送（`st.container_state.v1`）：按 `container_id` 定向、替换旧全局广播 | `container_id`、`speciation`、`directives[]`、`solve_latency_ms`、`solver_version` |
@@ -229,8 +235,7 @@ open-chem-lab/
 │   ├── reaktoro-service/ # [已存在] 独立微服务(conda + UDS/protobuf)
 │   ├── wasm-view/      # [已存在] Rust→WASM 容器内现象
 │   ├── web-ui/         # [已存在] React+Vite 自由实验台/面板/台面快照/图鉴
-│   ├── gateway/        # [已存在] Fastify REST+WS
-│   ├── scheduler/      # [规划] 自适应调度（009 落地）
+│   ├── gateway/        # [已存在] Fastify REST+WS + src/scheduler.ts（009 自适应调度，独立模块可替换）
 │   ├── speciation/  reaction-library/  phenomenon/  apparatus/  # [规划] 按切片需要落地
 │   └── save/  data-pipeline/  shared/  (teaching/ 长线)  # [规划] save 机制已废，勿按旧范式重建
 ├── tools/asset-pipeline/   # 美术资产转换
@@ -265,7 +270,7 @@ open-chem-lab/
 ### 7.2 验证原则（敏捷轻量）
 
 - **任务内按需验证、产品级门禁由 CI 统一守门**：单个任务收尾只跑与该任务相关的最小充分证据，不要求每个任务跑全套；质量由「诚实计算红线 + CI 强制门禁 + 用户随时可打断」保障，验证结果由测试产物与 git log 承载。
-- **已接入 CI 的强制门禁**：构建（`build`/`typecheck`）、内容 schema 与护栏（`schema-validate`）、美术资产署名与存在性（`asset-attribution`：逐 SVG 署名、许可白名单、纯 path、器材卡 asset 路径闭合）、试剂架-事实层一致性（`content-consistency`：瓶装试剂有浓度>0、来源锚定、全部可玩）、**范式红线**（`paradigm-redline`：禁预设配比/按钮/时间轴/报告/硬编码药品架复活）、**倾角物理单测**（`bench-physics`：临界角/托里拆利/液面水平/体积守恒）、物化幂等、`golden-cases`（**工程质量对拍**：黄金用例继续承担数值正确性回归，数值错误按常规 bug 修复，不再作为阻塞玩法的绝对红线）、证据自证（`evidence-check`）、报告汇编（`report`：**过渡期保留**，前端入口已下线、solver 侧保留，随 010 以台面快照替换）、文档纯净（`doc-hygiene-check`）、依赖许可证（`license-scan`）、文档结构与合规红线、部署可达（`e2e`：008 新范式全链路 + WS 定向不串扰）。随切片继续接入：`lgpl-link-check`、`rule-lint`、`dual-platform`。
+- **已接入 CI 的强制门禁**：构建（`build`/`typecheck`）、内容 schema 与护栏（`schema-validate`）、美术资产署名与存在性（`asset-attribution`：逐 SVG 署名、许可白名单、纯 path、器材卡 asset 路径闭合）、试剂架-事实层一致性（`content-consistency`：瓶装试剂有浓度>0、来源锚定、全部可玩）、**范式红线**（`paradigm-redline`：禁预设配比/按钮/时间轴/报告/硬编码药品架复活、禁写死升温/预计算温度轴）、**操作物理单测**（`bench-physics`：倾角倾倒临界角/托里拆利/液面水平/体积守恒 + 热演化牛顿冷却收敛/沸点-气压/蒸发守恒/温度入求解）、**调度单测**（`scheduler`：关注度单调/帧预算/稳态缓存命中与失效/事件唤醒）、物化幂等、`golden-cases`（**工程质量对拍**：黄金用例继续承担数值正确性回归，数值错误按常规 bug 修复，不再作为阻塞玩法的绝对红线）、证据自证（`evidence-check`）、报告汇编（`report`：**过渡期保留**，前端入口已下线、solver 侧保留，随 010 以台面快照替换）、文档纯净（`doc-hygiene-check`）、依赖许可证（`license-scan`）、文档结构与合规红线、部署可达（`e2e`：008 新范式全链路 + WS 定向不串扰）。随切片继续接入：`lgpl-link-check`、`rule-lint`、`dual-platform`。
 - **证据自证**：凡验收声称用某工具独立对拍，须在代码中真实调用、运行时打印版本与调用指纹、CI 校验一致；黄金用例期望标注来源（独立对拍/权威源快照/解析式）并锚定权威源哈希；关键量纲不变量（体积无关性、浓度十倍 pH 降一）固化为断言（流程见 `03-DocDD-Process.md` 第四节）。
 - **doc-hygiene 门禁能力边界**：该门禁只做**字面/结构级**检查（过程痕迹词、spec 状态单一、「状态：X」四态词、§5.1 现行实体 ↔ `schemas/` 对应）；**语义级矛盾**（目标冒充现状、跨文档状态语气不一致、承诺与实现脱节）不在其能力内，门禁绿 ≠ 文档语义自洽——后者靠 `03-DocDD-Process.md` 2.3 回写前查漏与人工审查守门。
 

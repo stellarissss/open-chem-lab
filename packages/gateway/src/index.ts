@@ -13,6 +13,7 @@ import {
   CONTAINER_STATE_SCHEMA_VERSION,
 } from "@st/protocol";
 import type { SolutionSpeciation, SpeciationTimeline, PhenomenonDirective } from "@st/protocol";
+import { Scheduler, type ScheduleEvent, type SolveResult, type AttentionSignals } from "./scheduler.js";
 
 const PORT = Number(process.env.PORT ?? 3001);
 const HOST = process.env.HOST ?? "0.0.0.0";
@@ -250,45 +251,124 @@ function pushContainerState(containerId: string, payload: unknown): number {
   return sent;
 }
 
-/** 倾倒结算：求解容器组成 → 定向推送 container_state → 同步返回（前端无需等 WS）。 */
-app.post("/api/v1/bench/container-state", async (request, reply) => {
+/**
+ * 容器状态求解（真实求解引擎，调度器通过 solveFn 注入调用）。
+ * 本函数只做「取数 + 组装载荷」，不生成任何化学数值（诚实计算）。
+ */
+async function solveContainerState(input: {
+  containerId: string; substances: unknown[]; addition_order?: string;
+}): Promise<SolveResult> {
   const started = Date.now();
+  const payload = {
+    container_id: input.containerId,
+    substances: input.substances,
+    addition_order: input.addition_order ?? "acid_into_water",
+  };
+  const [spec, directives] = await Promise.all([
+    callSolver<Record<string, unknown>>("/solve", payload),
+    callSolver<unknown[]>("/solve/phenomena", payload),
+  ]);
+  return {
+    containerId: input.containerId,
+    solveLatencyMs: Date.now() - started,
+    result: {
+      schema_version: CONTAINER_STATE_SCHEMA_VERSION,
+      container_id: input.containerId,
+      speciation: spec,
+      directives,
+      solve_latency_ms: Date.now() - started,
+      solver_version: String((spec as Record<string, unknown>).solver_version ?? "unknown"),
+      ruleset_version: String((spec as Record<string, unknown>).ruleset_version ?? ""),
+    },
+  };
+}
+
+/** 自适应调度器（009）：事件唤醒 → 关注度评分 → 帧预算队列 → 稳态缓存 → 定向推送。 */
+const scheduler = new Scheduler({
+  solveFn: async (event) => {
+    const p = event.payload as { kind?: "speciation" | "thermal"; container_id: string; substances: unknown[]; addition_order?: string };
+    if (p.kind === "thermal") {
+      // 加热 tick：调 solver 热演化端点（温度入求解 + 沸腾蒸发），组装 container_state 载荷
+      const started = Date.now();
+      const settled = await callSolver<Record<string, unknown>>("/solve/thermal", p);
+      return {
+        containerId: p.container_id,
+        solveLatencyMs: Date.now() - started,
+        result: {
+          schema_version: CONTAINER_STATE_SCHEMA_VERSION,
+          ...settled,
+          solve_latency_ms: Date.now() - started,
+        },
+      };
+    }
+    return solveContainerState({ containerId: p.container_id, substances: p.substances, addition_order: p.addition_order });
+  },
+  pushFn: (containerId, payload) => { pushContainerState(containerId, { type: "container_state", ...(payload as object) }); },
+});
+
+/** 倾倒结算：经调度器入队+帧预算求解，定向推送 + 同步返回（前端契约不变）。 */
+app.post("/api/v1/bench/container-state", async (request, reply) => {
   try {
     const body = request.body as Record<string, unknown> | null;
     if (!body || typeof body.container_id !== "string" || !Array.isArray(body.substances)) {
       return reply.code(400).send({ error: "expected { container_id, substances: [...] }" });
     }
     const containerId = body.container_id;
-    const payload = {
-      container_id: containerId,
-      substances: body.substances,
-      addition_order: body.addition_order ?? "acid_into_water",
-    };
-    const [spec, directives] = await Promise.all([
-      callSolver<Record<string, unknown>>("/solve", payload),
-      callSolver<unknown[]>("/solve/phenomena", payload),
-    ]);
-    const state = {
-      schema_version: CONTAINER_STATE_SCHEMA_VERSION,
-      container_id: containerId,
-      speciation: spec,
-      directives,
-      solve_latency_ms: Date.now() - started,
-      solver_version: String(spec.solver_version ?? "unknown"),
-      ruleset_version: String(spec.ruleset_version ?? ""),
-    };
-    const delivered = pushContainerState(containerId, {
-      type: "container_state",
-      ...state,
+    scheduler.submit({
+      containerId, reason: "operation", timestampMs: Date.now(),
+      payload: { container_id: containerId, substances: body.substances, addition_order: body.addition_order ?? "acid_into_water" },
     });
+    await scheduler.tick(16.7);
+    // 从调度器取回本容器最新状态（稳态命中亦返回同一载荷）
+    const state = scheduler.getCachedResult(containerId);
+    if (!state) throw new Error("scheduler produced no state");
     reply.header("x-protocol", CONTAINER_STATE_SCHEMA_VERSION);
-    reply.header("x-container-delivered", String(delivered));
-    return reply.send(state);
+    reply.header("x-scheduler-cache-hits", String(scheduler.stats.cacheHits));
+    return reply.send(state.result);
   } catch (err) {
     request.log.error(err);
     return reply.code(502).send({ error: "solver unavailable" });
   }
 });
+
+/**
+ * 加热 tick（009）：经调度器入队求解热演化（牛顿冷却/沸点/蒸发/温度入求解）。
+ * dt_s 来自真实帧间隔；前端持续加热时按帧节奏调用，熄火/移开即停。
+ */
+app.post("/api/v1/bench/thermal", async (request, reply) => {
+  try {
+    const body = request.body as Record<string, unknown> | null;
+    if (!body || typeof body.container_id !== "string" || !Array.isArray(body.substances)) {
+      return reply.code(400).send({ error: "expected { container_id, substances, power_W, dt_s, ... }" });
+    }
+    const containerId = body.container_id;
+    scheduler.submit({
+      containerId, reason: "thermal", timestampMs: Date.now(),
+      payload: { kind: "thermal", ...body },
+    });
+    await scheduler.tick(16.7);
+    const state = scheduler.getCachedResult(containerId);
+    if (!state) throw new Error("scheduler produced no thermal state");
+    reply.header("x-protocol", CONTAINER_STATE_SCHEMA_VERSION);
+    return reply.send(state.result);
+  } catch (err) {
+    request.log.error(err);
+    return reply.code(502).send({ error: "solver unavailable" });
+  }
+});
+
+/** 关注度上报（前端视野/焦点/现象信号 → 调度器优先级）。 */
+app.post("/api/v1/bench/attention", async (request, reply) => {
+  const body = request.body as { container_id?: string; signals?: AttentionSignals } | null;
+  if (!body || typeof body.container_id !== "string" || !body.signals) {
+    return reply.code(400).send({ error: "expected { container_id, signals }" });
+  }
+  scheduler.setAttention(body.container_id, body.signals);
+  return reply.send({ accepted: true });
+});
+
+/** 调度统计（可观测：提交/求解/缓存命中/回队/帧耗时）。 */
+app.get("/api/v1/bench/scheduler-stats", async () => ({ ...scheduler.stats, pending: scheduler.pending }));
 
 app.register(async (instance) => {
   instance.get("/ws", { websocket: true }, (socket) => {

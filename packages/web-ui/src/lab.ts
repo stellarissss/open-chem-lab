@@ -9,6 +9,7 @@ import beakerSvg from "../../../assets/apparatus/beaker_250ml.svg?url";
 import cylinderSvg from "../../../assets/apparatus/graduated-cylinder.svg?url";
 import dropperSvg from "../../../assets/apparatus/dropper.svg?url";
 import roundFlaskSvg from "../../../assets/apparatus/round-flask.svg?url";
+import bunsenSvg from "../../../assets/apparatus/bunsen_burner.svg?url";
 
 // 唯一取数口：/api/* 与 /ws 全部经 gateway；web-ui 不直连求解库（01 第六节依赖规则）。
 
@@ -80,6 +81,7 @@ export interface ApparatusOption {
   capacity_mL?: number;
   asset?: string;
   graduations?: number[];
+  heating?: { power_W: number; kind: string; applicability?: string };
 }
 
 /** 容器几何（mm），来自 apparatus 卡容量与写实比例，用于倾角物理。 */
@@ -95,7 +97,7 @@ const DEFAULT_GEOMETRY: VesselGeometry = { mouthWidth_mm: 40, height_mm: 90, cap
 export interface BenchItem {
   instance_id: string;
   apparatus_id: string;
-  kind: "vessel" | "reagent_bottle";
+  kind: "vessel" | "reagent_bottle" | "heater";
   label: string;
   x: number; // px 左上角
   y: number;
@@ -103,17 +105,24 @@ export interface BenchItem {
   h: number;
   rotation: number; // 度，容器倾角
   volume_mL: number; // 操作产生
+  temperature_K: number; // 实时演化（009 热模型），初值环境温度
   contents: Array<{ compound_id: string; concentration_mol_L: number; volume_L: number }>;
   reagent?: ReagentOption;
   asset?: string;
+  /** 热源器材（本生灯）的标称功率 W，来自 apparatus 卡 heating 字段 */
+  power_W?: number;
+  /** 本生灯是否点燃 */
+  lit?: boolean;
 }
 
-export type BenchMode = "idle" | "dragging" | "pouring";
+export type BenchMode = "idle" | "dragging" | "pouring" | "heating";
 export interface NearbyAction {
   sourceId: string;
   targetId: string;
   x: number;
   y: number;
+  /** 操作类型：倾倒 / 加热（临近范式通用） */
+  kind?: "pour" | "heat";
 }
 
 interface DragOffset { dx: number; dy: number }
@@ -137,10 +146,14 @@ export interface LabState {
   pourTargetId: string | null;
   dragId: string | null;
   dragOffset: DragOffset | null;
+  /** 加热态：热源实例 → 被加热容器实例（null 表示未加热） */
+  heating: { heaterId: string; vesselId: string } | null;
 
   // 求解
   panelByContainer: Record<string, PanelData>;
   selectedPanel: PanelData | null;
+  /** 温度演化历史（实时求解产生，非预计算回放）：容器 → [{t_ms, T_K}] */
+  temperatureHistory: Record<string, Array<{ t: number; T_K: number }>>;
   loading: boolean;
   error: string | null;
   opCount: number;
@@ -154,6 +167,12 @@ export interface LabState {
   beginPour: (sourceId: string, targetId: string) => void;
   updatePourTilt: (pointerX: number, pointerY: number) => void;
   endPour: () => Promise<void>;
+  /** 点火/熄火：热源靠近容器时切换持续加热态 */
+  toggleHeat: (heaterId: string, vesselId: string) => Promise<void>;
+  /** 加热帧 tick：按真实 dt 请求热演化求解（由 BenchView rAF 驱动） */
+  tickHeat: (dtS: number) => Promise<void>;
+  /** 上报关注度信号（视野/焦点）到调度器 */
+  reportFocus: (containerId: string, focused: boolean) => Promise<void>;
   closeItem: (instanceId: string) => void;
   clearBench: () => void;
   reportOp: (opType: string, detail: Record<string, unknown>) => Promise<void>;
@@ -168,7 +187,13 @@ const ASSET_URLS: Record<string, string> = {
   graduated_cylinder_100ml: cylinderSvg,
   dropper: dropperSvg,
   reagent_bottle: roundFlaskSvg,
+  bunsen_burner: bunsenSvg,
 };
+
+/** 环境温度 K（25°C，物理层参考态；与 solver 参考态 298.15K 对齐）。 */
+export const ENV_TEMPERATURE_K = 298.15;
+/** 本生灯标称功率默认 W（apparatus 卡未带字段时的兜底；正常由卡驱动）。 */
+const DEFAULT_BURNER_POWER_W = 300;
 
 let instanceSeq = 0;
 const nextId = (prefix: string) => `${prefix}-${++instanceSeq}`;
@@ -206,6 +231,8 @@ export function liquidColorOf(item: BenchItem): string | null {
 export function detectNearby(a: BenchItem, b: BenchItem, threshold = 130): NearbyAction | null {
   if (a.instance_id === b.instance_id) return null;
   if (a.kind !== "vessel" && b.kind !== "vessel") return null;
+  // 热源（本生灯）不参与倾倒——它与容器的临近关系走 detectHeatingNearby（点火）。
+  if (a.kind === "heater" || b.kind === "heater") return null;
   if (centerDist(a, b) > threshold) return null;
   const aHas = a.volume_mL > 0 && a.contents.length > 0;
   const bHas = b.volume_mL > 0 && b.contents.length > 0;
@@ -220,6 +247,25 @@ export function detectNearby(a: BenchItem, b: BenchItem, threshold = 130): Nearb
     x: (a.x + a.w / 2 + b.x + b.w / 2) / 2,
     y: Math.min(a.y, b.y) + 8,
   };
+}
+
+/** 加热临近检测：热源器材（本生灯）+ 容器足够近 → 返回加热操作锚点（临近交互范式）。 */
+export function detectHeatingNearby(items: BenchItem[], threshold = 120): NearbyAction | null {
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const a = items[i]!, b = items[j]!;
+      const heater = a.kind === "heater" ? a : b.kind === "heater" ? b : null;
+      const vessel = a.kind === "vessel" ? a : b.kind === "vessel" ? b : null;
+      if (!heater || !vessel) continue;
+      if (centerDist(heater, vessel) > threshold) continue;
+      return {
+        sourceId: heater.instance_id, targetId: vessel.instance_id, kind: "heat",
+        x: (heater.x + heater.w / 2 + vessel.x + vessel.w / 2) / 2,
+        y: Math.min(heater.y, vessel.y) + 8,
+      };
+    }
+  }
+  return null;
 }
 
 /** WS 单例（StrictMode 双挂载防护）。 */
@@ -245,8 +291,8 @@ export const useLab = create<LabState>((set, get) => ({
 
   items: [], benchW: 900, benchH: 460,
   selectedId: null, mode: "idle", nearby: null,
-  pourSourceId: null, pourTargetId: null, dragId: null, dragOffset: null,
-  panelByContainer: {}, selectedPanel: null, loading: false, error: null, opCount: 0,
+  pourSourceId: null, pourTargetId: null, dragId: null, dragOffset: null, heating: null,
+  panelByContainer: {}, selectedPanel: null, temperatureHistory: {}, loading: false, error: null, opCount: 0,
   wsStatus: "off",
 
   placeFromRack: (kind, id) => {
@@ -265,17 +311,22 @@ export const useLab = create<LabState>((set, get) => ({
       if (!reagent) return;
       item = {
         instance_id: nextId("reagent"), apparatus_id: "reagent_bottle", kind: "reagent_bottle",
-        label: reagent.label, x, y, w, h, rotation: 0, volume_mL: 250,
+        label: reagent.label, x, y, w, h, rotation: 0, volume_mL: 250, temperature_K: ENV_TEMPERATURE_K,
         contents: [{ compound_id: reagent.compound_id, concentration_mol_L: reagent.concentration_mol_L, volume_L: 0.25 }],
         reagent, asset: ASSET_URLS.reagent_bottle,
       };
     } else {
       const ap = get().apparatus.find((a) => a.apparatus_id === id);
       if (!ap) return;
+      const isHeater = ap.type === "burner" || ap.type === "hot_plate";
       item = {
-        instance_id: nextId("vessel"), apparatus_id: ap.apparatus_id, kind: "vessel",
-        label: ap.names.zh, x, y, w, h, rotation: 0, volume_mL: 0, contents: [],
+        instance_id: nextId(isHeater ? "burner" : "vessel"), apparatus_id: ap.apparatus_id,
+        kind: isHeater ? "heater" : "vessel",
+        label: ap.names.zh, x, y, w, h, rotation: 0, volume_mL: 0, temperature_K: ENV_TEMPERATURE_K,
+        contents: [],
         asset: ASSET_URLS[ap.apparatus_id] ?? "/assets/apparatus/beaker_250ml.svg",
+        power_W: isHeater ? (ap.heating?.power_W ?? DEFAULT_BURNER_POWER_W) : undefined,
+        lit: isHeater ? false : undefined,
       };
     }
     set({ items: [...items, item], selectedId: item.instance_id });
@@ -297,7 +348,16 @@ export const useLab = create<LabState>((set, get) => ({
     y = Math.max(0, Math.min(get().benchH - 118, y));
     const item = items.find((i) => i.instance_id === dragId);
     if (!item) return;
-    if (items.some((it) => it.instance_id !== dragId && rectsOverlap(x, y, item.w, item.h, it.x, it.y, it.w, it.h))) return;
+    // 热源与容器允许视觉接近/叠放（火焰本就在容器底部）——不按普通重叠拒绝。
+    // 这符合真实实验室「本生灯置于容器下方」的摆放，也是邻近加热范式的前提。
+    const clash = items.some((it) => {
+      if (it.instance_id === dragId) return false;
+      const heaterVessel = (item.kind === "heater" && it.kind === "vessel")
+        || (item.kind === "vessel" && it.kind === "heater");
+      if (heaterVessel) return false;
+      return rectsOverlap(x, y, item.w, item.h, it.x, it.y, it.w, it.h);
+    });
+    if (clash) return;
     set({ items: items.map((it) => it.instance_id === dragId ? { ...it, x, y } : it) });
   },
 
@@ -355,13 +415,85 @@ export const useLab = create<LabState>((set, get) => ({
     }
   },
 
+  toggleHeat: async (heaterId, vesselId) => {
+    const cur = get().heating;
+    if (cur && cur.heaterId === heaterId && cur.vesselId === vesselId) {
+      // 熄火：清加热态、灭灯
+      set((s) => ({
+        heating: null, mode: "idle",
+        items: s.items.map((it) => it.instance_id === heaterId ? { ...it, lit: false } : it),
+      }));
+      await get().reportOp("extinguish", { source_instance_id: heaterId, target_instance_id: vesselId });
+      return;
+    }
+    // 点火：进入持续加热态、亮灯、上报焦点（加热器是热源，被加热容器为求解对象）
+    set((s) => ({
+      heating: { heaterId, vesselId }, mode: "heating", nearby: null, selectedId: vesselId,
+      items: s.items.map((it) => it.instance_id === heaterId ? { ...it, lit: true } : it),
+    }));
+    await get().reportFocus(vesselId, true);
+    await get().reportOp("ignite", { source_instance_id: heaterId, target_instance_id: vesselId,
+      payload: { power_W: get().items.find((i) => i.instance_id === heaterId)?.power_W ?? 0 } });
+  },
+
+  tickHeat: async (dtS) => {
+    const h = get().heating;
+    if (!h || dtS <= 0) return;
+    const heater = get().items.find((i) => i.instance_id === h.heaterId);
+    const vessel = get().items.find((i) => i.instance_id === h.vesselId);
+    if (!heater?.lit || !vessel || vessel.contents.length === 0) return;
+    try {
+      const res = await fetch("/api/v1/bench/thermal", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          container_id: vessel.instance_id, substances: vessel.contents,
+          temperature_K: vessel.temperature_K, power_W: heater.power_W ?? 0,
+          dt_s: dtS, exposed_area_m2: 0.01, env_temperature_K: ENV_TEMPERATURE_K,
+          pressure_mmHg: 760, timestamp_ms: Date.now(),
+        }),
+      });
+      if (!res.ok) throw new Error(`热演化 HTTP ${res.status}`);
+      const d = await res.json() as {
+        temperature_K: number; volume_mL: number; boiling: boolean; boiling_point_C: number;
+        concentrated_substances: BenchItem["contents"];
+        speciation: SolutionSpeciation; directives: PhenomenonDirective[];
+      };
+      const panel = fromSpeciation(d.speciation);
+      panel.phenomena = d.directives;
+      set((s) => {
+        const hist = s.temperatureHistory[h.vesselId] ?? [];
+        const nextHist = [...hist, { t: Date.now(), T_K: d.temperature_K }].slice(-120); // 滑动窗口，防无限增长
+        return {
+          items: s.items.map((it) => it.instance_id === h.vesselId
+            ? { ...it, temperature_K: d.temperature_K, volume_mL: d.volume_mL, contents: d.concentrated_substances }
+            : it),
+          panelByContainer: { ...s.panelByContainer, [h.vesselId]: panel },
+          selectedPanel: s.selectedId === h.vesselId ? panel : s.selectedPanel,
+          temperatureHistory: { ...s.temperatureHistory, [h.vesselId]: nextHist },
+          error: null,
+        };
+      });
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : "热演化求解失败" });
+    }
+  },
+
+  reportFocus: async (containerId, focused) => {
+    try {
+      await fetch("/api/v1/bench/attention", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ container_id: containerId, signals: { focused, inView: true } }),
+      });
+    } catch { /* 关注度上报非关键路径 */ }
+  },
+
   closeItem: (instanceId) => set((s) => ({
     items: s.items.filter((i) => i.instance_id !== instanceId),
     nearby: null,
     selectedId: s.selectedId === instanceId ? null : s.selectedId,
   })),
 
-  clearBench: () => set({ items: [], panelByContainer: {}, selectedPanel: null, nearby: null, error: null }),
+  clearBench: () => set({ items: [], panelByContainer: {}, selectedPanel: null, temperatureHistory: {}, nearby: null, error: null, heating: null, mode: "idle" }),
 
   reportOp: async (opType, detail) => {
     try {

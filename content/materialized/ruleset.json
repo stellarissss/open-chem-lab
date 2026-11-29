@@ -668,6 +668,56 @@
     },
     {
       "schema_version": "st.apparatus.v1",
+      "apparatus_id": "bunsen_burner",
+      "names": {
+        "zh": "本生灯",
+        "en": "Bunsen Burner"
+      },
+      "type": "burner",
+      "max_temp_K": 1773.15,
+      "sealable": false,
+      "asset": "assets/apparatus/bunsen_burner.svg",
+      "physics": {
+        "thermal_shock_sensitive": false,
+        "notes": "明火加热；带加热网格承载容器；火焰最高温约 1500°C（天然气/空气，预混完全燃烧），实际传给容器功率远低于标称燃烧功率，热损由热演化模型的 h·A 表现层近似吸收"
+      },
+      "heating": {
+        "power_W": 300,
+        "kind": "flame",
+        "applicability": "明火热源；标称燃烧功率约 300 W（实验室小型本生灯典型量级，可调）；不用于易燃/挥发性物质；传给容器的有效功率由热演化模型按散热折算，标称值仅作 P_heat 输入、非精确输出",
+        "source": {
+          "kind": "official_doc",
+          "ref": "实验室小型本生灯燃气燃烧功率典型量级（标称值，量级估算；绝对数值标为表现层近似、来源锚定，非权威测定值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-11-29",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规本生灯规格（tikz-chemlab pst-labo bunsenBurner 造型；标称功率量级估算）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-11-29",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "extracted",
+        "note": "造型/类别来自 tikz-chemlab 权威宏；标称功率为典型量级估算、标为表现层近似，具体值经用户签核后可用于热演化输入"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa",
+        "date": "2026-11-29",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
       "apparatus_id": "dropper",
       "names": {
         "zh": "胶头滴管",
@@ -753,6 +803,99 @@
         "status": "signed_off",
         "reviewer": "stellarisssa",
         "date": "2026-11-25",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    }
+  ],
+  "physics_constants": [
+    {
+      "schema_version": "st.thermal_constants.v1",
+      "constants_id": "water_thermal",
+      "description": "热演化与相变物理常数（物理层，与化学事实层分列；全部来源锚定，不冒充求解结果、不写死 ΔT）",
+      "constants": {
+        "water_cp_J_per_gK": {
+          "value": 4.184,
+          "units": "J/(g·K)",
+          "condition": "液态水 25°C、常压（近似温区 0-100°C 内取值）",
+          "source": {
+            "kind": "literature",
+            "ref": "IAPWS / 标准教科书水的比热容 4.184 J/(g·K)（1 cal/(g·°C) 定义值）",
+            "snapshot_date": "2026-11-29"
+          }
+        },
+        "water_density_g_per_L": {
+          "value": 1000.0,
+          "units": "g/L",
+          "condition": "稀水溶液近似（1 L ≈ 1000 g）；当前 solver 同一口径",
+          "source": {
+            "kind": "literature",
+            "ref": "水密度约 1 g/mL（稀溶液近似，与 solver.neutralization_heat 口径一致）",
+            "snapshot_date": "2026-11-29"
+          }
+        },
+        "standard_atmosphere_mmHg": {
+          "value": 760.0,
+          "units": "mmHg",
+          "condition": "标准大气压 = 101.325 kPa = 760 mmHg（Antoine mmHg 惯例输入）",
+          "source": {
+            "kind": "official_doc",
+            "ref": "NIST / 标准大气压定义 101.325 kPa = 760 mmHg",
+            "snapshot_date": "2026-11-29"
+          }
+        },
+        "antoine_water": {
+          "convention": "NIST/CRC mmHg-°C: log10(P_mmHg) = A - B/(T_C + C), T_bp = B/(A - log10(P_mmHg)) - C",
+          "A": 8.07131,
+          "B": 1730.63,
+          "C": 233.426,
+          "valid_T_C": [
+            1,
+            100
+          ],
+          "self_check": "P=760mmHg -> T_bp≈100.0°C；P=250mmHg（珠峰量级）-> T_bp≈71°C",
+          "source": {
+            "kind": "authoritative_db",
+            "ref": "NIST Chemistry WebBook, Water, Antoine Equation Parameters (mmHg/°C, 1-100°C): A=8.07131 B=1730.63 C=233.426",
+            "endpoint": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Mask=4&Type=ANTOINE",
+            "snapshot_date": "2026-11-29"
+          },
+          "note": "惯例陷阱：NIST(mmHg/°C) 与 DIPPR(bar/K) 常数不可互换；以 100°C→760mmHg 自检"
+        },
+        "water_enthalpy_vaporization_kJ_per_mol": {
+          "value": 40.65,
+          "units": "kJ/mol",
+          "condition": "@ 373.15 K（100°C 正常沸点）；= 2257 kJ/kg（÷0.018015 kg/mol）",
+          "source": {
+            "kind": "authoritative_db",
+            "ref": "IAPWS / NIST：水在 373.15 K 的蒸发焓 40.65 kJ/mol（2257 kJ/kg）",
+            "snapshot_date": "2026-11-29"
+          }
+        },
+        "heat_loss_coeff_W_per_m2K": {
+          "value": 12.0,
+          "units": "W/(m²·K)",
+          "condition": " naturals convection 量级近似（表现层、标注为近似；非权威测定值）",
+          "source": {
+            "kind": "literature",
+            "ref": "空气自然对流换热系数量级 5-15 W/(m²·K)（传热学教科书典型值，取 12 作近似）",
+            "snapshot_date": "2026-11-29"
+          }
+        }
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "NIST Chemistry WebBook / IAPWS 物性权威源；物性快照 2026-11-29",
+        "snapshot_date": "2026-11-29"
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "Antoine/蒸发焓/比热容/标准压为权威值；h 换热系数为量级近似并明确标注"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa",
+        "date": "2026-11-29",
         "ai_crosscheck": null
       },
       "rule_revision": 1
@@ -1106,5 +1249,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "6ed117e57a642726066d22e7a257ba397d6af67a69eb6a17061fca9c1e7dd6a1"
+  "ruleset_sha256": "1027ac1ab81bb07e8e74ba296214de9d125138061c45aa0f1643d620a71382e3"
 }
