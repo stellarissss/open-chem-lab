@@ -45,8 +45,8 @@ export class BubbleField {
   constructor(private readonly capacity: number) {
     const mat = new MeshStandardMaterial({
       color: new Color("#ffffff"), roughness: 0.05, metalness: 0,
-      transparent: true, opacity: 0.7, depthWrite: false,
-      emissive: new Color("#dfeef5"), emissiveIntensity: 0.4,
+      transparent: true, opacity: 0.86, depthWrite: false,
+      emissive: new Color("#f2fbff"), emissiveIntensity: 0.55,
     });
     this.mesh = new InstancedMesh(new SphereGeometry(1, 8, 6), mat, capacity);
     this.mesh.frustumCulled = false;
@@ -65,7 +65,7 @@ export class BubbleField {
     this.px[i] = Math.cos(a) * r;
     this.pz[i] = Math.sin(a) * r;
     this.py[i] = bottom + Math.random() * Math.max(1, (top - bottom) * 0.12);
-    this.pr[i] = boiling > 0 ? 1.2 + Math.random() * 2.2 : 0.8 + Math.random() * 1.3;
+    this.pr[i] = boiling > 0 ? 1.5 + Math.random() * 2.6 : 0.8 + Math.random() * 1.3;
     this.speed[i] = boiling > 0 ? 95 + Math.random() * 85 : 26 + Math.random() * 40;
     this.phase[i] = Math.random() * Math.PI * 2;
   }
@@ -132,10 +132,13 @@ export class SteamField {
     geo.setAttribute("position", new BufferAttribute(this.pos, 3));
     const mat = new PointsMaterial({
       map: steamTexture(), transparent: true, opacity: 0, depthWrite: false,
-      size: 26, sizeAttenuation: true, blending: AdditiveBlending, color: new Color("#ffffff"),
+      // 正交相机下 sizeAttenuation 会把点缩到 1–2 px（几乎不可见）；蒸汽按屏幕像素定尺寸
+      size: 15, sizeAttenuation: false, blending: AdditiveBlending, color: new Color("#ffffff"),
     });
     this.points = new Points(geo, mat);
     this.points.frustumCulled = false;
+    // 点精灵走 layer 1：主场景可见、边缘 pass 不可见（见 outline.ts render）
+    this.points.layers.set(1);
   }
 
   update(dt: number, intensity: number, radius: number, topY: number, timeS: number): void {
@@ -214,7 +217,12 @@ export class SplashPool {
   update(dt: number, gravity = 980): void {
     let maxAlive = 0;
     for (let i = 0; i < this.max; i++) {
-      if (this.life[i]! <= 0) continue;
+      if (this.life[i]! <= 0) {
+        // 已死粒子压成 0 尺寸：否则会保留上一次的矩阵残影（池子回绕时尤其明显）
+        dummy.compose(tmpPos.set(0, -999, 0), tmpQuat.identity(), tmpScale.set(0, 0, 0));
+        this.mesh.setMatrixAt(i, dummy);
+        continue;
+      }
       this.life[i]! -= dt;
       this.v[i * 3 + 1]! -= gravity * dt;
       this.p[i * 3]! += this.v[i * 3]! * dt;

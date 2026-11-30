@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import {
-  Scheduler, attentionScore, contentAddressKey,
+  Scheduler, attentionScore, contentAddressKey, stableStringify,
   type ScheduleEvent, type SolveResult,
 } from "../../packages/gateway/src/scheduler.ts";
 
@@ -103,6 +103,60 @@ async function main() {
   sched4.decayAttention("x");
   const scoreAfter = attentionScore(sched4["attention"].get("x") ?? {});
   ok(scoreAfter < scoreBefore, `操作热度衰减后关注度下降（${scoreBefore}→${scoreAfter}）`);
+
+  // 7. 内容寻址键必须覆盖嵌套物质（旧实现用 replacer 数组，把 substances 过滤成 [{}]，
+  //    「水」「乙醇」两种状态算出同一个键 → 缓存命中返回另一份化学结果）
+  const water = { container_id: "c", substances: [{ compound_id: "water", volume_L: 0.25 }] };
+  const ethanol = { container_id: "c", substances: [{ compound_id: "ethanol", volume_L: 0.25 }] };
+  ok(contentAddressKey("c", water) !== contentAddressKey("c", ethanol),
+    "嵌套 substances 参与寻址（不同溶质不同键）");
+  ok(contentAddressKey("c", water) === contentAddressKey("c", {
+    substances: [{ volume_L: 0.25, compound_id: "water" }], container_id: "c",
+  }), "嵌套键顺序无关（递归 canonical）");
+  ok(stableStringify({ b: 1, a: [{ d: 2, c: 3 }] }) === '{"a":[{"c":3,"d":2}],"b":1}',
+    "stableStringify 递归排序");
+
+  // 8. resolve()：同步路径必须返回**本次请求**的结果，不得复用同容器的其他载荷
+  let clock5 = { t: 0 };
+  let resolveCalls = 0;
+  const sched5 = new Scheduler({
+    nowFn: () => clock5.t,
+    solveFn: async (e) => {
+      resolveCalls++;
+      const p = e.payload as { kind?: string };
+      return {
+        containerId: e.containerId,
+        result: { kind: p.kind ?? "operation", temperature_K: p.kind === "thermal" ? 373 : undefined },
+        solveLatencyMs: 0,
+      };
+    },
+    pushFn: () => {},
+  });
+  const opEv: ScheduleEvent = { containerId: "c9", reason: "operation", payload: { v: 1 }, timestampMs: 0 };
+  const heatEv: ScheduleEvent = { containerId: "c9", reason: "thermal", payload: { kind: "thermal", v: 1 }, timestampMs: 1 };
+  const opRes = await sched5.resolve(opEv);
+  const heatRes = await sched5.resolve(heatEv);
+  ok((opRes.result as { kind: string }).kind === "operation", "首次 resolve 返回操作结算");
+  ok((heatRes.result as { kind: string }).kind === "thermal",
+    "热演化 resolve 不会被同容器的操作结果顶掉（旧 getCachedResult 的缺陷）");
+  ok((heatRes.result as { temperature_K?: number }).temperature_K === 373, "热演化载荷含 temperature_K");
+  const again = await sched5.resolve(opEv);
+  ok((again.result as { kind: string }).kind === "operation" && resolveCalls === 2,
+    "完全相同的输入命中缓存、不重复求解");
+
+  // 9. resolve() 并发同键合并：两个相同请求只调一次求解器
+  let concurrentCalls = 0;
+  const sched6 = new Scheduler({
+    solveFn: async (e) => {
+      concurrentCalls++;
+      await new Promise((r) => setTimeout(r, 10));
+      return { containerId: e.containerId, result: { ok: 1 }, solveLatencyMs: 10 };
+    },
+    pushFn: () => {},
+  });
+  const dupEv: ScheduleEvent = { containerId: "c10", reason: "thermal", payload: { kind: "thermal", dt: 1 }, timestampMs: 0 };
+  await Promise.all([sched6.resolve(dupEv), sched6.resolve(dupEv), sched6.resolve(dupEv)]);
+  ok(concurrentCalls === 1, `同键并发请求合并为一次求解（实测 ${concurrentCalls} 次）`);
 
   console.log(`[scheduler] 通过：${passed} 项断言`);
 }

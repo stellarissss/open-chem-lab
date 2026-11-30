@@ -1,6 +1,6 @@
 # 04 · 视觉规格（实现层 · 可判定）
 
-> 本文件把「写实 2D 实验台」从形容词变成**可执行参数与可判定验收**。`01-Architecture.md` 定义产品与技术方向，本文件定义视觉实现规格；两者冲突时以 `01` 的方向为准，以本文件的参数为实现依据。
+> 本文件把「写实 2.5D 实验台」从形容词变成**可执行参数与可判定验收**。`01-Architecture.md` 定义产品与技术方向，本文件定义视觉实现规格；两者冲突时以 `01` 的方向为准，以本文件的参数为实现依据。
 > 变更本文件的标尺、材质基线、验收基线属 L1（说明动机与影响后同步）；变更视觉风格定位属 L2（先与用户裁决）。
 > 本文件只写正向规格与禁止项，不记录历史与过程。
 
@@ -70,7 +70,8 @@
 
 | 对象 | 材质参数 |
 |---|---|
-| 玻璃 | `MeshPhysicalMaterial`：`transmission 0.97`、`ior 1.5`、`thickness 1.2`、`roughness 0.025`、`metalness 0`、`clearcoat 1`、`clearcoatRoughness 0.02`、`attenuationColor #e3eeeb`、`attenuationDistance 130`、`side DoubleSide`、**`depthWrite false`**（否则玻璃深度会把杯内液体整片剔除） |
+| 玻璃（默认档） | `MeshPhysicalMaterial`：**`transmission 0`**、`transparent true`、`opacity 0.17`、`ior 1.5`、`roughness 0.06`、`metalness 0`、`clearcoat 1`、`clearcoatRoughness 0.03`、`specularIntensity 1.25`、`envMapIntensity 1.5`、`attenuationColor #e3eeeb`、`attenuationDistance 420`、`side DoubleSide`、**`depthWrite false`**（否则玻璃深度会把杯内液体整片剔除）。**默认不开 transmission**：正交相机无景深、背景单一时，透射只带来「整杯压暗 + 墨绿」的代价（013 实测四图对照），低不透明度 + clearcoat 高光更接近真实玻璃。 |
+| 玻璃（高质量档） | 同上但 `transmission 0.97`、`thickness 1.2`、`attenuationDistance 130`；仅在有环境贴图与真实折射收益时启用（`glassMaterial({ transmission: true })`），性能预算见 §八 |
 | 液体（溶液） | **不用 transmission**（与透射玻璃同队列会互相采样、整杯染色）：半透明体色 `transparent true`、`opacity 0.34–0.9`（随体积占比与染料浓度）、`roughness 0.1`、`clearcoat 0.7`、`color` 由求解派生、`depthWrite false` |
 | 液体（胶体） | `opacity` 升到 0.7–0.9、`roughness 0.45`、带边缘散射（丁达尔） |
 | 液体（沉淀/悬浊） | `transparent false`、`roughness 0.8`、不透明 |
@@ -160,7 +161,7 @@
 | 合法落点 | 目标位置显示青色半透明轮廓（器材投影） |
 | 非法落点 | 目标区域红色 `--danger` 20% 覆盖 + 物体轻微抖动 2 px，松手回原位 |
 | 倾倒 | 源容器绕**瓶口**旋转（非几何中心）；水流柱半径 1.5–3 mm、连续曲线；落点溅落粒子；液面实时更新 |
-| 加热 | 火焰有体积与颜色梯度（外焰橙、内焰蓝）；容器底部受热区微亮；沸腾时蒸汽上升 |
+| 加热 | 火焰有体积与颜色梯度（**真实蓝焰：内锥亮蓝 `#4d8dff`、外锥淡蓝 `#a8d8ff`**；本生灯空气充足时不出现橙焰，橙色仅属富燃/钠焰等特例）；容器底部受热区微亮；沸腾时蒸汽上升 |
 | 悬停提示 | 200 ms 延迟后显示 1 行说明，不遮挡器材 |
 
 **操作图标**：临近操作按钮必须使用**操作缩略图**（倾倒/转移/连接/加热），禁止 emoji。

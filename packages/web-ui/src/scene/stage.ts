@@ -220,7 +220,7 @@ export class LabStage {
 
     const burnerSpot = spots.get("bunsen_burner");
     if (burnerSpot) {
-      const b = new BurnerObject("shelf:burner");
+      const b = new BurnerObject("shelf:burner", { showGrid: false });
       b.setTransform(burnerSpot.x, burnerSpot.z);
       b.root.userData.shelfApparatus = "bunsen_burner";
       b.root.traverse((o) => { o.userData.shelfApparatus = "bunsen_burner"; });
@@ -283,6 +283,8 @@ export class LabStage {
           hazard: item.hazard,
           showLabel: item.kind === "reagent_bottle",
           capacityMl: shape.capacity_mL,
+          // 刻度来自 apparatus 卡（单一事实源）；卡片缺失时不画，而不是本地编一套
+          graduations: state.apparatus.find((a) => a.apparatus_id === item.apparatus_id)?.graduations,
         });
         vessel.attachHelpers(this.overlays);
         this.scene.add(vessel.root);
@@ -294,12 +296,34 @@ export class LabStage {
         this.vessels.set(item.instance_id, rt);
       }
 
-      const baseY = supportYOf(item, state.items);
-      rt.vessel.setTransform(item.x_mm, baseY, item.z_mm, item.tilt_deg);
+      let baseY = supportYOf(item, state.items);
+      let placeX = item.x_mm;
+      let placeZ = item.z_mm;
+      // 倾倒时把**瓶口**送到目标杯口上方：只绕瓶口旋转会让瓶身整体悬在半空
+      // （绕 88° 时瓶底升到瓶口高度，画面像「瓶子飞在天上倒水」）。
+      // 这里平移容器使 lip 落在目标杯口上方 14 mm，旋转支点仍在瓶口（04 §七），
+      // 水位/体积/流速一律不受影响——纯表现层的持瓶位姿。
+      const pouringThis = state.mode === "pouring"
+        && state.pourSourceId === item.instance_id && state.pourTargetId;
+      if (pouringThis) {
+        const target = state.items.find((i) => i.instance_id === state.pourTargetId);
+        const targetRt = target ? this.vessels.get(target.instance_id) : undefined;
+        if (target && targetRt) {
+          const targetShape = shapeOf(target);
+          const lipX = target.x_mm + (item.x_mm >= target.x_mm ? 1 : -1)
+            * (targetShape.mouthRadius_mm * 0.55);
+          const lipY = supportYOf(target, state.items) + targetShape.height_mm + 10;
+          const srcShape = shapeOf(item);
+          placeX = lipX - srcShape.mouthRadius_mm;
+          baseY = lipY - srcShape.height_mm;
+          placeZ = target.z_mm;
+        }
+      }
+      rt.vessel.setTransform(placeX, baseY, placeZ, item.tilt_deg);
 
       const panel = state.panelByContainer[item.instance_id];
       const panelStamp = panel?.timestampMs ?? 0;
-      const signature = `${item.volume_mL.toFixed(2)}|${item.temperature_K.toFixed(2)}|${panelStamp}|${panel?.phenomena?.length ?? 0}`;
+      const signature = `${(item.volume_mL ?? 0).toFixed(2)}|${(item.temperature_K ?? 0).toFixed(2)}|${panelStamp}|${panel?.phenomena?.length ?? 0}`;
       if (signature !== rt.signature) {
         rt.visual = visualOf(item);
         rt.signature = signature;
@@ -443,7 +467,9 @@ export class LabStage {
   };
 
   private onPointerUp = (e: PointerEvent): void => {
-    if (e.target !== this.renderer.domElement) return;
+    // 不检查 e.target：拖拽/倾倒中把指针拖出画布再松手（或停在 HUD 上松手）也必须收尾，
+    // 否则交互会卡在 dragging/pouring 态。
+    void e;
     const state = useLab.getState();
     if (this.panning) { this.panning = false; return; }
     if (state.mode === "dragging" && this.dragging) {
@@ -501,6 +527,23 @@ export class LabStage {
 
   private loop = (ts: number): void => {
     if (this.disposed) return;
+    // 任何一帧的异常都不能终止 rAF：否则一次坏数据就让整个场景永久定格（黑屏/静止），
+    // 用户看到的是「卡死」而不是「某项数据有问题」。异常按 1s 节流上报，下一帧继续。
+    try {
+      this.frame(ts);
+    } catch (err) {
+      const now = performance.now();
+      if (now - this.lastFrameErrorAt > 1000) {
+        this.lastFrameErrorAt = now;
+        console.error("[stage] frame error", err);
+      }
+    }
+    this.raf = requestAnimationFrame(this.loop);
+  };
+
+  private lastFrameErrorAt = 0;
+
+  private frame(ts: number): void {
     const rawDt = this.lastTs ? (ts - this.lastTs) / 1000 : 0.016;
     this.lastTs = ts;
     const dt = Math.min(0.05, Math.max(0, rawDt));
@@ -521,8 +564,7 @@ export class LabStage {
       this.lastStatsAt = ts;
       this.emitStats();
     }
-    this.raf = requestAnimationFrame(this.loop);
-  };
+  }
 
   private updatePour(dt: number): void {
     const state = useLab.getState();
@@ -549,10 +591,22 @@ export class LabStage {
       dst.z_mm,
     );
     const color = srcRt.visual?.liquid;
-    this.stream.setColor(color ? new Color(color[0] / 255, color[1] / 255, color[2] / 255) : null);
+    this.stream.setColor(color
+      ? this.streamColor.setRGB(color[0] / 255, color[1] / 255, color[2] / 255)
+      : null);
     const impact = this.stream.update(from, to, flow, this.timeS);
-    this.splash.burst(impact, Math.min(1, flow / 12), Math.max(1, Math.round(flow * 0.3)));
+    // 溅落按 12 Hz 节流：逐帧喷 12 颗会在 60 fps 下变成「喷泉」，与 04 §七「落点溅落」不符
+    if (this.timeS - this.lastSplashAt > 0.08) {
+      this.lastSplashAt = this.timeS;
+      this.splash.burst(impact, Math.min(1, flow / 40), Math.max(1, Math.round(flow * 0.06)));
+    }
   }
+
+  private lastSplashAt = 0;
+  private readonly streamColor = new Color();
+  private readonly camDir = new Vector3();
+  private readonly camUp = new Vector3();
+  private readonly camCenter = new Vector3();
 
   private updateParticles(dt: number): void {
     const state = useLab.getState();
@@ -564,7 +618,11 @@ export class LabStage {
       const level = rt.vessel.level;
       const radius = rt.vessel.levelRadius();
       const intensity = visual?.bubbles ?? 0;
-      const boiling = visual?.boiling ?? 0;
+      const boilRaw = visual?.boiling ?? 0;
+      // 指令里的 intensity 是「蒸发速率」标度（300 W 煮沸 250 mL 水 ≈ 0.026），
+      // 直接当 0..1 用只会出 3–5 个气泡。这里做饱和映射到视觉强度（表现层近似，
+      // 目标对齐 04 §5.2：250 mL 沸腾 20–50 个气泡）。
+      const boiling = boilRaw > 0 ? 1 - Math.exp(-boilRaw * 18) : 0;
       rt.bubbles.update(dt, intensity, boiling, radius, 1.5, Math.max(3, level - 1.5), this.timeS);
       rt.steam.update(dt, boiling, radius, level + 3, this.timeS);
       count += rt.bubbles.mesh.count;
@@ -578,16 +636,16 @@ export class LabStage {
 
   private updateCamera(): void {
     const elevation = (VIEW.elevationDeg * Math.PI) / 180;
-    const dir = new Vector3(0, Math.sin(elevation), Math.cos(elevation));
+    this.camDir.set(0, Math.sin(elevation), Math.cos(elevation));
     // panX/panY 是「屏幕右/屏幕上」方向的世界位移，缩放与平移因此严格 1:1。
-    const right = new Vector3(1, 0, 0);
-    const up = new Vector3(0, Math.cos(elevation), -Math.sin(elevation));
-    const center = VIEW.center.clone()
-      .add(right.multiplyScalar(this.panX))
-      .add(up.multiplyScalar(this.panY));
-    this.camera.position.copy(center).add(dir.multiplyScalar(VIEW.distance));
+    // 上方向 = (0, cos, −sin)：绕水平轴俯仰后屏幕上方向不再是世界 +y。
+    this.camUp.set(0, Math.cos(elevation), -Math.sin(elevation));
+    this.camCenter.copy(VIEW.center);
+    this.camCenter.x += this.panX;
+    this.camCenter.addScaledVector(this.camUp, this.panY);
+    this.camera.position.copy(this.camCenter).addScaledVector(this.camDir, VIEW.distance);
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(center);
+    this.camera.lookAt(this.camCenter);
     this.camera.zoom = this.zoom;
     this.camera.updateProjectionMatrix();
     this.post.setDepthRange(VIEW.distance, 3200);
@@ -643,12 +701,14 @@ export class LabStage {
   }
 
   private applyLowQualityGlass(): void {
+    // 第三级降级：玻璃再简化（不透明度略升、粗糙度升），并关掉 clearcoat 的额外采样
     for (const rt of this.vessels.values()) {
       const mat = rt.vessel.glass.material as MeshPhysicalMaterial;
       mat.transmission = 0;
       mat.transparent = true;
-      mat.opacity = 0.34;
-      mat.roughness = 0.25;
+      mat.opacity = 0.22;
+      mat.roughness = 0.22;
+      mat.clearcoat = 0;
       mat.needsUpdate = true;
     }
   }

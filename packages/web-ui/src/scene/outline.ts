@@ -168,6 +168,10 @@ export class OutlineComposite {
   }
 
   render(renderer: WebGLRenderer, scene: Scene, camera: Camera): void {
+    // 粒子层（layer 1）：点精灵没有法线，参与边缘 pass 会被 overrideMaterial 当成
+    // 「法线全 0 + 深度突变」的物体，在蒸汽/烟雾上盖出一圈黑点。边缘 pass 只看 layer 0。
+    camera.layers.enable(1);
+
     // 1) 主场景 → 多重采样 RT（透射材质在 RT 内正常工作）
     renderer.setRenderTarget(this.sceneRT);
     renderer.clear(true, true, true);
@@ -182,9 +186,12 @@ export class OutlineComposite {
       scene.background = null;
       scene.environment = null;
       scene.overrideMaterial = this.overrideMaterial;
+      const layerMask = camera.layers.mask;
+      camera.layers.set(0);
       renderer.setRenderTarget(this.edgeRT);
       renderer.clear(true, true, true);
       renderer.render(scene, camera);
+      camera.layers.mask = layerMask;
       scene.overrideMaterial = null;
       scene.background = bg;
       scene.environment = env;

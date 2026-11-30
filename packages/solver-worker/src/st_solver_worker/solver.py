@@ -16,6 +16,7 @@ import hashlib
 import json
 import math
 import os
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -69,30 +70,99 @@ def _database_name() -> str:
     return "minteq.dat.snapshot"
 
 
+# PHREEQC 实例进程内复用 + 串行访问。
+#
+# 早期每次 solve 都新建 PhreeqPython：每个实例都要重新加载 minteq.dat（≈3 MB 常驻，
+# 且内部 IPhreeqc 对象的释放滞后）。加热 tick 每秒一次，四分钟就是 ~270 次调用；
+# 实测 200 次调用常驻内存 49 MB → 673 MB，随后进程被 OOM 杀掉——表现为「烧着烧着
+# 整个实验室失联」。VIPhreeqc 本身可复用，每次求解前清掉上一轮 SOLUTION 即可。
+_ENGINES: dict[tuple[str, str], PhreeqPython] = {}
+_ENGINE_LOCK = threading.RLock()
+
+
 def make_phreeq(root: Path | None = None) -> PhreeqPython:
-    return PhreeqPython(database=_database_name(), database_directory=_database_dir(root))
+    key = (_database_name(), str(_database_dir(root)))
+    with _ENGINE_LOCK:
+        pp = _ENGINES.get(key)
+        if pp is None:
+            pp = PhreeqPython(database=key[0], database_directory=Path(key[1]))
+            _ENGINES[key] = pp
+        return pp
 
 
-def solve_pure_water(temp_C: float, root: Path | None = None) -> Any:
+def _reset_engine(pp: PhreeqPython) -> None:
+    """清空上一轮求解状态（SOLUTION/EQUILIBRIUM 等），防止溶液对象无限累积。"""
+    try:
+        pp.ip.run_string("DELETE; -all")
+    except Exception:  # 旧状态清不掉不影响本次求解
+        pass
+
+
+class SolutionSnapshot:
+    """求解读数快照（与 phreeqpython Solution 同形接口的只读切片）。
+
+    为什么必须快照：phreeqpython 的 Solution 是「活引用」——只持有实例 + 溶液编号，
+    pH / I / molality / species 全是 property，每次访问都回 IPhreeqc 的**当前**状态现读。
+    而本模块为省内存复用同一 PhreeqPython 实例（见 _ENGINES），且每次清场后编号又从 1
+    开始，于是第二次求解会覆写同一编号的读数：先拿到的 Solution 会「跟着变」。
+    实测 1°C 与 99°C 两次调用返回的对象 .pH 同为 6.0265，纯水温度依赖断言假失败。
+    故求解结束（锁内、状态还是本次的）立刻把读数固化下来，把活引用挡在求解内核里。
+    """
+
+    __slots__ = ("pH", "I", "species", "_molality", "_activity")
+
+    def __init__(self, ph: float, ionic: float, species: list[str],
+                 molality: dict[str, float], activity: dict[str, float]) -> None:
+        self.pH = ph
+        self.I = ionic
+        self.species = species
+        self._molality = molality
+        self._activity = activity
+
+    def molality(self, species: str) -> float:
+        return self._molality.get(species, 0.0)
+
+    def activity(self, species: str) -> float:
+        return self._activity.get(species, 0.0)
+
+
+def _snapshot(solution: Any) -> SolutionSnapshot:
+    names = list(solution.species)
+    return SolutionSnapshot(
+        ph=float(solution.pH),
+        ionic=float(solution.I),
+        species=names,
+        molality={sp: float(solution.molality(sp)) for sp in names},
+        activity={sp: float(solution.activity(sp)) for sp in names},
+    )
+
+
+def solve_pure_water(temp_C: float, root: Path | None = None) -> SolutionSnapshot:
     """纯水（无溶质）专用求解：走 PHREEQC 原生 SOLUTION + -temp，温度依赖正确。
 
     根因：phreeqpython 的 add_solution_simple({}) 空组成路径不建立配平水溶液，
     pH 恒返回 7.0，导致纯水在 25°C 外的中性点科学错误（100°C 应约 6.02）。
     权威 .dat 的水解离带 delta_h 13.345 kcal，PHREEQC 原生输入能正确算温度依赖，
     实测与 IAPWS 中性点序列吻合（0°C 7.45 / 25°C 7.00 / 100°C 6.02）。
-    返回与 add_solution_simple 同构的 Solution 对象（pH/I/molality/activity/species）。
+    返回 SolutionSnapshot（pH/I/species/molality/activity），不是活引用。
     """
-    pp = make_phreeq(root)
-    inp = (
-        "SOLUTION 1\n"
-        f"-temp {temp_C}\n"
-        "units mmol/L\n"
-        "pH 7 charge\n"
-        "SAVE SOLUTION 1\n"
-        "END\n"
-    )
-    pp.ip.run_string(inp)
-    return pp.get_solution(1)
+    with _ENGINE_LOCK:
+        pp = make_phreeq(root)
+        _reset_engine(pp)
+        inp = (
+            "SOLUTION 1\n"
+            f"-temp {temp_C}\n"
+            "units mmol/L\n"
+            "pH 7 charge\n"
+            "SAVE SOLUTION 1\n"
+            "END\n"
+        )
+        pp.ip.run_string(inp)
+        # 不能假设 SAVE SOLUTION 1 一定会拿到编号 1：复用同一实例时编号会单调递增，
+        # 旧编号的 SOLUTION 仍在缓存里，get_solution(1) 会取到上一次（不同温度）的结果。
+        # 取「本次运行后列表里的最后一个」才是刚算出来的那支。
+        lst = list(pp.ip.get_solution_list())
+        return _snapshot(pp.get_solution(lst[-1] if lst else 1))
 
 
 def _empty_outcome(container_id: str, ruleset_version: str, outcome: str,
@@ -182,15 +252,30 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
 
     temp_C = temp_K - 273.15
     try:
-        if not totals:
-            # 纯水/仅溶剂：走原生 SOLUTION 路径，温度依赖正确（add_solution_simple({}) 恒 pH 7）。
-            solution = solve_pure_water(temp_C, root)
-        else:
-            # 含溶质：REACTION 路径正确（氨水/乙酸等中性物种靠它平衡），稀释已由体积归一处理。
+        # 同一把锁保护「复用实例 + 清场 + 求解 + 读数」：ThreadingHTTPServer 下
+        # 并发 tick 会同时打进来，IPhreeqc 实例不是线程安全的。
+        with _ENGINE_LOCK:
             pp = make_phreeq(root)
-            solution = pp.add_solution_simple(totals, temperature=temp_C)
-        ph = float(solution.pH)          # 活度口径（主文档裁决）
-        ionic = float(solution.I)
+            _reset_engine(pp)
+            if not totals:
+                # 纯水/仅溶剂：走原生 SOLUTION 路径，温度依赖正确（add_solution_simple({}) 恒 pH 7）。
+                solution = solve_pure_water(temp_C, root)
+            else:
+                # 含溶质：REACTION 路径正确（氨水/乙酸等中性物种靠它平衡），稀释已由体积归一处理。
+                solution = pp.add_solution_simple(totals, temperature=temp_C)
+            # 读数必须在锁内完成、且只把 float 带出：solution 是活引用（见 SolutionSnapshot），
+            # 一旦泄漏到锁外，下一次求解就会把它「改掉」。
+            ph = float(solution.pH)          # 活度口径（主文档裁决）
+            ionic = float(solution.I)
+            species = [
+                {
+                    "species_id": sp,
+                    "concentration_mol_L": float(solution.molality(sp)) / _MMOL_PER_MOL_L,
+                    "activity": float(solution.activity(sp)) / _MMOL_PER_MOL_L,
+                }
+                for sp in solution.species
+                if sp in ("H+", "OH-", "Acetate", "HAc", "NH4+", "NH3", "Na+", "K+", "Cl-", "NO3-")
+            ]
     except Exception as exc:  # 数值不收敛 → 诚实降级
         return _empty_outcome(container_id, ruleset_version, "degraded",
                               confidence=0.3, reason=f"non-convergence: {exc}")
@@ -199,16 +284,6 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         return _empty_outcome(container_id, ruleset_version, "degraded",
                               confidence=0.4,
                               reason=f"ionic strength {ionic:.3f} >= {_ACTIVITY_I_LIMIT} (Davies domain)")
-
-    species = [
-        {
-            "species_id": sp,
-            "concentration_mol_L": float(solution.molality(sp)) / _MMOL_PER_MOL_L,
-            "activity": float(solution.activity(sp)) / _MMOL_PER_MOL_L,
-        }
-        for sp in solution.species
-        if sp in ("H+", "OH-", "Acetate", "HAc", "NH4+", "NH3", "Na+", "K+", "Cl-", "NO3-")
-    ]
 
     # 错误操作后果：强酸+强碱混合的中和放热回写 temperature_K，
     # 使状态派生能产出 temperature_change 现象（"错误混合入求解"）。

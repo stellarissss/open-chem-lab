@@ -41,7 +41,8 @@ export function fromSpeciation(spec: SolutionSpeciation): PanelData {
     ph: spec.ph,
     ionicStrength: spec.ionic_strength,
     temperatureK: spec.temperature_K,
-    outcome: spec.outcome ?? "solved",
+    // 求解降级时可能没有 pH：此时不能冒充 solved，否则读数面板会对 undefined 调 toFixed
+    outcome: spec.outcome ?? (typeof spec.ph === "number" && Number.isFinite(spec.ph) ? "solved" : "unresolved"),
     confidence: spec.confidence,
     reason: spec.reason,
     species: spec.species.map((s) => ({
@@ -237,17 +238,23 @@ export function supportYOf(item: BenchItem, items: BenchItem[]): number {
   return burner ? BURNER_GRID_Y : 0;
 }
 
-/** 在台面前沿找一个不重叠空位（mm）；找不满时按队列外推，绝不叠放。 */
-function findFreeSpot(items: BenchItem[], widthMm: number, depthMm: number, z: number): { x_mm: number; z_mm: number } {
+/** 在台面上找一个不重叠空位（mm）；两维栅格扫描，找不到返回 null，绝不叠放。 */
+function findFreeSpot(items: BenchItem[], widthMm: number, depthMm: number, z: number): { x_mm: number; z_mm: number } | null {
   const halfW = widthMm / 2 + 4;
   const halfD = depthMm / 2 + 4;
-  let x = PLACE.xMin + halfW + 8;
-  for (let tries = 0; tries < 160; tries++) {
-    if (!hitsExisting(x, z, halfW, halfD, items)) return { x_mm: x, z_mm: z };
-    x += widthMm + 10;
-    if (x > PLACE.xMax - halfW) x = PLACE.xMin + halfW + 8;
+  const stepX = widthMm + 12;
+  const stepZ = depthMm + 14;
+  const zRows: number[] = [];
+  for (let k = 0; k < 6; k++) {
+    const zz = z + (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * stepZ;
+    if (zz >= PLACE.zMin + halfD && zz <= PLACE.zMax - halfD) zRows.push(zz);
   }
-  return { x_mm: 0, z_mm: z };
+  for (const zz of zRows) {
+    for (let x = PLACE.xMin + halfW; x <= PLACE.xMax - halfW; x += stepX) {
+      if (!hitsExisting(x, zz, halfW, halfD, items)) return { x_mm: x, z_mm: zz };
+    }
+  }
+  return null;
 }
 
 export function detectNearby(a: BenchItem, b: BenchItem, threshold = 150): NearbyAction | null {
@@ -267,7 +274,8 @@ export function detectNearby(a: BenchItem, b: BenchItem, threshold = 150): Nearb
   return {
     sourceId: source.instance_id, targetId: target.instance_id, kind: "pour",
     x_mm: (a.x_mm + b.x_mm) / 2,
-    y_mm: 120,
+    // 浮标高度随容器高度：固定 120 mm 会压在量筒（250 mm）瓶身上（04 §八 不得遮挡器材）
+    y_mm: Math.max(shapeOf(a).height_mm, shapeOf(b).height_mm) + 44,
     z_mm: (a.z_mm + b.z_mm) / 2,
   };
 }
@@ -284,7 +292,7 @@ export function detectHeatingNearby(items: BenchItem[], threshold = 130): Nearby
       return {
         sourceId: heater.instance_id, targetId: vessel.instance_id, kind: "heat",
         x_mm: (heater.x_mm + vessel.x_mm) / 2,
-        y_mm: 190,
+        y_mm: BURNER_GRID_Y + shapeOf(vessel).height_mm + 30,
         z_mm: (heater.z_mm + vessel.z_mm) / 2,
       };
     }
@@ -334,6 +342,18 @@ export function visualOf(item: BenchItem) {
 /** WS 单例（StrictMode 双挂载防护）。 */
 let stateWs: WebSocket | null = null;
 let stateWsRefs = 0;
+let reconnectTimer = 0;
+let reconnectDelay = 1500;
+
+/** 向已连接的 gateway 订阅容器状态（新放置的容器必须补订，否则收不到后续推送）。 */
+function subscribeContainer(id: string): void {
+  if (stateWs?.readyState === WebSocket.OPEN) {
+    stateWs.send(JSON.stringify({ type: "subscribe", channel: "container_state", container_id: id }));
+  }
+}
+
+/** 本次倾倒开始前目标容器的体积（mL）：用于记录**实际转移量**而非目标总量。 */
+let pourStartVolumeMl = 0;
 
 export const useLab = create<LabState>((set, get) => ({
   reagents: [], apparatus: [], rulesetVersion: "—", catalogLoaded: false,
@@ -360,13 +380,22 @@ export const useLab = create<LabState>((set, get) => ({
   placeFromShelf: (kind, id, xMm, zMm) => {
     const items = get().items;
     let item: BenchItem;
+    // 落位：指定坐标若已占用则就近安置；无空位则拒绝（04 §二.2 禁叠放）
+    const resolveSpot = (widthMm: number, depthMm: number, fallbackZ: number) => {
+      const halfW = widthMm / 2 + 2;
+      const halfD = depthMm / 2 + 2;
+      if (xMm != null) {
+        const want = { x_mm: xMm, z_mm: zMm ?? fallbackZ };
+        if (!hitsExisting(want.x_mm, want.z_mm, halfW, halfD, items)) return want;
+      }
+      return findFreeSpot(items, widthMm, depthMm, zMm ?? fallbackZ);
+    };
     if (kind === "reagent") {
       const reagent = get().reagents.find((r) => r.compound_id === id);
       if (!reagent) return null;
       const shape = shapeFor("reagent_bottle");
-      const spot = xMm == null
-        ? findFreeSpot(items, shape.width_mm, shape.kind === "box" ? shape.depth_mm : shape.width_mm, 60)
-        : { x_mm: xMm, z_mm: zMm ?? 60 };
+      const spot = resolveSpot(shape.width_mm, shape.kind === "box" ? shape.depth_mm : shape.width_mm, 60);
+      if (!spot) { set({ error: "台面已无空位：先移走或移除器材" }); return null; }
       item = {
         instance_id: nextId("reagent"), apparatus_id: "reagent_bottle", kind: "reagent_bottle",
         label: reagent.label, formula: reagent.formula, hazard: reagent.hazard,
@@ -380,9 +409,9 @@ export const useLab = create<LabState>((set, get) => ({
       if (!ap) return null;
       const isHeater = ap.type === "burner" || ap.type === "hot_plate";
       const shape = shapeFor(ap.apparatus_id, ap.capacity_mL);
-      const spot = xMm == null
-        ? findFreeSpot(items, isHeater ? 96 : shape.width_mm, isHeater ? 96 : shape.width_mm, isHeater ? -40 : 60)
-        : { x_mm: xMm, z_mm: zMm ?? 60 };
+      const size = isHeater ? 96 : shape.width_mm;
+      const spot = resolveSpot(size, size, isHeater ? -40 : 60);
+      if (!spot) { set({ error: "台面已无空位：先移走或移除器材" }); return null; }
       item = {
         instance_id: nextId(isHeater ? "burner" : "vessel"), apparatus_id: ap.apparatus_id,
         kind: isHeater ? "heater" : "vessel", label: ap.names.zh,
@@ -394,6 +423,7 @@ export const useLab = create<LabState>((set, get) => ({
     }
     set({ items: [...items, item], selectedId: item.instance_id, mode: "dragging",
       drag: { instanceId: item.instance_id, x_mm: item.x_mm, z_mm: item.z_mm, valid: true } });
+    subscribeContainer(item.instance_id);
     void get().reportOp("place", { target_instance_id: item.instance_id, payload: { position_mm: { x: item.x_mm, z: item.z_mm } } });
     return item.instance_id;
   },
@@ -458,10 +488,14 @@ export const useLab = create<LabState>((set, get) => ({
     if (!same) set({ nearby: next });
   },
 
-  beginPour: (sourceId, targetId) => set({
-    mode: "pouring", pourSourceId: sourceId, pourTargetId: targetId,
-    nearby: null, selectedId: sourceId,
-  }),
+  beginPour: (sourceId, targetId) => {
+    const target = get().items.find((i) => i.instance_id === targetId);
+    pourStartVolumeMl = target?.volume_mL ?? 0;
+    set({
+      mode: "pouring", pourSourceId: sourceId, pourTargetId: targetId,
+      nearby: null, selectedId: sourceId, error: null,
+    });
+  },
 
   setPourTilt: (deg) => {
     const { pourSourceId, items } = get();
@@ -475,21 +509,33 @@ export const useLab = create<LabState>((set, get) => ({
     const src = items.find((i) => i.instance_id === pourSourceId);
     const dst = items.find((i) => i.instance_id === pourTargetId);
     if (!src || !dst || src.contents.length === 0 || src.volume_mL <= 0) return;
+    const dstCapacity = dst.kind === "heater" ? 0 : shapeOf(dst).capacity_mL;
+    const room = Math.max(0, dstCapacity - dst.volume_mL);
+    if (room <= 0.01) {
+      if (get().error !== "目标容器已满") set({ error: "目标容器已满：无法继续倒入" });
+      return;
+    }
     const flow = integratePour({ volume_mL: src.volume_mL, tilt_deg: src.tilt_deg }, physicsGeometryOf(src), dtS);
-    if (flow.transferred_mL <= 0) return;
-    const ratio = flow.transferred_mL / src.volume_mL;
+    // 体积守恒：转移量同时受流速、源余量、目标剩余容量三者约束。
+    // 只对 volume 做 min(capacity) 而 contents 全量合并，会让「体积」与「组成」脱钩
+    // （物质凭空消失/凭空浓缩），这是状态自洽的硬约束。
+    const transferred = Math.min(flow.transferred_mL, src.volume_mL, room);
+    if (transferred <= 1e-4) return;
+    const ratio = transferred / src.volume_mL;
     const moved = src.contents.map((c) => ({ ...c, volume_L: c.volume_L * ratio }));
     const remaining = src.contents.map((c) => ({ ...c, volume_L: c.volume_L * (1 - ratio) }));
+    const srcVolume = Math.max(0, src.volume_mL - transferred);
     set({
       items: items.map((it) => {
         if (it.instance_id === src.instance_id) {
-          return { ...it, volume_mL: Math.max(0, it.volume_mL - flow.transferred_mL), contents: remaining };
+          return { ...it, volume_mL: srcVolume, contents: srcVolume > 1e-3 ? remaining : [] };
         }
         if (it.instance_id === dst.instance_id) {
-          return { ...it, volume_mL: Math.min(shapeOf(it).capacity_mL, it.volume_mL + flow.transferred_mL), contents: mergeContents(it.contents, moved) };
+          return { ...it, volume_mL: it.volume_mL + transferred, contents: mergeContents(it.contents, moved) };
         }
         return it;
       }),
+      error: null,
     });
   },
 
@@ -502,11 +548,13 @@ export const useLab = create<LabState>((set, get) => ({
     if (!pourSourceId || !pourTargetId) return;
     const target = get().items.find((i) => i.instance_id === pourTargetId);
     if (!target || target.contents.length === 0) return;
+    const transferredMl = Math.max(0, target.volume_mL - pourStartVolumeMl);
     await solveContainer(pourTargetId);
     set({ selectedId: pourTargetId });
     await get().reportOp("pour", {
       source_instance_id: pourSourceId, target_instance_id: pourTargetId,
-      payload: { transferred_volume_L: target.volume_mL / 1000 },
+      // 记录实际转移量（目标当前体积 − 倾倒前体积），不是目标总量
+      payload: { transferred_volume_L: transferredMl / 1000 },
     });
   },
 
@@ -538,14 +586,23 @@ export const useLab = create<LabState>((set, get) => ({
     const vessel = get().items.find((i) => i.instance_id === h.vesselId);
     if (!heater?.lit || !vessel || vessel.contents.length === 0) return;
     try {
+      // 受热面积由容器几何派生（底面积 ∩ 加热网面积），不写死：
+      // 烧杯 78 mm 外径 ≈ 4071 mm²；早期硬编码 0.01 m² 使升温速率虚高一倍以上。
+      const shape = shapeOf(vessel);
+      const baseR = shape.kind === "box" ? shape.width_mm / 2 - shape.wall_mm : shape.width_mm / 2 - 1.5;
+      const contactMm2 = Math.min(Math.PI * baseR * baseR, Math.PI * 36 * 36);
       const res = await fetch("/api/v1/bench/thermal", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
           container_id: vessel.instance_id, substances: vessel.contents,
           temperature_K: vessel.temperature_K, power_W: heater.power_W ?? 0,
-          dt_s: dtS, exposed_area_m2: 0.01, env_temperature_K: ENV_TEMPERATURE_K,
+          dt_s: dtS, exposed_area_m2: contactMm2 * 1e-6, env_temperature_K: ENV_TEMPERATURE_K,
+          // 标准大气压（760 mmHg）；站点/海拔气压接入后改为运行时输入
           pressure_mmHg: 760, timestamp_ms: Date.now(),
         }),
+        // 客户端超时兜底：网关 10 s 会断，但浏览器不设上限时若服务端卡死，
+        // 定时器会一直挂着 inflight，加热永久停摆且没有任何提示。
+        signal: AbortSignal.timeout(12_000),
       });
       if (!res.ok) throw new Error(`热演化 HTTP ${res.status}`);
       const d = await res.json() as {
@@ -553,6 +610,12 @@ export const useLab = create<LabState>((set, get) => ({
         concentrated_substances: BenchItem["contents"];
         speciation: SolutionSpeciation; directives: PhenomenonDirective[];
       };
+      // 契约守卫：网关在并发/缓存竞态下曾把「上一次操作结算」当成热演化结果返回，
+      // 缺少 temperature_K / volume_mL 时若照单写入 store，会让温度变成 undefined
+      // 并让渲染层 toFixed 抛错。宁可报错可见，也不污染状态。
+      if (!Number.isFinite(d.temperature_K) || !Number.isFinite(d.volume_mL)) {
+        throw new Error("热演化返回缺少 temperature_K / volume_mL");
+      }
       const panel = fromSpeciation(d.speciation);
       panel.phenomena = d.directives;
       set((s) => {
@@ -560,7 +623,8 @@ export const useLab = create<LabState>((set, get) => ({
         const nextHist = [...hist, { t: Date.now(), T_K: d.temperature_K }].slice(-120);
         return {
           items: s.items.map((it) => it.instance_id === h.vesselId
-            ? { ...it, temperature_K: d.temperature_K, volume_mL: d.volume_mL, contents: d.concentrated_substances }
+            ? { ...it, temperature_K: d.temperature_K, volume_mL: d.volume_mL,
+              contents: Array.isArray(d.concentrated_substances) ? d.concentrated_substances : it.contents }
             : it),
           panelByContainer: { ...s.panelByContainer, [h.vesselId]: panel },
           selectedPanel: s.selectedId === h.vesselId ? panel : s.selectedPanel,
@@ -582,17 +646,31 @@ export const useLab = create<LabState>((set, get) => ({
     } catch { /* 关注度上报非关键路径 */ }
   },
 
-  closeItem: (instanceId) => set((s) => ({
-    items: s.items.filter((i) => i.instance_id !== instanceId),
-    nearby: null,
-    selectedId: s.selectedId === instanceId ? null : s.selectedId,
-    heating: s.heating?.heaterId === instanceId || s.heating?.vesselId === instanceId ? null : s.heating,
-  })),
-
-  clearBench: () => set({
-    items: [], panelByContainer: {}, selectedPanel: null, temperatureHistory: {},
-    nearby: null, error: null, heating: null, mode: "idle", drag: null,
+  closeItem: (instanceId) => set((s) => {
+    const { [instanceId]: _panel, ...panelByContainer } = s.panelByContainer;
+    const { [instanceId]: _hist, ...temperatureHistory } = s.temperatureHistory;
+    return {
+      items: s.items.filter((i) => i.instance_id !== instanceId),
+      nearby: null,
+      panelByContainer,
+      temperatureHistory,
+      selectedId: s.selectedId === instanceId ? null : s.selectedId,
+      selectedPanel: s.selectedId === instanceId ? null : s.selectedPanel,
+      heating: s.heating?.heaterId === instanceId || s.heating?.vesselId === instanceId ? null : s.heating,
+      mode: s.heating?.heaterId === instanceId || s.heating?.vesselId === instanceId ? "idle" : s.mode,
+      pourSourceId: s.pourSourceId === instanceId ? null : s.pourSourceId,
+      pourTargetId: s.pourTargetId === instanceId ? null : s.pourTargetId,
+    };
   }),
+
+  clearBench: () => {
+    pourStartVolumeMl = 0;
+    set({
+      items: [], panelByContainer: {}, selectedPanel: null, temperatureHistory: {},
+      nearby: null, error: null, heating: null, mode: "idle", drag: null,
+      pourSourceId: null, pourTargetId: null, selectedId: null,
+    });
+  },
 
   reportOp: async (opType, detail) => {
     try {
@@ -613,44 +691,63 @@ export const useLab = create<LabState>((set, get) => ({
   connectWs: () => {
     stateWsRefs += 1;
     set({ wsStatus: stateWs ? "on" : "connecting" });
-    if (!stateWs) {
-      const proto = location.protocol === "https:" ? "wss" : "ws";
-      try {
-        const socket = new WebSocket(`${proto}://${location.host}/ws`);
-        stateWs = socket;
-        socket.onopen = () => {
-          for (const it of get().items) {
-            socket.send(JSON.stringify({ type: "subscribe", channel: "container_state", container_id: it.instance_id }));
-          }
-          set({ wsStatus: "on" });
-        };
-        socket.onmessage = (ev) => {
-          try {
-            const msg = JSON.parse(String(ev.data)) as {
-              type?: string; container_id?: string; speciation?: SolutionSpeciation; directives?: PhenomenonDirective[];
-            };
-            if (msg.type === "container_state" && msg.container_id && msg.speciation) {
-              const panel = fromSpeciation(msg.speciation);
-              panel.phenomena = msg.directives ?? [];
-              set((s) => ({
-                panelByContainer: { ...s.panelByContainer, [msg.container_id!]: panel },
-                selectedPanel: s.selectedId === msg.container_id ? panel : s.selectedPanel,
-              }));
-            }
-          } catch { /* 忽略心跳/回显 */ }
-        };
-        socket.onerror = () => set({ wsStatus: "error" });
-        socket.onclose = () => { stateWs = null; set({ wsStatus: "off" }); };
-      } catch {
-        set({ wsStatus: "error" });
-      }
-    }
+    openStateSocket();
     return () => {
       stateWsRefs = Math.max(0, stateWsRefs - 1);
-      if (stateWsRefs === 0 && stateWs) { stateWs.close(); stateWs = null; }
+      if (stateWsRefs === 0) {
+        window.clearTimeout(reconnectTimer);
+        if (stateWs) { stateWs.close(); stateWs = null; }
+      }
     };
   },
 }));
+
+/**
+ * 建立容器状态 WS（含断线退避重连）。
+ * 断线不重连会让「求解器已推演、界面停在旧读数」且无任何提示——这是一个静默失效。
+ */
+function openStateSocket(): void {
+  if (stateWs) return;
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  try {
+    const socket = new WebSocket(`${proto}://${location.host}/ws`);
+    stateWs = socket;
+    socket.onopen = () => {
+      reconnectDelay = 1500;
+      for (const it of useLab.getState().items) {
+        socket.send(JSON.stringify({ type: "subscribe", channel: "container_state", container_id: it.instance_id }));
+      }
+      useLab.setState({ wsStatus: "on" });
+    };
+    socket.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(String(ev.data)) as {
+          type?: string; container_id?: string; speciation?: SolutionSpeciation; directives?: PhenomenonDirective[];
+        };
+        if (msg.type === "container_state" && msg.container_id && msg.speciation) {
+          const panel = fromSpeciation(msg.speciation);
+          panel.phenomena = msg.directives ?? [];
+          useLab.setState((s) => ({
+            panelByContainer: { ...s.panelByContainer, [msg.container_id!]: panel },
+            selectedPanel: s.selectedId === msg.container_id ? panel : s.selectedPanel,
+          }));
+        }
+      } catch { /* 忽略心跳/回显 */ }
+    };
+    socket.onerror = () => useLab.setState({ wsStatus: "error" });
+    socket.onclose = () => {
+      stateWs = null;
+      useLab.setState({ wsStatus: "off" });
+      if (stateWsRefs > 0) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = window.setTimeout(openStateSocket, reconnectDelay);
+        reconnectDelay = Math.min(10000, reconnectDelay * 1.6);
+      }
+    };
+  } catch {
+    useLab.setState({ wsStatus: "error" });
+  }
+}
 
 /** 求解一个容器（倾倒结束/操作后调用）：只认 gateway，数值零加工。 */
 export async function solveContainer(containerId: string): Promise<void> {

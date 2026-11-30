@@ -69,3 +69,5 @@ tools/asset-pipeline/build/
 
 # 本地截图临时目录
 .tmp-shots/
+# 视觉基线采集的拼图产物（人工看图用，非基线本体；基线是 01–07 的逐张截图）
+tests/visual-baseline/CONTACT-SHEET.png

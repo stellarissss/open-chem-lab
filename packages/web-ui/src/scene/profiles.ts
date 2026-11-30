@@ -62,6 +62,23 @@ export function innerRadiusAt(shape: VesselShape, y: number): number {
   return 0;
 }
 
+/**
+ * 液面在 y 处的**水平截面积**（mm²）——体积↔高度积分的被积函数。
+ *
+ * 方瓶必须用矩形面积：早期实现统一走 πr² 把方瓶当圆柱，导致 250 mL 试剂瓶
+ * 只积出 195.6 mL、液面被系统性低估 22%。形状不同，截面就不同。
+ */
+export function areaAt(shape: VesselShape, y: number): number {
+  if (shape.kind === "box") {
+    if (y < shape.baseThickness_mm || y > shape.bodyTop_mm) return 0;
+    const w = shape.width_mm - shape.wall_mm * 2;
+    const d = shape.depth_mm - shape.wall_mm * 2;
+    return w * d;
+  }
+  const r = innerRadiusAt(shape, y);
+  return Math.PI * r * r;
+}
+
 /** 液面高度 → 体积（mL）。数值积分，无写死比例。 */
 export function volumeAtLevel(shape: VesselShape, levelMm: number): number {
   const steps = 160;
@@ -72,8 +89,7 @@ export function volumeAtLevel(shape: VesselShape, levelMm: number): number {
   let v = 0;
   for (let i = 0; i < steps; i++) {
     const y = y0 + (i + 0.5) * dy;
-    const r = innerRadiusAt(shape, y);
-    v += Math.PI * r * r * dy; // mm³
+    v += areaAt(shape, y) * dy; // mm³
   }
   return v / 1000; // mL = cm³
 }

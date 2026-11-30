@@ -4,7 +4,7 @@
  * 一切材质参数取自 04 §4.1；颜色令牌见 04 §4.3。液体颜色不在此定义——只能来自求解指令。
  */
 import {
-  CanvasTexture, Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial,
+  CanvasTexture, Color, DoubleSide, FrontSide, MeshPhysicalMaterial, MeshStandardMaterial,
   LinearFilter, SRGBColorSpace, RepeatWrapping,
 } from "three";
 
@@ -21,26 +21,36 @@ export const TOKEN = {
   danger: "#c0392b",
 } as const;
 
-/** 玻璃（04 §4.1）：透射玻璃 + 轻微吸收，保留线稿轮廓。 */
-export function glassMaterial(opts: { tint?: string; thickness?: number } = {}): MeshPhysicalMaterial {
+/**
+ * 玻璃（04 §4.1）：**高光 + 极低不透明度**的透明玻璃，默认不走 transmission。
+ *
+ * 实测（软渲染与集成显卡同口径）：`transmission 0.97` 采样场景 RT 时会把背景压到约
+ * 0.67 亮度并偏绿，整只烧杯像墨绿塑料；关掉 transmission、改用 0.10 不透明度 +
+ * clearcoat 高光后，无色玻璃透亮、背景可透见、刻度可读，且省掉一次全场景 RT。
+ * 双面玻璃叠两层的有效不透明度约 0.19——再高就看不到背后的柜架与墙壁，像奶白塑料杯。
+ * `transmission: true` 保留为高质量档，参数与 04 对齐后可逐档开启。
+ */
+export function glassMaterial(opts: { tint?: string; thickness?: number; transmission?: boolean } = {}): MeshPhysicalMaterial {
+  const useTransmission = opts.transmission ?? false;
   return new MeshPhysicalMaterial({
-    color: new Color(opts.tint ?? "#eef5f2"),
-    transmission: 0.97,
+    color: new Color(opts.tint ?? "#f4faf8"),
+    transmission: useTransmission ? 0.97 : 0,
     ior: 1.5,
     thickness: opts.thickness ?? 1.2,
-    roughness: 0.025,
+    roughness: 0.03,
     metalness: 0,
     clearcoat: 1,
     clearcoatRoughness: 0.02,
-    attenuationColor: new Color("#e3eeeb"),
-    attenuationDistance: 130,
-    side: DoubleSide,
-    transparent: false,
-    // 玻璃不写深度：透射材质在「透射队列」渲染，若写深度会把杯内的液体/液面
-    // （透明队列，渲染更晚）整片挡掉，表现为「杯子是空的」。
+    attenuationColor: new Color("#f2f8f6"),
+    attenuationDistance: 420,
+    // 单面：双面时玻璃前后壁 + 口沿四层叠加，7° 俯视下杯口变成一圈深灰「胶圈」
+    side: useTransmission ? DoubleSide : FrontSide,
+    transparent: !useTransmission,
+    opacity: useTransmission ? 1 : 0.1,
+    // 玻璃不写深度：否则会把杯内液体/液面（透明队列、稍后渲染）整片挡掉
     depthWrite: false,
-    envMapIntensity: 1.6,
-    specularIntensity: 1.2,
+    envMapIntensity: 1.5,
+    specularIntensity: 1.25,
   });
 }
 
@@ -63,6 +73,8 @@ export function solutionMaterial(color: Color, opts: { attenuationDistance?: num
     transparent: true,
     opacity: alpha,
     depthWrite: false,
+    // 必须双面：内腔旋转体的法线朝内，FrontSide 会剔掉近侧壁、只剩远侧壁，
+    // 水直接「消失」（只剩液面光圈）。奶白问题靠压低不透明度解决，不靠剔除面。
     side: DoubleSide,
     envMapIntensity: 0.9,
     clearcoat: 0.7,

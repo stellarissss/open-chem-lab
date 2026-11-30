@@ -7,11 +7,12 @@
  */
 import {
   CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
-  MeshPhysicalMaterial, Plane, PlaneGeometry, RingGeometry, SRGBColorSpace, Vector3,
+  MeshPhysicalMaterial, MeshStandardMaterial, Plane, PlaneGeometry, RingGeometry, SRGBColorSpace,
+  TorusGeometry, Vector3,
 } from "three";
 import type { VisualState } from "../phenomenaVisual";
 import {
-  buildGlass, beakerLip, cavityGeometry, cylinderBase, innerRadiusAt, levelForVolume,
+  buildGlass, cavityGeometry, cylinderBase, innerRadiusAt, levelForVolume,
   surfaceDisc, type VesselShape,
 } from "./profiles";
 import {
@@ -29,6 +30,8 @@ export interface VesselOptions {
   /** 试剂瓶贴标（无标签的器材为 false）。 */
   showLabel?: boolean;
   capacityMl: number;
+  /** 刻度值（mL）：唯一事实源是 apparatus 卡 `graduations`，渲染层不得自行编造。 */
+  graduations?: number[];
 }
 
 let shadowTexture: ReturnType<typeof contactShadowTexture> | null = null;
@@ -36,6 +39,10 @@ function sharedShadowTexture(): ReturnType<typeof contactShadowTexture> {
   if (!shadowTexture) shadowTexture = contactShadowTexture();
   return shadowTexture;
 }
+
+const WHITE = new Color("#ffffff");
+/** 受热微亮的自发光色（表现层近似，非化学数值）。 */
+const HOT = new Color(0.5, 0.16, 0.04);
 
 export class VesselObject {
   readonly id: string;
@@ -48,6 +55,8 @@ export class VesselObject {
   readonly glass: Mesh;
   readonly liquid: Mesh;
   readonly cap: Mesh;
+  /** 液面亮环：7° 俯视下液面几乎侧视，靠一圈高光才看得出「有水」。 */
+  readonly surfaceRing: Mesh | null;
   readonly capGroup = new Group();
   readonly selectionRing: Mesh;
   private readonly liquidMaterial: MeshPhysicalMaterial;
@@ -61,6 +70,9 @@ export class VesselObject {
   private readonly lipRadius: number;
   private readonly heightMm: number;
   private readonly shadow: Mesh;
+  /** 复用点，避免 updateSurface 每帧分配。 */
+  private readonly axisPoint = new Vector3();
+  private readonly tmpColor = new Color();
 
   constructor(private readonly opts: VesselOptions) {
     this.id = opts.id;
@@ -85,10 +97,8 @@ export class VesselObject {
     this.glass.userData.pickId = opts.id;
     this.model.add(this.glass);
 
-    if (opts.apparatusId === "beaker_250ml") {
-      const lip = new Mesh(beakerLip(opts.shape.width_mm / 2, opts.shape.height_mm - 0.6), glassMaterial());
-      this.model.add(lip);
-    }
+    // 杯口不再叠一圈 torus：旋转体轮廓本身已有外翻口沿，再叠一圈在 7° 俯视下
+    // 变成一圈「黑色胶圈」。倾斜倒液的壶嘴形状由轮廓的 ±0.7 mm 外翻表达。
     if (opts.apparatusId === "graduated_cylinder_100ml") {
       const base = new Mesh(cylinderBase(60, 8), glassMaterial({ tint: "#e9f1ef" }));
       base.castShadow = true;
@@ -119,6 +129,24 @@ export class VesselObject {
     this.cap.visible = false;
     this.capGroup.add(this.cap);
 
+    if (opts.shape.kind === "lathe") {
+      const ringMat = new MeshStandardMaterial({
+        color: new Color("#ffffff"), roughness: 0.05, metalness: 0,
+        transparent: true, opacity: 0.6, depthWrite: false, side: DoubleSide,
+      });
+      this.surfaceRing = new Mesh(
+        new TorusGeometry(opts.shape.mouthRadius_mm - 0.25, 0.5, 6, 96).rotateX(Math.PI / 2),
+        ringMat,
+      );
+      // 与液面盘共面会 z-fighting（表现为液面上一条抖动的白弧）；抬高 0.25 mm 贴住弯月面
+      this.surfaceRing.position.y = 0.25;
+      this.surfaceRing.renderOrder = 4;
+      this.surfaceRing.visible = false;
+      this.capGroup.add(this.surfaceRing);
+    } else {
+      this.surfaceRing = null;
+    }
+
     // 接触阴影（blob shadow）：贴台面，随容器移动；离台面抬高时变淡
     this.shadow = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({
       map: sharedShadowTexture(), transparent: true, opacity: 0.22,
@@ -142,10 +170,14 @@ export class VesselObject {
     const g = new Group();
     const shape = this.shape;
     if (shape.kind === "lathe") {
-      const marks = this.apparatusId === "beaker_250ml"
-        ? [50, 100, 150, 200, 250]
-        : [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
-      const tex = makeTickTexture(this.apparatusId, shape.capacity_mL, marks);
+      const marks = this.opts.graduations?.length
+        ? this.opts.graduations
+        : this.apparatusId === "beaker_250ml"
+          ? [50, 100, 150, 200, 250]
+          : [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+      // 刻度高度来自体积-高度积分：读数与真实液面必须一致（04 §三）
+      const fracs = marks.map((m) => levelForVolume(shape, m) / shape.height_mm);
+      const tex = makeTickTexture(this.apparatusId, shape.capacity_mL, marks, fracs);
       const r = shape.width_mm / 2 + 0.5;
       const geo = new CylinderGeometry(r, r, shape.height_mm, 48, 1, true, -1.3, 2.6);
       const mat = new MeshBasicMaterial({
@@ -175,6 +207,7 @@ export class VesselObject {
 
   /** 位置：底座中心在 (x, baseY, z)，倾角绕瓶口。 */
   setTransform(x: number, baseY: number, z: number, tiltDeg: number): void {
+    const tiltChanged = Math.abs(this.tilt_deg - tiltDeg) > 1e-3;
     this.root.position.set(x, baseY, z);
     this.tilt_deg = tiltDeg;
     this.tiltGroup.rotation.z = (-tiltDeg * Math.PI) / 180;
@@ -183,6 +216,12 @@ export class VesselObject {
     this.shadow.scale.set(size, size * 0.86, 1);
     (this.shadow.material as MeshBasicMaterial).opacity = baseY > 8 ? 0.13 : 0.24;
     this.selectionRing.position.set(x, 0.9, z);
+    // 倾角变化时液面盘与裁剪面必须重算：否则液面随容器一起倾斜，
+    // 违反 04 §5.1「液面保持世界水平」。
+    if (tiltChanged) {
+      this.root.updateMatrixWorld(true);
+      this.updateSurface();
+    }
   }
 
   attachHelpers(sceneRoot: Group): void {
@@ -223,33 +262,36 @@ export class VesselObject {
     const hasLiquid = volumeMl > 0.05;
     this.liquid.visible = hasLiquid;
     this.cap.visible = hasLiquid;
+    if (this.surfaceRing) this.surfaceRing.visible = hasLiquid;
     if (!hasLiquid) return;
 
     const color = visual?.liquid ?? null;
     const turbidity = visual?.colloid?.amount ?? 0;
     const alpha = color ? color[3] : 0;
-    const c = new Color();
+    const c = this.tmpColor;
     if (color && alpha > 0.02) {
       c.setRGB(color[0] / 255, color[1] / 255, color[2] / 255, SRGBColorSpace);
     } else {
-      c.setRGB(0.93, 0.96, 0.97, SRGBColorSpace); // 无色溶液：只折射不体色
+      c.setRGB(0.74, 0.87, 0.91, SRGBColorSpace); // 无色溶液：极淡青（真实水在玻璃杯中微青，但不应发黄或发白）
     }
-    this.liquidMaterial.color.copy(c).lerp(new Color("#ffffff"), 0.16);
+    this.liquidMaterial.color.copy(c).lerp(WHITE, 0.1);
     this.liquidMaterial.attenuationColor.copy(c);
-    // 稀释：体积占容量越大→染料越被摊薄，衰减距离越长（颜色变浅）
     // 体色浓度：染料越被摊薄，液体越淡（不透明度随体积占比下降）
     const fill = Math.min(1, volumeMl / this.shape.capacity_mL);
-    this.liquidMaterial.opacity = Math.max(0.34, Math.min(0.9, (color ? 0.42 + alpha * 0.5 : 0.3) * (0.72 + fill * 0.5)));
+    // 无色溶液（水）应近乎透明：过高的不透明度会变成「奶白塑料」；有色液体仍按染料强度加深
+    this.liquidMaterial.opacity = Math.max(0.12, Math.min(0.92, (color ? 0.44 + alpha * 0.5 : 0.22) * (0.74 + fill * 0.46)));
     this.liquidMaterial.roughness = 0.1 + turbidity * 0.35;
 
-    this.capMaterial.color.copy(c).lerp(new Color("#ffffff"), 0.32);
+    this.capMaterial.color.copy(c).lerp(WHITE, 0.32);
     this.capMaterial.attenuationColor.copy(c);
-    this.capMaterial.opacity = Math.max(0.3, Math.min(0.95, this.liquidMaterial.opacity + 0.18));
+    // 液面是水的「镜子」：本体几乎透明，但液面反光明显，这是真实玻璃杯里水的识别特征
+    this.capMaterial.opacity = Math.max(0.42, Math.min(0.95, this.liquidMaterial.opacity + 0.28));
+    this.capMaterial.roughness = color ? 0.12 : 0.04;
 
     // 受热区微亮（表现层近似；温度本身来自求解）
     const hot = Math.max(0, Math.min(1, (temperatureK - 298.15) / 80));
-    this.liquidMaterial.emissive = new Color(0.5, 0.16, 0.04).multiplyScalar(hot * 0.1);
-    this.capMaterial.emissive = new Color(0.5, 0.16, 0.04).multiplyScalar(hot * 0.08);
+    this.liquidMaterial.emissive.copy(HOT).multiplyScalar(hot * 0.1);
+    this.capMaterial.emissive.copy(HOT).multiplyScalar(hot * 0.08);
     this.updateSurface();
   }
 
@@ -264,12 +306,15 @@ export class VesselObject {
     } else {
       const k = rad / Math.max(1e-3, this.shape.mouthRadius_mm);
       this.cap.scale.set(k * stretch, 1, k);
+      // 液面亮环是固定半径的 torus：不随液面半径缩放会「内缩」一圈，看着像水面比杯子小
+      this.surfaceRing?.scale.set(k, 1, k);
     }
     this.capGroup.rotation.z = theta;
     this.capGroup.position.set(0, this.level_mm, 0);
 
     // 世界水平裁剪面：通过内腔轴点（0, level, 0）的世界 y
-    const p = new Vector3(0, this.level_mm, 0);
+    this.root.updateWorldMatrix(true, false);
+    const p = this.axisPoint.set(0, this.level_mm, 0);
     this.model.localToWorld(p);
     this.clipPlane.constant = p.y;
   }

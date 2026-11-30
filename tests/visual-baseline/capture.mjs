@@ -67,7 +67,7 @@ await lab(() => {
   if (src && dst) s.beginPour(src, dst);
 });
 await page.waitForTimeout(400);
-await lab(() => window.__stLab.getState().setPourTilt(118));
+await lab(() => window.__stLab.getState().setPourTilt(88));
 for (let i = 0; i < 8; i++) { await lab(() => window.__stLab.getState().pourTick(0.2)); await page.waitForTimeout(70); }
 await page.waitForTimeout(300);
 await view(1.9, 60, 170);
@@ -81,14 +81,14 @@ await lab(async () => {
   const ind = s.placeFromShelf('reagent', 'phenolphthalein', 80, 40);
   if (!dst || !ind) return;
   s.beginPour(ind, dst);
-  s.setPourTilt(125);
+  s.setPourTilt(92);
   for (let i = 0; i < 10; i++) s.pourTick(0.3);
   await s.endPour();
   const base = s.placeFromShelf('reagent', 'naoh', 200, 40);
   if (!base) return;
   const st2 = window.__stLab.getState();
   st2.beginPour(base, dst);
-  st2.setPourTilt(125);
+  st2.setPourTilt(92);
   for (let i = 0; i < 30; i++) st2.pourTick(0.5);
   await window.__stLab.getState().endPour();
 });
@@ -105,23 +105,35 @@ await lab(async () => {
   const src = s.placeFromShelf('reagent', 'water', 120, 40);
   if (!heater || !dst || !src) return;
   s.beginPour(src, dst);
-  s.setPourTilt(130);
+  s.setPourTilt(96);
   for (let i = 0; i < 64; i++) s.pourTick(0.6);
   await window.__stLab.getState().endPour();
   const st2 = window.__stLab.getState();
   await st2.toggleHeat(heater, dst);
 });
-// 加热到沸腾即停：既保证 shot 落在沸腾态，又尽量保留液量（蒸发会带走体积）
-for (let i = 0; i < 130; i++) {
-  await lab(() => window.__stLab.getState().tickHeat(8));
-  await page.waitForTimeout(30);
+// 加热到沸腾即停：既保证 shot 落在沸腾态，又尽量保留液量（蒸发会带走体积）。
+// dt 必须 ≤ 1 s（solver 单步钳制），300 W 对 250 mL 水约 0.28 K/s——从 25°C 烧到沸点
+// 需要 ~270 步，所以这里按 1 s 步进并批量轮询温度，而不是每步都截图等待。
+let lastT = 0;
+let stalls = 0;
+for (let round = 0; round < 40; round++) {
+  await lab(async () => { for (let i = 0; i < 10; i++) await window.__stLab.getState().tickHeat(1); });
   const t = await lab(() => {
     const s = window.__stLab.getState();
     const v = s.items.find((i) => i.apparatus_id === 'beaker_250ml');
     return v ? v.temperature_K : 0;
   });
-  if (t >= 373.15) break;
+  // 760 mmHg 的水沸点是 100.00 °C = 373.1468 K，用 373.15 做阈值永远不成立（浮点比较）
+  if (t >= 373.1) break;
+  // 求解器掉线时温度会原地不动：连续两轮不涨就报错退出，别让采集挂 40 轮 × 10 s 超时
+  stalls = t > lastT + 1e-6 ? 0 : stalls + 1;
+  lastT = t;
+  if (stalls >= 2) throw new Error(`加热无进展（T=${t.toFixed(2)} K），检查 solver/gateway 是否在线`);
+  await page.waitForTimeout(20);
 }
+// 沸腾后再走几步，让气泡/蒸汽进入稳态，并保证读数是「正在沸腾」
+await lab(async () => { for (let i = 0; i < 6; i++) await window.__stLab.getState().tickHeat(1); });
+await page.waitForTimeout(1200);
 console.log('  thermal', JSON.stringify(await lab(() => {
   const s = window.__stLab.getState();
   const v = s.items.find((i) => i.apparatus_id === 'beaker_250ml');

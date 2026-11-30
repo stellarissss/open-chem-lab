@@ -93,16 +93,26 @@ export function criticalAngleDeg(state: PourState, geo: VesselGeometry): number 
 }
 
 /**
- * 有效液柱高 head（mm）：超过临界角后，液面到瓶口的可流出的垂直高差。
- * 简化为随超出临界角的角度单调增长：head = halfMouth·(sinθ − sinθc)。
- * θ 越大、head 越大 → 流速越大（单调性由 sin 在 [-90,90] 保证）。
+ * 有效溢流高差 head（mm）：倾斜后**倾倒侧液面高出瓶口最低点**的垂直量。
+ *
+ * 几何：倾斜 θ 后，瓶口一侧的液面相对容器轴线抬升 `(mouthWidth/2)·tanθ`；
+ * 抬升量超过液面到瓶口的余量 `(1−fill)·height` 时开始溢出，超出量即驱动力。
+ *
+ * 早期实现用 `halfMouth·(sinθ − sinθc)`，在 θ=90° 时恰好给出最大值，而物理上
+ * 瓶轴水平时瓶口与液面等高、流速应趋零——结果是「倒到一半就停、永远倒不空」。
+ * 现在 θ→90° 时溢流楔形达到液面高度本身，驱动力取上限即液柱高，可正常倒空。
  */
 export function effectiveHeadMm(state: PourState, geo: VesselGeometry): number {
-  const thetaC = criticalAngleDeg(state, geo) * RAD;
-  const theta = Math.min(Math.abs(state.tilt_deg) * RAD, Math.PI / 2);
-  if (theta <= thetaC) return 0;
-  const halfMouth = geo.mouthWidth_mm / 2;
-  return halfMouth * (Math.sin(theta) - Math.sin(thetaC));
+  const fill = fillRatio(state, geo);
+  if (fill <= 0) return 0;
+  const level = fill * geo.height_mm;
+  const halfMouth = Math.max(geo.mouthWidth_mm / 2, 1e-6);
+  // 90° 为几何上限：再倾斜不会增加溢流楔形（tan 在此发散，故夹到 89.99°）
+  const theta = Math.min(Math.abs(state.tilt_deg) * RAD, Math.PI / 2 - 1e-4);
+  const headroom = Math.max(0, (1 - fill) * geo.height_mm);
+  const overflow = halfMouth * Math.tan(theta) - headroom;
+  if (overflow <= 0) return 0;
+  return Math.min(level, overflow);
 }
 
 /**

@@ -57,9 +57,25 @@ export function attentionScore(s: AttentionSignals): number {
     + (s.focused ? WEIGHTS.focused : 0);
 }
 
+/**
+ * 稳定序列化：递归按 key 排序。
+ *
+ * 不能用 `JSON.stringify(payload, Object.keys(payload).sort())`——replacer 数组形式会
+ * 在**每一层**过滤 key，嵌套的 `substances:[{compound_id, concentration_mol_L, volume_L}]`
+ * 会被序列化成 `[{}]`，于是「溶剂不同但溶质数量相同」的两个状态算出同一个键，
+ * 缓存命中后返回另一份化学结果（错误的答案比慢更糟）。
+ */
+export function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return `[${value.map((v) => stableStringify(v)).join(",")}]`;
+  const obj = value as Record<string, unknown>;
+  const body = Object.keys(obj).sort().map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`);
+  return `{${body.join(",")}}`;
+}
+
 /** 稳态内容寻址键：容器 + 输入 canonical + 求解状态。相同键命中缓存即免算。 */
 export function contentAddressKey(containerId: string, payload: unknown): string {
-  const canonical = JSON.stringify(payload, Object.keys(payload as object ?? {}).sort());
+  const canonical = stableStringify(payload);
   return createHash("sha256").update(`${containerId}|${canonical}`).digest("hex").slice(0, 24);
 }
 
@@ -74,6 +90,7 @@ export class Scheduler {
   private attention = new Map<string, AttentionSignals>();
   private cache = new Map<string, CacheEntry>();
   private lastSolved = new Map<string, string>(); // containerId → 上次求解的键（状态变化即失效）
+  private readonly inflight = new Map<string, Promise<SolveResult>>(); // 同键并发去重
   private solving = false;
   private readonly deps: SchedulerDeps;
   private readonly now: () => number;
@@ -89,12 +106,56 @@ export class Scheduler {
   /** 事件唤醒入口：只入队、不求解（与渲染解耦）。 */
   submit(event: ScheduleEvent): void {
     this.queue.push(event);
-    // 关注度信号：操作/加热/焦点事件更新对应容器信号（刚被操作/有现象）
+    this.noteAttention(event);
+    this.stats.submitted += 1;
+  }
+
+  /** 关注度信号记账（submit 与同步 resolve 共用）。 */
+  private noteAttention(event: ScheduleEvent): void {
     const cur = this.attention.get(event.containerId) ?? {};
     if (event.reason === "operation") cur.recentlyOperated = true;
     if (event.reason === "thermal") cur.hasPhenomenon = true;
     this.attention.set(event.containerId, cur);
+  }
+
+  /**
+   * 同步求解（HTTP 请求-响应路径专用）：保证返回的载荷**属于本次请求**。
+   *
+   * 旧实现是 `submit() → tick(16.7) → getCachedResult(containerId)`：
+   *  - tick 遇到 `solving` 直接返回 0（并发请求），队列里的事件还没算；
+   *  - 帧预算耗尽时事件回队，同样没算；
+   *  - getCachedResult 只按 containerId 取「最近一条」，可能是上一次**操作**结算
+   *    （container_state，无 temperature_K / volume_mL）。
+   * 于是热演化 tick 会拿到「上一次倾倒的求解结果」，前端温度原地不动并因缺字段抛错。
+   *
+   * 因此这里按**内容键**精确复用：键相同才免算，否则就地求解（同键并发合并）；
+   * 排队/帧预算语义只用于后台推送路径，HTTP 不参与排队。
+   */
+  async resolve(event: ScheduleEvent): Promise<SolveResult> {
+    this.noteAttention(event);
     this.stats.submitted += 1;
+
+    const key = contentAddressKey(event.containerId, event.payload);
+    const cached = this.cache.get(key);
+    if (cached) {
+      this.stats.cacheHits += 1;
+      this.deps.pushFn(event.containerId, cached.result.result);
+      return cached.result;
+    }
+    const running = this.inflight.get(key);
+    if (running) return running;
+
+    const task = this.deps.solveFn(event).then((result) => {
+      this.cache.set(key, { key, result, createdAtMs: this.now() });
+      this.lastSolved.set(event.containerId, key);
+      this.stats.solved += 1;
+      this.pruneCache();
+      this.deps.pushFn(event.containerId, result.result);
+      return result;
+    }).finally(() => { this.inflight.delete(key); });
+
+    this.inflight.set(key, task);
+    return task;
   }
 
   /** 更新关注度信号（前端上报：视野/焦点/现象）。 */
@@ -114,6 +175,25 @@ export class Scheduler {
   /** 稳态缓存命中判定：输入键与上次求解键相同即免算。 */
   isSteady(containerId: string, payload: unknown): boolean {
     return this.lastSolved.get(containerId) === contentAddressKey(containerId, payload);
+  }
+
+  /** 缓存修剪：每容器只留最近若干条，避免加热 tick（每帧一个新键）无限膨胀。 */
+  private pruneCache(keepPerContainer = 8): void {
+    if (this.cache.size <= 64) return;
+    const byContainer = new Map<string, CacheEntry[]>();
+    for (const entry of this.cache.values()) {
+      const list = byContainer.get(entry.result.containerId) ?? [];
+      list.push(entry);
+      byContainer.set(entry.result.containerId, list);
+    }
+    for (const [id, list] of byContainer) {
+      if (list.length <= keepPerContainer) continue;
+      list.sort((a, b) => a.createdAtMs - b.createdAtMs);
+      for (const stale of list.slice(0, list.length - keepPerContainer)) {
+        this.cache.delete(stale.key);
+        if (this.lastSolved.get(id) === stale.key) this.lastSolved.delete(id);
+      }
+    }
   }
 
   /** 一帧调度：按关注度排序、帧预算内出队批量求解、稳态命中免算、定向推送。
@@ -149,10 +229,10 @@ export class Scheduler {
         const result = await this.deps.solveFn(e);
         this.cache.set(key, { key, result, createdAtMs: this.now() });
         this.lastSolved.set(e.containerId, key);
+        this.pruneCache();
         this.deps.pushFn(e.containerId, result.result);
         this.stats.solved += 1;
-        solved += 1;
-      }
+        solved += 1;      }
     } finally {
       this.solving = false;
       this.stats.lastTickMs = this.now() - started;

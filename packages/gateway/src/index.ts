@@ -80,7 +80,11 @@ async function callSolver<T>(path: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) throw new Error(`solver ${path} responded ${res.status}`);
+  if (!res.ok) {
+    // 带出求解器的错误正文：thermal 在并发 tick 下偶发 500，只报状态码无法定位
+    const detail = await res.text().catch(() => "");
+    throw new Error(`solver ${path} responded ${res.status}${detail ? `: ${detail.slice(0, 300)}` : ""}`);
+  }
   return (await res.json()) as T;
 }
 
@@ -314,14 +318,11 @@ app.post("/api/v1/bench/container-state", async (request, reply) => {
       return reply.code(400).send({ error: "expected { container_id, substances: [...] }" });
     }
     const containerId = body.container_id;
-    scheduler.submit({
+    // HTTP 路径按内容键精确复用，不参与排队/帧预算（否则可能拿回上一次的其他载荷）
+    const state = await scheduler.resolve({
       containerId, reason: "operation", timestampMs: Date.now(),
       payload: { container_id: containerId, substances: body.substances, addition_order: body.addition_order ?? "acid_into_water" },
     });
-    await scheduler.tick(16.7);
-    // 从调度器取回本容器最新状态（稳态命中亦返回同一载荷）
-    const state = scheduler.getCachedResult(containerId);
-    if (!state) throw new Error("scheduler produced no state");
     reply.header("x-protocol", CONTAINER_STATE_SCHEMA_VERSION);
     reply.header("x-scheduler-cache-hits", String(scheduler.stats.cacheHits));
     return reply.send(state.result);
@@ -342,13 +343,10 @@ app.post("/api/v1/bench/thermal", async (request, reply) => {
       return reply.code(400).send({ error: "expected { container_id, substances, power_W, dt_s, ... }" });
     }
     const containerId = body.container_id;
-    scheduler.submit({
+    const state = await scheduler.resolve({
       containerId, reason: "thermal", timestampMs: Date.now(),
       payload: { kind: "thermal", ...body },
     });
-    await scheduler.tick(16.7);
-    const state = scheduler.getCachedResult(containerId);
-    if (!state) throw new Error("scheduler produced no thermal state");
     reply.header("x-protocol", CONTAINER_STATE_SCHEMA_VERSION);
     return reply.send(state.result);
   } catch (err) {

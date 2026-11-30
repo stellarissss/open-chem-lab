@@ -44,7 +44,13 @@ ok(flowRate(state(125, thetaC - 5), beaker) === 0, "未过临界角无流速");
 const f1 = flowRate(state(125, thetaC + 10), beaker);
 const f2 = flowRate(state(125, thetaC + 30), beaker);
 const f3 = flowRate(state(125, thetaC + 60), beaker);
-ok(f1 > 0 && f2 > f1 && f3 > f2, "流速随倾角单调递增");
+// 倾角越大液柱越高 → 流速越大，但**有饱和上界**：一旦液面整体高过下唇，
+// 有效液柱高就等于杯内液深（`min(level, overflow)`），再增大倾角也不会更快。
+// 早期模型用 `halfMouth·(sinθ − sinθc)`，在 90° 反而趋零——那等于「越倒越慢、永远倒不空」。
+ok(f1 > 0 && f2 > f1, "流速随倾角单调递增（未饱和段）");
+ok(f3 >= f2 && f3 <= f2 * 1.001, "越过液深后流速饱和于 √(2g·level) 上界");
+ok(effectiveHeadMm(state(125, 90), beaker) > 0.9 * effectiveHeadMm(state(125, thetaC + 30), beaker),
+   "竖直（90°）仍保持接近满液柱的排液能力——否则永远倒不空");
 ok(effectiveHeadMm(state(125, thetaC + 30), beaker) > 0, "过临界角液柱高>0");
 
 // 5. 积分转移量：>0、随 dt 增长、不超过现有体积、物理常数带来源值

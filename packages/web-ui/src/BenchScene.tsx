@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import SpeciesPanel from "./SpeciesPanel";
 import TemperatureAxis from "./TemperatureAxis";
-import { useLab } from "./lab";
+import { shapeOf, useLab } from "./lab";
 import { LabStage, type StageStats } from "./scene/stage";
 import type { ShelfReagent } from "./scene/bench";
 
@@ -52,7 +52,6 @@ export default function BenchScene() {
   const [zoom, setZoom] = useState(1);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [label, setLabel] = useState<LabelInfo | null>(null);
-  const [, setStats] = useState<StageStats | null>(null);
 
   useEffect(() => { void loadCatalog(); return connectWs(); }, [loadCatalog, connectWs]);
 
@@ -79,7 +78,8 @@ export default function BenchScene() {
       onEndPour: () => { void useLab.getState().endPour(); },
       onSelect: (id) => useLab.getState().select(id),
       onHover: (id) => useLab.getState().setHover(id),
-      onStats: (s) => { setStats(s); (window as unknown as { __stStats?: StageStats }).__stStats = s; },
+      // 统计只写调试出口，不进 React 状态：否则每 500 ms 触发一次整树重渲染，破坏渲染与 React 解耦
+      onStats: (s) => { (window as unknown as { __stStats?: StageStats }).__stStats = s; },
       onZoom: (z) => setZoom(z),
     }, shelf);
     stageRef.current = stage;
@@ -111,6 +111,23 @@ export default function BenchScene() {
     return () => window.clearInterval(id);
   }, []);
 
+  // 加热驱动：点火后按真实经过时间推进热演化（每次请求返回后再次排期，避免堆积）。
+  useEffect(() => {
+    let inflight = false;
+    let last = performance.now();
+    const id = window.setInterval(async () => {
+      const st = useLab.getState();
+      if (st.mode !== "heating" || !st.heating) { last = performance.now(); return; }
+      if (inflight) return;
+      const now = performance.now();
+      const dt = Math.max(0.2, Math.min(3, (now - last) / 1000));
+      last = now;
+      inflight = true;
+      try { await st.tickHeat(dt); } finally { inflight = false; }
+    }, 900);
+    return () => window.clearInterval(id);
+  }, []);
+
   // 贴标/浮标：rAF 直接写 DOM 变换；文案变化时才 setState。
   const nearbyRef = useRef<HTMLButtonElement | null>(null);
   const labelRef = useRef<HTMLDivElement | null>(null);
@@ -127,21 +144,23 @@ export default function BenchScene() {
         }
         const sel = st.items.find((i) => i.instance_id === st.selectedId);
         if (sel && labelRef.current) {
-          const p = stage.screenOf(sel.x_mm, 150, sel.z_mm);
+          // 贴标挂在容器顶部之上：固定 150 mm 会压在量筒（250 mm）瓶身上（04 §八）
+          const top = sel.kind === "heater" ? 200 : shapeOf(sel).height_mm + 32;
+          const p = stage.screenOf(sel.x_mm, top, sel.z_mm);
           labelRef.current.style.transform = `translate3d(${p.x}px, ${p.y}px, 0) translate(-50%, -100%)`;
         }
         const panel = st.selectedPanel;
         const key = sel
-          ? `${sel.instance_id}|${sel.label}|${sel.volume_mL.toFixed(1)}|${panel?.ph?.toFixed(2) ?? "-"}|${sel.temperature_K.toFixed(1)}`
+          ? `${sel.instance_id}|${sel.label}|${(sel.volume_mL ?? 0).toFixed(1)}|${Number.isFinite(panel?.ph) ? panel!.ph!.toFixed(2) : "-"}|${(sel.temperature_K ?? 0).toFixed(1)}`
           : "";
         if (key !== lastKey) {
           lastKey = key;
           setLabel(sel ? {
             id: sel.instance_id,
             title: sel.label,
-            meta: `${sel.volume_mL > 0 ? `${sel.volume_mL.toFixed(1)} mL` : "空"}`
-              + (panel ? ` · pH ${panel.ph.toFixed(2)}` : "")
-              + ` · ${(sel.temperature_K - 273.15).toFixed(1)} °C`,
+            meta: `${(sel.volume_mL ?? 0) > 0 ? `${sel.volume_mL.toFixed(1)} mL` : "空"}`
+              + (panel && Number.isFinite(panel.ph) ? ` · pH ${panel.ph.toFixed(2)}` : "")
+              + ` · ${((sel.temperature_K ?? 273.15) - 273.15).toFixed(1)} °C`,
           } : null);
         }
       }
@@ -177,7 +196,7 @@ export default function BenchScene() {
         </div>
       </header>
 
-      {label && selectedId === label.id && mode !== "dragging" && (
+      {label && selectedId === label.id && mode !== "dragging" && mode !== "pouring" && (
         <div className="scene-label" ref={labelRef}>
           <span className="scene-label__line" aria-hidden="true" />
           <strong>{label.title}</strong>
