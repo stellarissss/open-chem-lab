@@ -1,0 +1,870 @@
+/**
+ * stage.ts — Three.js 正交 2.5D 舞台（spec-013）
+ *
+ * 职责：渲染（场景/器材/液体/粒子/线稿后处理）、交互（拾取/拖拽/倾倒/缩放平移）、
+ * 帧循环与性能降级。**不产生任何化学数值**——液体颜色与气泡来自求解指令。
+ */
+import {
+  ACESFilmicToneMapping, AmbientLight, Box3, Color, DirectionalLight, DoubleSide, Group,
+  HemisphereLight, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
+  OrthographicCamera, PCFShadowMap, Plane, PlaneGeometry, PMREMGenerator, Raycaster, RingGeometry,
+  Scene, Vector2, Vector3, WebGLRenderer, SRGBColorSpace,
+} from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { backgroundTexture, glassMaterial, metalMaterial } from "./materials";
+import { SCENE_EXTENT, VIEW } from "./world";
+import { buildBench, nearestBottle, type BenchBuild, type ShelfReagent } from "./bench";
+import { VesselObject } from "./vessel";
+import { BurnerObject } from "./burner";
+import { OutlineComposite } from "./outline";
+import { BubbleField, SplashPool, SteamField } from "./particles";
+import { PourStream } from "./pour";
+import { shapeFor } from "./profiles";
+import { tiltFromPointer } from "../benchPhysics";
+import { currentFlow, shapeOf, supportYOf, useLab, visualOf } from "../lab";
+import type { VisualState } from "../phenomenaVisual";
+
+export interface StageStats {
+  fps: number;
+  p95Ms: number;
+  drawCalls: number;
+  triangles: number;
+  particles: number;
+  degraded: number;
+}
+
+export interface StageHooks {
+  onDragStart: (id: string) => void;
+  onDragTo: (x: number, z: number) => void;
+  onDragEnd: () => void;
+  onShelfPlace: (kind: "reagent" | "apparatus", id: string, x: number, z: number) => void;
+  onPourTilt: (deg: number) => void;
+  onEndPour: () => void;
+  onSelect: (id: string | null) => void;
+  onHover: (id: string | null) => void;
+  onStats: (stats: StageStats) => void;
+  onZoom: (zoom: number) => void;
+}
+
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+
+interface VesselRuntime {
+  vessel: VesselObject;
+  bubbles: BubbleField;
+  steam: SteamField;
+  visual: VisualState | null;
+  signature: string;
+}
+
+export class LabStage {
+  private readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly camera: OrthographicCamera;
+  private readonly post: OutlineComposite;
+  private readonly raycaster = new Raycaster();
+  private readonly pointer = new Vector2();
+  private readonly benchPlane = new Plane(new Vector3(0, 1, 0), 0);
+
+  private readonly bench: BenchBuild;
+  private readonly vessels = new Map<string, VesselRuntime>();
+  private readonly burners = new Map<string, BurnerObject>();
+  private readonly shelfObjects = new Group();
+  private readonly overlays = new Group();
+  private readonly splash = new SplashPool(160);
+  private readonly stream = new PourStream();
+  private readonly dragGhost: Mesh;
+  private readonly dragBadge: Mesh;
+
+  private zoom = 1;
+  private panX = 0;
+  private panY = 0;
+  private width = 1;
+  private height = 1;
+  private dpr = 1;
+  private raf = 0;
+  private lastTs = 0;
+  private timeS = 0;
+  private fixedTime: number | null = null;
+  private disposed = false;
+  private readonly frameTimes: number[] = [];
+  private lastStatsAt = 0;
+  private lastPickAt = 0;
+  private dragging = false;
+  private panning = false;
+  private panStart = { x: 0, y: 0, panX: 0, panY: 0 };
+  private hoverId: string | null = null;
+  private degradeLevel = 0;
+  private slowFrames = 0;
+  private degradeTick = 0;
+
+  constructor(
+    private readonly container: HTMLElement,
+    private readonly hooks: StageHooks,
+    reagents: ShelfReagent[],
+  ) {
+    this.renderer = new WebGLRenderer({
+      antialias: false, alpha: false, powerPreference: "high-performance", stencil: false,
+    });
+    this.renderer.setClearColor(new Color("#eef0ea"), 1);
+    this.renderer.outputColorSpace = SRGBColorSpace;
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.96;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.localClippingEnabled = true;
+    const r = this.renderer as unknown as { transmissionResolutionScale?: number };
+    if ("transmissionResolutionScale" in this.renderer) r.transmissionResolutionScale = 0.5;
+    this.renderer.domElement.className = "scene-canvas";
+    container.appendChild(this.renderer.domElement);
+
+    this.camera = new OrthographicCamera(-900, 900, 600, -600, VIEW.near, VIEW.far);
+    this.camera.position.set(0, 0, VIEW.distance);
+    this.camera.lookAt(0, 0, 0);
+
+    this.scene.background = backgroundTexture();
+    this.bench = buildBench(reagents);
+    this.scene.add(this.bench.group);
+    this.scene.add(this.shelfObjects);
+    this.scene.add(this.overlays);
+    this.buildShelfProps();
+
+    this.dragGhost = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({
+      color: new Color("#2f6b4f"), transparent: true, opacity: 0.16, depthWrite: false,
+    }));
+    this.dragGhost.rotation.x = -Math.PI / 2;
+    this.dragGhost.visible = false;
+    // 落点提示是三维场景里的 UI 叠层：不参与深度测试，才不会被容器本体挡住
+    (this.dragGhost.material as MeshBasicMaterial).depthTest = false;
+    this.dragGhost.renderOrder = 9;
+    // 7° 俯视下水平落点框会被压成一条线：非法落点再加一个正对相机的红环，
+    // 语义（落点范围）与可读性（一眼看到「不行」）兼顾。
+    this.dragBadge = new Mesh(new RingGeometry(0.82, 1, 44), new MeshBasicMaterial({
+      color: new Color("#c0392b"), transparent: true, opacity: 0.92, depthTest: false, side: DoubleSide,
+    }));
+    this.dragBadge.renderOrder = 10;
+    this.dragBadge.visible = false;
+    this.overlays.add(this.dragBadge);
+    this.overlays.add(this.dragGhost);
+
+    this.scene.add(this.stream.mesh);
+    this.overlays.add(this.splash.mesh);
+
+    this.setupLights();
+    this.post = new OutlineComposite(0.5);
+    this.attachEvents();
+    this.resize();
+    this.raf = requestAnimationFrame(this.loop);
+  }
+
+  /* ----------------------------- 场景搭建 ----------------------------- */
+
+  private setupLights(): void {
+    const pmrem = new PMREMGenerator(this.renderer);
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    this.scene.environment = env.texture;
+    this.scene.environmentIntensity = 0.32;
+    pmrem.dispose();
+
+    this.scene.add(new AmbientLight(new Color("#f4f6f0"), 0.22));
+    this.scene.add(new HemisphereLight(new Color("#f8faf4"), new Color("#c9c0ae"), 1.0));
+
+    const key = new DirectionalLight(new Color("#fff7ea"), 2.05);
+    key.position.set(480, 1900, 1100);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.left = -1000;
+    key.shadow.camera.right = 1000;
+    key.shadow.camera.top = 900;
+    key.shadow.camera.bottom = -900;
+    key.shadow.camera.near = 200;
+    key.shadow.camera.far = 3600;
+    key.shadow.bias = -0.0006;
+    key.shadow.normalBias = 1.6;
+    key.shadow.radius = 3;
+    // 阴影不压死：架板在台面上留一层柔和暗部即可（04 §4.2）
+    key.shadow.intensity = 0.55;
+    this.scene.add(key);
+
+    const fill = new DirectionalLight(new Color("#eaf2ff"), 0.5);
+    fill.position.set(-900, 600, 700);
+    this.scene.add(fill);
+
+    const rim = new DirectionalLight(new Color("#ffffff"), 0.38);
+    rim.position.set(-200, 900, -1000);
+    this.scene.add(rim);
+
+    // 正面补光：抬亮台面与器皿正立面，避免玻璃在低照度下退化为灰板
+    const front = new DirectionalLight(new Color("#fffdf6"), 0.26);
+    front.position.set(120, 260, 1600);
+    this.scene.add(front);
+  }
+
+  /** 器材取用区：烧杯/量筒/滴管/本生灯陈列（拖出即取用，架上不减少）。 */
+  private buildShelfProps(): void {
+    const spots = this.bench.apparatusSources;
+    const addVessel = (apparatusId: string): void => {
+      const p = spots.get(apparatusId);
+      if (!p) return;
+      const shape = shapeFor(apparatusId);
+      const v = new VesselObject({
+        id: `shelf:${apparatusId}`, apparatusId, shape, label: apparatusId,
+        capacityMl: shape.capacity_mL,
+      });
+      v.root.position.set(p.x, p.y, p.z);
+      v.root.userData.shelfApparatus = apparatusId;
+      v.root.traverse((o) => { o.userData.shelfApparatus = apparatusId; });
+      this.shelfObjects.add(v.root);
+    };
+    addVessel("beaker_250ml");
+    addVessel("graduated_cylinder_100ml");
+
+    const burnerSpot = spots.get("bunsen_burner");
+    if (burnerSpot) {
+      const b = new BurnerObject("shelf:burner");
+      b.setTransform(burnerSpot.x, burnerSpot.z);
+      b.root.userData.shelfApparatus = "bunsen_burner";
+      b.root.traverse((o) => { o.userData.shelfApparatus = "bunsen_burner"; });
+      this.shelfObjects.add(b.root);
+    }
+
+    const dropperSpot = spots.get("dropper");
+    if (dropperSpot) {
+      const g = new Group();
+      const tube = new Mesh(new LatheGeometry([
+        new Vector2(0, 0), new Vector2(0.6, 0), new Vector2(0.6, 26),
+        new Vector2(3.6, 34), new Vector2(4.6, 44), new Vector2(4.6, 58),
+        new Vector2(3.4, 64), new Vector2(3.4, 70), new Vector2(0, 70),
+      ], 24), glassMaterial({ thickness: 1 }));
+      tube.castShadow = true;
+      const bulb = new Mesh(new LatheGeometry([
+        new Vector2(0, 70), new Vector2(4, 72), new Vector2(5, 78), new Vector2(4.4, 86),
+        new Vector2(2, 89), new Vector2(0, 89),
+      ], 20), metalMaterial("#3c3c3c", 0.9));
+      bulb.castShadow = true;
+      g.add(tube, bulb);
+      g.position.set(dropperSpot.x, dropperSpot.y, dropperSpot.z);
+      g.userData.shelfApparatus = "dropper";
+      g.traverse((o) => { o.userData.shelfApparatus = "dropper"; });
+      this.shelfObjects.add(g);
+    }
+  }
+
+  /* ----------------------------- 同步状态 ----------------------------- */
+
+  /** 每帧把 store 的台面实例同步到场景图（增删/位置/液体/现象）。 */
+  private syncItems(): void {
+    const state = useLab.getState();
+    const seen = new Set<string>();
+
+    for (const item of state.items) {
+      seen.add(item.instance_id);
+      if (item.kind === "heater") {
+        let burner = this.burners.get(item.instance_id);
+        if (!burner) {
+          burner = new BurnerObject(item.instance_id);
+          this.burners.set(item.instance_id, burner);
+          burner.root.traverse((o) => { o.userData.pickId = item.instance_id; });
+          this.scene.add(burner.root);
+        }
+        burner.setTransform(item.x_mm, item.z_mm);
+        burner.setLit(Boolean(item.lit));
+        continue;
+      }
+
+      let rt = this.vessels.get(item.instance_id);
+      if (!rt) {
+        const shape = shapeOf(item);
+        const vessel = new VesselObject({
+          id: item.instance_id,
+          apparatusId: item.apparatus_id,
+          shape,
+          label: item.label,
+          formula: item.formula,
+          hazard: item.hazard,
+          showLabel: item.kind === "reagent_bottle",
+          capacityMl: shape.capacity_mL,
+        });
+        vessel.attachHelpers(this.overlays);
+        this.scene.add(vessel.root);
+        const bubbles = new BubbleField(90);
+        const steam = new SteamField(36);
+        vessel.model.add(bubbles.mesh);
+        vessel.model.add(steam.points);
+        rt = { vessel, bubbles, steam, visual: null, signature: "" };
+        this.vessels.set(item.instance_id, rt);
+      }
+
+      const baseY = supportYOf(item, state.items);
+      rt.vessel.setTransform(item.x_mm, baseY, item.z_mm, item.tilt_deg);
+
+      const panel = state.panelByContainer[item.instance_id];
+      const panelStamp = panel?.timestampMs ?? 0;
+      const signature = `${item.volume_mL.toFixed(2)}|${item.temperature_K.toFixed(2)}|${panelStamp}|${panel?.phenomena?.length ?? 0}`;
+      if (signature !== rt.signature) {
+        rt.visual = visualOf(item);
+        rt.signature = signature;
+        rt.vessel.applyState(item.volume_mL, rt.visual, item.temperature_K);
+      }
+      rt.vessel.setSelected(state.selectedId === item.instance_id, state.hoverId === item.instance_id);
+    }
+
+    for (const [id, rt] of this.vessels) {
+      if (seen.has(id)) continue;
+      rt.vessel.dispose();
+      rt.bubbles.dispose();
+      rt.steam.dispose();
+      this.vessels.delete(id);
+    }
+    for (const [id, b] of this.burners) {
+      if (seen.has(id)) continue;
+      b.root.removeFromParent();
+      this.burners.delete(id);
+    }
+  }
+
+  /* ----------------------------- 交互 ----------------------------- */
+
+  private attachEvents(): void {
+    const el = this.renderer.domElement;
+    el.addEventListener("pointerdown", this.onPointerDown);
+    el.addEventListener("pointermove", this.onPointerMove);
+    window.addEventListener("pointerup", this.onPointerUp);
+    el.addEventListener("wheel", this.onWheel, { passive: false });
+    el.addEventListener("pointerleave", this.onPointerLeave);
+    window.addEventListener("resize", this.resize);
+  }
+
+  private updatePointer(e: PointerEvent): void {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    this.pointer.set(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+  }
+
+  /** 指针 → 台面平面（y=0）上的世界坐标。 */
+  private pointerToBench(): Vector3 | null {
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hit = new Vector3();
+    return this.raycaster.ray.intersectPlane(this.benchPlane, hit) ? hit : null;
+  }
+
+  /** 拾取：台面实例优先，其次货架陈列与试剂瓶。 */
+  private pick(): { instanceId?: string; shelf?: { kind: "reagent" | "apparatus"; id: string } } | null {
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const targets: Mesh[] = [];
+    for (const rt of this.vessels.values()) targets.push(...rt.vessel.pickTargets());
+    for (const b of this.burners.values()) targets.push(...b.pickTargets());
+    this.shelfObjects.traverse((o) => {
+      const m = o as Mesh;
+      if (m.isMesh) targets.push(m);
+    });
+    const hits = this.raycaster.intersectObjects(targets, false);
+    for (const hit of hits) {
+      const obj = hit.object as Mesh;
+      if (obj.userData.pickId) return { instanceId: obj.userData.pickId as string };
+      const shelf = obj.userData.shelfApparatus as string | undefined;
+      if (shelf) return { shelf: { kind: "apparatus", id: shelf } };
+    }
+    if (this.bench.reagentMesh) {
+      const hit = this.raycaster.intersectObject(this.bench.reagentMesh, false)[0];
+      if (hit) {
+        const bottle = nearestBottle(this.bench.bottles, hit.point);
+        if (bottle) return { shelf: { kind: "reagent", id: bottle.id } };
+      }
+    }
+    return null;
+  }
+
+  private onPointerDown = (e: PointerEvent): void => {
+    this.updatePointer(e);
+    const state = useLab.getState();
+    if (state.mode === "pouring" || state.mode === "heating") return;
+    const hit = this.pick();
+    if (hit?.instanceId) {
+      const item = state.items.find((i) => i.instance_id === hit.instanceId);
+      if (!item) return;
+      this.hooks.onSelect(hit.instanceId);
+      this.dragging = true;
+      this.hooks.onDragStart(hit.instanceId);
+      (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+      return;
+    }
+    if (hit?.shelf) {
+      const p = this.pointerToBench();
+      if (p) this.hooks.onShelfPlace(hit.shelf.kind, hit.shelf.id, p.x, p.z);
+      this.dragging = true;
+      return;
+    }
+    this.panning = true;
+    this.panStart = { x: e.clientX, y: e.clientY, panX: this.panX, panY: this.panY };
+    this.hooks.onSelect(null);
+  };
+
+  private onPointerMove = (e: PointerEvent): void => {
+    this.updatePointer(e);
+    const state = useLab.getState();
+
+    if (this.panning) {
+      // 1:1 跟随：正交视图下「mm/CSS px」= 视口高度 / (高度 × zoom)
+      const k = VIEW.height / (this.height * this.zoom);
+      const lim = this.panLimits();
+      this.panX = clamp(this.panStart.panX - (e.clientX - this.panStart.x) * k, -lim.x, lim.x);
+      this.panY = clamp(this.panStart.panY + (e.clientY - this.panStart.y) * k, -lim.down, lim.up);
+      return;
+    }
+    if (state.mode === "dragging" && this.dragging) {
+      const p = this.pointerToBench();
+      if (p) this.hooks.onDragTo(p.x, p.z);
+      return;
+    }
+    if (state.mode === "pouring" && state.pourSourceId) {
+      const rt = this.vessels.get(state.pourSourceId);
+      if (rt) {
+        const anchor = rt.vessel.root.position.clone();
+        anchor.y += rt.vessel.level * 0.4;
+        const c = this.screenOf(anchor.x, anchor.y, anchor.z);
+        this.hooks.onPourTilt(tiltFromPointer(c.x, c.y, e.clientX, e.clientY, 112));
+      }
+      return;
+    }
+
+    const now = performance.now();
+    if (now - this.lastPickAt < 40) return;
+    this.lastPickAt = now;
+    const hit = this.pick();
+    const next = hit?.instanceId ?? null;
+    if (next !== this.hoverId) {
+      this.hoverId = next;
+      this.hooks.onHover(next);
+    }
+    this.renderer.domElement.style.cursor = next ? "grab" : hit?.shelf ? "copy" : "default";
+  };
+
+  private onPointerUp = (e: PointerEvent): void => {
+    if (e.target !== this.renderer.domElement) return;
+    const state = useLab.getState();
+    if (this.panning) { this.panning = false; return; }
+    if (state.mode === "dragging" && this.dragging) {
+      this.dragging = false;
+      this.hooks.onDragEnd();
+      return;
+    }
+    if (state.mode === "pouring") this.hooks.onEndPour();
+  };
+
+  private onPointerLeave = (): void => {
+    if (this.hoverId) { this.hoverId = null; this.hooks.onHover(null); }
+  };
+
+  /**
+   * 以指针为锚的滚轮缩放（04 §一）：缩放前后指针下的世界点保持不动，
+   * 否则 2.5× 时主体会直接跑出视口。
+   */
+  private onWheel = (e: WheelEvent): void => {
+    e.preventDefault();
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = -((e.clientY - rect.top) / rect.height - 0.5);
+    const before = this.viewSize(this.zoom);
+    const next = clamp(this.zoom * Math.exp(-e.deltaY * 0.0012), VIEW.zoomMin, VIEW.zoomMax);
+    if (next === this.zoom) return;
+    const after = this.viewSize(next);
+    const lim = this.panLimits(next);
+    this.panX = clamp(this.panX + nx * (before.w - after.w), -lim.x, lim.x);
+    this.panY = clamp(this.panY + ny * (before.h - after.h), -lim.down, lim.up);
+    this.zoom = next;
+    this.hooks.onZoom(this.zoom);
+  };
+
+  /** 当前 zoom 下的可见尺寸（mm）。 */
+  private viewSize(zoom = this.zoom): { w: number; h: number } {
+    const aspect = this.width / Math.max(1, this.height);
+    return { w: (VIEW.height * aspect) / zoom, h: VIEW.height / zoom };
+  }
+
+  /**
+   * 平移限界（04 §一）：保证视口不越出场景（台面 + 试剂架），并随 zoom 收紧/放宽。
+   * 高倍放大时允许更大的位移，低倍时几乎不可移动——否则会出现「拖到空白」。
+   */
+  private panLimits(zoom = this.zoom): { x: number; up: number; down: number } {
+    const { w, h } = this.viewSize(zoom);
+    return {
+      x: Math.max(0, SCENE_EXTENT.halfX - w / 2),
+      up: Math.max(0, SCENE_EXTENT.topY - (VIEW.center.y + h / 2)),
+      down: Math.max(0, VIEW.center.y - h / 2 - SCENE_EXTENT.bottomY),
+    };
+  }
+
+  /* ----------------------------- 帧循环 ----------------------------- */
+
+  private loop = (ts: number): void => {
+    if (this.disposed) return;
+    const rawDt = this.lastTs ? (ts - this.lastTs) / 1000 : 0.016;
+    this.lastTs = ts;
+    const dt = Math.min(0.05, Math.max(0, rawDt));
+    this.timeS = this.fixedTime ?? this.timeS + dt;
+
+    this.syncItems();
+    this.updatePour(dt);
+    this.updateParticles(dt);
+    this.updateCamera();
+    this.updateDragFeedback();
+    this.updateDegrade(rawDt);
+
+    for (const [, b] of this.burners) b.update(this.timeS);
+
+    this.post.render(this.renderer, this.scene, this.camera);
+
+    if (ts - this.lastStatsAt > 500) {
+      this.lastStatsAt = ts;
+      this.emitStats();
+    }
+    this.raf = requestAnimationFrame(this.loop);
+  };
+
+  private updatePour(dt: number): void {
+    const state = useLab.getState();
+    if (state.mode !== "pouring" || !state.pourSourceId || !state.pourTargetId) {
+      this.stream.mesh.visible = false;
+      return;
+    }
+    const src = state.items.find((i) => i.instance_id === state.pourSourceId);
+    const dst = state.items.find((i) => i.instance_id === state.pourTargetId);
+    const srcRt = this.vessels.get(state.pourSourceId);
+    const dstRt = this.vessels.get(state.pourTargetId);
+    if (!src || !dst || !srcRt || !dstRt) return;
+
+    state.pourTick(dt);
+
+    const flow = currentFlow({ ...src, tilt_deg: srcRt.vessel.tiltDeg });
+    if (flow <= 0.05) { this.stream.mesh.visible = false; return; }
+
+    const from = srcRt.vessel.lipWorld();
+    const toward = dst.x_mm + Math.sign(src.x_mm - dst.x_mm) * 8;
+    const to = new Vector3(
+      toward,
+      supportYOf(dst, state.items) + dstRt.vessel.level + 1.2,
+      dst.z_mm,
+    );
+    const color = srcRt.visual?.liquid;
+    this.stream.setColor(color ? new Color(color[0] / 255, color[1] / 255, color[2] / 255) : null);
+    const impact = this.stream.update(from, to, flow, this.timeS);
+    this.splash.burst(impact, Math.min(1, flow / 12), Math.max(1, Math.round(flow * 0.3)));
+  }
+
+  private updateParticles(dt: number): void {
+    const state = useLab.getState();
+    let count = 0;
+    for (const item of state.items) {
+      const rt = this.vessels.get(item.instance_id);
+      if (!rt) continue;
+      const visual = rt.visual;
+      const level = rt.vessel.level;
+      const radius = rt.vessel.levelRadius();
+      const intensity = visual?.bubbles ?? 0;
+      const boiling = visual?.boiling ?? 0;
+      rt.bubbles.update(dt, intensity, boiling, radius, 1.5, Math.max(3, level - 1.5), this.timeS);
+      rt.steam.update(dt, boiling, radius, level + 3, this.timeS);
+      count += rt.bubbles.mesh.count;
+    }
+    this.splash.update(dt);
+    count += this.splash.mesh.count;
+    this.particleCount = count;
+  }
+
+  private particleCount = 0;
+
+  private updateCamera(): void {
+    const elevation = (VIEW.elevationDeg * Math.PI) / 180;
+    const dir = new Vector3(0, Math.sin(elevation), Math.cos(elevation));
+    // panX/panY 是「屏幕右/屏幕上」方向的世界位移，缩放与平移因此严格 1:1。
+    const right = new Vector3(1, 0, 0);
+    const up = new Vector3(0, Math.cos(elevation), -Math.sin(elevation));
+    const center = VIEW.center.clone()
+      .add(right.multiplyScalar(this.panX))
+      .add(up.multiplyScalar(this.panY));
+    this.camera.position.copy(center).add(dir.multiplyScalar(VIEW.distance));
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(center);
+    this.camera.zoom = this.zoom;
+    this.camera.updateProjectionMatrix();
+    this.post.setDepthRange(VIEW.distance, 3200);
+  }
+
+  private updateDragFeedback(): void {
+    const state = useLab.getState();
+    const drag = state.drag;
+    if (state.mode !== "dragging" || !drag) {
+      this.dragGhost.visible = false;
+      this.dragBadge.visible = false;
+      return;
+    }
+    const item = state.items.find((i) => i.instance_id === drag.instanceId);
+    if (!item) { this.dragGhost.visible = false; return; }
+    const shape = shapeOf(item);
+    const w = item.kind === "heater" ? 96 : shape.width_mm;
+    const d = item.kind === "heater" ? 96 : (shape.kind === "box" ? shape.depth_mm : shape.width_mm);
+    this.dragGhost.visible = true;
+    this.dragGhost.scale.set(w * 1.08, d * 1.08, 1);
+    this.dragGhost.position.set(drag.x_mm, 2.4, drag.z_mm);
+    const mat = this.dragGhost.material as MeshBasicMaterial;
+    mat.color.set(drag.valid ? "#2f6b4f" : "#c0392b");
+    mat.opacity = drag.valid ? 0.22 : 0.46;
+    this.dragBadge.visible = !drag.valid;
+    this.dragBadge.position.set(drag.x_mm, 26, drag.z_mm);
+    this.dragBadge.scale.setScalar(Math.max(w, d) * 0.62);
+  }
+
+  private updateDegrade(rawDt: number): void {
+    if (rawDt > 0 && rawDt < 0.2) {
+      this.frameTimes.push(rawDt * 1000);
+      if (this.frameTimes.length > 180) this.frameTimes.shift();
+    }
+    if (this.frameTimes.length < 60) return;
+    this.degradeTick = (this.degradeTick + 1) % 15;
+    if (this.degradeTick !== 0) return;
+    const p95 = this.percentile95();
+    if (p95 > 22) this.slowFrames++; else this.slowFrames = Math.max(0, this.slowFrames - 2);
+    if (this.slowFrames > 50 && this.degradeLevel < 3) {
+      this.degradeLevel++;
+      this.slowFrames = 0;
+      if (this.degradeLevel === 1) this.post.setEnabled(false);
+      if (this.degradeLevel === 2) this.setDpr(Math.max(1, this.dpr * 0.75));
+      if (this.degradeLevel === 3) this.applyLowQualityGlass();
+    }
+  }
+
+  private percentile95(): number {
+    if (this.frameTimes.length === 0) return 0;
+    const sorted = [...this.frameTimes].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length * 0.95)] ?? 0;
+  }
+
+  private applyLowQualityGlass(): void {
+    for (const rt of this.vessels.values()) {
+      const mat = rt.vessel.glass.material as MeshPhysicalMaterial;
+      mat.transmission = 0;
+      mat.transparent = true;
+      mat.opacity = 0.34;
+      mat.roughness = 0.25;
+      mat.needsUpdate = true;
+    }
+  }
+
+  private emitStats(): void {
+    const avg = this.frameTimes.length
+      ? this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length : 0;
+    this.hooks.onStats({
+      fps: avg > 0 ? Math.min(240, 1000 / avg) : 0,
+      p95Ms: this.percentile95(),
+      drawCalls: this.post.stats.calls,
+      triangles: this.post.stats.triangles,
+      particles: this.particleCount,
+      degraded: this.degradeLevel,
+    });
+  }
+
+  /* ----------------------------- 公共 API ----------------------------- */
+
+  resize = (): void => {
+    const rect = this.container.getBoundingClientRect();
+    this.width = Math.max(1, rect.width);
+    this.height = Math.max(1, rect.height);
+    const cap = this.degradeLevel >= 2 ? 1.5 : 2;
+    this.setDpr(Math.min(window.devicePixelRatio || 1, cap));
+  };
+
+  private setDpr(dpr: number): void {
+    this.dpr = dpr;
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(this.width, this.height, false);
+    const aspect = this.width / this.height;
+    const halfH = VIEW.height / 2;
+    const halfW = halfH * aspect;
+    this.camera.left = -halfW;
+    this.camera.right = halfW;
+    this.camera.top = halfH;
+    this.camera.bottom = -halfH;
+    this.camera.updateProjectionMatrix();
+    const lim = this.panLimits();
+    this.panX = clamp(this.panX, -lim.x, lim.x);
+    this.panY = clamp(this.panY, -lim.down, lim.up);
+    this.post.setSize(this.width * dpr, this.height * dpr);
+  }
+
+  /** 世界坐标 → CSS 像素（HUD 贴标/浮标定位）。 */
+  screenOf(x: number, y: number, z: number): { x: number; y: number } {
+    const p = new Vector3(x, y, z).project(this.camera);
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return {
+      x: rect.left + ((p.x + 1) / 2) * rect.width,
+      y: rect.top + ((-p.y + 1) / 2) * rect.height,
+    };
+  }
+
+  /** 供测试固定动画时间（黄金截图可复现）。 */
+  setFixedTime(t: number | null): void {
+    this.fixedTime = t;
+  }
+
+  getZoom(): number { return this.zoom; }
+
+  /**
+   * 调试/黄金截图用：直接把视图设到确定的位置。
+   * focus(x,y,z) 表示「把这个世界点放到画面中心」，zoom 为 0.6–2.5。
+   */
+  debugView(zoom: number, focus?: { x: number; y: number; z: number }): void {
+    this.zoom = clamp(zoom, VIEW.zoomMin, VIEW.zoomMax);
+    if (focus) {
+      // 目标点在屏幕上的偏移 → 反解 pan（屏幕右/上为基）
+      this.panX = focus.x - VIEW.center.x;
+      this.panY = focus.y - VIEW.center.y;
+    }
+    const lim = this.panLimits();
+    this.panX = clamp(this.panX, -lim.x, lim.x);
+    this.panY = clamp(this.panY, -lim.down, lim.up);
+    this.hooks.onZoom(this.zoom);
+    this.updateCamera();
+  }
+
+  /** 调试：货架试剂组的子对象清单。 */
+  debugReagentChildren(): Array<{ type: string; count: number; pos: number[]; geo: string }> {
+    const g = this.bench.group.children[2];
+    if (!g) return [];
+    return g.children.map((c) => {
+      const m = c as Mesh & { count?: number };
+      return {
+        type: c.type,
+        count: m.count ?? -1,
+        pos: c.position.toArray().map((n) => Math.round(n)),
+        geo: m.geometry?.type ?? "-",
+      };
+    });
+  }
+
+  /** 调试：按序号显隐试剂组子对象。 */
+  debugChildVisible(i: number, visible: boolean): void {
+    const g = this.bench.group.children[2];
+    const c = g?.children[i];
+    if (c) c.visible = visible;
+  }
+
+  /** 调试：隐藏货架试剂组（定位视觉异常）。 */
+  debugHideReagents(visible: boolean): void {
+    const g = this.bench.group.children[2];
+    if (g) g.visible = visible;
+  }
+
+  /** 调试：按组显隐（定位视觉异常）。 */
+  debugToggle(which: "bench" | "shelf" | "overlays", visible: boolean): void {
+    if (which === "bench") this.bench.group.visible = visible;
+    if (which === "shelf") this.shelfObjects.visible = visible;
+    if (which === "overlays") this.overlays.visible = visible;
+  }
+
+  /** 调试：列出位于台面附近的可疑网格（定位视觉异常）。 */
+  debugNearBench(): Array<{ chain: string; pos: number[]; geo: string }> {
+    const out: Array<{ chain: string; pos: number[]; geo: string }> = [];
+    this.scene.updateMatrixWorld(true);
+    this.scene.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      const p = new Vector3();
+      m.getWorldPosition(p);
+      if (p.y > 200 || Math.abs(p.x) > 60) return;
+      const chain: string[] = [];
+      let cur: unknown = m;
+      while (cur && (cur as { type?: string }).type) {
+        const obj = cur as { name?: string; type: string };
+        chain.push(obj.name || obj.type);
+        cur = (obj as { parent?: unknown }).parent;
+      }
+      out.push({ chain: chain.join(" < "), pos: p.toArray().map((n) => Math.round(n)), geo: m.geometry?.type ?? "-" });
+    });
+    return out;
+  }
+
+  /** 调试：顶层对象清单（定位视觉异常）。 */
+  debugTree(): Array<{ name: string; type: string; box: number[] }> {
+    return this.scene.children.map((c) => {
+      const b = new Box3().setFromObject(c);
+      return { name: c.name || "(unnamed)", type: c.type, box: [...b.min.toArray(), ...b.max.toArray()].map((n) => Math.round(n)) };
+    });
+  }
+
+  /** 调试：在屏幕坐标处拾取并返回对象谱系（定位视觉异常）。 */
+  debugPick(clientX: number, clientY: number): string[] {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hits = this.raycaster.intersectObjects(this.scene.children, true).slice(0, 3);
+    return hits.map((h) => {
+      const names: string[] = [];
+      let o: unknown = h.object;
+      while (o && (o as { type?: string }).type) {
+        const obj = o as { name?: string; type: string; userData?: Record<string, unknown> };
+        names.push(`${obj.type}${obj.name ? `[${obj.name}]` : ""}${obj.userData?.shelfApparatus ? `(shelf:${obj.userData.shelfApparatus})` : ""}`);
+        o = (obj as { parent?: unknown }).parent;
+      }
+      const m = h.object as Mesh;
+      const chainPos: string[] = [];
+      let cur: unknown = m;
+      while (cur && (cur as { type?: string }).type) {
+        const obj = cur as { position?: Vector3; type: string };
+        chainPos.push(obj.position ? obj.position.toArray().map((n) => Math.round(n)).join(",") : "-");
+        cur = (obj as { parent?: unknown }).parent;
+      }
+      return `d=${h.distance.toFixed(1)} geo=${m.geometry?.type ?? "-"} inst=${(h as { instanceId?: number }).instanceId ?? "-"} pos=[${chainPos.join(" | ")}] ${names.join(" < ")}`;
+    });
+  }
+
+  /** 调试：实例化网格的分布（视觉基线脚本核对货架瓶用）。 */
+  debugInstances(): Array<{ count: number; matrix: number[]; visible: boolean }> {
+    const out: Array<{ count: number; matrix: number[]; visible: boolean }> = [];
+    this.scene.traverse((o) => {
+      const m = o as Mesh & { isInstancedMesh?: boolean; count?: number; instanceMatrix?: { array: Float32Array } };
+      if (m.isInstancedMesh) {
+        out.push({
+          count: m.count ?? 0,
+          matrix: Array.from(m.instanceMatrix?.array.slice(0, 160) ?? []).map((n) => Math.round(n * 10) / 10),
+          visible: m.visible,
+        });
+      }
+    });
+    return out;
+  }
+
+  /** 场景包围盒（视觉基线脚本核对比例用）。 */
+  measure(instanceId: string): { width_mm: number; height_mm: number } | null {
+    const rt = this.vessels.get(instanceId);
+    if (!rt) return null;
+    const box = new Box3().setFromObject(rt.vessel.glass);
+    const size = box.getSize(new Vector3());
+    return { width_mm: size.x, height_mm: size.y };
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    cancelAnimationFrame(this.raf);
+    window.removeEventListener("resize", this.resize);
+    window.removeEventListener("pointerup", this.onPointerUp);
+    const el = this.renderer.domElement;
+    el.removeEventListener("pointerdown", this.onPointerDown);
+    el.removeEventListener("pointermove", this.onPointerMove);
+    el.removeEventListener("wheel", this.onWheel);
+    el.removeEventListener("pointerleave", this.onPointerLeave);
+    for (const rt of this.vessels.values()) {
+      rt.vessel.dispose();
+      rt.bubbles.dispose();
+      rt.steam.dispose();
+    }
+    for (const b of this.burners.values()) b.root.removeFromParent();
+    this.splash.dispose();
+    this.stream.dispose();
+    this.post.dispose();
+    this.renderer.dispose();
+    el.remove();
+  }
+}

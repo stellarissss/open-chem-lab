@@ -14,7 +14,7 @@
 | 原点 | 台面上表面中心 = `(0, 0, 0)`；`x` 向右、`y` 向上、`z` 朝向观察者 |
 | 台面高度 | 台面上表面距地面 900 mm（真实实验台标准 850–900） |
 | 可视区 | 宽 1800 mm；正交视口高 1200 mm（3:2） |
-| 相机 | 正交相机；中心 `(0, +100, 0)`；可缩放 0.6×–2.5×；平移限制 `x ±150 mm`、`y ±250 mm`；禁止旋转 |
+| 相机 | 正交相机；俯角 **7°**、中心 `(0, +96, 0)`；可缩放 0.6×–2.5× 且**以指针为锚**；平移为屏幕空间 1:1 拖拽，限界随 zoom 收紧（视口不越出 `x ±840`、`y −320…800`）；禁止旋转 |
 | 像素映射 | zoom 1 时 1 mm ≈ 1 CSS px（1800 mm 场景对 1800 px 视口）；DPR 上限 2 |
 | 尺寸来源 | 器材尺寸**必须**来自 `apparatus` 卡 `render`（mm）与几何参数，禁止任何 px 硬编码或统一尺寸框 |
 
@@ -70,10 +70,10 @@
 
 | 对象 | 材质参数 |
 |---|---|
-| 玻璃 | `MeshPhysicalMaterial`：`transmission 0.92`、`ior 1.5`、`thickness 2`、`roughness 0.06`、`metalness 0`、`clearcoat 1`、`clearcoatRoughness 0.05`、`attenuationColor #e8f0ee`、`attenuationDistance 200`、`side DoubleSide` |
-| 液体（溶液） | `transmission 0.85`、`ior 1.33`、`thickness 30`、`roughness 0.15`、`color` 由求解派生、`attenuationColor` 同色、`attenuationDistance 40` |
-| 液体（胶体） | `transmission 0.35`、`roughness 0.45`、带边缘散射（丁达尔） |
-| 液体（沉淀/悬浊） | `transmission 0`、`roughness 0.8`、不透明 |
+| 玻璃 | `MeshPhysicalMaterial`：`transmission 0.97`、`ior 1.5`、`thickness 1.2`、`roughness 0.025`、`metalness 0`、`clearcoat 1`、`clearcoatRoughness 0.02`、`attenuationColor #e3eeeb`、`attenuationDistance 130`、`side DoubleSide`、**`depthWrite false`**（否则玻璃深度会把杯内液体整片剔除） |
+| 液体（溶液） | **不用 transmission**（与透射玻璃同队列会互相采样、整杯染色）：半透明体色 `transparent true`、`opacity 0.34–0.9`（随体积占比与染料浓度）、`roughness 0.1`、`clearcoat 0.7`、`color` 由求解派生、`depthWrite false` |
+| 液体（胶体） | `opacity` 升到 0.7–0.9、`roughness 0.45`、带边缘散射（丁达尔） |
+| 液体（沉淀/悬浊） | `transparent false`、`roughness 0.8`、不透明 |
 | 台面 | `roughness 0.65`、`metalness 0`、`color #d9d2c4` |
 | 柜体 | `roughness 0.7`、`metalness 0.1`、`color #cfc8b8` |
 | 隔板（木） | `roughness 0.55`、`color #b98d5e` |

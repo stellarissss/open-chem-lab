@@ -1,0 +1,377 @@
+/**
+ * profiles.ts — 程序化器材几何（04 §三）
+ *
+ * 器材轮廓按 apparatus 卡 mm 参数生成：玻璃为真实壁厚的旋转体/盒体，液体为内腔轮廓。
+ * 比例天然真实——不存在统一尺寸框或图片拉伸（04 §十一.2）。
+ */
+import {
+  BufferGeometry, Float32BufferAttribute, LatheGeometry, TorusGeometry, Vector2,
+} from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+
+export interface LatheShape {
+  kind: "lathe";
+  /** 玻璃壁剖面（r,y），r=0 为轴心；闭合壳体（内底→内壁→口沿→外壁→外底）。 */
+  shell: Array<[number, number]>;
+  /** 内腔轮廓（底中心→内壁→口），用于液体裁剪。 */
+  cavity: Array<[number, number]>;
+  height_mm: number;
+  /** 外形最大宽度（外径，mm）。 */
+  width_mm: number;
+  mouthRadius_mm: number;
+  capacity_mL: number;
+  /** 底部玻璃厚度（液面 0 点）。 */
+  baseThickness_mm: number;
+}
+
+export interface BoxShape {
+  kind: "box";
+  /** 瓶身外宽 / 外深 / 总高。 */
+  width_mm: number;
+  depth_mm: number;
+  height_mm: number;
+  wall_mm: number;
+  baseThickness_mm: number;
+  /** 瓶身直线段顶端（肩部起点）。 */
+  bodyTop_mm: number;
+  mouthRadius_mm: number;
+  capacity_mL: number;
+}
+
+export type VesselShape = LatheShape | BoxShape;
+
+const EPS = 1e-6;
+
+/** 内腔半径（mm）随液面高度变化——液体体积↔高度积分的被积函数。 */
+export function innerRadiusAt(shape: VesselShape, y: number): number {
+  if (shape.kind === "box") {
+    if (y < shape.baseThickness_mm || y > shape.bodyTop_mm) return 0;
+    return (shape.width_mm - shape.wall_mm * 2) / 2;
+  }
+  const cav = shape.cavity;
+  if (y <= cav[0]![1] || y >= cav[cav.length - 1]![1]) return 0;
+  for (let i = 1; i < cav.length; i++) {
+    const [r0, y0] = cav[i - 1]!;
+    const [r1, y1] = cav[i]!;
+    if (y >= y0 && y <= y1) {
+      if (Math.abs(y1 - y0) < EPS) return Math.min(r0, r1);
+      const t = (y - y0) / (y1 - y0);
+      return r0 + (r1 - r0) * t;
+    }
+  }
+  return 0;
+}
+
+/** 液面高度 → 体积（mL）。数值积分，无写死比例。 */
+export function volumeAtLevel(shape: VesselShape, levelMm: number): number {
+  const steps = 160;
+  const y0 = shape.baseThickness_mm;
+  const y1 = Math.min(levelMm, shape.height_mm);
+  if (y1 <= y0) return 0;
+  const dy = (y1 - y0) / steps;
+  let v = 0;
+  for (let i = 0; i < steps; i++) {
+    const y = y0 + (i + 0.5) * dy;
+    const r = innerRadiusAt(shape, y);
+    v += Math.PI * r * r * dy; // mm³
+  }
+  return v / 1000; // mL = cm³
+}
+
+/** 体积 → 液面高度（mm）：二分求解，来自器型截面积积分。 */
+export function levelForVolume(shape: VesselShape, volumeMl: number): number {
+  const cap = shape.capacity_mL;
+  if (volumeMl <= 0) return shape.baseThickness_mm;
+  const target = Math.min(volumeMl, cap);
+  let lo = shape.baseThickness_mm;
+  let hi = shape.height_mm;
+  for (let i = 0; i < 32; i++) {
+    const mid = (lo + hi) / 2;
+    if (volumeAtLevel(shape, mid) < target) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** 玻璃壳体几何：LatheGeometry 按剖面旋转，64 段足以在正视图看不出棱。 */
+export function latheShell(shape: LatheShape, segments = 72): BufferGeometry {
+  const pts = shape.shell.map(([r, y]) => new Vector2(Math.max(0, r), y));
+  return new LatheGeometry(pts, segments);
+}
+
+/** 内腔几何：液体主体（按世界水平面裁剪，不重建几何）。 */
+export function cavityGeometry(shape: VesselShape, segments = 64): BufferGeometry {
+  if (shape.kind === "box") {
+    // 瓶身内腔：方形，略微内缩（避免与玻璃共面闪烁）。
+    const w = shape.width_mm - shape.wall_mm * 2 - 0.4;
+    const d = shape.depth_mm - shape.wall_mm * 2 - 0.4;
+    const h = shape.bodyTop_mm - shape.baseThickness_mm;
+    const geo = new BufferGeometry();
+    const hx = w / 2, hz = d / 2, y0 = shape.baseThickness_mm, y1 = shape.bodyTop_mm;
+    const v = [
+      -hx, y0, -hz, hx, y0, -hz, hx, y0, hz, -hx, y0, hz,
+      -hx, y1, -hz, hx, y1, -hz, hx, y1, hz, -hx, y1, hz,
+    ];
+    const idx = [
+      0, 1, 2, 0, 2, 3, // bottom
+      4, 6, 5, 4, 7, 6, // top
+      0, 4, 5, 0, 5, 1,
+      1, 5, 6, 1, 6, 2,
+      2, 6, 7, 2, 7, 3,
+      3, 7, 4, 3, 4, 0,
+    ];
+    geo.setAttribute("position", new Float32BufferAttribute(v, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    void h;
+    return geo;
+  }
+  const pts = shape.cavity.map(([r, y]) => new Vector2(Math.max(0.001, r), y));
+  return new LatheGeometry(pts, segments);
+}
+
+/**
+ * 液面盘：真实弯月面（边缘上翘 0.9 mm，中心平坦），叠加在世界水平面上。
+ * 圆形（旋转体）或方形（试剂瓶）两种。
+ */
+export function surfaceDisc(shape: VesselShape, radiusMm: number, segments = 64): BufferGeometry {
+  if (shape.kind === "box") {
+    const w = shape.width_mm - shape.wall_mm * 2 - 0.4;
+    const d = shape.depth_mm - shape.wall_mm * 2 - 0.4;
+    const geo = new BufferGeometry();
+    const hx = w / 2, hz = d / 2;
+    const pos: number[] = [];
+    // 边缘一圈 + 中心点；边缘抬高 0.9 mm 形成弯月面
+    const N = 4;
+    const ring: Array<[number, number]> = [
+      [-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz],
+    ];
+    pos.push(0, 0.9 * 0.15, 0);
+    for (const [x, z] of ring) pos.push(x, 0.9, z);
+    const idx: number[] = [];
+    for (let i = 0; i < N; i++) idx.push(0, 1 + i, 1 + ((i + 1) % N));
+    geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
+  const geo = new BufferGeometry();
+  const pos: number[] = [0, 0.1, 0];
+  const rings = 6;
+  for (let ring = 1; ring <= rings; ring++) {
+    const t = ring / rings;
+    const r = radiusMm * t;
+    // 弯月面上翘集中在最外 15%
+    const lift = 0.9 * Math.pow(Math.max(0, (t - 0.82) / 0.18), 2);
+    for (let i = 0; i < segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      pos.push(Math.cos(a) * r, lift, Math.sin(a) * r);
+    }
+  }
+  const idx: number[] = [];
+  for (let i = 0; i < segments; i++) {
+    idx.push(0, 1 + i, 1 + ((i + 1) % segments));
+  }
+  for (let ring = 1; ring < rings; ring++) {
+    const a0 = 1 + (ring - 1) * segments;
+    const b0 = 1 + ring * segments;
+    for (let i = 0; i < segments; i++) {
+      const i1 = (i + 1) % segments;
+      idx.push(a0 + i, b0 + i, b0 + i1);
+      idx.push(a0 + i, b0 + i1, a0 + i1);
+    }
+  }
+  geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** 方瓶瓶身：四面墙 + 底，壁厚真实，合并为单一几何（一次 draw call）。 */
+function squareBottleBody(w: number, h: number, d: number, wall: number, base: number): BufferGeometry {
+  const parts: BufferGeometry[] = [];
+  const wallBox = (sx: number, sy: number, sz: number, x: number, y: number, z: number) => {
+    const g = new BufferGeometry();
+    const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+    const v = [
+      -hx, -hy, -hz, hx, -hy, -hz, hx, hy, -hz, -hx, hy, -hz,
+      -hx, -hy, hz, hx, -hy, hz, hx, hy, hz, -hx, hy, hz,
+    ];
+    const idx = [
+      0, 2, 1, 0, 3, 2,
+      4, 5, 6, 4, 6, 7,
+      0, 1, 5, 0, 5, 4,
+      1, 2, 6, 1, 6, 5,
+      2, 3, 7, 2, 7, 6,
+      3, 0, 4, 3, 4, 7,
+    ];
+    const pos = new Float32Array(v.length);
+    for (let i = 0; i < v.length; i += 3) {
+      pos[i] = v[i]! + x;
+      pos[i + 1] = v[i + 1]! + y;
+      pos[i + 2] = v[i + 2]! + z;
+    }
+    g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
+  parts.push(wallBox(w, base, d, 0, base / 2, 0)); // 底
+  parts.push(wallBox(w, h - base, wall, 0, base + (h - base) / 2, -d / 2 + wall / 2));
+  parts.push(wallBox(w, h - base, wall, 0, base + (h - base) / 2, d / 2 - wall / 2));
+  parts.push(wallBox(wall, h - base, d - wall * 2, -w / 2 + wall / 2, base + (h - base) / 2, 0));
+  parts.push(wallBox(wall, h - base, d - wall * 2, w / 2 - wall / 2, base + (h - base) / 2, 0));
+  // 玻璃不需要 uv：统一剔除，保证 merge 时属性一致（否则 mergeGeometries 拒绝）
+  parts.forEach((p) => p.deleteAttribute("uv"));
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  return merged ?? new BufferGeometry();
+}
+
+/** 方瓶肩部：四棱台（由 4 段旋转体旋转 45° 得到真正的方形肩部）。 */
+function squareShoulder(w: number, h: number, topW: number, d: number): BufferGeometry {
+  const pts = [
+    new Vector2(w / Math.SQRT2 / 2, 0),
+    new Vector2(topW / Math.SQRT2 / 2, h),
+  ];
+  const g = new LatheGeometry(pts, 4, Math.PI / 4);
+  g.scale(1, 1, d / w);
+  return g;
+}
+
+/** 组装玻璃：旋转体壳体 / 方形瓶（瓶身 + 肩部 + 颈 + 塞）。 */
+export function buildGlass(shape: VesselShape): BufferGeometry {
+  if (shape.kind === "lathe") return latheShell(shape);
+  const parts: BufferGeometry[] = [];
+  parts.push(squareBottleBody(shape.width_mm, shape.bodyTop_mm, shape.depth_mm, shape.wall_mm, shape.baseThickness_mm));
+  const shoulderH = 10;
+  parts.push(squareShoulder(shape.width_mm, shoulderH, shape.mouthRadius_mm * 2.4, shape.depth_mm)
+    .translate(0, shape.bodyTop_mm, 0));
+  const neckH = 12;
+  parts.push(new LatheGeometry([
+    new Vector2(shape.mouthRadius_mm * 1.2, 0),
+    new Vector2(shape.mouthRadius_mm, 3),
+    new Vector2(shape.mouthRadius_mm, neckH - 3),
+    new Vector2(shape.mouthRadius_mm * 1.12, neckH),
+  ], 32).translate(0, shape.bodyTop_mm + shoulderH, 0));
+  parts.forEach((p) => p.deleteAttribute("uv"));
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  return merged ?? new BufferGeometry();
+}
+
+/** 烧杯倾倒嘴：口沿处一段加厚唇缘，仅作识别特征（+x 侧）。 */
+export function beakerLip(radius: number, y: number): BufferGeometry {
+  const g = new TorusGeometry(radius - 0.4, 0.7, 6, 24, Math.PI * 0.42);
+  g.rotateX(Math.PI / 2);
+  g.rotateY(-Math.PI * 0.21);
+  g.translate(0, y, 0);
+  return g;
+}
+
+/** 量筒六角底座。 */
+export function cylinderBase(across: number, h: number): BufferGeometry {
+  const g = new LatheGeometry([
+    new Vector2(0, 0),
+    new Vector2(across / 2 / Math.cos(Math.PI / 6) * 0.98, 0),
+    new Vector2(across / 2 / Math.cos(Math.PI / 6), 1.2),
+    new Vector2(across / 2 / Math.cos(Math.PI / 6) * 0.97, h - 1.5),
+    new Vector2(across / 2 / Math.cos(Math.PI / 6) * 0.88, h),
+    new Vector2(0, h),
+  ], 6, Math.PI / 6);
+  return g;
+}
+
+/* ------------------------------------------------------------------ */
+/* 三件器材的现行轮廓（尺寸来自 apparatus 卡，04 §三）                    */
+/* ------------------------------------------------------------------ */
+
+/** 烧杯 250 mL：78 × 95，直壁圆角底 + 口沿外翻。 */
+export function beaker250(): LatheShape {
+  const R = 39, H = 95, base = 2.2, wall = 1.5;
+  const shell: Array<[number, number]> = [];
+  // 内腔：底部中心 → 内壁 → 口沿
+  shell.push([0, base]);
+  shell.push([R - wall - 4, base]);
+  for (let i = 0; i <= 6; i++) {
+    const a = -Math.PI / 2 + (i / 6) * (Math.PI / 2);
+    shell.push([R - wall - 4 + Math.cos(a) * 4, base + 4 + Math.sin(a) * 4]);
+  }
+  shell.push([R - wall, 90]);
+  shell.push([R - wall + 0.4, 93.4]);
+  shell.push([R + 0.7, 95]);
+  // 外壁：口沿 → 外壁 → 外底
+  shell.push([R + 0.9, 92]);
+  shell.push([R + 0.2, 88]);
+  shell.push([R, 86]);
+  shell.push([R, 5]);
+  for (let i = 0; i <= 6; i++) {
+    const a = (i / 6) * (Math.PI / 2);
+    shell.push([R - 5 + Math.cos(a) * 5, 5 - Math.sin(a) * 5]);
+  }
+  shell.push([0, 0]);
+
+  const cavity: Array<[number, number]> = [
+    [0, base],
+    [R - wall - 4, base],
+    [R - wall - 1.2, base + 2.6],
+    [R - wall, base + 4.4],
+    [R - wall, 92],
+    [R - wall + 0.5, 95],
+  ];
+  return { kind: "lathe", shell, cavity, height_mm: H, width_mm: R * 2, mouthRadius_mm: R - wall, capacity_mL: 250, baseThickness_mm: base };
+}
+
+/** 量筒 100 mL：外径 32 × 高 250，六角底座 60×8，喇叭口。 */
+export function cylinder100(): LatheShape {
+  const R = 16, H = 250, base = 8, wall = 1.3;
+  const shell: Array<[number, number]> = [
+    [0, base + 1.4],
+    [R - wall - 3, base + 1.4],
+    [R - wall, base + 4.4],
+    [R - wall, 240],
+    [R - wall + 0.8, 247],
+    [R - wall + 1.4, 250],
+    [R + 1.2, 250],
+    [R + 0.3, 246],
+    [R, 240],
+    [R, base + 4],
+    [R - 2, base + 0.6],
+    [R - 4, base],
+    [0, base],
+  ];
+  const cavity: Array<[number, number]> = [
+    [0, base + 1.4],
+    [R - wall - 3, base + 1.4],
+    [R - wall, base + 4.4],
+    [R - wall, 240],
+    [R - wall + 1.4, 250],
+  ];
+  return { kind: "lathe", shell, cavity, height_mm: H, width_mm: R * 2, mouthRadius_mm: R - wall, capacity_mL: 100, baseThickness_mm: base + 1.4 };
+}
+
+/** 试剂瓶 250 mL：60 × 110，方肩瓶身 + 细颈 + 磨口塞。 */
+export function reagentBottle250(): BoxShape {
+  return {
+    kind: "box",
+    width_mm: 60,
+    depth_mm: 60,
+    height_mm: 110,
+    wall_mm: 2.6,
+    baseThickness_mm: 3,
+    bodyTop_mm: 86,
+    mouthRadius_mm: 11,
+    capacity_mL: 250,
+  };
+}
+
+/** 试剂卡 → 形状（唯一入口；未知器材按容量回退到最接近的器型）。 */
+export function shapeFor(apparatusId: string, capacityMl?: number): VesselShape {
+  switch (apparatusId) {
+    case "beaker_250ml": return beaker250();
+    case "graduated_cylinder_100ml": return cylinder100();
+    case "reagent_bottle": return reagentBottle250();
+    default:
+      if ((capacityMl ?? 0) >= 200) return beaker250();
+      return reagentBottle250();
+  }
+}

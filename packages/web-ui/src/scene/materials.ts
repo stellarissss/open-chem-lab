@@ -1,0 +1,246 @@
+/**
+ * materials.ts — 玻璃/液体/台面材质基线与程序化贴图（04 §四）
+ *
+ * 一切材质参数取自 04 §4.1；颜色令牌见 04 §4.3。液体颜色不在此定义——只能来自求解指令。
+ */
+import {
+  CanvasTexture, Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial,
+  LinearFilter, SRGBColorSpace, RepeatWrapping,
+} from "three";
+
+/** 色彩令牌（04 §4.3）。 */
+export const TOKEN = {
+  bgTop: "#eef0ea",
+  bgBottom: "#e2e6df",
+  bench: "#d9d2c4",
+  cabinet: "#cfc8b8",
+  shelfWood: "#b98d5e",
+  metal: "#9aa0a4",
+  ink: "#2a2a28",
+  accent: "#2f6b4f",
+  danger: "#c0392b",
+} as const;
+
+/** 玻璃（04 §4.1）：透射玻璃 + 轻微吸收，保留线稿轮廓。 */
+export function glassMaterial(opts: { tint?: string; thickness?: number } = {}): MeshPhysicalMaterial {
+  return new MeshPhysicalMaterial({
+    color: new Color(opts.tint ?? "#eef5f2"),
+    transmission: 0.97,
+    ior: 1.5,
+    thickness: opts.thickness ?? 1.2,
+    roughness: 0.025,
+    metalness: 0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.02,
+    attenuationColor: new Color("#e3eeeb"),
+    attenuationDistance: 130,
+    side: DoubleSide,
+    transparent: false,
+    // 玻璃不写深度：透射材质在「透射队列」渲染，若写深度会把杯内的液体/液面
+    // （透明队列，渲染更晚）整片挡掉，表现为「杯子是空的」。
+    depthWrite: false,
+    envMapIntensity: 1.6,
+    specularIntensity: 1.2,
+  });
+}
+
+/**
+ * 溶液（04 §4.1）：半透明体色 + 高光，不用 transmission。
+ *
+ * 玻璃本身是透射材质；若液体也走透射，二者会进入同一条透射队列并互相采样，
+ * 出现"液体被玻璃遮住/整杯染色"的排序失真。溶液改用带 alpha 的体色后，
+ * 颜色可读性、刻度透视与集成显卡帧率都更好，也符合 04 §十一.5「液体裁剪到器型」。
+ */
+export function solutionMaterial(color: Color, opts: { attenuationDistance?: number; turbidity?: number; alpha?: number } = {}): MeshPhysicalMaterial {
+  const turbid = Math.max(0, Math.min(1, opts.turbidity ?? 0));
+  const alpha = Math.max(0.28, Math.min(0.92, opts.alpha ?? 0.62 + turbid * 0.3));
+  return new MeshPhysicalMaterial({
+    color: color.clone().lerp(new Color("#ffffff"), 0.1),
+    transmission: 0,
+    ior: 1.333,
+    roughness: 0.1 + turbid * 0.35,
+    metalness: 0,
+    transparent: true,
+    opacity: alpha,
+    depthWrite: false,
+    side: DoubleSide,
+    envMapIntensity: 0.9,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.08,
+    specularIntensity: 1,
+  });
+}
+
+export function benchMaterial(): MeshStandardMaterial {
+  return new MeshStandardMaterial({ color: new Color(TOKEN.bench), roughness: 0.62, metalness: 0.03 });
+}
+
+export function cabinetMaterial(): MeshStandardMaterial {
+  return new MeshStandardMaterial({ color: new Color(TOKEN.cabinet), roughness: 0.72, metalness: 0.06 });
+}
+
+export function shelfWoodMaterial(): MeshStandardMaterial {
+  return new MeshStandardMaterial({ color: new Color(TOKEN.shelfWood), roughness: 0.56, metalness: 0.02 });
+}
+
+export function metalMaterial(color: string = TOKEN.metal, roughness = 0.3): MeshStandardMaterial {
+  return new MeshStandardMaterial({ color: new Color(color), roughness, metalness: 0.85 });
+}
+
+/** 背景：柔和垂直渐变（04 §4.2），交给场景背景贴图，随视口拉伸。 */
+export function backgroundTexture(): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 8;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, TOKEN.bgTop);
+  grad.addColorStop(1, TOKEN.bgBottom);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 8, 256);
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearFilter;
+  return tex;
+}
+
+/**
+ * 护墙瓷砖贴图（04 §二「背板」）：实验室常见釉面方砖 + 细灰缝。
+ * 引入横向节奏与轻微釉光，避免大面积空白墙压垮画面，并为玻璃器皿提供背景对比。
+ */
+export function backsplashTexture(): CanvasTexture {
+  const w = 256;
+  const h = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d")!;
+  const grout = 5;
+  // 釉面砖：上亮下沉的微渐变
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, "#f2eee4");
+  grad.addColorStop(0.55, "#e9e4d8");
+  grad.addColorStop(1, "#ddd7c9");
+  ctx.fillStyle = "#cfc8ba";
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = grad;
+  ctx.fillRect(grout, grout, w - grout * 2, h - grout * 2);
+  // 釉面高光（左上角微亮）
+  const sheen = ctx.createLinearGradient(0, 0, w, h);
+  sheen.addColorStop(0, "rgba(255,255,255,0.36)");
+  sheen.addColorStop(0.5, "rgba(255,255,255,0.04)");
+  sheen.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = sheen;
+  ctx.fillRect(grout, grout, w - grout * 2, h - grout * 2);
+  // 釉面细微不均匀
+  for (let i = 0; i < 900; i++) {
+    const a = 0.012 + Math.random() * 0.022;
+    ctx.fillStyle = Math.random() > 0.5 ? `rgba(120,112,96,${a})` : `rgba(255,255,255,${a})`;
+    ctx.beginPath();
+    ctx.arc(Math.random() * w, Math.random() * h, 0.5 + Math.random() * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new CanvasTexture(canvas);
+  tex.wrapS = RepeatWrapping;
+  tex.wrapT = RepeatWrapping;
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/** 接触阴影贴图：径向渐变（中心深、边缘透明），贴地渲染为 blob shadow。 */
+export function contactShadowTexture(): CanvasTexture {
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, "rgba(0,0,0,0.55)");
+  grad.addColorStop(0.45, "rgba(0,0,0,0.30)");
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+/** 台面细微纹理：细砂质感，避免大面积纯色塑料感。 */
+export function benchSpeckleTexture(): CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#d9d2c4";
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 5200; i++) {
+    const a = 0.03 + Math.random() * 0.05;
+    ctx.fillStyle = Math.random() > 0.5 ? `rgba(80,70,55,${a})` : `rgba(255,255,255,${a})`;
+    const r = 0.4 + Math.random() * 1.1;
+    ctx.beginPath();
+    ctx.arc(Math.random() * size, Math.random() * size, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new CanvasTexture(canvas);
+  tex.wrapS = RepeatWrapping;
+  tex.wrapT = RepeatWrapping;
+  tex.repeat.set(6, 3);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+/** 试剂瓶标签：白底 + 名称 + 分子式 + 危险色带（04 §六「瓶身 + 标签色块」）。 */
+export function labelTexture(title: string, formula: string, hazard: boolean): CanvasTexture {
+  const w = 256;
+  const h = 320;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fbfaf4";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "#c9c4b4";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, w - 6, h - 6);
+  if (hazard) {
+    ctx.fillStyle = "#c0392b";
+    ctx.fillRect(0, 0, w, 18);
+  }
+  ctx.fillStyle = "#23201b";
+  ctx.textAlign = "center";
+  ctx.font = "600 44px 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif";
+  const lines = title.split("\n");
+  lines.forEach((line, i) => ctx.fillText(line, w / 2, 116 + i * 50));
+  ctx.font = "500 38px ui-monospace, 'DejaVu Sans Mono', monospace";
+  ctx.fillText(formula, w / 2, 236);
+  ctx.fillStyle = "#6f6a5c";
+  ctx.font = "500 30px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+  ctx.fillText("0.1 mol/L", w / 2, 288);
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/** 场景内文字标牌（试剂架分类、器材名），透明底、深墨色。 */
+export function plaqueTexture(text: string, opts: { width?: number; height?: number; size?: number; color?: string } = {}): CanvasTexture {
+  const w = opts.width ?? 256;
+  const h = opts.height ?? 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = opts.color ?? TOKEN.ink;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `600 ${opts.size ?? 40}px 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif`;
+  ctx.fillText(text, w / 2, h / 2 + 2);
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}

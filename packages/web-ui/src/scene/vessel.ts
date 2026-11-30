@@ -1,0 +1,297 @@
+/**
+ * vessel.ts — 台面容器（玻璃 + 液体 + 刻度 + 贴标 + 选中态）
+ *
+ * 液体实现：内腔网格按**世界水平面**裁剪（renderer.localClippingEnabled），
+ * 液面盘抵消容器倾角保持世界水平——正立面下重力竖直向下（04 §5.1）。
+ * 体积→液面高度由器型截面积积分，禁用固定百分比（04 §5.1）。
+ */
+import {
+  CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
+  MeshPhysicalMaterial, Plane, PlaneGeometry, RingGeometry, SRGBColorSpace, Vector3,
+} from "three";
+import type { VisualState } from "../phenomenaVisual";
+import {
+  buildGlass, beakerLip, cavityGeometry, cylinderBase, innerRadiusAt, levelForVolume,
+  surfaceDisc, type VesselShape,
+} from "./profiles";
+import {
+  contactShadowTexture, glassMaterial, labelTexture, solutionMaterial, TOKEN,
+} from "./materials";
+import { makeTickTexture } from "./ticks";
+
+export interface VesselOptions {
+  id: string;
+  apparatusId: string;
+  shape: VesselShape;
+  label: string;
+  formula?: string;
+  hazard?: boolean;
+  /** 试剂瓶贴标（无标签的器材为 false）。 */
+  showLabel?: boolean;
+  capacityMl: number;
+}
+
+let shadowTexture: ReturnType<typeof contactShadowTexture> | null = null;
+function sharedShadowTexture(): ReturnType<typeof contactShadowTexture> {
+  if (!shadowTexture) shadowTexture = contactShadowTexture();
+  return shadowTexture;
+}
+
+export class VesselObject {
+  readonly id: string;
+  readonly apparatusId: string;
+  readonly shape: VesselShape;
+  readonly root = new Group();
+  /** 倾角组：支点在瓶口，倾倒时容器绕瓶口旋转（04 §七）。 */
+  readonly tiltGroup = new Group();
+  readonly model = new Group();
+  readonly glass: Mesh;
+  readonly liquid: Mesh;
+  readonly cap: Mesh;
+  readonly capGroup = new Group();
+  readonly selectionRing: Mesh;
+  private readonly liquidMaterial: MeshPhysicalMaterial;
+  private readonly capMaterial: MeshPhysicalMaterial;
+  // 法线朝下：three 保留 dot(n, p) + constant >= 0 的一侧，故 n=(0,-1,0) + constant=level 即「保留液面以下」
+  private readonly clipPlane = new Plane(new Vector3(0, -1, 0), 0);
+  private level_mm: number;
+  private tilt_deg = 0;
+  private visual: VisualState | null = null;
+  private readonly halfWidth: number;
+  private readonly lipRadius: number;
+  private readonly heightMm: number;
+  private readonly shadow: Mesh;
+
+  constructor(private readonly opts: VesselOptions) {
+    this.id = opts.id;
+    this.apparatusId = opts.apparatusId;
+    this.shape = opts.shape;
+    this.halfWidth = opts.shape.width_mm / 2;
+    this.heightMm = opts.shape.height_mm;
+    this.lipRadius = opts.shape.mouthRadius_mm;
+
+    this.root.name = `vessel:${opts.id}`;
+    this.root.userData.pickId = opts.id;
+    this.root.add(this.tiltGroup);
+    // 支点：瓶口（+x 侧）；容器绕瓶口倾倒，不是绕几何中心
+    this.tiltGroup.position.set(this.lipRadius, this.heightMm, 0);
+    this.tiltGroup.add(this.model);
+    this.model.position.set(-this.lipRadius, -this.heightMm, 0);
+    this.model.add(this.buildDecor());
+
+    this.glass = new Mesh(buildGlass(opts.shape), glassMaterial());
+    this.glass.castShadow = true;
+    this.glass.receiveShadow = true;
+    this.glass.userData.pickId = opts.id;
+    this.model.add(this.glass);
+
+    if (opts.apparatusId === "beaker_250ml") {
+      const lip = new Mesh(beakerLip(opts.shape.width_mm / 2, opts.shape.height_mm - 0.6), glassMaterial());
+      this.model.add(lip);
+    }
+    if (opts.apparatusId === "graduated_cylinder_100ml") {
+      const base = new Mesh(cylinderBase(60, 8), glassMaterial({ tint: "#e9f1ef" }));
+      base.castShadow = true;
+      base.userData.pickId = opts.id;
+      this.model.add(base);
+    }
+
+    // 液体：内腔整体（静态几何），世界水平面裁剪——体积变化只改裁剪面，不重建几何
+    this.liquidMaterial = solutionMaterial(new Color("#e8eef0"), {});
+    this.liquidMaterial.clippingPlanes = [this.clipPlane];
+    this.liquidMaterial.clipShadows = true;
+    this.liquid = new Mesh(cavityGeometry(opts.shape), this.liquidMaterial);
+    this.liquid.renderOrder = 2;
+    this.liquid.visible = false;
+    this.liquid.userData.pickId = opts.id;
+    this.model.add(this.liquid);
+
+    // 液面盘：抵消倾角、世界水平；边缘弯月面上翘
+    this.capGroup.rotation.order = "ZYX";
+    this.model.add(this.capGroup);
+    this.capMaterial = solutionMaterial(new Color("#e8eef0"), {});
+    this.capMaterial.transmission = 0.5;
+    this.capMaterial.roughness = 0.08;
+    this.capMaterial.thickness = 1;
+    this.capMaterial.clippingPlanes = [];
+    this.cap = new Mesh(surfaceDisc(opts.shape, opts.shape.mouthRadius_mm), this.capMaterial);
+    this.cap.renderOrder = 3;
+    this.cap.visible = false;
+    this.capGroup.add(this.cap);
+
+    // 接触阴影（blob shadow）：贴台面，随容器移动；离台面抬高时变淡
+    this.shadow = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({
+      map: sharedShadowTexture(), transparent: true, opacity: 0.22,
+      depthWrite: false, color: new Color("#2a2418"),
+    }));
+    this.shadow.rotation.x = -Math.PI / 2;
+    this.shadow.renderOrder = 1;
+
+    // 选中光环（半径 = 底宽 × 0.6，透明度 0.25）
+    const ringGeo = new RingGeometry(this.halfWidth * 1.05, this.halfWidth * 1.32, 56);
+    this.selectionRing = new Mesh(ringGeo, new MeshBasicMaterial({
+      color: new Color(TOKEN.accent), transparent: true, opacity: 0, depthWrite: false,
+    }));
+    this.selectionRing.rotation.x = -Math.PI / 2;
+    this.selectionRing.renderOrder = 4;
+
+    this.level_mm = opts.shape.baseThickness_mm;
+  }
+
+  private buildDecor(): Group {
+    const g = new Group();
+    const shape = this.shape;
+    if (shape.kind === "lathe") {
+      const marks = this.apparatusId === "beaker_250ml"
+        ? [50, 100, 150, 200, 250]
+        : [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+      const tex = makeTickTexture(this.apparatusId, shape.capacity_mL, marks);
+      const r = shape.width_mm / 2 + 0.5;
+      const geo = new CylinderGeometry(r, r, shape.height_mm, 48, 1, true, -1.3, 2.6);
+      const mat = new MeshBasicMaterial({
+        map: tex, transparent: true, depthWrite: false, side: DoubleSide, opacity: 0.92,
+      });
+      const mesh = new Mesh(geo, mat);
+      mesh.position.y = shape.height_mm / 2;
+      mesh.renderOrder = 4;
+      g.add(mesh);
+    }
+    if (this.opts.showLabel && shape.kind === "box") {
+      const tex = labelTexture(this.opts.label, this.opts.formula ?? "", this.opts.hazard ?? false);
+      const front = new Mesh(new PlaneGeometry(36, 40), new MeshBasicMaterial({
+        map: tex, transparent: true, side: DoubleSide,
+      }));
+      front.position.set(0, 46, shape.depth_mm / 2 + 0.2);
+      g.add(front);
+      const back = new Mesh(new PlaneGeometry(36, 40), new MeshBasicMaterial({
+        map: tex, transparent: true, side: DoubleSide,
+      }));
+      back.position.set(0, 46, -shape.depth_mm / 2 - 0.2);
+      back.rotation.y = Math.PI;
+      g.add(back);
+    }
+    return g;
+  }
+
+  /** 位置：底座中心在 (x, baseY, z)，倾角绕瓶口。 */
+  setTransform(x: number, baseY: number, z: number, tiltDeg: number): void {
+    this.root.position.set(x, baseY, z);
+    this.tilt_deg = tiltDeg;
+    this.tiltGroup.rotation.z = (-tiltDeg * Math.PI) / 180;
+    this.shadow.position.set(x, 0.4, z);
+    const size = this.halfWidth * 2.8;
+    this.shadow.scale.set(size, size * 0.86, 1);
+    (this.shadow.material as MeshBasicMaterial).opacity = baseY > 8 ? 0.13 : 0.24;
+    this.selectionRing.position.set(x, 0.9, z);
+  }
+
+  attachHelpers(sceneRoot: Group): void {
+    sceneRoot.add(this.shadow);
+    sceneRoot.add(this.selectionRing);
+  }
+
+  detachHelpers(): void {
+    this.shadow.removeFromParent();
+    this.selectionRing.removeFromParent();
+  }
+
+  setSelected(on: boolean, hover = false): void {
+    (this.selectionRing.material as MeshBasicMaterial).opacity = on ? 0.3 : hover ? 0.15 : 0;
+  }
+
+  /** 瓶口世界坐标（水流起点）。 */
+  lipWorld(target = new Vector3()): Vector3 {
+    return this.model.localToWorld(target.set(this.lipRadius * 0.9, this.heightMm - 1.2, 0));
+  }
+
+  /** 内腔当前液面半径（mm）。 */
+  levelRadius(): number {
+    return Math.max(2, innerRadiusAt(this.shape, this.level_mm));
+  }
+
+  get level(): number { return this.level_mm; }
+  get tiltDeg(): number { return this.tilt_deg; }
+
+  /**
+   * 应用状态：体积（操作产生）、求解派生的视觉状态、温度。
+   * 无求解指令时液体透明无色——不虚构颜色（诚实计算红线）。
+   */
+  applyState(volumeMl: number, visual: VisualState | null, temperatureK: number): void {
+    this.visual = visual;
+    this.level_mm = levelForVolume(this.shape, volumeMl);
+
+    const hasLiquid = volumeMl > 0.05;
+    this.liquid.visible = hasLiquid;
+    this.cap.visible = hasLiquid;
+    if (!hasLiquid) return;
+
+    const color = visual?.liquid ?? null;
+    const turbidity = visual?.colloid?.amount ?? 0;
+    const alpha = color ? color[3] : 0;
+    const c = new Color();
+    if (color && alpha > 0.02) {
+      c.setRGB(color[0] / 255, color[1] / 255, color[2] / 255, SRGBColorSpace);
+    } else {
+      c.setRGB(0.93, 0.96, 0.97, SRGBColorSpace); // 无色溶液：只折射不体色
+    }
+    this.liquidMaterial.color.copy(c).lerp(new Color("#ffffff"), 0.16);
+    this.liquidMaterial.attenuationColor.copy(c);
+    // 稀释：体积占容量越大→染料越被摊薄，衰减距离越长（颜色变浅）
+    // 体色浓度：染料越被摊薄，液体越淡（不透明度随体积占比下降）
+    const fill = Math.min(1, volumeMl / this.shape.capacity_mL);
+    this.liquidMaterial.opacity = Math.max(0.34, Math.min(0.9, (color ? 0.42 + alpha * 0.5 : 0.3) * (0.72 + fill * 0.5)));
+    this.liquidMaterial.roughness = 0.1 + turbidity * 0.35;
+
+    this.capMaterial.color.copy(c).lerp(new Color("#ffffff"), 0.32);
+    this.capMaterial.attenuationColor.copy(c);
+    this.capMaterial.opacity = Math.max(0.3, Math.min(0.95, this.liquidMaterial.opacity + 0.18));
+
+    // 受热区微亮（表现层近似；温度本身来自求解）
+    const hot = Math.max(0, Math.min(1, (temperatureK - 298.15) / 80));
+    this.liquidMaterial.emissive = new Color(0.5, 0.16, 0.04).multiplyScalar(hot * 0.1);
+    this.capMaterial.emissive = new Color(0.5, 0.16, 0.04).multiplyScalar(hot * 0.08);
+    this.updateSurface();
+  }
+
+  /** 液面盘：抵消倾角保持世界水平，按倾斜在 x 向拉伸成椭圆。 */
+  updateSurface(): void {
+    const rad = this.levelRadius();
+    const theta = (this.tilt_deg * Math.PI) / 180;
+    const flat = Math.min(Math.abs(theta), (62 * Math.PI) / 180);
+    const stretch = 1 / Math.max(0.36, Math.cos(flat));
+    if (this.shape.kind === "box") {
+      this.cap.scale.set(stretch, 1, 1);
+    } else {
+      const k = rad / Math.max(1e-3, this.shape.mouthRadius_mm);
+      this.cap.scale.set(k * stretch, 1, k);
+    }
+    this.capGroup.rotation.z = theta;
+    this.capGroup.position.set(0, this.level_mm, 0);
+
+    // 世界水平裁剪面：通过内腔轴点（0, level, 0）的世界 y
+    const p = new Vector3(0, this.level_mm, 0);
+    this.model.localToWorld(p);
+    this.clipPlane.constant = p.y;
+  }
+
+  update(): void {
+    this.updateSurface();
+  }
+
+  /** 射线拾取目标：玻璃 + 液体（液体命中面积更大，细口容器也好点）。 */
+  pickTargets(): Mesh[] {
+    return [this.glass, this.liquid];
+  }
+
+  dispose(): void {
+    this.detachHelpers();
+    this.root.removeFromParent();
+    this.root.traverse((o) => {
+      const m = o as Mesh;
+      if (m.geometry) m.geometry.dispose();
+      const mat = m.material as MeshBasicMaterial | MeshBasicMaterial[] | undefined;
+      if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
+      else mat?.dispose();
+    });
+  }
+}

@@ -1,0 +1,160 @@
+/**
+ * 黄金截图采集（04 §10.1）。固定视口 1600×1000、DPR 1、固定动画时间与相机。
+ *
+ * 用法：先启动 gateway/solver 与 web dev，然后
+ *   xvfb-run -a node tests/visual-baseline/capture.mjs
+ * 产物落在 tests/visual-baseline/*.png。
+ */
+import { chromium } from '/root/.nvm/versions/node/v22.13.1/lib/node_modules/playwright/index.mjs';
+
+const TARGET = process.env.ST_URL ?? 'http://127.0.0.1:5173/';
+const OUT = new URL('.', import.meta.url).pathname;
+
+const browser = await chromium.launch({
+  headless: false,
+  args: ['--use-gl=angle', '--use-angle=gl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
+});
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
+const errors = [];
+page.on('pageerror', (e) => errors.push('[pageerror] ' + e.message));
+page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push('[err] ' + m.text().slice(0, 160)); });
+
+await page.goto(TARGET, { waitUntil: 'networkidle' });
+await page.waitForTimeout(3000);
+
+const lab = (fn, arg) => page.evaluate(fn, arg);
+const reset = async () => {
+  await lab(() => {
+    const s = window.__stLab.getState();
+    if (s.mode === 'pouring') s.endPour();
+    s.clearBench();
+  });
+  await page.waitForTimeout(400);
+};
+const view = async (zoom, x, y) => {
+  await lab(([z, fx, fy]) => window.__stStage.debugView(z, { x: fx, y: fy, z: 0 }), [zoom, x, y]);
+  await page.waitForTimeout(500);
+};
+const shot = async (name) => {
+  await page.screenshot({ path: OUT + name });
+  console.log('  ->', name);
+};
+const stats = () => page.evaluate(() => window.__stStats);
+
+// ---------------------------------------------------------------- 01 空场景
+await reset();
+await view(1, 0, 96);
+await shot('01-empty-scene.png');
+
+// ------------------------------------------------------- 02 三件器材并排
+await reset();
+await lab(() => {
+  const s = window.__stLab.getState();
+  s.placeFromShelf('apparatus', 'beaker_250ml', -120, 60);
+  s.placeFromShelf('apparatus', 'graduated_cylinder_100ml', 40, 60);
+  s.placeFromShelf('reagent', 'naoh', 190, 60);
+});
+await page.waitForTimeout(600);
+await view(2.15, 40, 130);
+await shot('02-three-vessels.png');
+
+// ------------------------------------------------------------- 03 倾倒瞬间
+await reset();
+await lab(() => {
+  const s = window.__stLab.getState();
+  const dst = s.placeFromShelf('apparatus', 'beaker_250ml', -40, 60);
+  const src = s.placeFromShelf('reagent', 'naoh', 120, 60);
+  if (src && dst) s.beginPour(src, dst);
+});
+await page.waitForTimeout(400);
+await lab(() => window.__stLab.getState().setPourTilt(118));
+for (let i = 0; i < 8; i++) { await lab(() => window.__stLab.getState().pourTick(0.2)); await page.waitForTimeout(70); }
+await page.waitForTimeout(300);
+await view(1.9, 60, 170);
+await shot('03-pouring.png');
+
+// ------------------------------------------------- 04 酚酞 + NaOH 显粉红
+await reset();
+await lab(async () => {
+  const s = window.__stLab.getState();
+  const dst = s.placeFromShelf('apparatus', 'beaker_250ml', -60, 40);
+  const ind = s.placeFromShelf('reagent', 'phenolphthalein', 80, 40);
+  if (!dst || !ind) return;
+  s.beginPour(ind, dst);
+  s.setPourTilt(125);
+  for (let i = 0; i < 10; i++) s.pourTick(0.3);
+  await s.endPour();
+  const base = s.placeFromShelf('reagent', 'naoh', 200, 40);
+  if (!base) return;
+  const st2 = window.__stLab.getState();
+  st2.beginPour(base, dst);
+  st2.setPourTilt(125);
+  for (let i = 0; i < 30; i++) st2.pourTick(0.5);
+  await window.__stLab.getState().endPour();
+});
+await page.waitForTimeout(1500);
+await view(1.9, -20, 170);
+await shot('04-mixed-pink.png');
+
+// ------------------------------------------------------------- 05 加热沸腾
+await reset();
+await lab(async () => {
+  const s = window.__stLab.getState();
+  const heater = s.placeFromShelf('apparatus', 'bunsen_burner', -80, 40);
+  const dst = s.placeFromShelf('apparatus', 'beaker_250ml', -80, 40);
+  const src = s.placeFromShelf('reagent', 'water', 120, 40);
+  if (!heater || !dst || !src) return;
+  s.beginPour(src, dst);
+  s.setPourTilt(130);
+  for (let i = 0; i < 64; i++) s.pourTick(0.6);
+  await window.__stLab.getState().endPour();
+  const st2 = window.__stLab.getState();
+  await st2.toggleHeat(heater, dst);
+});
+// 加热到沸腾即停：既保证 shot 落在沸腾态，又尽量保留液量（蒸发会带走体积）
+for (let i = 0; i < 130; i++) {
+  await lab(() => window.__stLab.getState().tickHeat(8));
+  await page.waitForTimeout(30);
+  const t = await lab(() => {
+    const s = window.__stLab.getState();
+    const v = s.items.find((i) => i.apparatus_id === 'beaker_250ml');
+    return v ? v.temperature_K : 0;
+  });
+  if (t >= 373.15) break;
+}
+console.log('  thermal', JSON.stringify(await lab(() => {
+  const s = window.__stLab.getState();
+  const v = s.items.find((i) => i.apparatus_id === 'beaker_250ml');
+  return { T: v?.temperature_K, vol: v?.volume_mL, hist: (s.temperatureHistory[v?.instance_id] ?? []).length };
+})));
+await view(1.9, -60, 170);
+await shot('05-boiling.png');
+
+// ----------------------------------------------------------- 06 非法落点
+await reset();
+await lab(() => {
+  const s = window.__stLab.getState();
+  s.placeFromShelf('apparatus', 'beaker_250ml', -40, 40);
+  const bottle = s.placeFromShelf('reagent', 'hcl', 160, 40);
+  if (bottle) { window.__stLab.getState().startDrag(bottle); window.__stLab.getState().dragTo(-40, 40); }
+});
+await page.waitForTimeout(500);
+await view(2.3, -30, 110);
+await shot('06-invalid-drop.png');
+
+// ------------------------------------------------------------ 07 抽屉展开
+await reset();
+await lab(() => {
+  const s = window.__stLab.getState();
+  s.placeFromShelf('apparatus', 'beaker_250ml', -60, 40);
+  s.placeFromShelf('reagent', 'naoh', 90, 40);
+});
+await page.waitForTimeout(400);
+await view(1.15, -20, 130);
+await page.evaluate(() => document.querySelector('.drawer__tab')?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+await page.waitForTimeout(900);
+await shot('07-drawer-open.png');
+
+console.log('stats', JSON.stringify(await stats()));
+console.log('errors', errors.length ? errors.slice(0, 8).join(' | ') : 'none');
+await browser.close();

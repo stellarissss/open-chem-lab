@@ -66,3 +66,6 @@ tools/asset-pipeline/build/
 
 # 文档工具
 .site/
+
+# 本地截图临时目录
+.tmp-shots/

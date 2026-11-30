@@ -6,11 +6,14 @@
  */
 import { useLab } from "./lab";
 
+const EMPTY_HISTORY: Array<{ t: number; T_K: number }> = [];
+
 export default function TemperatureAxis({ containerId }: { containerId: string | null }) {
-  // 整体取 state 再派生，避免 selector 每次返回新数组/新对象引用导致 zustand 无限重渲染。
-  const { temperatureHistory, items } = useLab();
-  const history = containerId ? temperatureHistory[containerId] ?? [] : [];
-  const item = items.find((i) => i.instance_id === containerId);
+  // 细粒度选择器：只有该容器的历史/实例变化时才重渲染（拖拽时逐帧更新 state 也不拖垮 HUD）。
+  // 选择器必须返回稳定引用（空数组用模块常量），否则 zustand 会判定快照变化导致无限重渲染。
+  const rawHistory = useLab((s) => (containerId ? s.temperatureHistory[containerId] : undefined));
+  const history = rawHistory ?? EMPTY_HISTORY;
+  const item = useLab((s) => s.items.find((i) => i.instance_id === containerId));
   const W = 260, H = 68, PAD = 6;
 
   if (!containerId || !item || item.kind === "heater") {
