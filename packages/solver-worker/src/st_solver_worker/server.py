@@ -9,7 +9,6 @@
     POST /solve/phenomena        → [st.phenomenon.v1]
     POST /solve/heat             → 错误操作后果（浓酸入水放热）
     POST /solve/thermal          → spec-009 热演化 tick（牛顿冷却/沸点/蒸发/温度入求解）
-    POST /solve/timeline         → st.timeline.v1（滴定关键帧 + pH 曲线）
     POST /solve/bench-snapshot   → st.bench_snapshot.v1（台面快照汇编投影，数值零加工）
 """
 from __future__ import annotations
@@ -19,7 +18,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from . import bench_snapshot, phenomena, solver, thermal, timeline
+from . import bench_snapshot, phenomena, solver, thermal
 
 # 服务版本与全仓 package.json 对齐（0.1.0）；可由环境覆盖，供缓存键与排障核对。
 SERVICE_VERSION = os.environ.get("SERVICE_VERSION", "0.1.0")
@@ -92,17 +91,6 @@ class Handler(BaseHTTPRequestHandler):
                     extra_heat_J=float(payload.get("extra_heat_J", 0.0)),
                 )
                 self._send(200, settled)
-            elif self.path == "/solve/timeline":
-                ratios = payload.get("ratios")
-                spec, solve_calls = timeline.build_timeline(
-                    system=payload.get("system", "strong"),
-                    ratios=tuple(ratios) if ratios else None,
-                    container_id=payload.get("container_id", "titration-beaker"),
-                )
-                # 求解调用计数随响应返回，供缓存复用实证（关键帧数 == solve_calls）。
-                # solver_version 供 gateway 内容寻址缓存键纳入 solver_ver 维度。
-                self._send(200, {"timeline": spec, "solve_calls": solve_calls,
-                                 "solver_version": SERVICE_VERSION})
             elif self.path == "/solve/bench-snapshot":
                 # spec-010：台面快照只汇编前端上传的台面状态 + 求解出口原值，不改化学口径。
                 built = bench_snapshot.build_bench_snapshot(payload)

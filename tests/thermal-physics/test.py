@@ -156,6 +156,20 @@ def main() -> None:
     pure = thermal.thermal_step(310.0, 100, 0, 12, 0.4, 298.15, 1.0, consts=consts)
     ck(pure["temperature_K"] >= 298.15, "纯散热不会低于环境温度（改动未影响原边界）")
 
+    # 10. 空容器分支：无液体时键集必须与有液体分支完全一致。
+    #     缺键会让 thermal_settle 读 step["heat_from_reaction_J"] 抛 KeyError
+    #     （真实表现：空烧杯放上灯架点火，整条热 tick 500、前端拿 502）。
+    wet = thermal.thermal_step(300.0, 100, 100, 12, 0.004, 298.15, 1.0, consts=consts)
+    dry = thermal.thermal_step(300.0, 0.0, 100, 12, 0.004, 298.15, 1.0, consts=consts)
+    ck(set(dry) == set(wet),
+       f"空容器分支键集与有液体一致（缺 {sorted(set(wet) - set(dry))}）")
+    ck(dry["volume_mL"] == 0.0 and dry["evaporated_mL"] == 0.0, "空容器不蒸发、体积为 0")
+    settled_dry = thermal.thermal_settle(
+        container_id="empty-beaker", substances=[], temperature_K=298.15,
+        power_W=300.0, dt_s=1.0, root=REPO)
+    ck(settled_dry["volume_mL"] == 0.0 and settled_dry["speciation"]["outcome"] == "no_significant_change",
+       f"空容器走过完整结算不崩（outcome={settled_dry['speciation']['outcome']}）")
+
     print(f"[thermal-physics] 通过：{passed} 项断言，常数来源=物化 ruleset physics_constants")
 
 

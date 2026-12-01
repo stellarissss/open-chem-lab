@@ -1,9 +1,20 @@
 // GENERATED from schemas/operation_event.v1.schema.json — DO NOT EDIT. Run pnpm build:types.
 
 /**
- * 操作原语：place/remove=器材取放；pour=倾倒转移；tilt=倾角调整；take_reagent=从试剂架取用；weigh=称量读数与去皮；add_solid=固体转移入容器；dose=逐滴滴加；stir=搅拌
+ * 操作原语：place/remove=器材取放；pour=倾倒转移；tilt=倾角调整；take_reagent=从试剂架取用；weigh=称量读数与去皮；add_solid=固体转移入容器；dose=逐滴滴加；stir=搅拌；ignite/extinguish=热源点火与熄火（009 起有实际日志，010 补登枚举）
  */
-export type OpType = "place" | "remove" | "pour" | "tilt" | "take_reagent" | "weigh" | "add_solid" | "dose" | "stir";
+export type OpType =
+  | "place"
+  | "remove"
+  | "pour"
+  | "tilt"
+  | "take_reagent"
+  | "weigh"
+  | "add_solid"
+  | "dose"
+  | "stir"
+  | "ignite"
+  | "extinguish";
 
 /**
  * st.operation_event.v1 — 操作原语事件（008）：取放/倾倒/倾角等一切玩家操作。物理量按操作类型承载，一切数值由操作与求解产生、绝无预设配比。事件幂等由 event_id 保证，供台面状态重建与现象溯源。
@@ -37,9 +48,16 @@ export interface OpPayload {
    * 取用/倾倒涉及的物质 ID
    */
   compound_id?: string;
+  /**
+   * 台面落位坐标 mm（x=左右、z=纵深；高度由支撑面决定，不在此记录）
+   */
   position_mm?: {
     x: number;
-    y: number;
+    /**
+     * 离台面高度 mm（可选，一般由支撑派生）
+     */
+    y?: number;
+    z: number;
   };
   /**
    * 倾角（度）
@@ -81,6 +99,10 @@ export interface OpPayload {
    * 搅拌角速度 rad/s（由玻璃棒拖动轨迹算出，驱动 Re）
    */
   stir_rate_rad_s?: number;
+  /**
+   * 热源标称功率 W（点火事件的功率输入，来自 apparatus 卡 heating.power_W）
+   */
+  power_W?: number;
   /**
    * 去皮基准质量 g（称量前载荷）
    */

@@ -11,7 +11,8 @@
   "asset": "assets/apparatus/bunsen_burner.svg",
   "physics": {
     "thermal_shock_sensitive": false,
-    "notes": "明火加热；带加热网格承载容器；火焰最高温约 1500°C（天然气/空气，预混完全燃烧），实际传给容器功率远低于标称燃烧功率，热损由热演化模型的 h·A 表现层近似吸收"
+    "notes": "明火加热；带加热网格承载容器；火焰最高温约 1500°C（天然气/空气，预混完全燃烧），实际传给容器功率远低于标称燃烧功率，热损由热演化模型的 h·A 表现层近似吸收；器皿自重 420 g：本生灯典型自重 350–500 g（器型规格）",
+    "empty_mass_g": 420
   },
   "heating": {
     "power_W": 300,

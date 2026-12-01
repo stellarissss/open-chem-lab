@@ -104,10 +104,13 @@ def thermal_step(
     # 净输入热功率：热源 − 自然对流散热（牛顿冷却项）
     if mass_g <= 0:
         # 无液体：不升温、不蒸发，如实返回（无写死数值）
+        # 注意：键集必须与正常分支**完全一致**——thermal_settle 无条件读
+        # heat_from_reaction_J，缺键会让「空烧杯放上灯架点火」整条热 tick 500。
         return {
             "temperature_K": t_env, "volume_mL": 0.0, "evaporated_mL": 0.0,
             "boiling": False, "heat_to_sensible_J": 0.0, "heat_to_vapor_J": 0.0,
-            "heat_lost_J": 0.0, "boiling_point_C": t_bp_C, "energy_balance_J": 0.0,
+            "heat_lost_J": 0.0, "heat_from_reaction_J": extra_heat_J,
+            "boiling_point_C": t_bp_C, "energy_balance_J": 0.0,
         }
 
     heat_lost_J = heat_loss_W_per_m2K * exposed_area_m2 * (temperature_K - t_env) * dt

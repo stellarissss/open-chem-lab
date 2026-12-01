@@ -250,6 +250,7 @@ export class LabStage {
       if (!TOOL_IDS.has(toolId)) continue;
       const t = this.createTool(toolId, `shelf:${toolId}`);
       if (!t) continue;
+      if (t instanceof BalanceObject) t.setIdle();
       t.root.position.set(spot.x, spot.y, spot.z);
       t.root.userData.shelfApparatus = toolId;
       t.root.traverse((o) => { o.userData.shelfApparatus = toolId; });

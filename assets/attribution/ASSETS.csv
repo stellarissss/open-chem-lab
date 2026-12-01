@@ -28,3 +28,4 @@ ocl_stirring_rod,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序�
 ocl_digital_thermometer,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/digital_thermometer
 ocl_ph_meter_pen,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/ph_meter_pen
 ocl_reagent_jar,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/reagent_jar
+ocl_reagent_bottle,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/reagent_bottle

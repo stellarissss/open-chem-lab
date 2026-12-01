@@ -26,7 +26,8 @@
     "wall_thickness_mm": 1.2,
     "thermal_shock_sensitive": true,
     "max_pressure_kPa": 101.3,
-    "notes": "量取液体体积；不用于加热或配制放热溶液"
+    "notes": "量取液体体积；不用于加热或配制放热溶液；器皿自重 88 g：100 mL 量筒典型自重 80–95 g（器型规格）",
+    "empty_mass_g": 88
   },
   "source": {
     "kind": "asset_spec",

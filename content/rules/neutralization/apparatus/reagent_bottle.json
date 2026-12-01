@@ -1,0 +1,57 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "reagent_bottle",
+  "names": {
+    "zh": "细颈试剂瓶 250 mL",
+    "en": "Reagent Bottle 250 mL"
+  },
+  "type": "reagent_bottle",
+  "capacity_mL": 250,
+  "graduations": [],
+  "max_temp_K": 373.15,
+  "sealable": true,
+  "physics": {
+    "wall_thickness_mm": 2.6,
+    "thermal_shock_sensitive": true,
+    "max_pressure_kPa": 101.3,
+    "empty_mass_g": 120,
+    "notes": "钠钙玻璃细颈瓶（含 PP 螺旋盖）；器皿自重 120 g：250 mL 玻璃试剂瓶含盖典型 110–130 g（器型规格）"
+  },
+  "render": {
+    "height_mm": 110,
+    "width_mm": 60,
+    "baseline_frac": 0.97,
+    "mouth_frac": 0.1,
+    "liquid_top_frac": 0.6,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规 250 mL 细颈试剂瓶规格（高约 110 mm / 外径 60 mm）；与 profiles.reagentBottle250 几何同源",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-01",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规钠钙玻璃试剂瓶规格",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-01",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准实验器材规格，参数取自公开产品规格"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-01",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "asset": "assets/apparatus/reagent_bottle.svg"
+}

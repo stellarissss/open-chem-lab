@@ -155,9 +155,15 @@ export default function BenchScene() {
     const lastSolid = new Map<string, number>();
     const lastSolve = new Map<string, number>();
     const lastHeat = new Map<string, number>();
+    let lastTick = performance.now();
     const id = window.setInterval(() => {
       const st = useLab.getState();
-      st.dissolveTick(0.25);
+      // 用**真实经过时间**积分：标签页切走 / 主线程卡顿时，固定 0.25 s 会让溶解
+      // 比真实慢（质量下降曲线随之失真），而 Noyes–Whitney 的 dt 本来就是秒。
+      const nowTick = performance.now();
+      const dt = Math.min(1.5, Math.max(0.02, (nowTick - lastTick) / 1000));
+      lastTick = nowTick;
+      st.dissolveTick(dt);
       // 溶解/结晶热结算：没在加热的容器也要把焦耳数换成温度（吸热就真的会降温），
       // 每杯 1.5 s 最多一次，避免与 speciation 求解抢队列
       const nowHeat = performance.now();

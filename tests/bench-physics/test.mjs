@@ -237,7 +237,17 @@ ok(Math.abs(sumV(mixed) - 0.35) < 1e-12, "混合后 Σvolume_L = 溶液总体积
 const grown = addMoles(mixed, "sodium_chloride", 0.0342, 0.001);
 ok(Math.abs(sumV(grown) - 0.351) < 1e-12, "溶解把溶质份额体积一并计入总体积");
 ok(Math.abs(molesOf(grown, "sodium_chloride") - 0.0342) < 1e-12, "搬运 mol 不重复计数");
-ok(Math.abs(waterMassG(grown) - 250) < 1e-9, "水量不随溶质份额体积上涨（溶解度分母口径）");
+// 水量口径：ΣV − 溶质表观体积（水条目只是「加进去的水」的记录，不是全部分母）。
+// 100 mL 0.1 M 盐酸溶液里 ~99.6 g 水，加上 250 mL 水 → 约 350 g；旧口径只认 water 条目，
+// 把倒进来的酸液里的水整块丢掉，溶解度分母因此系统性偏小。
+ok(Math.abs(waterMassG(grown, SPECS) - waterMassG(mixed, SPECS)) < 0.1,
+  `溶解 0.0342 mol NaCl 不改变水量（${waterMassG(mixed, SPECS).toFixed(1)} → ${waterMassG(grown, SPECS).toFixed(1)} g）`);
+ok(waterMassG(mixed, SPECS) > 340,
+  `混合液的水量包含倒入的酸液溶剂（${waterMassG(mixed, SPECS).toFixed(1)} g > 340）`);
+// 试剂瓶口径：整瓶 250 mL 0.1 M 酸没有 water 条目，水量仍须被算出来（否则天平读 0 g）
+const bottleOnly = [{ compound_id: "hcl", concentration_mol_L: 0.1, volume_L: 0.25 }];
+ok(Math.abs(waterMassG(bottleOnly, SPECS) - 250) < 1,
+  `无 water 条目的 250 mL 试剂溶液水量 ${waterMassG(bottleOnly, SPECS).toFixed(1)} g（整瓶按溶液体积计）`);
 
 let salt = {
   volume_mL: 100, temperature_K: 298.15, contents: [waterEntry(100)],

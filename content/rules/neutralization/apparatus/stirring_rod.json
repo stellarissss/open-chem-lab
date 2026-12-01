@@ -12,7 +12,8 @@
   "physics": {
     "wall_thickness_mm": 6,
     "thermal_shock_sensitive": true,
-    "notes": "φ6×200 硼硅玻璃棒，两端圆头；搅拌强度由棒端圆周速度 u=ω·r 决定，只提高传质系数 k_c，不改溶解度上限"
+    "notes": "φ6×200 硼硅玻璃棒，两端圆头；搅拌强度由棒端圆周速度 u=ω·r 决定，只提高传质系数 k_c，不改溶解度上限；器皿自重 13 g：硼硅 φ6×200 棒：V=5.65 cm³ × 2.23 g/cm³ = 12.6 g（几何与密度算得）",
+    "empty_mass_g": 13
   },
   "render": {
     "height_mm": 6,

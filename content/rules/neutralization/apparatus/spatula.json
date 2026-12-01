@@ -11,7 +11,8 @@
   "asset": "assets/apparatus/spatula.svg",
   "physics": {
     "spoon_volume_mL": 0.2,
-    "notes": "一端勺（12×8×4 mm 勺头，容积约 0.2 mL）、一端扁铲；取到的质量 = 勺容 × 堆密度 × 填充率"
+    "notes": "一端勺（12×8×4 mm 勺头，容积约 0.2 mL）、一端扁铲；取到的质量 = 勺容 × 堆密度 × 填充率；器皿自重 14 g：130 mm 不锈钢药匙典型自重 12–16 g（器型规格）",
+    "empty_mass_g": 14
   },
   "render": {
     "height_mm": 12,

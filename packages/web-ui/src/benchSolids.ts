@@ -67,9 +67,43 @@ export function waterVolumeL(contents: readonly ContentsEntry[]): number {
     .reduce((sum, c) => sum + c.volume_L, 0);
 }
 
-/** 水质量 g：溶解度「每 100 g 水」判定的分母。 */
-export function waterMassG(contents: readonly ContentsEntry[]): number {
-  return waterVolumeL(contents) * 1000 * WATER_DENSITY_G_ML;
+/**
+ * 溶质的**表观体积** L：溶解后它从溶液里"排开"的体积。
+ *
+ * 固体用晶体真密度（与 `dissolveStep` 里 ΔV=Δm/ρ_crystal 同一口径，误差 ≤3%）；
+ * 溶液态溶质（HCl/NaOH 等以浓度定义的试剂）没有晶体密度，按 1 g/mL 近似——
+ * 0.1 M HCl 的溶质质量 0.91 g，用 1.0 与用 1.2 的差别是 0.15 mL，对 250 mL 无感。
+ * 这一步的意义不是"精确的偏摩尔体积"，而是让**水量与溶液体积脱钩**：
+ * 250 mL 0.1 M HCl 里有 249.1 g 水，这个数决定溶解度分母与天平载荷。
+ */
+export function soluteApparentVolumeL(
+  contents: readonly ContentsEntry[], specs: Record<string, SolidSpec>,
+): number {
+  let v = 0;
+  for (const c of contents) {
+    if (c.compound_id === "water") continue;
+    const spec = specs[c.compound_id];
+    if (!spec) continue;
+    const mass = c.concentration_mol_L * c.volume_L * spec.molar_mass_g_mol;
+    v += mass / Math.max(1e-6, spec.crystal_density_g_ml) / 1000;
+  }
+  return v;
+}
+
+/**
+ * 溶剂（水）质量 g：溶解度「每 100 g 水」判定的分母，也是天平载荷的守恒项。
+ *
+ * 口径 = **溶液体积 − 溶质表观体积**，不是「water 条目的体积」。
+ * 原因：以浓度定义的试剂溶液（试剂瓶里的 0.1 M HCl）没有 water 条目，
+ * 只有「0.25 L 溶液」；若按条目算水质量会得 0，天平把一整瓶酸读成 0 g。
+ * 而按体积差算，同一套公式对「自己倒的水」与「倒进来的酸」给出一致的水量
+ * （100 mL 水 + 250 mL 酸 → 349.1 g 水），溶解度与质量两条链才对得上。
+ */
+export function waterMassG(
+  contents: readonly ContentsEntry[], specs: Record<string, SolidSpec> = {},
+): number {
+  const totalL = contents.reduce((sum, c) => sum + c.volume_L, 0);
+  return Math.max(0, (totalL - soluteApparentVolumeL(contents, specs)) * 1000 * WATER_DENSITY_G_ML);
 }
 
 /** 某溶质的摩尔数 mol（= 浓度 × 体积）。 */
@@ -101,8 +135,9 @@ export function solutionMassG(item: SolidContainer, specs: Record<string, SolidS
   if (Number.isFinite(item.solution_density_g_ml) && (item.solution_density_g_ml ?? 0) > 0) {
     return (item.solution_density_g_ml as number) * item.volume_mL;
   }
-  // 未求解时（刚加水/刚倾倒）：本体系溶剂只有水，质量 = 水质量 + 溶质质量
-  return waterMassG(item.contents) + soluteMassG(item.contents, specs);
+  // 未求解时（刚加水/刚倾倒/试剂瓶）：溶液质量 = 溶剂水 + 已溶溶质，
+  // 溶剂由「体积 − 溶质表观体积」给出，倒进来的酸液自带水，不会被记成 0 g
+  return waterMassG(item.contents, specs) + soluteMassG(item.contents, specs);
 }
 
 /** 容器总载荷 g（溶液 + 未溶固体；皮重由天平侧另加）。 */
@@ -200,7 +235,7 @@ export function dissolveStep(
     contents: item.contents, solids: item.solids, volume_mL: item.volume_mL,
     dissolved_g: 0, precipitated_g: 0, heat_J: 0,
   };
-  const water = waterMassG(item.contents);
+  const water = waterMassG(item.contents, specs);
   if (item.volume_mL <= 0.05 || water <= 0 || item.solids.length === 0) return unchanged;
 
   let contents = item.contents;

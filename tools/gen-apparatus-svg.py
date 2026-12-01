@@ -98,7 +98,23 @@ def jar(w: float, h: float) -> str:
     return svg(w, h, body)
 
 
+def bottle(w: float, h: float) -> str:
+    # 细颈试剂瓶：螺旋盖 + 短颈 + 斜肩 + 直筒身 + 标签区（与 profiles.reagentBottle250 同源）
+    neckTop = h * 0.05
+    shoulder = h * 0.26
+    body = (
+        f'<path d="M{w * 0.36} 0h{w * 0.28}v{h * 0.04}H{w * 0.36}Z"/>'
+        f'<path d="M{w * 0.39} {h * 0.04}v{h * 0.03}h{w * 0.22}V{h * 0.04}"/>'
+        f'<path d="M{w * 0.40} {neckTop}V{shoulder}L{w * 0.06} {shoulder + h * 0.06}V{h * 0.92}'
+        f'a4 4 0 0 0 4 4h{w * 0.8}a4 4 0 0 0 4-4V{shoulder + h * 0.06}L{w * 0.60} {shoulder}'
+        f'V{neckTop}"/>'
+        f'<path d="M{w * 0.16} {h * 0.46}h{w * 0.68}v{h * 0.36}h-{w * 0.68}Z" stroke-dasharray="2 2"/>'
+    )
+    return svg(w, h, body)
+
+
 RENDER = {
+    "reagent_bottle": bottle,
     "electronic_balance": balance,
     "spatula": spatula,
     "stirring_rod": rod,

@@ -1054,7 +1054,8 @@
         "wall_thickness_mm": 1.5,
         "thermal_shock_sensitive": true,
         "max_pressure_kPa": 101.3,
-        "notes": "硼硅酸盐玻璃；急冷急热可能炸裂（表现层后果，不进化学事实层）"
+        "notes": "硼硅酸盐玻璃；急冷急热可能炸裂（表现层后果，不进化学事实层）；器皿自重 95 g：硼硅 3.3 烧杯 250 mL 典型自重 90–105 g（ISO 3819 器型规格）",
+        "empty_mass_g": 95
       },
       "render": {
         "height_mm": 95,
@@ -1106,7 +1107,8 @@
       "asset": "assets/apparatus/bunsen_burner.svg",
       "physics": {
         "thermal_shock_sensitive": false,
-        "notes": "明火加热；带加热网格承载容器；火焰最高温约 1500°C（天然气/空气，预混完全燃烧），实际传给容器功率远低于标称燃烧功率，热损由热演化模型的 h·A 表现层近似吸收"
+        "notes": "明火加热；带加热网格承载容器；火焰最高温约 1500°C（天然气/空气，预混完全燃烧），实际传给容器功率远低于标称燃烧功率，热损由热演化模型的 h·A 表现层近似吸收；器皿自重 420 g：本生灯典型自重 350–500 g（器型规格）",
+        "empty_mass_g": 420
       },
       "heating": {
         "power_W": 300,
@@ -1171,7 +1173,8 @@
       "asset": "assets/apparatus/digital_thermometer.svg",
       "physics": {
         "response_tau_s": 3,
-        "notes": "探头 φ4×120、机身 40×18×12；一阶响应滞后 dT_disp/dt=(T_vessel−T_disp)/τ，τ≈3 s（常规热敏电阻探头）"
+        "notes": "探头 φ4×120、机身 40×18×12；一阶响应滞后 dT_disp/dt=(T_vessel−T_disp)/τ，τ≈3 s（常规热敏电阻探头）；器皿自重 32 g：150 mm 电子温度计典型自重 30–35 g（器型规格）",
+        "empty_mass_g": 32
       },
       "render": {
         "height_mm": 150,
@@ -1227,7 +1230,8 @@
         "thermal_shock_sensitive": false,
         "max_pressure_kPa": 101.3,
         "tip_outer_mm": 1.2,
-        "notes": "逐滴滴加；胶头不可接触反应液。出液口外径 1.2 mm 为常规胶头滴管规格，单滴体积由 Tate 定律从该孔径与表面张力算出（水 25 °C 约 0.028 mL）"
+        "notes": "逐滴滴加；胶头不可接触反应液。出液口外径 1.2 mm 为常规胶头滴管规格，单滴体积由 Tate 定律从该孔径与表面张力算出（水 25 °C 约 0.028 mL）；器皿自重 6 g：90 mm 胶头滴管典型自重 5–7 g（器型规格）",
+        "empty_mass_g": 6
       },
       "source": {
         "kind": "asset_spec",
@@ -1280,7 +1284,8 @@
       "physics": {
         "resolution_g": 0.01,
         "capacity_g": 500,
-        "notes": "单盘、0.01 g 分辨率、500 g 量程、去皮归零；超量程显示 EEEE（真实天平行为，不静默截断）"
+        "notes": "单盘、0.01 g 分辨率、500 g 量程、去皮归零；超量程显示 EEEE（真实天平行为，不静默截断）；器皿自重 900 g：0.01 g / 500 g 台式天平典型自重 0.8–1.2 kg（器型规格）",
+        "empty_mass_g": 900
       },
       "render": {
         "height_mm": 60,
@@ -1346,7 +1351,8 @@
         "wall_thickness_mm": 1.2,
         "thermal_shock_sensitive": true,
         "max_pressure_kPa": 101.3,
-        "notes": "量取液体体积；不用于加热或配制放热溶液"
+        "notes": "量取液体体积；不用于加热或配制放热溶液；器皿自重 88 g：100 mL 量筒典型自重 80–95 g（器型规格）",
+        "empty_mass_g": 88
       },
       "source": {
         "kind": "asset_spec",
@@ -1398,7 +1404,8 @@
       "asset": "assets/apparatus/ph_meter_pen.svg",
       "physics": {
         "response_tau_s": 4,
-        "notes": "φ30×180 笔式；玻璃电极需浸入液面才读数，离液显示 ---；读数等于该容器求解 pH（一阶滞后 τ≈4 s）"
+        "notes": "φ30×180 笔式；玻璃电极需浸入液面才读数，离液显示 ---；读数等于该容器求解 pH（一阶滞后 τ≈4 s）；器皿自重 68 g：笔式 pH 计典型自重 60–75 g（器型规格）",
+        "empty_mass_g": 68
       },
       "render": {
         "height_mm": 180,
@@ -1438,6 +1445,63 @@
     },
     {
       "schema_version": "st.apparatus.v1",
+      "apparatus_id": "reagent_bottle",
+      "names": {
+        "zh": "细颈试剂瓶 250 mL",
+        "en": "Reagent Bottle 250 mL"
+      },
+      "type": "reagent_bottle",
+      "capacity_mL": 250,
+      "graduations": [],
+      "max_temp_K": 373.15,
+      "sealable": true,
+      "physics": {
+        "wall_thickness_mm": 2.6,
+        "thermal_shock_sensitive": true,
+        "max_pressure_kPa": 101.3,
+        "empty_mass_g": 120,
+        "notes": "钠钙玻璃细颈瓶（含 PP 螺旋盖）；器皿自重 120 g：250 mL 玻璃试剂瓶含盖典型 110–130 g（器型规格）"
+      },
+      "render": {
+        "height_mm": 110,
+        "width_mm": 60,
+        "baseline_frac": 0.97,
+        "mouth_frac": 0.1,
+        "liquid_top_frac": 0.6,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规 250 mL 细颈试剂瓶规格（高约 110 mm / 外径 60 mm）；与 profiles.reagentBottle250 几何同源",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-01",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规钠钙玻璃试剂瓶规格",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-01",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "标准实验器材规格，参数取自公开产品规格"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa",
+        "date": "2026-12-01",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "asset": "assets/apparatus/reagent_bottle.svg"
+    },
+    {
+      "schema_version": "st.apparatus.v1",
       "apparatus_id": "reagent_jar",
       "names": {
         "zh": "广口试剂瓶 250 mL",
@@ -1451,7 +1515,8 @@
       "physics": {
         "wall_thickness_mm": 2.2,
         "thermal_shock_sensitive": true,
-        "notes": "磨砂广口 φ45，固体试剂取用容器；舀取与颗粒流倾倒都以瓶口为操作锚点"
+        "notes": "磨砂广口 φ45，固体试剂取用容器；舀取与颗粒流倾倒都以瓶口为操作锚点；器皿自重 155 g：250 mL 广口瓶含盖典型自重 140–170 g（器型规格）",
+        "empty_mass_g": 155
       },
       "render": {
         "height_mm": 90,
@@ -1502,7 +1567,8 @@
       "asset": "assets/apparatus/spatula.svg",
       "physics": {
         "spoon_volume_mL": 0.2,
-        "notes": "一端勺（12×8×4 mm 勺头，容积约 0.2 mL）、一端扁铲；取到的质量 = 勺容 × 堆密度 × 填充率"
+        "notes": "一端勺（12×8×4 mm 勺头，容积约 0.2 mL）、一端扁铲；取到的质量 = 勺容 × 堆密度 × 填充率；器皿自重 14 g：130 mm 不锈钢药匙典型自重 12–16 g（器型规格）",
+        "empty_mass_g": 14
       },
       "render": {
         "height_mm": 12,
@@ -1554,7 +1620,8 @@
       "physics": {
         "wall_thickness_mm": 6,
         "thermal_shock_sensitive": true,
-        "notes": "φ6×200 硼硅玻璃棒，两端圆头；搅拌强度由棒端圆周速度 u=ω·r 决定，只提高传质系数 k_c，不改溶解度上限"
+        "notes": "φ6×200 硼硅玻璃棒，两端圆头；搅拌强度由棒端圆周速度 u=ω·r 决定，只提高传质系数 k_c，不改溶解度上限；器皿自重 13 g：硼硅 φ6×200 棒：V=5.65 cm³ × 2.23 g/cm³ = 12.6 g（几何与密度算得）",
+        "empty_mass_g": 13
       },
       "render": {
         "height_mm": 6,
@@ -2034,5 +2101,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "fcf9ea82f7aab11612787a22a5cc216eb05a6ec27be91d8d0784e4ea9a36192a"
+  "ruleset_sha256": "f56d8637a5c85358392972dafa6adf76684fe2b99619701941943780af84ebe6"
 }

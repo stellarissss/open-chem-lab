@@ -99,6 +99,7 @@ export interface ApparatusOption {
     angle_of_repose_deg?: number;
     spoon_volume_mL?: number;
     tip_outer_mm?: number;
+    empty_mass_g?: number;
     thermal_shock_sensitive?: boolean;
   };
 }
@@ -125,6 +126,12 @@ export interface BenchItem {
   solids: SolidEntry[];
   /** 最近一次求解出口的溶液密度 g/mL（未求解时缺省，按水+溶质质量算载荷） */
   solution_density_g_ml?: number;
+  /**
+   * 最近一次**玩家实际**的加入方向（飞溅等安全后果的触发源，01 §5.3）。
+   * 以前每次求解都硬传 acid_into_water，等于替玩家假设了操作顺序——
+   * 「把水倒进浓酸」这条真实且危险的路径就永远走不到。
+   */
+  addition_order?: "acid_into_water" | "water_into_acid";
   reagent?: ReagentOption;
   /** 固体试剂条目（solid_jar 持有） */
   solid?: SolidSpec;
@@ -260,6 +267,9 @@ const DEFAULT_BURNER_POWER_W = 300;
  * 硬写一个克数等于替玩家假设「每瓶都是 100 g」。
  */
 const JAR_FILL_FRACTION = 0.55;
+/** 常见酸（判定「水入酸」的飞溅前提，011 的危险后果会用它）。 */
+const ACID_IDS = new Set(["hcl", "hno3", "sulfuric_acid_conc", "acetic_acid"]);
+
 /** 工具类器材的 apparatus 卡 type（不装液体、无腔体，交互各自定义）。 */
 const TOOL_TYPES = new Set(["balance", "spatula", "stirrer", "thermometer", "ph_meter", "dropper"]);
 /**
@@ -311,11 +321,25 @@ export function jarFillMassG(spec: SolidSpec, apparatus: ApparatusOption[]): num
   return volumeMl * spec.bulk_density_g_ml;
 }
 
-/** 容器总载荷 g（溶液 + 未溶固体；皮重在天平侧另加）。 */
+/**
+ * 器皿自重 g（天平毛重的皮重项）。
+ *
+ * 为什么必须有：真实天平上放一只空 250 mL 烧杯读 95 g 左右，玩家先按「去皮」
+ * 再称药才是称量。没有自重这一项，「去皮」就退化成「把内容物当成零」——
+ * 读数永远是内容物质量，玩家无法理解毛重/皮重/净重，天平也就不再是天平。
+ * 数值来自 apparatus 卡 `physics.empty_mass_g`（器材规格，非化学数值）。
+ */
+export function emptyMassOf(item: BenchItem): number {
+  const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === item.apparatus_id);
+  const fromCard = ap?.physics?.empty_mass_g;
+  return Number.isFinite(fromCard) ? (fromCard as number) : 0;
+}
+
+/** 容器总载荷 g（器皿自重 + 溶液 + 未溶固体）。 */
 export function itemLoadMassG(item: BenchItem, solids: readonly SolidSpec[]): number {
   const specs: Record<string, SolidSpec> = {};
   for (const s of solids) specs[s.compound_id] = s;
-  return payloadMassG(
+  return emptyMassOf(item) + payloadMassG(
     { volume_mL: item.volume_mL, temperature_K: item.temperature_K,
       contents: item.contents, solids: item.solids,
       solution_density_g_ml: item.solution_density_g_ml },
@@ -403,10 +427,18 @@ export function hostVesselOf(tool: BenchItem, items: BenchItem[]): BenchItem | n
  */
 export function toolBaseYOf(item: BenchItem, items: BenchItem[]): number {
   if (item.kind !== "tool") return 0;
-  if (item.apparatus_id !== "dropper") return 0;
-  const host = hostVesselOf(item, items);
-  if (!host) return 0;
-  return supportYOf(host, items) + shapeOf(host).height_mm;
+  if (item.apparatus_id === "dropper") {
+    const host = hostVesselOf(item, items);
+    if (!host) return 0;
+    return supportYOf(host, items) + shapeOf(host).height_mm;
+  }
+  // 探针（温度计/pH 计）要**插进液体里**：底座随容器升降（杯子在天平上就跟着抬），
+  // 探头尖端落在杯底上方——真实用法就是插到底，不是悬在液面上。
+  if (item.apparatus_id === "digital_thermometer" || item.apparatus_id === "ph_meter_pen") {
+    const host = hostVesselOf(item, items);
+    return host ? supportYOf(host, items) : 0;
+  }
+  return 0;
 }
 
 /** 天平托盘上的容器（按台面占地重叠判定，不看 select 状态）。 */
@@ -718,9 +750,10 @@ export const useLab = create<LabState>((set, get) => ({
         || (item.kind === "tool" && item.apparatus_id === "electronic_balance"
           && (it.kind === "vessel" || it.kind === "reagent_bottle"));
       if (onBalance) return false;
-      // 滴管/探针插进杯里，本来就是与容器共存的关系（不是摆在一旁）
-      const inserts = (INSERTS_INTO_VESSEL.has(item.apparatus_id) && it.kind !== "tool")
-        || (INSERTS_INTO_VESSEL.has(it.apparatus_id) && item.kind !== "tool");
+      // 插入型器具（滴管/温度计/pH 计）是**竖直占位**的细杆：它插在容器里，
+      // 而容器可能正坐在天平或灯架上。按 2D 占地判冲突会让「天平上的杯子里插温度计」
+      // 被天平挡住——真实操作里这三者是上下叠放，不是抢同一块台面。
+      const inserts = INSERTS_INTO_VESSEL.has(item.apparatus_id) || INSERTS_INTO_VESSEL.has(it.apparatus_id);
       if (inserts) return false;
       return overlaps(moved, it);
     });
@@ -857,6 +890,19 @@ export const useLab = create<LabState>((set, get) => ({
 
   endPour: async () => {
     const { pourSourceId, pourTargetId, items } = get();
+    // 加入方向由**这一倒的实际内容**判定：源全是水、目标含酸 → 把水倒进酸里（会飞溅）；
+    // 其余按把酸倒进水里。方向是玩家操作的结果，不是求解器替玩家假设的默认值。
+    const srcNow = items.find((i) => i.instance_id === pourSourceId);
+    const dstNow = items.find((i) => i.instance_id === pourTargetId);
+    const srcIsWater = Boolean(srcNow) && srcNow!.contents.length > 0
+      && srcNow!.contents.every((c) => c.compound_id === "water");
+    const dstHasAcid = Boolean(dstNow) && dstNow!.contents.some((c) => ACID_IDS.has(c.compound_id));
+    const order: "acid_into_water" | "water_into_acid" =
+      srcIsWater && dstHasAcid ? "water_into_acid" : "acid_into_water";
+    if (pourTargetId) {
+      set({ items: get().items.map((it) => it.instance_id === pourTargetId
+        ? { ...it, addition_order: order } : it) });
+    }
     set({
       mode: "idle", pourSourceId: null, pourTargetId: null,
       items: items.map((it) => (it.tilt_deg ? { ...it, tilt_deg: 0 } : it)),
@@ -883,7 +929,12 @@ export const useLab = create<LabState>((set, get) => ({
     const load = pan.reduce((sum, it) => sum + itemLoadMassG(it, solids), 0);
     set({
       items: items.map((it) => it.instance_id === balanceId
-        ? { ...it, tare_g: load, tare_container_id: pan[0]?.instance_id }
+        ? {
+          ...it, tare_g: load,
+          // 只在托盘上恰好一只容器时绑定它：多只容器时 tare 记的是总和，
+          // 若仍绑第一只，读数会变成「A − (A+B)」，负数被夹成 0，加东西也不涨。
+          tare_container_id: pan.length === 1 ? pan[0]!.instance_id : undefined,
+        }
         : it),
     });
     // 去皮是称量动作的一部分：把皮重记进事件流，事后能复算"读数 = 毛重 − 皮重"
@@ -1152,8 +1203,9 @@ export const useLab = create<LabState>((set, get) => ({
           apparatus_id: i.apparatus_id,
           label: i.label,
           volume_mL: i.volume_mL,
-          // 质量由溶液密度（求解出口）× 体积 + 未溶固体给出；未求解时按水+溶质质量
-          mass_g: itemLoadMassG(i, st.solids),
+          // 快照的 mass_g 记**内容物**质量（溶液 + 未溶固体），器皿自重属器材规格不进快照；
+          // 天平毛重才含器皿，两者口径不同，不能混用同一个数
+          mass_g: itemLoadMassG(i, st.solids) - emptyMassOf(i),
           temperature_K: i.temperature_K,
           contents: i.contents,
           solids: i.solids,
@@ -1392,7 +1444,8 @@ export async function solveContainer(containerId: string): Promise<void> {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({
         container_id: containerId, substances: target.contents,
-        addition_order: "acid_into_water",
+        // 用这个容器最近一次被倒入时的真实方向（缺省才是酸入水）
+        addition_order: target.addition_order ?? "acid_into_water",
       }),
     });
     if (!res.ok) throw new Error(`求解 HTTP ${res.status}`);
@@ -1421,4 +1474,10 @@ export function currentFlow(item: BenchItem): number {
 /** 开发期测试钩子（仅 DEV，生产构建 tree-shake）：供视觉基线脚本读取台面状态，不注入任何数值。 */
 if (import.meta.env.DEV) {
   (window as unknown as Record<string, unknown>).__stLab = useLab;
+  // 纯函数出口：脚本若要复算天平读数/载荷，直接用页面这一份模块，
+  // 不要 `import('/src/lab.ts')`——那会让 Vite 新建一个模块实例、
+  // 重新执行 `window.__stLab = useLab`，把页面 store 换成空 store。
+  (window as unknown as Record<string, unknown>).__stLib = {
+    balanceReadingOf, itemLoadMassG, emptyMassOf, onPanOf, shapeOf, toolBaseYOf, solveContainer,
+  };
 }

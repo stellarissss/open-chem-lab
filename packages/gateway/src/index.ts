@@ -6,13 +6,12 @@ import path from "node:path";
 import {
   PHENOMENON_SCHEMA_VERSION,
   SOLUTION_SPECIATION_SCHEMA_VERSION,
-  TIMELINE_SCHEMA_VERSION,
   BENCH_WORLD_SCHEMA_VERSION,
   OPERATION_EVENT_SCHEMA_VERSION,
   CONTAINER_STATE_SCHEMA_VERSION,
   BENCH_SNAPSHOT_SCHEMA_VERSION,
 } from "@st/protocol";
-import type { SolutionSpeciation, SpeciationTimeline, PhenomenonDirective } from "@st/protocol";
+import type { SolutionSpeciation, PhenomenonDirective } from "@st/protocol";
 import { Scheduler, type ScheduleEvent, type SolveResult, type AttentionSignals } from "./scheduler.js";
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -130,21 +129,30 @@ async function callSolver<T>(path: string, body: unknown): Promise<T> {
 }
 
 /**
- * 时间轴缓存：键 = 体系名。扫描定义在 solver 侧固定（01 第五节「内容寻址键」），
- * 同一体系的 timeline_id 由 sha256(canonical(scan_def)+ruleset_version) 派生。
- * 命中即完全跳过 solver 调用——响应头 x-cache=hit / x-solve-calls=0 供复用实证。
- * 失效由 solver_ver / ruleset_ver 双版本驱动（01 §5.2）：命中时比对 solver_version，
- * 版本漂移即逐出重算；ruleset 变更体现为 timeline_id 变化，由 web 侧按 id 识别。
+ * solver 版本探针：/api/v1/health 的报告项。缓存 5 s，避免健康检查频繁打穿到 solver。
+ * 版本是「求解链是否漂移」的唯一外部凭据，故必须真去问 solver，不能在本进程里假装。
  */
-const timelineCache = new Map<string, { timeline: SpeciationTimeline; solve_calls: number; solverVersion: string }>();
-let lastSolverVersion = "unknown";
+let solverVersionCache: { value: string; at: number } = { value: "unknown", at: 0 };
+async function probeSolverVersion(): Promise<string> {
+  if (Date.now() - solverVersionCache.at < 5000) return solverVersionCache.value;
+  try {
+    const res = await fetch(`${SOLVER_URL}/health`);
+    if (res.ok) {
+      const body = (await res.json()) as { version?: string };
+      solverVersionCache = { value: body.version ?? "unknown", at: Date.now() };
+    }
+  } catch {
+    // solver 未起时不改变缓存：健康检查本身照常返回 gateway 侧状态
+  }
+  return solverVersionCache.value;
+}
 
 // 健康检查：前端壳页与 Compose healthcheck 共用。返回体保持最小、稳定。
 app.get("/api/v1/health", async () => ({
   status: "ok" as const,
   service: "gateway",
   version: SERVICE_VERSION,
-  solver_version: lastSolverVersion,
+  solver_version: await probeSolverVersion(),
   protocol: PHENOMENON_SCHEMA_VERSION,
   uptime_ms: Date.now() - startedAt,
 }));
@@ -215,40 +223,6 @@ app.post("/api/v1/speciation/phenomena", async (request, reply) => {
     );
     reply.header("x-protocol", PHENOMENON_SCHEMA_VERSION);
     return reply.send(directives);
-  } catch (err) {
-    request.log.error(err);
-    return reply.code(502).send({ error: "solver unavailable" });
-  }
-});
-
-// 时间轴读取接口：返回体即 st.timeline.v1。
-app.get("/api/v1/timeline", async (request, reply) => {
-  const system = ((request.query as { system?: string }).system ?? "strong");
-  reply.header("x-protocol", TIMELINE_SCHEMA_VERSION);
-
-  const cached = timelineCache.get(system);
-  if (cached && cached.solverVersion === lastSolverVersion) {
-    reply.header("x-cache", "hit");
-    reply.header("x-solve-calls", "0");
-    return reply.send(cached.timeline);
-  }
-
-  try {
-    const envelope = await callSolver<{
-      timeline: SpeciationTimeline;
-      solve_calls: number;
-      solver_version?: string;
-    }>("/solve/timeline", { system });
-    const solverVersion = envelope.solver_version ?? "unknown";
-    lastSolverVersion = solverVersion;
-    timelineCache.set(system, {
-      timeline: envelope.timeline,
-      solve_calls: envelope.solve_calls,
-      solverVersion,
-    });
-    reply.header("x-cache", "miss");
-    reply.header("x-solve-calls", String(envelope.solve_calls));
-    return reply.send(envelope.timeline);
   } catch (err) {
     request.log.error(err);
     return reply.code(502).send({ error: "solver unavailable" });

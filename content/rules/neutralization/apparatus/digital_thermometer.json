@@ -11,7 +11,8 @@
   "asset": "assets/apparatus/digital_thermometer.svg",
   "physics": {
     "response_tau_s": 3,
-    "notes": "探头 φ4×120、机身 40×18×12；一阶响应滞后 dT_disp/dt=(T_vessel−T_disp)/τ，τ≈3 s（常规热敏电阻探头）"
+    "notes": "探头 φ4×120、机身 40×18×12；一阶响应滞后 dT_disp/dt=(T_vessel−T_disp)/τ，τ≈3 s（常规热敏电阻探头）；器皿自重 32 g：150 mm 电子温度计典型自重 30–35 g（器型规格）",
+    "empty_mass_g": 32
   },
   "render": {
     "height_mm": 150,

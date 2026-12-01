@@ -11,7 +11,8 @@
   "asset": "assets/apparatus/ph_meter_pen.svg",
   "physics": {
     "response_tau_s": 4,
-    "notes": "φ30×180 笔式；玻璃电极需浸入液面才读数，离液显示 ---；读数等于该容器求解 pH（一阶滞后 τ≈4 s）"
+    "notes": "φ30×180 笔式；玻璃电极需浸入液面才读数，离液显示 ---；读数等于该容器求解 pH（一阶滞后 τ≈4 s）；器皿自重 68 g：笔式 pH 计典型自重 60–75 g（器型规格）",
+    "empty_mass_g": 68
   },
   "render": {
     "height_mm": 180,

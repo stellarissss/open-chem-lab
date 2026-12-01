@@ -11,7 +11,7 @@ export interface Apparatus {
   apparatus_id: string;
   names: BilingualName;
   /**
-   * 器材类别（010 扩：balance 天平 / spatula 药匙 / thermometer 温度计 / ph_meter pH 计 / reagent_jar 广口瓶）
+   * 器材类别（010 扩：balance 天平 / spatula 药匙 / thermometer 温度计 / ph_meter pH 计 / reagent_jar 广口瓶 / reagent_bottle 细颈试剂瓶）
    */
   type:
     | "beaker"
@@ -31,6 +31,7 @@ export interface Apparatus {
     | "thermometer"
     | "ph_meter"
     | "reagent_jar"
+    | "reagent_bottle"
     | "other";
   /**
    * 容量 mL，驱动物理容量约束
@@ -96,6 +97,10 @@ export interface Physics {
    * 散粒物料休止角（固体堆积形态，010）
    */
   angle_of_repose_deg?: number;
+  /**
+   * 器皿自重 g（天平毛重的皮重项；常规产品规格，010）
+   */
+  empty_mass_g?: number;
   /**
    * 药匙勺容 mL（几何决定，010）
    */

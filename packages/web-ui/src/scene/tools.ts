@@ -201,6 +201,18 @@ export class BalanceObject extends ToolBase {
   }
 
   /** 读数：质量 g 或 null（超量程 → EEEE）。 */
+  /**
+   * 待机显示：架上陈列的样品天平不该亮着 0.00——那读起来像「一台正在工作的天平」，
+   * 玩家会以为台面上已经摆了一台。真实天平未通电/未置零时显示空窗。
+   */
+  setIdle(): void {
+    this.reading = "--";
+    const map = this.displayMaterial.map as CanvasTexture | null;
+    map?.dispose();
+    this.displayMaterial.map = displayTexture("--", { fg: "#5d6f68" });
+    this.displayMaterial.needsUpdate = true;
+  }
+
   setReading(grams: number | null): void {
     const text = grams === null ? "EEEE" : grams.toFixed(2);
     if (text === this.reading) return;
@@ -310,7 +322,10 @@ class ProbeTool extends ToolBase {
   }) {
     super(id, apparatusId);
     const probeLen = opts.height_mm - opts.bodyH;
-    this.probeTipLocalY = probeLen;
+    // 尖端在**杆底**（root 处），不是杆顶。此前取 probeLen 等于把「杆与机身的连接处」
+    // 当探头，尖端永远在杯口之上，读数恒为 `---`——测温/pH 整条链因此不工作。
+    // 抬 3 mm 让尖端落在杯底玻璃之上，而不是插进玻璃里。
+    this.probeTipLocalY = 3;
     const probe = this.register(new Mesh(
       new CylinderGeometry(opts.probeDiameter_mm / 2, opts.probeDiameter_mm / 2, probeLen, 20)
         .translate(0, probeLen / 2, 0),
