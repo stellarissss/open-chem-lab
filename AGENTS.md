@@ -8,7 +8,7 @@
 1. 本文件（当前焦点）
 2. `docs/02-Roadmap.md` —— 当前在哪、下一步
 3. `docs/01-Architecture.md` —— 唯一技术与产品真理源（按需读相关节）
-4. `docs/03-DocDD-Process.md` —— 开发流程与 spec 写法
+4. `docs/03-DocDD-Process.md` —— **先读第零节「Agent 作业规范」**（五条铁律 / 开工前必做 / 禁止清单 / 询问纪律 / 完成判定），再看第二节起的流程与 spec 写法
 5. `docs/specs/` —— 当前切片的详细规格
 
 ## 一句话项目卡
