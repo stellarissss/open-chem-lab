@@ -12,7 +12,8 @@
   "properties": {
     "pka": 3.46,
     "pka_note": "酸碱指示剂 pKa（25°C，水溶液）。变色范围 3.1–4.4；多源一致（BenchChem 3.47、Edgepedia/MCAT 3.46、中科大 3.45）。",
-    "pka_source": "BenchChem 指示剂性能指南 pKa=3.47；Edgepedia pKa=3.46；中科大化学实验中心 pKHIn=3.45。本卡取 3.46。"
+    "pka_source": "BenchChem 指示剂性能指南 pKa=3.47；Edgepedia pKa=3.46；中科大化学实验中心 pKHIn=3.45。本卡取 3.46。",
+    "phase": "liquid"
   },
   "presentation": {
     "appearance": "橙黄色粉末；水溶液作指示剂",
@@ -48,6 +49,6 @@
     "date": "2026-11-23",
     "ai_crosscheck": "content/ai-crosscheck/neutralization/"
   },
-  "rule_revision": 1,
+  "rule_revision": 2,
   "playable": true
 }

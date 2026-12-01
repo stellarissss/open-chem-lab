@@ -19,12 +19,17 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 import sys
 from pathlib import Path
 
 errors: list[str] = []
 notes: list[str] = []
+
+# 溶解度曲线允许「非单调」的固体：逆溶解度（升温析出）与有温度极大值的真实行为。
+# 不在白名单里的固体必须单调不减——否则多半是抄错了行。
+SOLUBILITY_NONMONOTONIC_ALLOWED = {"calcium_sulfate_dihydrate", "sodium_carbonate"}
 
 
 def fail(msg: str) -> None:
@@ -76,6 +81,54 @@ def main() -> int:
         if compounds[cid].get("playable"):
             notes.append(cid)
 
+    # 固体试剂（010）：称量/取样/溶解的每一个输入都必须有事实来源与物理自洽。
+    # 缺任一字段，运行时只能靠猜——那正是"硬编码冒充物理"。
+    solids = {cid: c for cid, c in compounds.items() if c.get("properties", {}).get("phase") == "solid"}
+    if not solids:
+        fail("事实层无任何 phase=solid 的可玩固体（010 称量链路无输入）")
+    for cid, c in sorted(solids.items()):
+        props = c["properties"]
+        for key in ("molar_mass_g_mol", "crystal_density_g_ml", "bulk_density_g_ml", "d32_mm", "angle_of_repose_deg"):
+            if not isinstance(props.get(key), (int, float)) or props[key] <= 0:
+                fail(f"固体「{cid}」缺合法 {key}（堆密度/晶密度/粒径/休止角是取样的物理输入）")
+        bulk, crystal = props.get("bulk_density_g_ml"), props.get("crystal_density_g_ml")
+        if isinstance(bulk, (int, float)) and isinstance(crystal, (int, float)) and not bulk < crystal:
+            fail(f"固体「{cid}」堆密度 {bulk} 不小于晶密度 {crystal}（违反颗粒堆积常识）")
+        if not c.get("playable"):
+            fail(f"固体「{cid}」playable=false（取用会得到空结果）")
+
+        curve = props.get("solubility_curve") or []
+        if len(curve) < 2:
+            fail(f"固体「{cid}」溶解度曲线少于 2 点（无法插值）")
+            continue
+        temps = [p.get("temperature_K") for p in curve]
+        if temps != sorted(temps) or len(set(temps)) != len(temps):
+            fail(f"固体「{cid}」溶解度曲线温度未严格升序：{temps}")
+        vals = [p.get("g_per_100g_water") for p in curve]
+        if any(not isinstance(v, (int, float)) or v < 0 for v in vals):
+            fail(f"固体「{cid}」溶解度出现负值或非数值：{vals}")
+        if cid not in SOLUBILITY_NONMONOTONIC_ALLOWED:
+            if any(b < a for a, b in zip(vals, vals[1:])):
+                fail(f"固体「{cid}」溶解度非单调递减但不在白名单：{vals}")
+        if not isinstance(props.get("solubility_source"), dict):
+            fail(f"固体「{cid}」溶解度曲线缺来源锚定（solubility_source）")
+
+        # 交叉快照必须与卡一致：快照是"当时抓到什么"的证据，卡是"运行时用什么"的事实，
+        # 两者漂移说明有人改了卡没留证据（或反之）。
+        snap_path = root / "content" / "ai-crosscheck" / "solubility" / f"{cid}.json"
+        if not snap_path.is_file():
+            fail(f"固体「{cid}」缺溶解度交叉快照 {snap_path.relative_to(root)}")
+            continue
+        snap = json.loads(snap_path.read_text(encoding="utf-8"))
+        if snap.get("points") != curve:
+            fail(f"固体「{cid}」卡内曲线与交叉快照不一致（双真理源）")
+        digest = hashlib.sha256(
+            json.dumps(f"{cid}:{snap.get('points')}", sort_keys=True, ensure_ascii=False,
+                       separators=(",", ":")).encode()
+        ).hexdigest()
+        if snap.get("sha256_of_points") != digest:
+            fail(f"固体「{cid}」交叉快照 sha256 不匹配（快照被改动过）")
+
     # 前端不得硬编码旧 REAGENTS 浓度表（008 起由 /api 从 ruleset 派生）
     for p in ui_src.rglob("*"):
         if p.is_file() and p.suffix in {".ts", ".tsx"}:
@@ -89,6 +142,8 @@ def main() -> int:
         print(f"[content-consistency] 失败 {len(errors)} 项", file=sys.stderr)
         return 1
     print(f"[content-consistency] 通过：试剂架 {len(reagents)} 种瓶装试剂全部可玩+浓度>0+来源锚定：{sorted(reagents)}")
+    if solids:
+        print(f"[content-consistency] 通过：{len(solids)} 种固体试剂密度/粒径/休止角/溶解度曲线自洽且与交叉快照一致：{sorted(solids)}")
     if notes:
         print(f"[content-consistency] NOTE 事实层可玩但非瓶装上架（可经求解）：{notes}")
     return 0

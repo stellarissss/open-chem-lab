@@ -12,7 +12,8 @@
   "properties": {
     "pka": 9.1,
     "pka_note": "酸碱指示剂 pKa（25°C，水溶液）。变色范围 8.2–10.0 与 pKa 自洽；不同离子强度/温度下 pKa 略有移动。",
-    "pka_source": "中国科学技术大学化学实验教学中心《常用酸碱指示剂》表 pKHIn=9.1（8.0–10.0）；BenchChem/Edgepedia 报 9.4（8.2–10.0）；本卡取与变色区间中点自洽的 9.1。"
+    "pka_source": "中国科学技术大学化学实验教学中心《常用酸碱指示剂》表 pKHIn=9.1（8.0–10.0）；BenchChem/Edgepedia 报 9.4（8.2–10.0）；本卡取与变色区间中点自洽的 9.1。",
+    "phase": "liquid"
   },
   "presentation": {
     "appearance": "无色晶体；乙醇溶液作指示剂",
@@ -48,6 +49,6 @@
     "date": "2026-11-23",
     "ai_crosscheck": "content/ai-crosscheck/neutralization/"
   },
-  "rule_revision": 1,
+  "rule_revision": 2,
   "playable": true
 }

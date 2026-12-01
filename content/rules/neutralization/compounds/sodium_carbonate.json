@@ -1,0 +1,106 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "sodium_carbonate",
+  "names": {
+    "zh": "碳酸钠",
+    "en": "sodium carbonate",
+    "common": "纯碱"
+  },
+  "formula": "Na2CO3",
+  "cas_number": "497-19-8",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 105.99,
+    "density_g_ml": 2.54,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "crystal_density_g_ml": 2.54,
+    "bulk_density_g_ml": 0.95,
+    "d32_mm": 0.12,
+    "angle_of_repose_deg": 35,
+    "solubility": "易溶且有温度峰：25 °C 29.4 g 无水物 / 100 g 水，约 35 °C 达峰后回落（生成十水合物），100 °C 44.7",
+    "solubility_curve": [
+      {
+        "temperature_K": 273.15,
+        "g_per_100g_water": 7.0
+      },
+      {
+        "temperature_K": 283.15,
+        "g_per_100g_water": 12.2
+      },
+      {
+        "temperature_K": 293.15,
+        "g_per_100g_water": 21.8
+      },
+      {
+        "temperature_K": 298.15,
+        "g_per_100g_water": 29.4
+      },
+      {
+        "temperature_K": 303.15,
+        "g_per_100g_water": 39.7
+      },
+      {
+        "temperature_K": 313.15,
+        "g_per_100g_water": 48.8
+      },
+      {
+        "temperature_K": 323.15,
+        "g_per_100g_water": 47.3
+      },
+      {
+        "temperature_K": 333.15,
+        "g_per_100g_water": 46.4
+      },
+      {
+        "temperature_K": 373.15,
+        "g_per_100g_water": 44.7
+      }
+    ],
+    "solubility_source": {
+      "kind": "authoritative_db",
+      "ref": "Lange's Handbook of Chemistry（Na2CO3 溶解度表，35.4 °C 处极大）/ CRC Handbook",
+      "endpoint": null,
+      "license": "reference values",
+      "version": "Lange's 16th / CRC 90th",
+      "snapshot_date": "2026-12-01",
+      "sha256": null
+    },
+    "diffusivity_m2_s": 1.19e-09,
+    "diffusivity_note": "轻质纯碱为细粉（Sauter 粒径约 0.12 mm）"
+  },
+  "safety": {
+    "ghs_codes": [
+      "H315",
+      "H319"
+    ],
+    "signal_word": "warning",
+    "hazard_notes": "水溶液呈碱性，接触皮肤有轻微刺激、入眼刺激（H315/H319）；本身不燃。"
+  },
+  "presentation": {
+    "appearance": "白色细粉（轻质纯碱）",
+    "solid_color": "#f6f7f6",
+    "notes": "溶解度曲线在 313 K 附近达峰、随后回落——这是水合物转变导致的真实行为，不是数据错误；升温到 40 °C 以上继续加热反而可能析出。"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook 90th（无水 Na2CO3 密度 2.54 g/cm³）；Lange's（溶解度曲线）；堆密度取轻质纯碱常规值",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "CRC 90th / Lange's 16th",
+    "snapshot_date": "2026-12-01",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "25 °C 值经复核修正（早期误用 20 °C 的 21.8 判为「pitzer 偏 35%」，实为 −1.2%）；与 pitzer 对拍 5.48 vs 5.55 mol/kg（1.3%）。低温段（273 K）pitzer 的 Natron 段无温度项、不可用作对拍。"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-01",
+    "ai_crosscheck": "content/ai-crosscheck/solubility/sodium_carbonate.json"
+  },
+  "rule_revision": 2,
+  "playable": true
+}

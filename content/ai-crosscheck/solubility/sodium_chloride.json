@@ -1,0 +1,63 @@
+{
+  "compound_id": "sodium_chloride",
+  "data_kind": "solubility_curve",
+  "formula": "NaCl",
+  "basis": "anhydrous",
+  "units": "g per 100 g water",
+  "points": [
+    {
+      "temperature_K": 273.15,
+      "g_per_100g_water": 35.7
+    },
+    {
+      "temperature_K": 283.15,
+      "g_per_100g_water": 35.8
+    },
+    {
+      "temperature_K": 293.15,
+      "g_per_100g_water": 35.9
+    },
+    {
+      "temperature_K": 298.15,
+      "g_per_100g_water": 35.9
+    },
+    {
+      "temperature_K": 303.15,
+      "g_per_100g_water": 36.1
+    },
+    {
+      "temperature_K": 313.15,
+      "g_per_100g_water": 36.4
+    },
+    {
+      "temperature_K": 323.15,
+      "g_per_100g_water": 36.7
+    },
+    {
+      "temperature_K": 333.15,
+      "g_per_100g_water": 37.0
+    },
+    {
+      "temperature_K": 373.15,
+      "g_per_100g_water": 39.2
+    }
+  ],
+  "sources": [
+    {
+      "kind": "literature",
+      "ref": "Lange's Handbook of Chemistry, 16th ed., table 'Solubility of inorganic compounds in water'",
+      "license": "reference values (facts)",
+      "snapshot_date": "2026-12-01"
+    }
+  ],
+  "cross_check": {
+    "method": "pitzer.dat EQUILIBRIUM_PHASES Halite @298.15K",
+    "computed_mol_per_kg": 6.129,
+    "literature_mol_per_kg": 6.14,
+    "deviation_pct": 0.2,
+    "note": "pitzer 与直接测量一致（0.2%），仅作交叉验证；minteq(Davies) 在 I>0.5 失效（6.693，+9.0%），不得用作饱和判定"
+  },
+  "extractor": "agent (spec-010 数据链)",
+  "verified_by": "stellarisssa (user), spec-010 裁决 2026-12-01",
+  "sha256_of_points": "6b6a3a67ac953249a4b16ee618605c059e03b6b971caf5dca9d1743eec06e208"
+}

@@ -38,6 +38,14 @@ export interface SolutionSpeciation {
    */
   ionic_strength: number;
   /**
+   * 溶液密度 g/mL（求解出口原值，供天平质量读数与体积核算；010，禁止写死 1.0）
+   */
+  density_g_ml?: number;
+  /**
+   * 本次求解所用活度模型（01 §5.3）：I≤0.5 用 Davies(minteq)，I>0.5 切 Pitzer(pitzer.dat)
+   */
+  activity_model?: "davies" | "pitzer";
+  /**
    * 氧化还原电位 pe（可选）
    */
   pe?: number;

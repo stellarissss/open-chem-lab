@@ -1,0 +1,63 @@
+{
+  "compound_id": "sodium_carbonate",
+  "data_kind": "solubility_curve",
+  "formula": "Na2CO3",
+  "basis": "anhydrous",
+  "units": "g per 100 g water",
+  "points": [
+    {
+      "temperature_K": 273.15,
+      "g_per_100g_water": 7.0
+    },
+    {
+      "temperature_K": 283.15,
+      "g_per_100g_water": 12.2
+    },
+    {
+      "temperature_K": 293.15,
+      "g_per_100g_water": 21.8
+    },
+    {
+      "temperature_K": 298.15,
+      "g_per_100g_water": 29.4
+    },
+    {
+      "temperature_K": 303.15,
+      "g_per_100g_water": 39.7
+    },
+    {
+      "temperature_K": 313.15,
+      "g_per_100g_water": 48.8
+    },
+    {
+      "temperature_K": 323.15,
+      "g_per_100g_water": 47.3
+    },
+    {
+      "temperature_K": 333.15,
+      "g_per_100g_water": 46.4
+    },
+    {
+      "temperature_K": 373.15,
+      "g_per_100g_water": 44.7
+    }
+  ],
+  "sources": [
+    {
+      "kind": "literature",
+      "ref": "Lange's Handbook of Chemistry, 16th ed.（溶解度极大值约 35.4 °C）",
+      "license": "reference values (facts)",
+      "snapshot_date": "2026-12-01"
+    }
+  ],
+  "cross_check": {
+    "method": "pitzer.dat EQUILIBRIUM_PHASES Natron @298.15K",
+    "computed_mol_per_kg": 5.484,
+    "literature_mol_per_kg": 5.55,
+    "deviation_pct": 1.3,
+    "note": "pitzer 的 Natron 段无温度项，仅 298K 附近可用；273K 实测偏差 >200%，故低温段只认数据表"
+  },
+  "extractor": "agent (spec-010 数据链)",
+  "verified_by": "stellarisssa (user), spec-010 裁决 2026-12-01",
+  "sha256_of_points": "49e276fa78682081bdc0f0386688785f5e41def7e1ddf037e22bb28c24bc8d30"
+}

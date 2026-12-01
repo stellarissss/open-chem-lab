@@ -6,7 +6,7 @@
  * 体积→液面高度由器型截面积积分，禁用固定百分比（04 §5.1）。
  */
 import {
-  CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
+  CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
   MeshPhysicalMaterial, MeshStandardMaterial, Plane, PlaneGeometry, RingGeometry, SRGBColorSpace,
   TorusGeometry, Vector3,
 } from "three";
@@ -59,6 +59,8 @@ export class VesselObject {
   readonly surfaceRing: Mesh | null;
   readonly capGroup = new Group();
   readonly selectionRing: Mesh;
+  /** 未溶固体堆（休止角锥）：在杯底按真实堆积形态显示，不是平铺一层。 */
+  private readonly heap: Mesh;
   private readonly liquidMaterial: MeshPhysicalMaterial;
   private readonly capMaterial: MeshPhysicalMaterial;
   // 法线朝下：three 保留 dot(n, p) + constant >= 0 的一侧，故 n=(0,-1,0) + constant=level 即「保留液面以下」
@@ -163,7 +165,30 @@ export class VesselObject {
     this.selectionRing.rotation.x = -Math.PI / 2;
     this.selectionRing.renderOrder = 4;
 
+    this.heap = new Mesh(
+      new ConeGeometry(1, 1, 40, 1, false),
+      new MeshStandardMaterial({ color: new Color("#f2f1ea"), roughness: 0.94 }),
+    );
+    this.heap.visible = false;
+    this.heap.castShadow = true;
+    this.heap.receiveShadow = true;
+    this.heap.userData.pickId = opts.id;
+    this.model.add(this.heap);
+
     this.level_mm = opts.shape.baseThickness_mm;
+  }
+
+  /** 杯底未溶固体：半径/高度 mm 由 solidHeap（休止角）给出，颜色来自物质卡。 */
+  setSolids(radiusMm: number, heightMm: number, color: string): void {
+    const on = radiusMm > 0.4 && heightMm > 0.2;
+    this.heap.visible = on;
+    if (!on) return;
+    const baseR = Math.max(2, this.shape.width_mm / 2 - 3);
+    const r = Math.min(radiusMm, baseR);
+    const h = heightMm * (r / Math.max(1e-6, radiusMm));
+    this.heap.scale.set(r, h, r);
+    this.heap.position.set(0, this.shape.baseThickness_mm + h / 2, 0);
+    (this.heap.material as MeshStandardMaterial).color.set(color);
   }
 
   private buildDecor(): Group {

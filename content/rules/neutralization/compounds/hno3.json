@@ -12,7 +12,8 @@
     "strong_electrolyte": true,
     "pka_note": "强酸完全解离，不设有限 pKa",
     "molar_mass_g_mol": 63.01,
-    "reference_temp_K": 298.15
+    "reference_temp_K": 298.15,
+    "phase": "liquid"
   },
   "safety": {
     "ghs_codes": [
@@ -59,6 +60,6 @@
     "date": "2026-11-22",
     "ai_crosscheck": "content/ai-crosscheck/neutralization/"
   },
-  "rule_revision": 1,
+  "rule_revision": 2,
   "playable": true
 }

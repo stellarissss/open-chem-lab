@@ -1,0 +1,103 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "sodium_chloride",
+  "names": {
+    "zh": "氯化钠",
+    "en": "sodium chloride",
+    "common": "食盐"
+  },
+  "formula": "NaCl",
+  "cas_number": "7647-14-5",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 58.44,
+    "density_g_ml": 2.165,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "crystal_density_g_ml": 2.165,
+    "bulk_density_g_ml": 1.28,
+    "d32_mm": 0.18,
+    "angle_of_repose_deg": 32,
+    "solubility": "易溶：25 °C 约 35.9 g 无水物 / 100 g 水，随温度略升（100 °C 39.2）",
+    "solubility_curve": [
+      {
+        "temperature_K": 273.15,
+        "g_per_100g_water": 35.7
+      },
+      {
+        "temperature_K": 283.15,
+        "g_per_100g_water": 35.8
+      },
+      {
+        "temperature_K": 293.15,
+        "g_per_100g_water": 35.9
+      },
+      {
+        "temperature_K": 298.15,
+        "g_per_100g_water": 35.9
+      },
+      {
+        "temperature_K": 303.15,
+        "g_per_100g_water": 36.1
+      },
+      {
+        "temperature_K": 313.15,
+        "g_per_100g_water": 36.4
+      },
+      {
+        "temperature_K": 323.15,
+        "g_per_100g_water": 36.7
+      },
+      {
+        "temperature_K": 333.15,
+        "g_per_100g_water": 37.0
+      },
+      {
+        "temperature_K": 373.15,
+        "g_per_100g_water": 39.2
+      }
+    ],
+    "solubility_source": {
+      "kind": "authoritative_db",
+      "ref": "Lange's Handbook of Chemistry (solubility of inorganic compounds in water) / CRC Handbook, 90th ed.",
+      "endpoint": null,
+      "license": "reference values (facts, not redistributable text)",
+      "version": "Lange's 16th / CRC 90th",
+      "snapshot_date": "2026-12-01",
+      "sha256": null
+    },
+    "diffusivity_m2_s": 1.61e-09,
+    "diffusivity_note": "试剂级 NaCl 常规筛分 80–100 目（Sauter 粒径约 0.18 mm）"
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "无 GHS 危害分类；大量摄入可致电解质紊乱（非实验台场景）。"
+  },
+  "presentation": {
+    "appearance": "白色立方晶体（研磨后为细白粉）",
+    "solid_color": "#f4f6f7",
+    "notes": "晶体密度 2.165 g/cm³ 与堆密度 1.28 g/mL 的差值即颗粒间隙；溶解后体积增量按晶体密度计（表观体积近似，实际偏摩尔体积略小，误差 ≤3%）。"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook 90th（NaCl 晶体密度 2.165 g/cm³、溶解度曲线）；Lange's Handbook（堆密度与粒度按常规试剂级研磨盐）",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "CRC 90th / Lange's 16th",
+    "snapshot_date": "2026-12-01",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "溶解度曲线为直接测量值（spec-010 §11 表，用户裁决「四种固体全保留、数据走权威表」2026-12-01）；与 pitzer 相平衡独立对拍 6.129 vs 6.14 mol/kg（0.2%），仅作交叉验证不作主路径。"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-01",
+    "ai_crosscheck": "content/ai-crosscheck/solubility/sodium_chloride.json"
+  },
+  "rule_revision": 2,
+  "playable": true
+}

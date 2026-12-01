@@ -17,8 +17,8 @@
     "names": { "$ref": "#/$defs/BilingualName" },
     "type": {
       "type": "string",
-      "enum": ["beaker", "flask", "test_tube", "burette", "pipette", "graduated_cylinder", "dropper", "stirrer", "hot_plate", "burner", "stand", "tube", "other"],
-      "description": "器材类别（最小集，长线扩类别须升 schema_version）"
+      "enum": ["beaker", "flask", "test_tube", "burette", "pipette", "graduated_cylinder", "dropper", "stirrer", "hot_plate", "burner", "stand", "tube", "balance", "spatula", "thermometer", "ph_meter", "reagent_jar", "other"],
+      "description": "器材类别（010 扩：balance 天平 / spatula 药匙 / thermometer 温度计 / ph_meter pH 计 / reagent_jar 广口瓶）"
     },
     "capacity_mL": { "type": "number", "exclusiveMinimum": 0, "description": "容量 mL，驱动物理容量约束" },
     "graduations": {
@@ -67,6 +67,12 @@
         "wall_thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
         "thermal_shock_sensitive": { "type": "boolean", "description": "是否耐热骤变（炸裂后果前提）" },
         "max_pressure_kPa": { "type": "number", "exclusiveMinimum": 0, "description": "最大耐压（密闭后果）" },
+        "resolution_g": { "type": "number", "exclusiveMinimum": 0, "description": "称量分辨率 g（天平读数量化步长，010）" },
+        "capacity_g": { "type": "number", "exclusiveMinimum": 0, "description": "称量量程 g（超量程按真实天平行为显示 EEEE）" },
+        "response_tau_s": { "type": "number", "exclusiveMinimum": 0, "description": "传感器一阶响应时间常数 s（温度计/pH 计，010）" },
+        "angle_of_repose_deg": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 90, "description": "散粒物料休止角（固体堆积形态，010）" },
+        "spoon_volume_mL": { "type": "number", "exclusiveMinimum": 0, "description": "药匙勺容 mL（几何决定，010）" },
+        "tip_outer_mm": { "type": "number", "exclusiveMinimum": 0, "description": "出液口外径 mm（Tate 定律 d_tip 输入，决定单滴体积；010）" },
         "notes": { "type": "string" }
       }
     },

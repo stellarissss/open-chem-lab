@@ -1,0 +1,109 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "copper_sulfate_pentahydrate",
+  "names": {
+    "zh": "五水合硫酸铜",
+    "en": "copper(II) sulfate pentahydrate",
+    "common": "胆矾/蓝矾"
+  },
+  "formula": "CuSO4·5H2O",
+  "cas_number": "7758-99-8",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 249.68,
+    "density_g_ml": 2.286,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "crystal_density_g_ml": 2.286,
+    "bulk_density_g_ml": 1.1,
+    "d32_mm": 0.25,
+    "angle_of_repose_deg": 33,
+    "solubility": "易溶：25 °C 23.0 g 无水物（≈36.0 g 五水合物）/ 100 g 水，随温度明显上升（100 °C 75.4 g 无水物）",
+    "solubility_curve": [
+      {
+        "temperature_K": 273.15,
+        "g_per_100g_water": 14.8
+      },
+      {
+        "temperature_K": 283.15,
+        "g_per_100g_water": 17.4
+      },
+      {
+        "temperature_K": 293.15,
+        "g_per_100g_water": 20.7
+      },
+      {
+        "temperature_K": 298.15,
+        "g_per_100g_water": 23.0
+      },
+      {
+        "temperature_K": 303.15,
+        "g_per_100g_water": 25.0
+      },
+      {
+        "temperature_K": 313.15,
+        "g_per_100g_water": 29.0
+      },
+      {
+        "temperature_K": 323.15,
+        "g_per_100g_water": 33.5
+      },
+      {
+        "temperature_K": 333.15,
+        "g_per_100g_water": 40.0
+      },
+      {
+        "temperature_K": 373.15,
+        "g_per_100g_water": 75.4
+      }
+    ],
+    "solubility_source": {
+      "kind": "authoritative_db",
+      "ref": "NTP / HSDB（148 / 230.5 / 335 / 736 g 无水 CuSO4 per kg 水）；CRC Handbook 交叉核对",
+      "endpoint": null,
+      "license": "reference values",
+      "version": "HSDB 2024 / CRC 90th",
+      "snapshot_date": "2026-12-01",
+      "sha256": null
+    },
+    "diffusivity_m2_s": 7.2e-10,
+    "diffusivity_note": "试剂级五水硫酸铜为较大晶体（Sauter 粒径约 0.25 mm）"
+  },
+  "safety": {
+    "ghs_codes": [
+      "H302",
+      "H315",
+      "H319",
+      "H410"
+    ],
+    "signal_word": "warning",
+    "hazard_notes": "吞咽有害（H302）、皮肤与眼刺激（H315/H319）、对水生生物毒性极大且持久（H410）；溶液蓝色，沾染皮肤/衣物留色。"
+  },
+  "presentation": {
+    "appearance": "深蓝色斜方晶体",
+    "solid_color": "#2f6fb5",
+    "solution_color": "#2f6fb5",
+    "notes": "溶解度表按**无水物**计（HSDB 惯例），卡片摩尔质量按五水合物 249.68 g/mol；换算：1 g 五水合物 = 0.639 g 无水物。溶解吸热明显（约 +11 kJ/mol 五水合物），溶于水温度会下降。"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook 90th（CuSO4·5H2O 密度 2.286 g/cm³、摩尔质量 249.68）；HSDB（溶解度，按无水物计）；溶解焓由溶解度曲线 van't Hoff 斜率反算",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "CRC 90th / HSDB 2024",
+    "snapshot_date": "2026-12-01",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "minteq 的 Chalcanthite logK −2.64 与由 ΔG°f 独立推算的 −2.68 一致（错的是 Davies 在 I≈21 下失效，不是 logK）；故溶解度走数据表，溶液内活度走 pitzer（缺铜参数时诚实降级）。"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-01",
+    "ai_crosscheck": "content/ai-crosscheck/solubility/copper_sulfate_pentahydrate.json"
+  },
+  "rule_revision": 2,
+  "playable": true
+}

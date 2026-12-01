@@ -26,7 +26,7 @@ export interface Compound {
   safety?: Safety;
   presentation?: Presentation;
   reagent_solution?: ReagentSolution;
-  source: Source;
+  source: Source1;
   confidence: Confidence;
   review: Review;
   /**
@@ -108,6 +108,87 @@ export interface CompoundProperties {
    * 物性参考温度 K，默认 298.15（25°C）
    */
   reference_temp_K?: number;
+  /**
+   * 常温室温下的相态（010：固体走称量/取样/溶解路径，液体走倾倒；相态决定操作原语，不虚构）
+   */
+  phase?: "solid" | "liquid" | "gas";
+  /**
+   * 散粒堆密度 g/mL（含颗粒间隙，颗粒流与药匙取样的换算输入；010）
+   */
+  bulk_density_g_ml?: number;
+  /**
+   * 晶体真密度 g/mL（不含空隙，溶解后表观体积增量与比表面积计算用；010）
+   */
+  crystal_density_g_ml?: number;
+  /**
+   * Sauter 平均粒径 mm（比表面积 6/(ρ·d32)；溶解速率与 Beverloo 堵塞判据输入；010）
+   */
+  d32_mm?: number;
+  /**
+   * 溶质在水中的分子扩散系数 m²/s（25 °C 文献值）。Noyes–Whitney 的传质系数锚点——Stokes–Einstein 只用于温度/黏度外推，因为对电解质 SE 的绝对预测会差数量级（010）
+   */
+  diffusivity_m2_s?: number;
+  /**
+   * 扩散系数与粒径的取值说明（筛分粒度、文献来源性质）
+   */
+  diffusivity_note?: string;
+  /**
+   * 散粒物料休止角（底部堆积锥半顶角；010）
+   */
+  angle_of_repose_deg?: number;
+  /**
+   * 溶解度曲线（g 无水物 / 100 g 水，温度升序）。010 起溶解度上限由本表给出、不由相平衡求解判定（01 §5.3）；数值为直接测量值，来源见 solubility_source。
+   *
+   * @minItems 2
+   */
+  solubility_curve?: [
+    {
+      temperature_K: number;
+      g_per_100g_water: number;
+    },
+    {
+      temperature_K: number;
+      g_per_100g_water: number;
+    },
+    ...{
+      temperature_K: number;
+      g_per_100g_water: number;
+    }[]
+  ];
+  solubility_source?: Source;
+}
+/**
+ * 溶解度曲线的来源（Lange's/CRC/NTP-HSDB 直接测量值；与 logK 快照分列，避免双真理源）
+ */
+export interface Source {
+  /**
+   * 来源类别；cameo_fact 为隔离仓事实性结论，computed 为对拍推导
+   */
+  kind: "authoritative_db" | "official_doc" | "literature" | "cameo_fact" | "computed";
+  /**
+   * 来源标识（数据库名/文档/URL/DOI）
+   */
+  ref: string;
+  /**
+   * 取数 endpoint（构建期快照来源）
+   */
+  endpoint?: string | null;
+  /**
+   * 数据许可（CC-BY-SA 衍生须标）
+   */
+  license?: string | null;
+  /**
+   * 数据源版本
+   */
+  version?: string | null;
+  /**
+   * 快照日期 ISO-8601
+   */
+  snapshot_date?: string | null;
+  /**
+   * 快照 sha256，保证可追溯与可回滚
+   */
+  sha256?: string | null;
 }
 /**
  * GHS 危害（safety 层），严谨签核，驱动错误操作后果
@@ -125,12 +206,12 @@ export interface Safety {
    * 危害说明（如腐蚀性、遇水放热）
    */
   hazard_notes?: string;
-  source?: Source;
+  source?: Source1;
 }
 /**
  * 来源链：kind + ref 必填；权威衍生需带 version/snapshot_date/sha256
  */
-export interface Source {
+export interface Source1 {
   /**
    * 来源类别；cameo_fact 为隔离仓事实性结论，computed 为对拍推导
    */
@@ -172,6 +253,10 @@ export interface Presentation {
    * 溶液颜色（表现层显示值）
    */
   solution_color?: string;
+  /**
+   * 固体粉末/晶体外观色（表现层：底部堆积、药匙内、瓶内试剂；010）
+   */
+  solid_color?: string;
   indicator?: Indicator;
   notes?: string;
 }

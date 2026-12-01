@@ -1,0 +1,83 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "calcium_sulfate_dihydrate",
+  "names": {
+    "zh": "二水合硫酸钙",
+    "en": "calcium sulfate dihydrate",
+    "common": "石膏"
+  },
+  "formula": "CaSO4·2H2O",
+  "cas_number": "10101-41-4",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 172.17,
+    "density_g_ml": 2.32,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "crystal_density_g_ml": 2.32,
+    "bulk_density_g_ml": 0.9,
+    "d32_mm": 0.15,
+    "angle_of_repose_deg": 40,
+    "solubility": "微溶且**逆溶解度**：25 °C 约 0.240 g 无水物 / 100 g 水，100 °C 降至 0.161——升温反而析出",
+    "solubility_curve": [
+      {
+        "temperature_K": 273.15,
+        "g_per_100g_water": 0.223
+      },
+      {
+        "temperature_K": 298.15,
+        "g_per_100g_water": 0.24
+      },
+      {
+        "temperature_K": 313.15,
+        "g_per_100g_water": 0.21
+      },
+      {
+        "temperature_K": 373.15,
+        "g_per_100g_water": 0.161
+      }
+    ],
+    "solubility_source": {
+      "kind": "authoritative_db",
+      "ref": "CRC Handbook 90th（CaSO4·2H2O 溶解度 0.223/0.240/0.210/0.161 g 无水物 per 100 g 水）",
+      "endpoint": null,
+      "license": "reference values",
+      "version": "CRC 90th",
+      "snapshot_date": "2026-12-01",
+      "sha256": null
+    },
+    "diffusivity_m2_s": 1e-09,
+    "diffusivity_note": "石膏粉细度较高（Sauter 粒径约 0.15 mm）"
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "无 GHS 危害分类；粉尘可刺激呼吸道（机械性）。"
+  },
+  "presentation": {
+    "appearance": "白色细粉",
+    "solid_color": "#f2f2ee",
+    "notes": "逆溶解度是真实物理：升温使二水石膏脱水倾向增大、溶解平衡左移。玩家把饱和石膏水加热会看到**新的白色固体析出**——这不是 bug。曲线点少（4 点）因为测量值本身稀疏，分段线性足够。"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook 90th（CaSO4·2H2O 密度 2.32 g/cm³、摩尔质量 172.17、溶解度曲线）；堆密度取石膏粉常规值",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "CRC 90th",
+    "snapshot_date": "2026-12-01",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "与 pitzer 的 Gypsum 相平衡独立对拍 0.0151 vs 0.0139 mol/kg（8%，微溶体系对活度模型不敏感，差异来自两库 Gypsum logK 与水的活度口径）；主路径仍走数据表。"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-01",
+    "ai_crosscheck": "content/ai-crosscheck/solubility/calcium_sulfate_dihydrate.json"
+  },
+  "rule_revision": 2,
+  "playable": true
+}

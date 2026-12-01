@@ -171,11 +171,25 @@ function buildApparatusSources(): { group: Group; sources: Map<string, Vector3> 
   tray.receiveShadow = true;
   group.add(tray);
 
+  // 右侧第二块垫子：仪器区（天平/药匙/玻璃棒/温度计/pH 计）。
+  // 仪器要站着，而试剂架上层的净空只有 80 mm——摆上去必然穿板，所以放台面垫上。
+  const instrumentTray = new Mesh(new RoundedBoxGeometry(680, 3, 190, 2, 2), new MeshStandardMaterial({
+    color: new Color("#8f9a8b"), roughness: 0.78, metalness: 0.02,
+  }));
+  instrumentTray.position.set(420, 0.9, -190);
+  instrumentTray.receiveShadow = true;
+  group.add(instrumentTray);
+
   const spots: Array<{ id: string; x: number }> = [
     { id: "beaker_250ml", x: -660 },
     { id: "graduated_cylinder_100ml", x: -560 },
     { id: "dropper", x: -492 },
     { id: "bunsen_burner", x: -360 },
+    { id: "electronic_balance", x: 190 },
+    { id: "spatula", x: 340 },
+    { id: "stirring_rod", x: 480 },
+    { id: "digital_thermometer", x: 640 },
+    { id: "ph_meter_pen", x: 726 },
   ];
   for (const spot of spots) {
     sources.set(spot.id, new Vector3(spot.x, 2.2, -190));
@@ -192,8 +206,14 @@ function buildApparatusSources(): { group: Group; sources: Map<string, Vector3> 
     map: tex, transparent: true, side: DoubleSide, opacity: 0.66,
   }));
   plaque.position.set(-735, 6, -150);
+  const tex2 = plaqueTexture("仪 器", { width: 256, height: 64, size: 38 });
+  const plaque2 = new Mesh(new PlaneGeometry(54, 13), new MeshBasicMaterial({
+    map: tex2, transparent: true, side: DoubleSide, opacity: 0.66,
+  }));
+  plaque2.position.set(120, 6, -150);
   plaque.rotation.x = -Math.PI / 2.2;
   group.add(plaque);
+  group.add(plaque2);
 
   return { group, sources };
 }

@@ -221,6 +221,9 @@ flowchart TB
 - **活度域出口**：稀区（I < 0.5 mol/L）用 Davies/延展 Debye–Hückel 给出定量解；越界或不收敛走 `outcome: degraded` 附置信度；覆盖范围外走 `no_significant_change`（合法结论）。浓区数值由长线 `pitzer.dat` 承担。
 - **实例复用 + 读数快照（内存与正确性双约束）**：`PhreeqPython` 在求解进程内**单实例复用**（每实例重载 minteq.dat，实测 200 次调用常驻内存 49 MB → 673 MB，加热数分钟后 OOM 表现为「实验室失联」），每次求解前 `DELETE; -all` 清场、`RLock` 串行（IPhreeqc 非线程安全）。**代价是 `Solution` 是活引用**——只持实例 + 溶液编号，`pH`/`I`/`molality`/`species` 全是 property、每次访问回当前状态现读；清场后编号又从 1 开始，故第二次求解会覆写同一编号的读数，先取到的对象会「跟着变」（实测 1°C 与 99°C 两次调用返回同一 pH）。因此**读数必须在锁内取完、只把 float 带出**，对外返回 `SolutionSnapshot` 而非 `Solution`（`solve_pure_water` 已按此固化，纯水温度依赖断言即该缺陷的回归测试）。
 - **溶解度上限走数据表、溶液内活度走模型（010 裁决，双职责分离）**：固相饱和**不由相平衡求解判定**。实测两份权威库对同一固相给出互斥的 logK（Na₂CO₃·10H₂O：pitzer −0.825 / minteq −1.311），且各自有硬缺陷——Pitzer 缺铜参数，minteq 的 Davies 模型在 I>0.5 失效（CuSO₄·5H₂O 饱和给出 5.26 mol/kg，实测仅 0.92；NaCl 6.693 vs 文献 6.14）。故 **`C_s(T)` 由事实层签核的溶解度曲线给出**（Lange's/CRC/NTP-HSDB 直接测量值，分段插值），**溶液内 pH/物种/活度仍由求解器算**，I ≤ 0.5 用 minteq（Davies）、I > 0.5 切 pitzer（`pitzer.dat` 随 phreeqpython 分发，零新增依赖；实测 NaCl 饱和 6.129 mol/kg 对文献 6.14，偏差 0.2%），契约以 `activity_model` 标注所用模型。二者独立：溶解度决定「最多能溶多少」，求解器决定「溶了多少之后溶液是什么样」。溶解速率用 Noyes–Whitney（`k_c` 由 Ranz–Marshall 关联、`D` 由 Stokes–Einstein 算），**溶解焓由溶解度曲线的 van't Hoff 斜率反算**，不另签裸常数。
+- **溶解焓用滑动窗口回归、并进热演化的能量账（010 实现口径）**：`ΔH=−R·dlnC/d(1/T)` 取自事实层溶解度曲线，但**不用相邻两点差商**——溶解度表是分段实测点，相邻点在读数精度内可能同值（NaCl 在 293.15 与 298.15 都是 35.9 g/100 g），差商会在室温段给出 ΔH=0，表现为「室温下溶解食盐完全不吸热」。改为对 ±12 K 窗口内的点做 ln C 对 1/T 的最小二乘，只依赖已签核的曲线，不引入新常数。**已知偏差**：该法给的是被活度项污染的微分溶解焓，对溶解度几乎不随温度变的盐会低估（NaCl 得 0.4–1.4 kJ/mol，积分量热值约 3.9），方向对、量级偏小，故不据此断言绝对温降；同理，溶液密度在高离子强度下由 PHREEQC 密度模型给出，饱和 NaCl 实测 1.178 g/mL 对文献 1.198（偏差 1.6%，模型限制而非数据错误），故天平载荷在浓区按求解出口密度、不写死 1.0。
+- **溶解热与热源共用一本能量账（010）**：`dissolveStep` 只输出焦耳数（正为吸热），前端**不做比热换算**（比热与水量属于求解侧），经 `/bench/thermal` 的 `extra_heat_J` 与热源功率同账结算。由此得到一条真实但反直觉的边界：**有反应热时温度允许低于环境温度**——吸热溶解会把溶液压到室温以下（冰盐混合物即此机理），下一 tick 牛顿项（T<T_env 时散热为负=从环境吸热）自动把它拉回；无反应热时仍保持「冷却渐近环境温度、不低于它」的原边界。
+- **逐滴的体积守恒口径（010）**：单滴体积由 Tate 定律 `V=π·d_tip·σ/(ρg)` 从器材卡尖端孔径与液体密度算出（水 φ1.2 mm → 0.0277 mL），**滴落频率不用定时器**：按住胶头等价于以固定体积流率挤出空气（0.06 mL/s，手势映射常数），攒够一滴的 V_drop 就落一滴——尖端粗则滴大而稀、总流量不变，这个耦合关系被保留。液体的取出与加入统一走 `splitAliquot`（份额体积与摩尔数按同一比例搬运），吸液、滴加、倾倒三者共用同一条守恒路径：只挪体积不挪溶质会让浓度自己涨，只挪溶质不挪体积会让它自己掉，两种都是静默的守恒破坏。
 
 ---
 
@@ -249,7 +252,7 @@ open-chem-lab/
 ├── tools/doc-hygiene-check.py      # 文档纯净门禁（单一状态 + 无过程痕迹 + 正向规格）
 ├── assets/                 # 资产产物 + attribution/
 ├── deploy/                 # docker-compose / Dockerfile / .env.example / README-windows.md
-├── tests/                  # e2e(部署可达) / golden-cases / schema-validate / evidence-check / asset-attribution / content-consistency(UI-事实层闭合) / report / license-scan / lgpl-link-check
+├── tests/                  # e2e(部署可达) / golden-cases / schema-validate / evidence-check / asset-attribution / content-consistency(UI-事实层闭合) / bench-physics / thermal-physics / scheduler / bench-snapshot / paradigm-redline / license-scan
 └── docs/                   # 本真理源 + Roadmap + DocDD + specs/
 ```
 
@@ -276,7 +279,7 @@ open-chem-lab/
 ### 7.2 验证原则（敏捷轻量）
 
 - **任务内按需验证、产品级门禁由 CI 统一守门**：单个任务收尾只跑与该任务相关的最小充分证据，不要求每个任务跑全套；质量由「诚实计算红线 + CI 强制门禁 + 用户随时可打断」保障，验证结果由测试产物与 git log 承载。
-- **已接入 CI 的强制门禁**：构建（`build`/`typecheck`）、内容 schema 与护栏（`schema-validate`）、美术资产署名与存在性（`asset-attribution`：逐 SVG 署名、许可白名单、纯 path、器材卡 asset 路径闭合）、试剂架-事实层一致性（`content-consistency`：瓶装试剂有浓度>0、来源锚定、全部可玩）、**范式红线**（`paradigm-redline`：禁预设配比/按钮/时间轴/报告/硬编码药品架复活、禁写死升温/预计算温度轴）、**操作物理单测**（`bench-physics`：倾角倾倒临界角/托里拆利/液面水平/体积守恒 + 热演化牛顿冷却收敛/沸点-气压/蒸发守恒/温度入求解）、**调度单测**（`scheduler`：关注度单调/帧预算/稳态缓存命中与失效/事件唤醒）、物化幂等、`golden-cases`（**工程质量对拍**：黄金用例继续承担数值正确性回归，数值错误按常规 bug 修复，不再作为阻塞玩法的绝对红线）、证据自证（`evidence-check`）、报告汇编（`report`：**过渡期保留**，前端入口已下线、solver 侧保留，随 010 以台面快照替换）、文档纯净（`doc-hygiene-check`）、依赖许可证（`license-scan`）、文档结构与合规红线、部署可达（`e2e`：008 新范式全链路 + WS 定向不串扰）、**视觉基线**（`visual-baseline`：黄金截图 + `04-Visual-Spec.md` §10.2 检查清单 + 帧时间预算；视觉切片无截图不得合并）。随切片继续接入：`lgpl-link-check`、`rule-lint`、`dual-platform`。
+- **已接入 CI 的强制门禁**：构建（`build`/`typecheck`）、内容 schema 与护栏（`schema-validate`）、美术资产署名与存在性（`asset-attribution`：逐 SVG 署名、许可白名单、纯 path、器材卡 asset 路径闭合）、试剂架-事实层一致性（`content-consistency`：瓶装试剂有浓度>0、来源锚定、全部可玩）、**范式红线**（`paradigm-redline`：禁预设配比/按钮/时间轴/报告/硬编码药品架复活、禁写死升温/预计算温度轴）、**操作物理单测**（`bench-physics`：倾角倾倒临界角/托里拆利/液面水平/体积守恒 + 热演化牛顿冷却收敛/沸点-气压/蒸发守恒/温度入求解）、**调度单测**（`scheduler`：关注度单调/帧预算/稳态缓存命中与失效/事件唤醒）、物化幂等、`golden-cases`（**工程质量对拍**：黄金用例继续承担数值正确性回归，数值错误按常规 bug 修复，不再作为阻塞玩法的绝对红线）、证据自证（`evidence-check`）、台面快照（`bench-snapshot`：schema 合规、数值零加工、逐条来源回指、内容寻址幂等、三态如实）、文档纯净（`doc-hygiene-check`）、依赖许可证（`license-scan`）、文档结构与合规红线、部署可达（`e2e`：008 新范式全链路 + WS 定向不串扰）、**视觉基线**（`visual-baseline`：黄金截图 + `04-Visual-Spec.md` §10.2 检查清单 + 帧时间预算；视觉切片无截图不得合并）。随切片继续接入：`lgpl-link-check`、`rule-lint`、`dual-platform`。
 - **证据自证**：凡验收声称用某工具独立对拍，须在代码中真实调用、运行时打印版本与调用指纹、CI 校验一致；黄金用例期望标注来源（独立对拍/权威源快照/解析式）并锚定权威源哈希；关键量纲不变量（体积无关性、浓度十倍 pH 降一）固化为断言（流程见 `03-DocDD-Process.md` 第四节）。
 - **doc-hygiene 门禁能力边界**：该门禁只做**字面/结构级**检查（过程痕迹词、spec 状态单一、「状态：X」四态词、§5.1 现行实体 ↔ `schemas/` 对应）；**语义级矛盾**（目标冒充现状、跨文档状态语气不一致、承诺与实现脱节）不在其能力内，门禁绿 ≠ 文档语义自洽——后者靠 `03-DocDD-Process.md` 2.3 回写前查漏与人工审查守门。
 

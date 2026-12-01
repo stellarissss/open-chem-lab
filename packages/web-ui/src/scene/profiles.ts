@@ -380,12 +380,50 @@ export function reagentBottle250(): BoxShape {
   };
 }
 
+/**
+ * 广口试剂瓶 250 mL：φ60 × 90，瓶壁 2.2，瓶口 φ45（卡：磨砂广口）。
+ * 直筒身 + 短颈 + 外翻唇，与细颈试剂瓶区分开——固体药匙要能伸进去。
+ */
+export function reagentJar250(): LatheShape {
+  const R = 30, H = 90, base = 3.4, wall = 2.2;
+  const mouthR = 22.5;
+  const shoulderY = 78;
+  const shell: Array<[number, number]> = [
+    [0, base],
+    [R - wall - 3, base],
+    [R - wall, base + 3.4],
+    [R - wall, shoulderY],
+    [mouthR + 0.6, H - 6],
+    [mouthR + 0.9, H - 2],
+    [mouthR + 1.6, H],
+    [R + 0.3, H],
+    [R + 0.1, H - 4],
+    [mouthR + 0.2, H - 7],
+    [R, shoulderY],
+    [R, 4],
+    [R - 3, 0.9],
+    [0, 0],
+  ];
+  const cavity: Array<[number, number]> = [
+    [0, base],
+    [R - wall - 3, base],
+    [R - wall, base + 3.4],
+    [R - wall, shoulderY],
+    [mouthR, H],
+  ];
+  return {
+    kind: "lathe", shell, cavity, height_mm: H, width_mm: R * 2,
+    mouthRadius_mm: mouthR, capacity_mL: 250, baseThickness_mm: base,
+  };
+}
+
 /** 试剂卡 → 形状（唯一入口；未知器材按容量回退到最接近的器型）。 */
 export function shapeFor(apparatusId: string, capacityMl?: number): VesselShape {
   switch (apparatusId) {
     case "beaker_250ml": return beaker250();
     case "graduated_cylinder_100ml": return cylinder100();
     case "reagent_bottle": return reagentBottle250();
+    case "reagent_jar": return reagentJar250();
     default:
       if ((capacityMl ?? 0) >= 200) return beaker250();
       return reagentBottle250();

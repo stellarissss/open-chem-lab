@@ -32,6 +32,12 @@
       "description": "非 solved 出口的诚实原因（如覆盖外物质、活度越界、数值不收敛）；solved 时不给出。兑现 spec-003 降级附原因的承诺"
     },
     "ionic_strength": { "type": "number", "minimum": 0, "description": "离子强度 mol/L" },
+    "density_g_ml": { "type": "number", "exclusiveMinimum": 0, "description": "溶液密度 g/mL（求解出口原值，供天平质量读数与体积核算；010，禁止写死 1.0）" },
+    "activity_model": {
+      "type": "string",
+      "enum": ["davies", "pitzer"],
+      "description": "本次求解所用活度模型（01 §5.3）：I≤0.5 用 Davies(minteq)，I>0.5 切 Pitzer(pitzer.dat)"
+    },
     "pe": { "type": "number", "description": "氧化还原电位 pe（可选）" },
     "temperature_K": { "type": "number", "exclusiveMinimum": 0, "default": 298.15 },
     "equilibria": {

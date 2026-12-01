@@ -1,0 +1,51 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "ph_meter_pen",
+  "names": {
+    "zh": "笔式 pH 计",
+    "en": "Pen pH meter"
+  },
+  "type": "ph_meter",
+  "max_temp_K": 333.15,
+  "sealable": false,
+  "asset": "assets/apparatus/ph_meter_pen.svg",
+  "physics": {
+    "response_tau_s": 4,
+    "notes": "φ30×180 笔式；玻璃电极需浸入液面才读数，离液显示 ---；读数等于该容器求解 pH（一阶滞后 τ≈4 s）"
+  },
+  "render": {
+    "height_mm": 180,
+    "width_mm": 30,
+    "baseline_frac": 1.0,
+    "mouth_frac": 0.0,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "常规笔式 pH 计（φ30×180、数显窗 22×12、电极护套）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-01",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规笔式 pH 计规格；响应时间常数为同类玻璃电极典型值（表现层近似）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-01",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "几何为标准规格；τ 为电极典型值（表现层近似，读数本身仍来自求解）"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-01",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1
+}

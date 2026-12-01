@@ -6,8 +6,9 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import SpeciesPanel from "./SpeciesPanel";
+import SnapshotPanel from "./SnapshotPanel";
 import TemperatureAxis from "./TemperatureAxis";
-import { shapeOf, useLab } from "./lab";
+import { balanceReadingOf, shapeOf, solveContainer, useLab } from "./lab";
 import { LabStage, type StageStats } from "./scene/stage";
 import type { ShelfReagent } from "./scene/bench";
 
@@ -17,6 +18,12 @@ const ICON_POUR = (
     <path d="M4 5l-1-2h8l-1 2" />
     <path d="M13.5 12c3 2.2 4.2 4.4 4.2 6.6" strokeDasharray="2 2.4" />
     <path d="M17.7 18.6v2.8" />
+  </svg>
+);
+const ICON_ADD = (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 9h10l1.4 8H2.6L4 9z" />
+    <path d="M15 7l4 4M19 7l-4 4" />
   </svg>
 );
 const ICON_HEAT = (
@@ -45,12 +52,18 @@ export default function BenchScene() {
   const loading = useLab((s) => s.loading);
   const wsStatus = useLab((s) => s.wsStatus);
   const rulesetVersion = useLab((s) => s.rulesetVersion);
+  const scoopHold = useLab((s) => s.scoopHold);
+  const dropperHold = useLab((s) => s.dropperHold);
+  const heldSolid = useLab((s) => s.heldSolid);
+  const snapshot = useLab((s) => s.snapshot);
+  const snapshotBusy = useLab((s) => s.snapshotBusy);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<LabStage | null>(null);
   const [booted, setBooted] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [snapshotOpen, setSnapshotOpen] = useState(false);
   const [label, setLabel] = useState<LabelInfo | null>(null);
 
   useEffect(() => { void loadCatalog(); return connectWs(); }, [loadCatalog, connectWs]);
@@ -74,6 +87,12 @@ export default function BenchScene() {
       onDragTo: (x, z) => useLab.getState().dragTo(x, z),
       onDragEnd: () => useLab.getState().endDrag(),
       onShelfPlace: (kind, id, x, z) => { useLab.getState().placeFromShelf(kind, id, x, z); },
+      onScoopHold: (jarId, ratio) => useLab.setState({ scoopHold: ratio === null ? null : { jarId, ratio } }),
+      onScoop: (jarId, ratio) => { void useLab.getState().scoopSolid(jarId, ratio); },
+      onDropperHold: (toolId, holding) => {
+        if (holding) useLab.getState().dropperStart(toolId);
+        else void useLab.getState().dropperEnd();
+      },
       onPourTilt: (deg) => useLab.getState().setPourTilt(deg),
       onEndPour: () => { void useLab.getState().endPour(); },
       onSelect: (id) => useLab.getState().select(id),
@@ -128,6 +147,62 @@ export default function BenchScene() {
     return () => window.clearInterval(id);
   }, []);
 
+  /**
+   * 溶解驱动：每 250 ms 推进一次传质（未溶固体 → 已溶），有净溶解时节流重解。
+   * 速率来自 Noyes–Whitney（面积随剩余质量缩小、搅拌提高滑移速度），不是按秒数递减。
+   */
+  useEffect(() => {
+    const lastSolid = new Map<string, number>();
+    const lastSolve = new Map<string, number>();
+    const lastHeat = new Map<string, number>();
+    const id = window.setInterval(() => {
+      const st = useLab.getState();
+      st.dissolveTick(0.25);
+      // 溶解/结晶热结算：没在加热的容器也要把焦耳数换成温度（吸热就真的会降温），
+      // 每杯 1.5 s 最多一次，避免与 speciation 求解抢队列
+      const nowHeat = performance.now();
+      for (const [vid, q] of Object.entries(useLab.getState().pendingHeatJ)) {
+        if (Math.abs(q) < 0.5) continue;
+        if (useLab.getState().heating?.vesselId === vid) continue; // 加热中的杯子随 thermal tick 一起结算
+        const t = lastHeat.get(vid) ?? 0;
+        if (nowHeat - t < 1500) continue;
+        lastHeat.set(vid, nowHeat);
+        void useLab.getState().settleDissolutionHeat(vid);
+      }
+      const now = performance.now();
+      for (const item of useLab.getState().items) {
+        if (item.solids.length === 0 && !lastSolid.has(item.instance_id)) continue;
+        const mass = item.solids.reduce((sum, s) => sum + s.mass_g, 0);
+        const prev = lastSolid.get(item.instance_id);
+        lastSolid.set(item.instance_id, mass);
+        if (prev === undefined || Math.abs(prev - mass) < 1e-6) continue;
+        // 溶液组成变了才重解：每瓶最多 1.2 s 一次，避免求解请求堆积
+        const t = lastSolve.get(item.instance_id) ?? 0;
+        if (now - t < 1200) continue;
+        lastSolve.set(item.instance_id, now);
+        if (item.contents.length > 0) void solveContainer(item.instance_id);
+      }
+    }, 250);
+    return () => window.clearInterval(id);
+  }, []);
+
+  /**
+   * 滴管驱动：按压期间按**真实经过时间**推进（吸液充盈 或 挤出空气落滴），松手立即停。
+   * 100 ms 一轮不是为了节拍——每轮只做积分，滴数由累计排量 ÷ 单滴体积决定。
+   */
+  useEffect(() => {
+    let last = performance.now();
+    const id = window.setInterval(() => {
+      const st = useLab.getState();
+      if (!st.dropperHold) { last = performance.now(); return; }
+      const now = performance.now();
+      const dt = Math.min(0.5, Math.max(0.02, (now - last) / 1000));
+      last = now;
+      st.dropperTick(dt);
+    }, 100);
+    return () => window.clearInterval(id);
+  }, []);
+
   // 贴标/浮标：rAF 直接写 DOM 变换；文案变化时才 setState。
   const nearbyRef = useRef<HTMLButtonElement | null>(null);
   const labelRef = useRef<HTMLDivElement | null>(null);
@@ -150,17 +225,25 @@ export default function BenchScene() {
           labelRef.current.style.transform = `translate3d(${p.x}px, ${p.y}px, 0) translate(-50%, -100%)`;
         }
         const panel = st.selectedPanel;
+        const isBalance = sel?.apparatus_id === "electronic_balance";
+        const bal = sel && isBalance ? balanceReadingOf(sel, st.items, st.solids) : null;
         const key = sel
-          ? `${sel.instance_id}|${sel.label}|${(sel.volume_mL ?? 0).toFixed(1)}|${Number.isFinite(panel?.ph) ? panel!.ph!.toFixed(2) : "-"}|${(sel.temperature_K ?? 0).toFixed(1)}`
+          ? `${sel.instance_id}|${sel.label}|${(sel.volume_mL ?? 0).toFixed(1)}|${Number.isFinite(panel?.ph) ? panel!.ph!.toFixed(2) : "-"}|${(sel.temperature_K ?? 0).toFixed(1)}|${bal ? bal.reading_g : ""}`
           : "";
         if (key !== lastKey) {
           lastKey = key;
           setLabel(sel ? {
             id: sel.instance_id,
             title: sel.label,
-            meta: `${(sel.volume_mL ?? 0) > 0 ? `${sel.volume_mL.toFixed(1)} mL` : "空"}`
-              + (panel && Number.isFinite(panel.ph) ? ` · pH ${panel.ph.toFixed(2)}` : "")
-              + ` · ${((sel.temperature_K ?? 273.15) - 273.15).toFixed(1)} °C`,
+            meta: isBalance && bal
+              ? (bal.reading_g === null
+                ? `超量程 EEEE（量程 ${bal.capacity_g} g）`
+                : `${bal.reading_g.toFixed(2)} g${sel.tare_g ? " · 已去皮" : ""}`)
+              : `${(sel.volume_mL ?? 0) > 0 ? `${sel.volume_mL.toFixed(1)} mL` : "空"}`
+                + (panel && Number.isFinite(panel.ph) ? ` · pH ${panel.ph.toFixed(2)}` : "")
+                + ` · ${((sel.temperature_K ?? 273.15) - 273.15).toFixed(1)} °C`
+                + (sel.solids.length > 0
+                  ? ` · 未溶 ${sel.solids.reduce((n, x) => n + x.mass_g, 0).toFixed(2)} g` : ""),
           } : null);
         }
       }
@@ -174,6 +257,7 @@ export default function BenchScene() {
     const st = useLab.getState();
     if (!st.nearby) return;
     if (st.nearby.kind === "heat") void st.toggleHeat(st.nearby.sourceId, st.nearby.targetId);
+    else if (st.nearby.kind === "add_solid") void st.depositHeldSolid(st.nearby.targetId);
     else st.beginPour(st.nearby.sourceId, st.nearby.targetId);
   }, []);
 
@@ -187,6 +271,17 @@ export default function BenchScene() {
         <div className="hud-meta">
           <span className="hud-chip" title="当前规则集版本">ruleset {rulesetVersion}</span>
           <span className={`hud-dot hud-dot--${wsStatus}`} title={`实时连接：${wsStatus}`} />
+          <button type="button" className="hud-icon" title="台面快照：汇编当前状态并导出 JSON"
+            aria-label="台面快照"
+            onClick={() => {
+              setSnapshotOpen(true);
+              void useLab.getState().takeSnapshot();
+            }}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6">
+              <path d="M4 8h3l1.5-2h7L17 8h3v11H4V8z" />
+              <circle cx="12" cy="13" r="3.2" />
+            </svg>
+          </button>
           <button type="button" className="hud-icon" onClick={() => setDrawerOpen((v) => !v)}
             aria-label={drawerOpen ? "收起面板" : "展开面板"} title={drawerOpen ? "收起面板" : "展开面板"}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -208,9 +303,11 @@ export default function BenchScene() {
         <button type="button" ref={nearbyRef}
           className={`nearby-action ${nearby.kind === "heat" ? "nearby-action--heat" : ""}`}
           onClick={onNearby}
-          title={nearby.kind === "heat" ? "点火：持续加热，温度实时演化" : "倾倒：进入倾角控制"}>
-          {nearby.kind === "heat" ? ICON_HEAT : ICON_POUR}
-          <span>{nearby.kind === "heat" ? "点火" : "倾倒"}</span>
+          title={nearby.kind === "heat" ? "点火：持续加热，温度实时演化"
+            : nearby.kind === "add_solid" ? "把这勺固体加进容器（未溶部分会沉底）"
+              : "倾倒：进入倾角控制"}>
+          {nearby.kind === "heat" ? ICON_HEAT : nearby.kind === "add_solid" ? ICON_ADD : ICON_POUR}
+          <span>{nearby.kind === "heat" ? "点火" : nearby.kind === "add_solid" ? "加入" : "倾倒"}</span>
         </button>
       )}
 
@@ -230,9 +327,39 @@ export default function BenchScene() {
             }}>熄火</button>
           </div>
         )}
+        {scoopHold && (
+          <div className="hud-hint">
+            <span>药匙取粉中 · 按住越久勺里越满（松开取走）</span>
+            <progress max={1} value={scoopHold.ratio} />
+          </div>
+        )}
+        {dropperHold && (
+          <div className="hud-hint">
+            {dropperHold.mode === "suck" ? (
+              <span>吸液中 · 管里液柱在涨，松手即停（有液后按住就是滴）</span>
+            ) : (
+              <span>
+                滴出 {dropperHold.drops} 滴 · 单滴 {dropperHold.dropVolumeMl.toFixed(4)} mL
+                （Tate：尖端孔径 × 表面张力 ÷ 密度 × g）
+              </span>
+            )}
+          </div>
+        )}
+        {heldSolid && !scoopHold && (
+          <div className="hud-hint">
+            <span>勺里 {heldSolid.mass_g.toFixed(3)} g · 靠近容器点「加入」</span>
+          </div>
+        )}
+        {mode === "idle" && selectedId && useLab.getState().items.find((i) => i.instance_id === selectedId)?.apparatus_id === "electronic_balance" && (
+          <div className="hud-hint">
+            <span>天平 · 容器落在托盘上才读数</span>
+            <button type="button" onClick={() => useLab.getState().tareBalance(selectedId)}>去皮</button>
+          </div>
+        )}
         {mode === "idle" && (
           <div className="hud-tip">
-            从架上拖出器材与试剂 · 拖到台面空位 · 容器靠近后点「倾倒」· 滚轮缩放 / 拖动空白平移
+            从架上拖出器材与试剂 · 拖到台面空位 · 容器靠近后点「倾倒」·
+            广口瓶按住舀粉 · 滴管拖到杯口后按住＝吸（空管）/滴（有液）· 滚轮缩放 / 拖动空白平移
           </div>
         )}
         {error && <div className="hud-error">{error}</div>}
@@ -257,6 +384,14 @@ export default function BenchScene() {
           />
         </div>
       </aside>
+
+      {snapshotOpen && (
+        <SnapshotPanel
+          snapshot={snapshot}
+          busy={snapshotBusy}
+          onClose={() => setSnapshotOpen(false)}
+        />
+      )}
 
       {zoom !== 1 && <div className="hud-zoom">{zoom.toFixed(2)}×</div>}
     </div>

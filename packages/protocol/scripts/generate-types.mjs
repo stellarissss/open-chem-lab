@@ -21,7 +21,7 @@ const SCHEMAS = [
   ["apparatus.v1.schema.json", "ApparatusV1"],
   ["reaction_rule.v1.schema.json", "ReactionRuleV1"],
   ["solution_speciation.v1.schema.json", "SolutionSpeciationV1"],
-  ["report.v1.schema.json", "ReportV1"],
+  ["bench_snapshot.v1.schema.json", "BenchSnapshotV1"],
   ["bench_world.v1.schema.json", "BenchWorldV1"],
   ["operation_event.v1.schema.json", "OperationEventV1"],
   ["container_state.v1.schema.json", "ContainerStateV1"],

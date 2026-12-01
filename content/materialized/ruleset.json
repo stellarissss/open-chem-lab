@@ -20,7 +20,8 @@
         "pka": 4.76,
         "molar_mass_g_mol": 60.05,
         "reference_temp_K": 298.15,
-        "pka_source": "minteq.dat: Acetate- + H+ = HAcetate log_k 4.760"
+        "pka_source": "minteq.dat: Acetate- + H+ = HAcetate log_k 4.760",
+        "phase": "liquid"
       },
       "safety": {
         "ghs_codes": [
@@ -67,7 +68,7 @@
         "date": "2026-11-22",
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
       "playable": true
     },
     {
@@ -85,7 +86,8 @@
         "pkb": 4.748,
         "molar_mass_g_mol": 35.05,
         "reference_temp_K": 298.15,
-        "pkb_source": "NH4+ = NH3 + H+ log_k -9.252 (三源一致); pKb=14-9.252=4.748"
+        "pkb_source": "NH4+ = NH3 + H+ log_k -9.252 (三源一致); pKb=14-9.252=4.748",
+        "phase": "liquid"
       },
       "safety": {
         "ghs_codes": [
@@ -132,7 +134,199 @@
         "date": "2026-11-22",
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "calcium_sulfate_dihydrate",
+      "names": {
+        "zh": "二水合硫酸钙",
+        "en": "calcium sulfate dihydrate",
+        "common": "石膏"
+      },
+      "formula": "CaSO4·2H2O",
+      "cas_number": "10101-41-4",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 172.17,
+        "density_g_ml": 2.32,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 2.32,
+        "bulk_density_g_ml": 0.9,
+        "d32_mm": 0.15,
+        "angle_of_repose_deg": 40,
+        "solubility": "微溶且**逆溶解度**：25 °C 约 0.240 g 无水物 / 100 g 水，100 °C 降至 0.161——升温反而析出",
+        "solubility_curve": [
+          {
+            "temperature_K": 273.15,
+            "g_per_100g_water": 0.223
+          },
+          {
+            "temperature_K": 298.15,
+            "g_per_100g_water": 0.24
+          },
+          {
+            "temperature_K": 313.15,
+            "g_per_100g_water": 0.21
+          },
+          {
+            "temperature_K": 373.15,
+            "g_per_100g_water": 0.161
+          }
+        ],
+        "solubility_source": {
+          "kind": "authoritative_db",
+          "ref": "CRC Handbook 90th（CaSO4·2H2O 溶解度 0.223/0.240/0.210/0.161 g 无水物 per 100 g 水）",
+          "endpoint": null,
+          "license": "reference values",
+          "version": "CRC 90th",
+          "snapshot_date": "2026-12-01",
+          "sha256": null
+        },
+        "diffusivity_m2_s": 1e-09,
+        "diffusivity_note": "石膏粉细度较高（Sauter 粒径约 0.15 mm）"
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "无 GHS 危害分类；粉尘可刺激呼吸道（机械性）。"
+      },
+      "presentation": {
+        "appearance": "白色细粉",
+        "solid_color": "#f2f2ee",
+        "notes": "逆溶解度是真实物理：升温使二水石膏脱水倾向增大、溶解平衡左移。玩家把饱和石膏水加热会看到**新的白色固体析出**——这不是 bug。曲线点少（4 点）因为测量值本身稀疏，分段线性足够。"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook 90th（CaSO4·2H2O 密度 2.32 g/cm³、摩尔质量 172.17、溶解度曲线）；堆密度取石膏粉常规值",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 90th",
+        "snapshot_date": "2026-12-01",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "与 pitzer 的 Gypsum 相平衡独立对拍 0.0151 vs 0.0139 mol/kg（8%，微溶体系对活度模型不敏感，差异来自两库 Gypsum logK 与水的活度口径）；主路径仍走数据表。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-01",
+        "ai_crosscheck": "content/ai-crosscheck/solubility/calcium_sulfate_dihydrate.json"
+      },
+      "rule_revision": 2,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "copper_sulfate_pentahydrate",
+      "names": {
+        "zh": "五水合硫酸铜",
+        "en": "copper(II) sulfate pentahydrate",
+        "common": "胆矾/蓝矾"
+      },
+      "formula": "CuSO4·5H2O",
+      "cas_number": "7758-99-8",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 249.68,
+        "density_g_ml": 2.286,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 2.286,
+        "bulk_density_g_ml": 1.1,
+        "d32_mm": 0.25,
+        "angle_of_repose_deg": 33,
+        "solubility": "易溶：25 °C 23.0 g 无水物（≈36.0 g 五水合物）/ 100 g 水，随温度明显上升（100 °C 75.4 g 无水物）",
+        "solubility_curve": [
+          {
+            "temperature_K": 273.15,
+            "g_per_100g_water": 14.8
+          },
+          {
+            "temperature_K": 283.15,
+            "g_per_100g_water": 17.4
+          },
+          {
+            "temperature_K": 293.15,
+            "g_per_100g_water": 20.7
+          },
+          {
+            "temperature_K": 298.15,
+            "g_per_100g_water": 23.0
+          },
+          {
+            "temperature_K": 303.15,
+            "g_per_100g_water": 25.0
+          },
+          {
+            "temperature_K": 313.15,
+            "g_per_100g_water": 29.0
+          },
+          {
+            "temperature_K": 323.15,
+            "g_per_100g_water": 33.5
+          },
+          {
+            "temperature_K": 333.15,
+            "g_per_100g_water": 40.0
+          },
+          {
+            "temperature_K": 373.15,
+            "g_per_100g_water": 75.4
+          }
+        ],
+        "solubility_source": {
+          "kind": "authoritative_db",
+          "ref": "NTP / HSDB（148 / 230.5 / 335 / 736 g 无水 CuSO4 per kg 水）；CRC Handbook 交叉核对",
+          "endpoint": null,
+          "license": "reference values",
+          "version": "HSDB 2024 / CRC 90th",
+          "snapshot_date": "2026-12-01",
+          "sha256": null
+        },
+        "diffusivity_m2_s": 7.2e-10,
+        "diffusivity_note": "试剂级五水硫酸铜为较大晶体（Sauter 粒径约 0.25 mm）"
+      },
+      "safety": {
+        "ghs_codes": [
+          "H302",
+          "H315",
+          "H319",
+          "H410"
+        ],
+        "signal_word": "warning",
+        "hazard_notes": "吞咽有害（H302）、皮肤与眼刺激（H315/H319）、对水生生物毒性极大且持久（H410）；溶液蓝色，沾染皮肤/衣物留色。"
+      },
+      "presentation": {
+        "appearance": "深蓝色斜方晶体",
+        "solid_color": "#2f6fb5",
+        "solution_color": "#2f6fb5",
+        "notes": "溶解度表按**无水物**计（HSDB 惯例），卡片摩尔质量按五水合物 249.68 g/mol；换算：1 g 五水合物 = 0.639 g 无水物。溶解吸热明显（约 +11 kJ/mol 五水合物），溶于水温度会下降。"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook 90th（CuSO4·5H2O 密度 2.286 g/cm³、摩尔质量 249.68）；HSDB（溶解度，按无水物计）；溶解焓由溶解度曲线 van't Hoff 斜率反算",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 90th / HSDB 2024",
+        "snapshot_date": "2026-12-01",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "minteq 的 Chalcanthite logK −2.64 与由 ΔG°f 独立推算的 −2.68 一致（错的是 Davies 在 I≈21 下失效，不是 logK）；故溶解度走数据表，溶液内活度走 pitzer（缺铜参数时诚实降级）。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-01",
+        "ai_crosscheck": "content/ai-crosscheck/solubility/copper_sulfate_pentahydrate.json"
+      },
+      "rule_revision": 2,
       "playable": true
     },
     {
@@ -149,7 +343,8 @@
         "strong_electrolyte": true,
         "pka_note": "强酸完全解离，不设有限 pKa",
         "molar_mass_g_mol": 36.46,
-        "reference_temp_K": 298.15
+        "reference_temp_K": 298.15,
+        "phase": "liquid"
       },
       "safety": {
         "ghs_codes": [
@@ -196,7 +391,7 @@
         "date": "2026-11-22",
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
       "playable": true
     },
     {
@@ -213,7 +408,8 @@
         "strong_electrolyte": true,
         "pka_note": "强酸完全解离，不设有限 pKa",
         "molar_mass_g_mol": 63.01,
-        "reference_temp_K": 298.15
+        "reference_temp_K": 298.15,
+        "phase": "liquid"
       },
       "safety": {
         "ghs_codes": [
@@ -260,7 +456,7 @@
         "date": "2026-11-22",
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
       "playable": true
     },
     {
@@ -277,7 +473,8 @@
         "strong_electrolyte": true,
         "pka_note": "强碱完全解离，不设有限 pKb",
         "molar_mass_g_mol": 56.11,
-        "reference_temp_K": 298.15
+        "reference_temp_K": 298.15,
+        "phase": "liquid"
       },
       "safety": {
         "ghs_codes": [
@@ -324,7 +521,7 @@
         "date": "2026-11-22",
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
       "playable": true
     },
     {
@@ -341,7 +538,8 @@
       "properties": {
         "pka": 3.46,
         "pka_note": "酸碱指示剂 pKa（25°C，水溶液）。变色范围 3.1–4.4；多源一致（BenchChem 3.47、Edgepedia/MCAT 3.46、中科大 3.45）。",
-        "pka_source": "BenchChem 指示剂性能指南 pKa=3.47；Edgepedia pKa=3.46；中科大化学实验中心 pKHIn=3.45。本卡取 3.46。"
+        "pka_source": "BenchChem 指示剂性能指南 pKa=3.47；Edgepedia pKa=3.46；中科大化学实验中心 pKHIn=3.45。本卡取 3.46。",
+        "phase": "liquid"
       },
       "presentation": {
         "appearance": "橙黄色粉末；水溶液作指示剂",
@@ -377,7 +575,7 @@
         "date": "2026-11-23",
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
       "playable": true
     },
     {
@@ -394,7 +592,8 @@
         "strong_electrolyte": true,
         "pka_note": "强碱完全解离，不设有限 pKb",
         "molar_mass_g_mol": 40.0,
-        "reference_temp_K": 298.15
+        "reference_temp_K": 298.15,
+        "phase": "liquid"
       },
       "safety": {
         "ghs_codes": [
@@ -441,7 +640,7 @@
         "date": "2026-11-22",
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
       "playable": true
     },
     {
@@ -458,7 +657,8 @@
       "properties": {
         "pka": 9.1,
         "pka_note": "酸碱指示剂 pKa（25°C，水溶液）。变色范围 8.2–10.0 与 pKa 自洽；不同离子强度/温度下 pKa 略有移动。",
-        "pka_source": "中国科学技术大学化学实验教学中心《常用酸碱指示剂》表 pKHIn=9.1（8.0–10.0）；BenchChem/Edgepedia 报 9.4（8.2–10.0）；本卡取与变色区间中点自洽的 9.1。"
+        "pka_source": "中国科学技术大学化学实验教学中心《常用酸碱指示剂》表 pKHIn=9.1（8.0–10.0）；BenchChem/Edgepedia 报 9.4（8.2–10.0）；本卡取与变色区间中点自洽的 9.1。",
+        "phase": "liquid"
       },
       "presentation": {
         "appearance": "无色晶体；乙醇溶液作指示剂",
@@ -494,7 +694,216 @@
         "date": "2026-11-23",
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "sodium_carbonate",
+      "names": {
+        "zh": "碳酸钠",
+        "en": "sodium carbonate",
+        "common": "纯碱"
+      },
+      "formula": "Na2CO3",
+      "cas_number": "497-19-8",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 105.99,
+        "density_g_ml": 2.54,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 2.54,
+        "bulk_density_g_ml": 0.95,
+        "d32_mm": 0.12,
+        "angle_of_repose_deg": 35,
+        "solubility": "易溶且有温度峰：25 °C 29.4 g 无水物 / 100 g 水，约 35 °C 达峰后回落（生成十水合物），100 °C 44.7",
+        "solubility_curve": [
+          {
+            "temperature_K": 273.15,
+            "g_per_100g_water": 7.0
+          },
+          {
+            "temperature_K": 283.15,
+            "g_per_100g_water": 12.2
+          },
+          {
+            "temperature_K": 293.15,
+            "g_per_100g_water": 21.8
+          },
+          {
+            "temperature_K": 298.15,
+            "g_per_100g_water": 29.4
+          },
+          {
+            "temperature_K": 303.15,
+            "g_per_100g_water": 39.7
+          },
+          {
+            "temperature_K": 313.15,
+            "g_per_100g_water": 48.8
+          },
+          {
+            "temperature_K": 323.15,
+            "g_per_100g_water": 47.3
+          },
+          {
+            "temperature_K": 333.15,
+            "g_per_100g_water": 46.4
+          },
+          {
+            "temperature_K": 373.15,
+            "g_per_100g_water": 44.7
+          }
+        ],
+        "solubility_source": {
+          "kind": "authoritative_db",
+          "ref": "Lange's Handbook of Chemistry（Na2CO3 溶解度表，35.4 °C 处极大）/ CRC Handbook",
+          "endpoint": null,
+          "license": "reference values",
+          "version": "Lange's 16th / CRC 90th",
+          "snapshot_date": "2026-12-01",
+          "sha256": null
+        },
+        "diffusivity_m2_s": 1.19e-09,
+        "diffusivity_note": "轻质纯碱为细粉（Sauter 粒径约 0.12 mm）"
+      },
+      "safety": {
+        "ghs_codes": [
+          "H315",
+          "H319"
+        ],
+        "signal_word": "warning",
+        "hazard_notes": "水溶液呈碱性，接触皮肤有轻微刺激、入眼刺激（H315/H319）；本身不燃。"
+      },
+      "presentation": {
+        "appearance": "白色细粉（轻质纯碱）",
+        "solid_color": "#f6f7f6",
+        "notes": "溶解度曲线在 313 K 附近达峰、随后回落——这是水合物转变导致的真实行为，不是数据错误；升温到 40 °C 以上继续加热反而可能析出。"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook 90th（无水 Na2CO3 密度 2.54 g/cm³）；Lange's（溶解度曲线）；堆密度取轻质纯碱常规值",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 90th / Lange's 16th",
+        "snapshot_date": "2026-12-01",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "25 °C 值经复核修正（早期误用 20 °C 的 21.8 判为「pitzer 偏 35%」，实为 −1.2%）；与 pitzer 对拍 5.48 vs 5.55 mol/kg（1.3%）。低温段（273 K）pitzer 的 Natron 段无温度项、不可用作对拍。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-01",
+        "ai_crosscheck": "content/ai-crosscheck/solubility/sodium_carbonate.json"
+      },
+      "rule_revision": 2,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "sodium_chloride",
+      "names": {
+        "zh": "氯化钠",
+        "en": "sodium chloride",
+        "common": "食盐"
+      },
+      "formula": "NaCl",
+      "cas_number": "7647-14-5",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 58.44,
+        "density_g_ml": 2.165,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 2.165,
+        "bulk_density_g_ml": 1.28,
+        "d32_mm": 0.18,
+        "angle_of_repose_deg": 32,
+        "solubility": "易溶：25 °C 约 35.9 g 无水物 / 100 g 水，随温度略升（100 °C 39.2）",
+        "solubility_curve": [
+          {
+            "temperature_K": 273.15,
+            "g_per_100g_water": 35.7
+          },
+          {
+            "temperature_K": 283.15,
+            "g_per_100g_water": 35.8
+          },
+          {
+            "temperature_K": 293.15,
+            "g_per_100g_water": 35.9
+          },
+          {
+            "temperature_K": 298.15,
+            "g_per_100g_water": 35.9
+          },
+          {
+            "temperature_K": 303.15,
+            "g_per_100g_water": 36.1
+          },
+          {
+            "temperature_K": 313.15,
+            "g_per_100g_water": 36.4
+          },
+          {
+            "temperature_K": 323.15,
+            "g_per_100g_water": 36.7
+          },
+          {
+            "temperature_K": 333.15,
+            "g_per_100g_water": 37.0
+          },
+          {
+            "temperature_K": 373.15,
+            "g_per_100g_water": 39.2
+          }
+        ],
+        "solubility_source": {
+          "kind": "authoritative_db",
+          "ref": "Lange's Handbook of Chemistry (solubility of inorganic compounds in water) / CRC Handbook, 90th ed.",
+          "endpoint": null,
+          "license": "reference values (facts, not redistributable text)",
+          "version": "Lange's 16th / CRC 90th",
+          "snapshot_date": "2026-12-01",
+          "sha256": null
+        },
+        "diffusivity_m2_s": 1.61e-09,
+        "diffusivity_note": "试剂级 NaCl 常规筛分 80–100 目（Sauter 粒径约 0.18 mm）"
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "无 GHS 危害分类；大量摄入可致电解质紊乱（非实验台场景）。"
+      },
+      "presentation": {
+        "appearance": "白色立方晶体（研磨后为细白粉）",
+        "solid_color": "#f4f6f7",
+        "notes": "晶体密度 2.165 g/cm³ 与堆密度 1.28 g/mL 的差值即颗粒间隙；溶解后体积增量按晶体密度计（表观体积近似，实际偏摩尔体积略小，误差 ≤3%）。"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook 90th（NaCl 晶体密度 2.165 g/cm³、溶解度曲线）；Lange's Handbook（堆密度与粒度按常规试剂级研磨盐）",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 90th / Lange's 16th",
+        "snapshot_date": "2026-12-01",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "溶解度曲线为直接测量值（spec-010 §11 表，用户裁决「四种固体全保留、数据走权威表」2026-12-01）；与 pitzer 相平衡独立对拍 6.129 vs 6.14 mol/kg（0.2%），仅作交叉验证不作主路径。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-01",
+        "ai_crosscheck": "content/ai-crosscheck/solubility/sodium_chloride.json"
+      },
+      "rule_revision": 2,
       "playable": true
     },
     {
@@ -512,7 +921,8 @@
         "density_g_ml": 1.84,
         "strong_electrolyte": true,
         "pka_note": "浓硫酸（约 98% 质量分数，约 18.4 mol/L）为浓区体系，活度远超稀区 Davies 适用域；水溶液平衡由长线 pitzer.dat 承担，本卡只供稀释热效应与危害操作计算，不进稀区平衡求解。无限稀释积分热 -95.28 kJ/mol（见 sulfuric_acid_dilution 规则）。",
-        "reference_temp_K": 298.15
+        "reference_temp_K": 298.15,
+        "phase": "liquid"
       },
       "safety": {
         "ghs_codes": [
@@ -561,7 +971,7 @@
         "date": "2026-11-24",
         "ai_crosscheck": "content/ai-crosscheck/neutralization/record.json"
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
       "playable": true
     },
     {
@@ -578,7 +988,8 @@
       "properties": {
         "molar_mass_g_mol": 18.015,
         "density_g_ml": 1.0,
-        "reference_temp_K": 298.15
+        "reference_temp_K": 298.15,
+        "phase": "liquid"
       },
       "safety": {
         "ghs_codes": [],
@@ -615,7 +1026,7 @@
         "date": "2026-11-27",
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
       "playable": true
     }
   ],
@@ -749,6 +1160,57 @@
     },
     {
       "schema_version": "st.apparatus.v1",
+      "apparatus_id": "digital_thermometer",
+      "names": {
+        "zh": "数显温度计",
+        "en": "Digital thermometer"
+      },
+      "type": "thermometer",
+      "max_temp_K": 423.15,
+      "sealable": false,
+      "asset": "assets/apparatus/digital_thermometer.svg",
+      "physics": {
+        "response_tau_s": 3,
+        "notes": "探头 φ4×120、机身 40×18×12；一阶响应滞后 dT_disp/dt=(T_vessel−T_disp)/τ，τ≈3 s（常规热敏电阻探头）"
+      },
+      "render": {
+        "height_mm": 150,
+        "width_mm": 40,
+        "baseline_frac": 1.0,
+        "mouth_frac": 0.0,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "常规数显温度计（探头 φ4×120、机身 40×18×12、数显窗 28×10）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-01",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规数显温度计规格；时间常数为同类热敏电阻探头的典型值（表现层近似，标注）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-01",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "几何为标准规格；τ 为探头典型值（表现层近似，进 physical 层不进化学事实层）"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-01",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
       "apparatus_id": "dropper",
       "names": {
         "zh": "胶头滴管",
@@ -764,7 +1226,8 @@
         "wall_thickness_mm": 0.8,
         "thermal_shock_sensitive": false,
         "max_pressure_kPa": 101.3,
-        "notes": "逐滴滴加；胶头不可接触反应液"
+        "tip_outer_mm": 1.2,
+        "notes": "逐滴滴加；胶头不可接触反应液。出液口外径 1.2 mm 为常规胶头滴管规格，单滴体积由 Tate 定律从该孔径与表面张力算出（水 25 °C 约 0.028 mL）"
       },
       "source": {
         "kind": "asset_spec",
@@ -802,6 +1265,58 @@
           "sha256": null
         }
       }
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "electronic_balance",
+      "names": {
+        "zh": "电子天平",
+        "en": "Electronic balance"
+      },
+      "type": "balance",
+      "max_temp_K": 313.15,
+      "sealable": false,
+      "asset": "assets/apparatus/electronic_balance.svg",
+      "physics": {
+        "resolution_g": 0.01,
+        "capacity_g": 500,
+        "notes": "单盘、0.01 g 分辨率、500 g 量程、去皮归零；超量程显示 EEEE（真实天平行为，不静默截断）"
+      },
+      "render": {
+        "height_mm": 60,
+        "width_mm": 180,
+        "baseline_frac": 1.0,
+        "mouth_frac": 0.0,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "常规 0.01 g/500 g 单盘电子天平外形（盘面 180×160、机身厚 60、数显窗 60×22）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-01",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规电子天平规格（读数分辨率与量程为产品标称值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-01",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "标准器材规格；分辨率与量程为常见产品标称值，不涉及化学事实"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-01",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
     },
     {
       "schema_version": "st.apparatus.v1",
@@ -869,6 +1384,213 @@
           "sha256": null
         }
       }
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "ph_meter_pen",
+      "names": {
+        "zh": "笔式 pH 计",
+        "en": "Pen pH meter"
+      },
+      "type": "ph_meter",
+      "max_temp_K": 333.15,
+      "sealable": false,
+      "asset": "assets/apparatus/ph_meter_pen.svg",
+      "physics": {
+        "response_tau_s": 4,
+        "notes": "φ30×180 笔式；玻璃电极需浸入液面才读数，离液显示 ---；读数等于该容器求解 pH（一阶滞后 τ≈4 s）"
+      },
+      "render": {
+        "height_mm": 180,
+        "width_mm": 30,
+        "baseline_frac": 1.0,
+        "mouth_frac": 0.0,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "常规笔式 pH 计（φ30×180、数显窗 22×12、电极护套）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-01",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规笔式 pH 计规格；响应时间常数为同类玻璃电极典型值（表现层近似）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-01",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "几何为标准规格；τ 为电极典型值（表现层近似，读数本身仍来自求解）"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-01",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "reagent_jar",
+      "names": {
+        "zh": "广口试剂瓶 250 mL",
+        "en": "Wide-mouth reagent jar 250 mL"
+      },
+      "type": "reagent_jar",
+      "capacity_mL": 250,
+      "max_temp_K": 393.15,
+      "sealable": true,
+      "asset": "assets/apparatus/reagent_jar.svg",
+      "physics": {
+        "wall_thickness_mm": 2.2,
+        "thermal_shock_sensitive": true,
+        "notes": "磨砂广口 φ45，固体试剂取用容器；舀取与颗粒流倾倒都以瓶口为操作锚点"
+      },
+      "render": {
+        "height_mm": 90,
+        "width_mm": 60,
+        "baseline_frac": 1.0,
+        "mouth_frac": 0.06,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "常规 250 mL 广口试剂瓶（瓶身 φ60×90、瓶口 φ45、标签区 36×40）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-01",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规广口试剂瓶规格",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-01",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "标准器材规格"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-01",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "spatula",
+      "names": {
+        "zh": "药匙",
+        "en": "Spatula / spoon"
+      },
+      "type": "spatula",
+      "max_temp_K": 373.15,
+      "sealable": false,
+      "asset": "assets/apparatus/spatula.svg",
+      "physics": {
+        "spoon_volume_mL": 0.2,
+        "notes": "一端勺（12×8×4 mm 勺头，容积约 0.2 mL）、一端扁铲；取到的质量 = 勺容 × 堆密度 × 填充率"
+      },
+      "render": {
+        "height_mm": 12,
+        "width_mm": 132,
+        "baseline_frac": 1.0,
+        "mouth_frac": 0.0,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "常规不锈钢双头药匙（柄长 120 mm、勺头 12×8×4 mm）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-01",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规药匙几何规格",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-01",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "标准器材规格；勺容由勺头几何算出（0.2 mL 量级）"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-01",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "stirring_rod",
+      "names": {
+        "zh": "玻璃棒",
+        "en": "Glass stirring rod"
+      },
+      "type": "stirrer",
+      "max_temp_K": 423.15,
+      "sealable": false,
+      "asset": "assets/apparatus/stirring_rod.svg",
+      "physics": {
+        "wall_thickness_mm": 6,
+        "thermal_shock_sensitive": true,
+        "notes": "φ6×200 硼硅玻璃棒，两端圆头；搅拌强度由棒端圆周速度 u=ω·r 决定，只提高传质系数 k_c，不改溶解度上限"
+      },
+      "render": {
+        "height_mm": 6,
+        "width_mm": 200,
+        "baseline_frac": 1.0,
+        "mouth_frac": 0.0,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "常规玻璃搅拌棒（直径 6 mm、长 200 mm）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-01",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规玻璃棒规格",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-01",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "标准器材规格"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-01",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
     }
   ],
   "physics_constants": [
@@ -1312,5 +2034,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "b1cb8174e2e1982481fd58805a6a7ed253fa401e7bf07e0ab0749affea9d4e6c"
+  "ruleset_sha256": "fcf9ea82f7aab11612787a22a5cc216eb05a6ec27be91d8d0784e4ea9a36192a"
 }

@@ -12,7 +12,8 @@
   "properties": {
     "molar_mass_g_mol": 18.015,
     "density_g_ml": 1.0,
-    "reference_temp_K": 298.15
+    "reference_temp_K": 298.15,
+    "phase": "liquid"
   },
   "safety": {
     "ghs_codes": [],
@@ -49,6 +50,6 @@
     "date": "2026-11-27",
     "ai_crosscheck": "content/ai-crosscheck/neutralization/"
   },
-  "rule_revision": 1,
+  "rule_revision": 2,
   "playable": true
 }

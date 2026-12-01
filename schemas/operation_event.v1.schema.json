@@ -18,13 +18,13 @@
   "$defs": {
     "OpType": {
       "type": "string",
-      "enum": ["place", "remove", "pour", "tilt", "take_reagent"],
-      "description": "操作原语：place/remove=器材取放；pour=倾倒转移；tilt=倾角调整；take_reagent=从试剂架取用"
+      "enum": ["place", "remove", "pour", "tilt", "take_reagent", "weigh", "add_solid", "dose", "stir"],
+      "description": "操作原语：place/remove=器材取放；pour=倾倒转移；tilt=倾角调整；take_reagent=从试剂架取用；weigh=称量读数与去皮；add_solid=固体转移入容器；dose=逐滴滴加；stir=搅拌"
     },
     "OpPayload": {
       "type": "object",
       "additionalProperties": false,
-      "description": "按操作类型承载的物理量；倾倒的 transferred_volume_L 由流速对时间积分产生，非预设。",
+      "description": "按操作类型承载的物理量；倾倒的 transferred_volume_L 由流速对时间积分产生、滴加体积由 Tate 定律给出、固体质量由勺容×堆密度×填充率给出——一律非预设。",
       "properties": {
         "compound_id": { "type": "string", "description": "取用/倾倒涉及的物质 ID" },
         "position_mm": { "type": "object", "additionalProperties": false, "required": ["x", "y"], "properties": { "x": { "type": "number" }, "y": { "type": "number" } } },
@@ -32,7 +32,13 @@
         "tilt_angle_deg": { "type": "number", "description": "倾倒触发时的容器倾角（度）" },
         "transferred_volume_L": { "type": "number", "minimum": 0, "description": "本次倾倒转移体积 L（托里拆利积分结果，非预设）" },
         "head_height_mm": { "type": "number", "minimum": 0, "description": "倾倒时液面到瓶口的有效液柱高 mm（流速物理输入）" },
-        "duration_ms": { "type": "integer", "minimum": 0, "description": "操作持续时间 ms" }
+        "duration_ms": { "type": "integer", "minimum": 0, "description": "操作持续时间 ms" },
+        "mass_g": { "type": "number", "minimum": 0, "description": "本次称量/加入的固体质量 g（载荷模型或勺容×堆密度×填充率，非预设）" },
+        "spoon_fill_ratio": { "type": "number", "minimum": 0, "maximum": 1, "description": "药匙填充率（按压蓄积量，0–1）" },
+        "drop_count": { "type": "integer", "minimum": 0, "description": "本次滴加滴数" },
+        "drop_volume_L": { "type": "number", "minimum": 0, "description": "单滴体积 L（Tate 定律由尖端孔径与表面张力算出）" },
+        "stir_rate_rad_s": { "type": "number", "minimum": 0, "description": "搅拌角速度 rad/s（由玻璃棒拖动轨迹算出，驱动 Re）" },
+        "tare_g": { "type": "number", "minimum": 0, "description": "去皮基准质量 g（称量前载荷）" }
       }
     }
   }

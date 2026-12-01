@@ -1,0 +1,52 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "stirring_rod",
+  "names": {
+    "zh": "玻璃棒",
+    "en": "Glass stirring rod"
+  },
+  "type": "stirrer",
+  "max_temp_K": 423.15,
+  "sealable": false,
+  "asset": "assets/apparatus/stirring_rod.svg",
+  "physics": {
+    "wall_thickness_mm": 6,
+    "thermal_shock_sensitive": true,
+    "notes": "φ6×200 硼硅玻璃棒，两端圆头；搅拌强度由棒端圆周速度 u=ω·r 决定，只提高传质系数 k_c，不改溶解度上限"
+  },
+  "render": {
+    "height_mm": 6,
+    "width_mm": 200,
+    "baseline_frac": 1.0,
+    "mouth_frac": 0.0,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "常规玻璃搅拌棒（直径 6 mm、长 200 mm）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-01",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规玻璃棒规格",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-01",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准器材规格"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-01",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1
+}

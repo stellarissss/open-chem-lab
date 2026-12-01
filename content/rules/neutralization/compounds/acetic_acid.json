@@ -13,7 +13,8 @@
     "pka": 4.76,
     "molar_mass_g_mol": 60.05,
     "reference_temp_K": 298.15,
-    "pka_source": "minteq.dat: Acetate- + H+ = HAcetate log_k 4.760"
+    "pka_source": "minteq.dat: Acetate- + H+ = HAcetate log_k 4.760",
+    "phase": "liquid"
   },
   "safety": {
     "ghs_codes": [
@@ -60,6 +61,6 @@
     "date": "2026-11-22",
     "ai_crosscheck": "content/ai-crosscheck/neutralization/"
   },
-  "rule_revision": 1,
+  "rule_revision": 2,
   "playable": true
 }

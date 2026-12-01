@@ -1,9 +1,9 @@
 // GENERATED from schemas/operation_event.v1.schema.json — DO NOT EDIT. Run pnpm build:types.
 
 /**
- * 操作原语：place/remove=器材取放；pour=倾倒转移；tilt=倾角调整；take_reagent=从试剂架取用
+ * 操作原语：place/remove=器材取放；pour=倾倒转移；tilt=倾角调整；take_reagent=从试剂架取用；weigh=称量读数与去皮；add_solid=固体转移入容器；dose=逐滴滴加；stir=搅拌
  */
-export type OpType = "place" | "remove" | "pour" | "tilt" | "take_reagent";
+export type OpType = "place" | "remove" | "pour" | "tilt" | "take_reagent" | "weigh" | "add_solid" | "dose" | "stir";
 
 /**
  * st.operation_event.v1 — 操作原语事件（008）：取放/倾倒/倾角等一切玩家操作。物理量按操作类型承载，一切数值由操作与求解产生、绝无预设配比。事件幂等由 event_id 保证，供台面状态重建与现象溯源。
@@ -30,7 +30,7 @@ export interface OperationEvent {
   payload?: OpPayload;
 }
 /**
- * 按操作类型承载的物理量；倾倒的 transferred_volume_L 由流速对时间积分产生，非预设。
+ * 按操作类型承载的物理量；倾倒的 transferred_volume_L 由流速对时间积分产生、滴加体积由 Tate 定律给出、固体质量由勺容×堆密度×填充率给出——一律非预设。
  */
 export interface OpPayload {
   /**
@@ -61,4 +61,28 @@ export interface OpPayload {
    * 操作持续时间 ms
    */
   duration_ms?: number;
+  /**
+   * 本次称量/加入的固体质量 g（载荷模型或勺容×堆密度×填充率，非预设）
+   */
+  mass_g?: number;
+  /**
+   * 药匙填充率（按压蓄积量，0–1）
+   */
+  spoon_fill_ratio?: number;
+  /**
+   * 本次滴加滴数
+   */
+  drop_count?: number;
+  /**
+   * 单滴体积 L（Tate 定律由尖端孔径与表面张力算出）
+   */
+  drop_volume_L?: number;
+  /**
+   * 搅拌角速度 rad/s（由玻璃棒拖动轨迹算出，驱动 Re）
+   */
+  stir_rate_rad_s?: number;
+  /**
+   * 去皮基准质量 g（称量前载荷）
+   */
+  tare_g?: number;
 }

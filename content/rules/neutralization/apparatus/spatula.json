@@ -1,0 +1,51 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "spatula",
+  "names": {
+    "zh": "药匙",
+    "en": "Spatula / spoon"
+  },
+  "type": "spatula",
+  "max_temp_K": 373.15,
+  "sealable": false,
+  "asset": "assets/apparatus/spatula.svg",
+  "physics": {
+    "spoon_volume_mL": 0.2,
+    "notes": "一端勺（12×8×4 mm 勺头，容积约 0.2 mL）、一端扁铲；取到的质量 = 勺容 × 堆密度 × 填充率"
+  },
+  "render": {
+    "height_mm": 12,
+    "width_mm": 132,
+    "baseline_frac": 1.0,
+    "mouth_frac": 0.0,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "常规不锈钢双头药匙（柄长 120 mm、勺头 12×8×4 mm）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-01",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规药匙几何规格",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-01",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准器材规格；勺容由勺头几何算出（0.2 mL 量级）"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-01",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1
+}

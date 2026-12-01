@@ -29,4 +29,27 @@ export interface ContainerState {
    * 规则集版本（可选，与 bench_world 对齐）
    */
   ruleset_version?: string;
+  /**
+   * 溶液体积 mL（010：蒸发/溶解后由求解侧结算回传，供液面与天平读数）
+   */
+  volume_mL?: number;
+  /**
+   * 溶液质量 g（= 求解密度 × 体积；010 天平读数用，非写死 1.0 g/mL）
+   */
+  mass_g?: number;
+  /**
+   * 本次求解所用活度模型：I≤0.5 走 Davies(minteq)，I>0.5 切 Pitzer（01 §5.3，010 裁决）
+   */
+  activity_model?: "davies" | "pitzer";
+  /**
+   * 容器内未溶固体（010）：只参与质量/体积/堆积形态，不参与平衡求解；溶解量由溶解度曲线与传质速率决定
+   */
+  solids?: {
+    compound_id: string;
+    mass_g: number;
+    /**
+     * Sauter 粒径 mm（比表面积来源；缺省取事实层值）
+     */
+    d32_mm?: number;
+  }[];
 }

@@ -1,0 +1,52 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "electronic_balance",
+  "names": {
+    "zh": "电子天平",
+    "en": "Electronic balance"
+  },
+  "type": "balance",
+  "max_temp_K": 313.15,
+  "sealable": false,
+  "asset": "assets/apparatus/electronic_balance.svg",
+  "physics": {
+    "resolution_g": 0.01,
+    "capacity_g": 500,
+    "notes": "单盘、0.01 g 分辨率、500 g 量程、去皮归零；超量程显示 EEEE（真实天平行为，不静默截断）"
+  },
+  "render": {
+    "height_mm": 60,
+    "width_mm": 180,
+    "baseline_frac": 1.0,
+    "mouth_frac": 0.0,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "常规 0.01 g/500 g 单盘电子天平外形（盘面 180×160、机身厚 60、数显窗 60×22）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-01",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规电子天平规格（读数分辨率与量程为产品标称值）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-01",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准器材规格；分辨率与量程为常见产品标称值，不涉及化学事实"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-01",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1
+}

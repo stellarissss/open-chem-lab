@@ -13,7 +13,8 @@
     "pkb": 4.748,
     "molar_mass_g_mol": 35.05,
     "reference_temp_K": 298.15,
-    "pkb_source": "NH4+ = NH3 + H+ log_k -9.252 (三源一致); pKb=14-9.252=4.748"
+    "pkb_source": "NH4+ = NH3 + H+ log_k -9.252 (三源一致); pKb=14-9.252=4.748",
+    "phase": "liquid"
   },
   "safety": {
     "ghs_codes": [
@@ -60,6 +61,6 @@
     "date": "2026-11-22",
     "ai_crosscheck": "content/ai-crosscheck/neutralization/"
   },
-  "rule_revision": 1,
+  "rule_revision": 2,
   "playable": true
 }

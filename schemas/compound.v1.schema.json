@@ -76,7 +76,60 @@
         "weak_base": { "type": "boolean", "description": "是否弱碱" },
         "strong_electrolyte": { "type": "boolean", "description": "是否强电解质（完全解离，不设有限 pKa/Kb）" },
         "solubility": { "type": "string", "description": "溶解性描述或定量值（带条件）" },
-        "reference_temp_K": { "type": "number", "default": 298.15, "description": "物性参考温度 K，默认 298.15（25°C）" }
+        "reference_temp_K": { "type": "number", "default": 298.15, "description": "物性参考温度 K，默认 298.15（25°C）" },
+        "phase": {
+          "type": "string",
+          "enum": ["solid", "liquid", "gas"],
+          "description": "常温室温下的相态（010：固体走称量/取样/溶解路径，液体走倾倒；相态决定操作原语，不虚构）"
+        },
+        "bulk_density_g_ml": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "散粒堆密度 g/mL（含颗粒间隙，颗粒流与药匙取样的换算输入；010）"
+        },
+        "crystal_density_g_ml": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "晶体真密度 g/mL（不含空隙，溶解后表观体积增量与比表面积计算用；010）"
+        },
+        "d32_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Sauter 平均粒径 mm（比表面积 6/(ρ·d32)；溶解速率与 Beverloo 堵塞判据输入；010）"
+        },
+        "diffusivity_m2_s": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "溶质在水中的分子扩散系数 m²/s（25 °C 文献值）。Noyes–Whitney 的传质系数锚点——Stokes–Einstein 只用于温度/黏度外推，因为对电解质 SE 的绝对预测会差数量级（010）"
+        },
+        "diffusivity_note": {
+          "type": "string",
+          "description": "扩散系数与粒径的取值说明（筛分粒度、文献来源性质）"
+        },
+        "angle_of_repose_deg": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 90,
+          "description": "散粒物料休止角（底部堆积锥半顶角；010）"
+        },
+        "solubility_curve": {
+          "type": "array",
+          "description": "溶解度曲线（g 无水物 / 100 g 水，温度升序）。010 起溶解度上限由本表给出、不由相平衡求解判定（01 §5.3）；数值为直接测量值，来源见 solubility_source。",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["temperature_K", "g_per_100g_water"],
+            "properties": {
+              "temperature_K": { "type": "number", "exclusiveMinimum": 0 },
+              "g_per_100g_water": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "solubility_source": {
+          "$ref": "#/$defs/Source",
+          "description": "溶解度曲线的来源（Lange's/CRC/NTP-HSDB 直接测量值；与 logK 快照分列，避免双真理源）"
+        }
       }
     },
     "Safety": {
@@ -101,6 +154,7 @@
       "properties": {
         "appearance": { "type": "string", "description": "外观描述（如无色透明液体）" },
         "solution_color": { "type": "string", "description": "溶液颜色（表现层显示值）" },
+        "solid_color": { "type": "string", "description": "固体粉末/晶体外观色（表现层：底部堆积、药匙内、瓶内试剂；010）" },
         "indicator": {
           "$ref": "#/$defs/Indicator",
           "description": "指示剂响应：表现层按求解 pH 用 Henderson–Hasselbalch 连续混色，现象由状态派生而非逐反应手写"

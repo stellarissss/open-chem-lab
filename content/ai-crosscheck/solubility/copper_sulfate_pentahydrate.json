@@ -1,0 +1,68 @@
+{
+  "compound_id": "copper_sulfate_pentahydrate",
+  "data_kind": "solubility_curve",
+  "formula": "CuSO4·5H2O",
+  "basis": "anhydrous CuSO4",
+  "units": "g per 100 g water",
+  "points": [
+    {
+      "temperature_K": 273.15,
+      "g_per_100g_water": 14.8
+    },
+    {
+      "temperature_K": 283.15,
+      "g_per_100g_water": 17.4
+    },
+    {
+      "temperature_K": 293.15,
+      "g_per_100g_water": 20.7
+    },
+    {
+      "temperature_K": 298.15,
+      "g_per_100g_water": 23.0
+    },
+    {
+      "temperature_K": 303.15,
+      "g_per_100g_water": 25.0
+    },
+    {
+      "temperature_K": 313.15,
+      "g_per_100g_water": 29.0
+    },
+    {
+      "temperature_K": 323.15,
+      "g_per_100g_water": 33.5
+    },
+    {
+      "temperature_K": 333.15,
+      "g_per_100g_water": 40.0
+    },
+    {
+      "temperature_K": 373.15,
+      "g_per_100g_water": 75.4
+    }
+  ],
+  "sources": [
+    {
+      "kind": "literature",
+      "ref": "NTP/HSDB: 148 / 230.5 / 335 / 736 g anhydrous CuSO4 per kg water",
+      "license": "reference values (facts)",
+      "snapshot_date": "2026-12-01"
+    },
+    {
+      "kind": "literature",
+      "ref": "CRC Handbook 90th（交叉核对）",
+      "license": "reference values (facts)",
+      "snapshot_date": "2026-12-01"
+    }
+  ],
+  "cross_check": {
+    "method": "minteq.dat Chalcanthite logK 与 ΔG°f 独立推算",
+    "logK_minteq": -2.64,
+    "logK_from_dGf": -2.68,
+    "note": "logK 正确；错的是 Davies 在 I≈21 下的活度外推（给出 5.26 mol/kg，实测 0.92 mol/kg）。pitzer.dat 无铜参数 → 高浓度必须诚实降级"
+  },
+  "extractor": "agent (spec-010 数据链)",
+  "verified_by": "stellarisssa (user), spec-010 裁决 2026-12-01",
+  "sha256_of_points": "b5ceccef9bbcccf3941774764b47681ef0ffb2a6762e60af80039cbbc1724668"
+}

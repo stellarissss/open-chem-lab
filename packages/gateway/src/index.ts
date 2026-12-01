@@ -5,12 +5,12 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import {
   PHENOMENON_SCHEMA_VERSION,
-  REPORT_SCHEMA_VERSION,
   SOLUTION_SPECIATION_SCHEMA_VERSION,
   TIMELINE_SCHEMA_VERSION,
   BENCH_WORLD_SCHEMA_VERSION,
   OPERATION_EVENT_SCHEMA_VERSION,
   CONTAINER_STATE_SCHEMA_VERSION,
+  BENCH_SNAPSHOT_SCHEMA_VERSION,
 } from "@st/protocol";
 import type { SolutionSpeciation, SpeciationTimeline, PhenomenonDirective } from "@st/protocol";
 import { Scheduler, type ScheduleEvent, type SolveResult, type AttentionSignals } from "./scheduler.js";
@@ -35,16 +35,30 @@ await app.register(websocket);
 
 const REPO_ROOT = process.env.ST_REPO_ROOT
   ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-let benchCatalogCache: { ruleset_version: string; reagents: unknown[]; apparatus: unknown[] } | null = null;
+interface BenchCatalog {
+  ruleset_version: string;
+  reagents: unknown[];
+  solids: unknown[];
+  apparatus: unknown[];
+}
+let benchCatalogCache: BenchCatalog | null = null;
 
-function loadBenchCatalog(): { ruleset_version: string; reagents: unknown[]; apparatus: unknown[] } {
+/**
+ * 台面目录：瓶装液体试剂（reagent_solution）+ 固体试剂（phase=solid）+ 器材。
+ *
+ * 固体走独立列表：它没有「瓶装浓度」，玩家取到的是**干燥固体**，浓度由称量与溶解产生。
+ * 把固体的物性（堆密度/晶密度/粒径/扩散系数/溶解度曲线）一并下发，前端才能算出
+ * 「舀多少、溶多快、什么时候饱和」——前端不硬编码任何化学数值。
+ */
+function loadBenchCatalog(): BenchCatalog {
   if (benchCatalogCache) return benchCatalogCache;
   const ruleset = JSON.parse(readFileSync(path.join(REPO_ROOT, "content/materialized/ruleset.json"), "utf8")) as {
     ruleset_version?: string;
     compounds?: Array<Record<string, unknown>>;
     apparatus?: unknown[];
   };
-  const reagents = (ruleset.compounds ?? [])
+  const compounds = ruleset.compounds ?? [];
+  const reagents = compounds
     .filter((c) => c.reagent_solution && typeof c.reagent_solution === "object")
     .map((c) => {
       const rs = c.reagent_solution as Record<string, unknown>;
@@ -59,9 +73,36 @@ function loadBenchCatalog(): { ruleset_version: string; reagents: unknown[]; app
         solution_color: (c.presentation as { solution_color?: string } | undefined)?.solution_color ?? null,
       };
     });
+
+  const solids = compounds
+    .filter((c) => {
+      const props = c.properties as Record<string, unknown> | undefined;
+      return c.playable === true && props?.phase === "solid";
+    })
+    .map((c) => {
+      const p = c.properties as Record<string, unknown>;
+      const presentation = (c.presentation ?? {}) as { solid_color?: string };
+      const ghs = ((c.safety ?? {}) as { ghs_codes?: string[] }).ghs_codes ?? [];
+      return {
+        compound_id: c.compound_id,
+        label: (c.names as { zh?: string } | undefined)?.zh ?? String(c.compound_id),
+        formula: c.formula,
+        color: presentation.solid_color ?? "#f2f2f2",
+        molar_mass_g_mol: p.molar_mass_g_mol,
+        bulk_density_g_ml: p.bulk_density_g_ml,
+        crystal_density_g_ml: p.crystal_density_g_ml,
+        d32_mm: p.d32_mm,
+        diffusivity_m2_s: p.diffusivity_m2_s,
+        angle_of_repose_deg: p.angle_of_repose_deg,
+        solubility_curve: p.solubility_curve,
+        hazard: ghs.length > 0,
+      };
+    });
+
   benchCatalogCache = {
     ruleset_version: String(ruleset.ruleset_version ?? "unknown"),
     reagents,
+    solids,
     apparatus: ruleset.apparatus ?? [],
   };
   return benchCatalogCache;
@@ -214,21 +255,17 @@ app.get("/api/v1/timeline", async (request, reply) => {
   }
 });
 
-// 实验报告读取接口（spec-006）：gateway 只做代理，汇编在 solver-worker 侧只读复用
-// solve/timeline/ruleset 出口，不在网关层重算任何化学量。web-ui 不直连求解库。
-app.post("/api/v1/report", async (request, reply) => {
+// 台面快照（spec-010）：取代 spec-006 的实验报告。
+// 与报告的差别不只是改名——报告记「一次实验的过程叙事」，快照只记「此刻台面是什么」。
+// gateway 只转发给 solver 做汇编投影（补 snapshot_id / source_refs），不重算任何化学量。
+app.post("/api/v1/bench/snapshot", async (request, reply) => {
   try {
     const body = request.body as Record<string, unknown> | null;
-    if (!body) {
-      return reply.code(400).send({ error: "expected report request body" });
+    if (!body || !Array.isArray(body.containers)) {
+      return reply.code(400).send({ error: "expected { containers: [...] }" });
     }
-    const built = await callSolver<Record<string, unknown>>("/solve/report", {
-      operations: body.operations ?? [],
-      substances: body.substances ?? [],
-      system: body.system ?? "strong",
-      container_id: body.container_id ?? "report-beaker",
-    });
-    reply.header("x-protocol", REPORT_SCHEMA_VERSION);
+    const built = await callSolver<Record<string, unknown>>("/solve/bench-snapshot", body);
+    reply.header("x-protocol", BENCH_SNAPSHOT_SCHEMA_VERSION);
     return reply.send(built);
   } catch (err) {
     request.log.error(err);

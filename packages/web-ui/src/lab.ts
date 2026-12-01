@@ -1,12 +1,17 @@
 import { create } from "zustand";
-import type { PhenomenonDirective, SolutionSpeciation } from "@st/protocol";
+import type { BenchSnapshot, PhenomenonDirective, SolutionSpeciation } from "@st/protocol";
 import {
-  fillRatio, flowRate, integratePour, type VesselGeometry,
+  balanceReading, DROPPER_DISPLACEMENT_ML_PER_S, DROPPER_FILL_S, fillRatio, flowRate,
+  integratePour, spoonMassG, SURFACE_TENSION_WATER_N_M, tateDropVolumeMl, type VesselGeometry,
 } from "./benchPhysics";
+import {
+  dissolveStep, payloadMassG, splitAliquot, WATER_DENSITY_G_ML, type SolidEntry, type SolidSpec,
+} from "./benchSolids";
 import { alphaOver, cssRgba, transformVisual } from "./phenomenaVisual";
 import { shapeFor, type VesselShape } from "./scene/profiles";
 import { BURNER_GRID_Y } from "./scene/burner";
 import { PLACE } from "./scene/world";
+
 
 // 唯一取数口：/api/* 与 /ws 全部经 gateway；web-ui 不直连求解库（01 第六节依赖规则）。
 
@@ -24,6 +29,9 @@ export interface PanelData {
   ph: number;
   ionicStrength: number;
   temperatureK?: number;
+  /** 求解出口的溶液密度 g/mL（天平载荷与体积核算用，禁止写死 1.0） */
+  densityGml?: number;
+  activityModel?: string;
   outcome: string;
   confidence?: number;
   reason?: string;
@@ -41,6 +49,8 @@ export function fromSpeciation(spec: SolutionSpeciation): PanelData {
     ph: spec.ph,
     ionicStrength: spec.ionic_strength,
     temperatureK: spec.temperature_K,
+    densityGml: spec.density_g_ml,
+    activityModel: spec.activity_model,
     // 求解降级时可能没有 pH：此时不能冒充 solved，否则读数面板会对 undefined 调 toFixed
     outcome: spec.outcome ?? (typeof spec.ph === "number" && Number.isFinite(spec.ph) ? "solved" : "unresolved"),
     confidence: spec.confidence,
@@ -80,13 +90,24 @@ export interface ApparatusOption {
   graduations?: number[];
   render?: { height_mm: number; width_mm: number; baseline_frac: number; mouth_frac: number };
   heating?: { power_W: number; kind: string; applicability?: string };
+  /** 物理参数（010：天平分辨率/量程、药匙勺容、探针时间常数、瓶壁厚） */
+  physics?: {
+    wall_thickness_mm?: number;
+    resolution_g?: number;
+    capacity_g?: number;
+    response_tau_s?: number;
+    angle_of_repose_deg?: number;
+    spoon_volume_mL?: number;
+    tip_outer_mm?: number;
+    thermal_shock_sensitive?: boolean;
+  };
 }
 
 /** 台面上一件器材实例（试剂瓶与容器统一，皆为可摆放容器）。 */
 export interface BenchItem {
   instance_id: string;
   apparatus_id: string;
-  kind: "vessel" | "reagent_bottle" | "heater";
+  kind: "vessel" | "reagent_bottle" | "solid_jar" | "tool" | "heater";
   label: string;
   formula?: string;
   hazard?: boolean;
@@ -96,10 +117,20 @@ export interface BenchItem {
   z_mm: number;
   /** 倾角（度，正为向右倾倒）。 */
   tilt_deg: number;
+  /** 溶液体积 mL（已溶部分；未溶固体不占溶液体积，堆积见 solids） */
   volume_mL: number;
   temperature_K: number;
   contents: Array<{ compound_id: string; concentration_mol_L: number; volume_L: number }>;
+  /** 未溶固体（spec-010）：加进去没溶掉的那部分，质量与粒径来自事实层 */
+  solids: SolidEntry[];
+  /** 最近一次求解出口的溶液密度 g/mL（未求解时缺省，按水+溶质质量算载荷） */
+  solution_density_g_ml?: number;
   reagent?: ReagentOption;
+  /** 固体试剂条目（solid_jar 持有） */
+  solid?: SolidSpec;
+  /** 天平皮重 g 与去皮时的容器（换了容器就按新毛重显示，等于自动清皮） */
+  tare_g?: number;
+  tare_container_id?: string;
   power_W?: number;
   lit?: boolean;
 }
@@ -109,7 +140,7 @@ export type BenchMode = "idle" | "dragging" | "pouring" | "heating";
 export interface NearbyAction {
   sourceId: string;
   targetId: string;
-  kind: "pour" | "heat";
+  kind: "pour" | "heat" | "add_solid";
   /** 场景世界坐标（mm），HUD 浮标定位用。 */
   x_mm: number;
   y_mm: number;
@@ -126,6 +157,8 @@ export interface DragState {
 
 export interface LabState {
   reagents: ReagentOption[];
+  /** 固体试剂（事实层 phase=solid 的可玩物质，含堆密度/粒径/溶解度曲线） */
+  solids: SolidSpec[];
   apparatus: ApparatusOption[];
   rulesetVersion: string;
   catalogLoaded: boolean;
@@ -141,15 +174,36 @@ export interface LabState {
   drag: DragState | null;
   /** 加热态：热源实例 → 被加热容器实例 */
   heating: { heaterId: string; vesselId: string } | null;
+  /** 药匙里正握着的固体（舀起→转移之间的过渡态，不落台面也不进容器） */
+  heldSolid: SolidEntry | null;
+  /** 舀取蓄积态（按住时长 → 勺内填充率，HUD 进度条用） */
+  scoopHold: { jarId: string; ratio: number } | null;
+  /** 搅拌态：玻璃棒 → 容器（转速由手势圆周速度产生） */
+  stirring: { rodId: string; vesselId: string; rateRadS: number } | null;
+  /**
+   * 滴管持握态（两步先吸后滴）：空管按在液面上=吸，管里有液=滴。
+   * squeeze_mL 是**已挤出的空气体积**，攒够一滴的 V_drop 就落一滴——滴速由此产生，
+   * 不是定时器节拍（换了滴管口径，总流量不变、滴数变化）。
+   */
+  dropperHold: {
+    toolId: string; mode: "suck" | "drop"; squeeze_mL: number; drops: number;
+    /** 本次按压下的单滴体积 mL（由 Tate 定律从尖端孔径/表面张力/密度算出，全程恒定） */
+    dropVolumeMl: number;
+    hostId: string | null; startedAtMs: number;
+  } | null;
 
   panelByContainer: Record<string, PanelData>;
+  /** 各容器最近一次求解出口原文（快照汇编要用原值，不能拿面板视图糊上去） */
+  speciationById: Record<string, SolutionSpeciation>;
   selectedPanel: PanelData | null;
   temperatureHistory: Record<string, Array<{ t: number; T_K: number }>>;
+  /** 各容器待结算的溶解/结晶热 J（正为吸热）：由求解器换算为温升，前端不碰比热 */
+  pendingHeatJ: Record<string, number>;
   loading: boolean;
   error: string | null;
   opCount: number;
 
-  placeFromShelf: (kind: "reagent" | "apparatus", id: string, x_mm?: number, z_mm?: number) => string | null;
+  placeFromShelf: (kind: "reagent" | "apparatus" | "solid", id: string, x_mm?: number, z_mm?: number) => string | null;
   startDrag: (instanceId: string) => void;
   dragTo: (x_mm: number, z_mm: number) => void;
   endDrag: () => void;
@@ -162,6 +216,30 @@ export interface LabState {
   /** 倾倒帧积分：转移量由托里拆利流速 × 真实 dt 产生（操作产生体积，非预设）。 */
   pourTick: (dtS: number) => void;
   endPour: () => Promise<void>;
+  /** 天平去皮：把当前载荷记为皮重（换容器时自动清零）。 */
+  tareBalance: (balanceId: string) => void;
+  /** 药匙从广口瓶取粉：fillRatio 由「按住蓄积」的时长给出（0–1）。 */
+  scoopSolid: (jarId: string, fillRatio: number) => Promise<number>;
+  /** 把勺里的粉倒进目标容器（未溶，进 solids）。 */
+  depositHeldSolid: (targetId: string) => Promise<void>;
+  /** 溶解演化一步：传质 → 溶解度上限 → 过饱和析出，全部按真实 dt 积分。 */
+  dissolveTick: (dtS: number) => void;
+  /** 按住滴管：空管吸液 / 有液滴出（mode 由管里有没有液决定，不设模式开关）。 */
+  dropperStart: (toolId: string) => void;
+  /** 滴管按压推进：吸液充盈 与 挤出空气→落滴 都按真实 dt 积分。 */
+  dropperTick: (dtS: number) => void;
+  /** 松开胶头：收尾并把本次滴加作为一条 dose 事件入账。 */
+  dropperEnd: () => Promise<void>;
+  /**
+   * 结算某容器的溶解/结晶热：把焦耳数交给热演化端点换成温度。
+   * 前端不做比热换算（比热/水量属于求解侧），这里只搬运 J——
+   * 溶解吸热为正（dissolveStep 的口径），热演化里「进液体的能量」为负，故取相反数。
+   */
+  settleDissolutionHeat: (vesselId: string) => Promise<void>;
+  /** 台面快照：汇编当前台面状态并发给网关（抽屉里出摘要，可导出 JSON）。 */
+  takeSnapshot: () => Promise<void>;
+  snapshot: BenchSnapshot | null;
+  snapshotBusy: boolean;
   toggleHeat: (heaterId: string, vesselId: string) => Promise<void>;
   tickHeat: (dtS: number) => Promise<void>;
   reportFocus: (containerId: string, focused: boolean) => Promise<void>;
@@ -176,6 +254,19 @@ export interface LabState {
 /** 环境温度 K（25°C，物理层参考态；与 solver 参考态 298.15K 对齐）。 */
 export const ENV_TEMPERATURE_K = 298.15;
 const DEFAULT_BURNER_POWER_W = 300;
+/**
+ * 广口瓶初始装量：粉体占内腔高度的 55%（场景初始条件，不是化学参数）。
+ * 写成比例而非克数：同一只瓶子装 NaCl 与装 CuSO₄ 的质量天然不同（堆密度不同），
+ * 硬写一个克数等于替玩家假设「每瓶都是 100 g」。
+ */
+const JAR_FILL_FRACTION = 0.55;
+/** 工具类器材的 apparatus 卡 type（不装液体、无腔体，交互各自定义）。 */
+const TOOL_TYPES = new Set(["balance", "spatula", "stirrer", "thermometer", "ph_meter", "dropper"]);
+/**
+ * 需要「插到容器口/液面上」工作的器具：落点进容器占地时吸附到轴心，并允许与容器重叠。
+ * 玻璃棒不在其列——它要偏离轴心划圈才产生搅拌半径（20 mm）。
+ */
+const INSERTS_INTO_VESSEL = new Set(["dropper", "digital_thermometer", "ph_meter_pen"]);
 
 let instanceSeq = 0;
 const nextId = (prefix: string) => `${prefix}-${++instanceSeq}`;
@@ -184,6 +275,14 @@ const nextId = (prefix: string) => `${prefix}-${++instanceSeq}`;
 export function shapeOf(item: BenchItem): VesselShape {
   const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === item.apparatus_id);
   return shapeFor(item.apparatus_id, ap?.capacity_mL);
+}
+
+/** 工具类器材的外形尺寸（来自卡 render；无液体，不参与倾角物理）。 */
+export function toolSizeOf(item: BenchItem): { width_mm: number; height_mm: number } | null {
+  if (item.kind !== "tool" && item.kind !== "solid_jar") return null;
+  const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === item.apparatus_id);
+  if (!ap?.render) return null;
+  return { width_mm: ap.render.width_mm, height_mm: ap.render.height_mm };
 }
 
 /** 倾角物理用的简化几何（口径来自卡，物理模型不依赖渲染细节）。 */
@@ -200,10 +299,40 @@ export function itemFill(item: BenchItem): number {
   return fillRatio({ volume_mL: item.volume_mL, tilt_deg: item.tilt_deg }, physicsGeometryOf(item));
 }
 
+/** 广口瓶内腔截面积 × 装填高度 → 初始装粉质量 g（由瓶的 mm 尺寸与堆密度算，无写死克数）。 */
+export function jarFillMassG(spec: SolidSpec, apparatus: ApparatusOption[]): number {
+  const ap = apparatus.find((a) => a.apparatus_id === "reagent_jar");
+  const width = ap?.render?.width_mm ?? 60;
+  const height = ap?.render?.height_mm ?? 90;
+  const wall = ap?.physics?.wall_thickness_mm ?? 2.2;
+  const r = Math.max(1, width / 2 - wall);
+  const h = Math.max(1, height - wall * 2) * JAR_FILL_FRACTION;
+  const volumeMl = (Math.PI * r * r * h) / 1000; // mm³ → mL
+  return volumeMl * spec.bulk_density_g_ml;
+}
+
+/** 容器总载荷 g（溶液 + 未溶固体；皮重在天平侧另加）。 */
+export function itemLoadMassG(item: BenchItem, solids: readonly SolidSpec[]): number {
+  const specs: Record<string, SolidSpec> = {};
+  for (const s of solids) specs[s.compound_id] = s;
+  return payloadMassG(
+    { volume_mL: item.volume_mL, temperature_K: item.temperature_K,
+      contents: item.contents, solids: item.solids,
+      solution_density_g_ml: item.solution_density_g_ml },
+    specs,
+  );
+}
+
 /** 器材在台面上的占地矩形（mm，含 4 mm 安全边）。 */
 export function footprint(item: BenchItem): { x0: number; x1: number; z0: number; z1: number } {
   if (item.kind === "heater") {
     return { x0: item.x_mm - 48, x1: item.x_mm + 48, z0: item.z_mm - 48, z1: item.z_mm + 48 };
+  }
+  const tool = toolSizeOf(item);
+  if (tool) {
+    const halfW = tool.width_mm / 2 + 2;
+    const halfD = Math.max(tool.width_mm, 40) / 2 + 2;
+    return { x0: item.x_mm - halfW, x1: item.x_mm + halfW, z0: item.z_mm - halfD, z1: item.z_mm + halfD };
   }
   const shape = shapeOf(item);
   const halfW = shape.width_mm / 2 + 2;
@@ -228,14 +357,88 @@ function hitsExisting(x: number, z: number, halfW: number, halfD: number, items:
   return false;
 }
 
-/** 容器支撑面高度：置于点燃/未点燃本生灯正上方时抬到加热网（04 §二.2）。 */
+/**
+ * 容器支撑面高度：落在电子天平托盘上抬到盘面，置于本生灯正上方抬到加热网（04 §二.2）。
+ * 天平优先：整台天平比灯大得多，两者重叠时容器显然是在称量而不是在烧。
+ */
 export function supportYOf(item: BenchItem, items: BenchItem[]): number {
   if (item.kind !== "vessel" && item.kind !== "reagent_bottle") return 0;
   const f = footprint(item);
+  const balance = items.find((it) => it.kind === "tool" && it.apparatus_id === "electronic_balance"
+    && Math.abs(f.x0 + f.x1 - it.x_mm * 2) < 150 && Math.abs(f.z0 + f.z1 - it.z_mm * 2) < 130);
+  if (balance) {
+    const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === "electronic_balance");
+    return ap?.render?.height_mm ?? 60; // 盘面就是天平的顶面（几何与卡同源）
+  }
   const burner = items.find((it) => it.kind === "heater"
     && f.x0 < it.x_mm + 36 && f.x1 > it.x_mm - 36
     && f.z0 < it.z_mm + 36 && f.z1 > it.z_mm - 36);
   return burner ? BURNER_GRID_Y : 0;
+}
+
+/**
+ * 工具正下方/正中的容器（滴管吸与滴、探针读数的共同判定）。
+ * 按台面占地判定而不是 3D 相交：正立面主视图里"把滴管放在杯口"就是二维投影里落进杯口。
+ */
+export function hostVesselOf(tool: BenchItem, items: BenchItem[]): BenchItem | null {
+  let best: BenchItem | null = null;
+  for (const it of items) {
+    if (it.instance_id === tool.instance_id) continue;
+    if (it.kind !== "vessel" && it.kind !== "reagent_bottle") continue;
+    const f = footprint(it);
+    if (tool.x_mm < f.x0 || tool.x_mm > f.x1 || tool.z_mm < f.z0 || tool.z_mm > f.z1) continue;
+    // 多个容器重叠时取最近的那个（中心距最小），避免"选到隔壁瓶"
+    if (!best || Math.hypot(it.x_mm - tool.x_mm, it.z_mm - tool.z_mm)
+      < Math.hypot(best.x_mm - tool.x_mm, best.z_mm - tool.z_mm)) best = it;
+  }
+  return best;
+}
+
+/**
+ * 器具的安放高度 mm（底座 y）。
+ *
+ * - 探针（温度计/pH 计）要**插进液体里**才读数，所以底座落在台面（尖端自然没入液面下）；
+ * - 滴管是要**悬在杯口上方**往下的，落在杯口高度才既看得见又符合用法；
+ * - 其余（药匙/玻璃棒/天平）平放台面。
+ */
+export function toolBaseYOf(item: BenchItem, items: BenchItem[]): number {
+  if (item.kind !== "tool") return 0;
+  if (item.apparatus_id !== "dropper") return 0;
+  const host = hostVesselOf(item, items);
+  if (!host) return 0;
+  return supportYOf(host, items) + shapeOf(host).height_mm;
+}
+
+/** 天平托盘上的容器（按台面占地重叠判定，不看 select 状态）。 */
+export function onPanOf(balance: BenchItem, items: BenchItem[]): BenchItem[] {
+  const bf = footprint(balance);
+  return items.filter((it) => {
+    if (it.instance_id === balance.instance_id) return false;
+    if (it.kind !== "vessel" && it.kind !== "reagent_bottle") return false;
+    const f = footprint(it);
+    return f.x0 < bf.x1 && f.x1 > bf.x0 && f.z0 < bf.z1 && f.z1 > bf.z0;
+  });
+}
+
+/** 天平载荷 g（未去皮）与读数（量化、超量程为 null）。 */
+export function balanceReadingOf(
+  balance: BenchItem, items: BenchItem[], solids: readonly SolidSpec[],
+): { load_g: number; reading_g: number | null; capacity_g: number; resolution_g: number } {
+  const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === "electronic_balance");
+  const capacity = ap?.physics?.capacity_g ?? 500;
+  const res = ap?.physics?.resolution_g ?? 0.01;
+  const pan = onPanOf(balance, items);
+  // 去皮绑定容器：同一容器继续称才减皮重；换容器即按新毛重显示
+  const weighed = balance.tare_container_id
+    ? pan.filter((p) => p.instance_id === balance.tare_container_id)
+    : pan;
+  const load = weighed.reduce((sum, it) => sum + itemLoadMassG(it, solids), 0);
+  return {
+    load_g: load,
+    reading_g: balanceReading(load - (balance.tare_g ?? 0), res, capacity),
+    capacity_g: capacity,
+    resolution_g: res,
+  };
 }
 
 /** 在台面上找一个不重叠空位（mm）；两维栅格扫描，找不到返回 null，绝不叠放。 */
@@ -260,6 +463,8 @@ function findFreeSpot(items: BenchItem[], widthMm: number, depthMm: number, z: n
 export function detectNearby(a: BenchItem, b: BenchItem, threshold = 150): NearbyAction | null {
   if (a.instance_id === b.instance_id) return null;
   if (a.kind === "heater" || b.kind === "heater") return null;
+  // 工具不装东西：药匙/玻璃棒/探针有自己的交互，不进倾倒的源/靶
+  if (a.kind === "tool" || b.kind === "tool" || a.kind === "solid_jar" || b.kind === "solid_jar") return null;
   const dx = a.x_mm - b.x_mm;
   const dz = a.z_mm - b.z_mm;
   if (Math.hypot(dx, dz) > threshold) return null;
@@ -277,6 +482,29 @@ export function detectNearby(a: BenchItem, b: BenchItem, threshold = 150): Nearb
     // 浮标高度随容器高度：固定 120 mm 会压在量筒（250 mm）瓶身上（04 §八 不得遮挡器材）
     y_mm: Math.max(shapeOf(a).height_mm, shapeOf(b).height_mm) + 44,
     z_mm: (a.z_mm + b.z_mm) / 2,
+  };
+}
+
+/**
+ * 手持固体时的落点检测：以拿在手上的那瓶为锚，找最近的可装容器。
+ * 勺里的粉不在台面上，所以不能走 detectNearby 的两两配对。
+ */
+export function detectSolidNearby(items: BenchItem[], jarId: string, threshold = 230): NearbyAction | null {
+  const jar = items.find((i) => i.instance_id === jarId);
+  if (!jar) return null;
+  let best: { target: BenchItem; d: number } | null = null;
+  for (const it of items) {
+    if (it.instance_id === jarId || it.kind === "heater" || it.kind === "tool" || it.kind === "solid_jar") continue;
+    const d = Math.hypot(it.x_mm - jar.x_mm, it.z_mm - jar.z_mm);
+    if (d > threshold) continue;
+    if (!best || d < best.d) best = { target: it, d };
+  }
+  if (!best) return null;
+  return {
+    sourceId: jar.instance_id, targetId: best.target.instance_id, kind: "add_solid",
+    x_mm: (jar.x_mm + best.target.x_mm) / 2,
+    y_mm: shapeOf(best.target).height_mm + 44,
+    z_mm: (jar.z_mm + best.target.z_mm) / 2,
   };
 }
 
@@ -300,21 +528,26 @@ export function detectHeatingNearby(items: BenchItem[], threshold = 130): Nearby
   return null;
 }
 
+/**
+ * 混合两份内容物：按 (n_i, V_i) 代数合并，Σ V 依旧等于混合后总体积。
+ *
+ * 早期实现让「命中的那条」写成新总体积、新来的那条保留自己的体积，于是
+ * 0.1 L HCl 倒进 0.25 L 水里后 Σ V = 0.45 L，求解器按 0.45 L 归一，浓度偏低 22%
+ * ——体积记账一旦和摩尔记账脱钩，读数就会系统性偏低，且不报错。
+ */
 function mergeContents(base: BenchItem["contents"], moved: BenchItem["contents"]): BenchItem["contents"] {
-  const out = base.map((c) => ({ ...c }));
-  for (const m of moved) {
-    const found = out.find((c) => c.compound_id === m.compound_id);
-    if (found) {
-      const n1 = found.concentration_mol_L * found.volume_L;
-      const n2 = m.concentration_mol_L * m.volume_L;
-      const total = found.volume_L + m.volume_L;
-      found.concentration_mol_L = total > 0 ? (n1 + n2) / total : found.concentration_mol_L;
-      found.volume_L = total;
-    } else {
-      out.push({ ...m });
-    }
+  const map = new Map<string, { n: number; v: number }>();
+  for (const c of [...base, ...moved]) {
+    const e = map.get(c.compound_id) ?? { n: 0, v: 0 };
+    e.n += c.concentration_mol_L * c.volume_L;
+    e.v += c.volume_L;
+    map.set(c.compound_id, e);
   }
-  return out;
+  return [...map].map(([compound_id, e]) => ({
+    compound_id,
+    volume_L: e.v,
+    concentration_mol_L: e.v > 1e-12 ? e.n / e.v : 0,
+  }));
 }
 
 export function selectedDirectives(panel: PanelData | null): PhenomenonDirective[] {
@@ -352,20 +585,24 @@ function subscribeContainer(id: string): void {
   }
 }
 
+/** 玻璃棒拖动的上一帧位置与时刻（搅拌转速由手势圆周速度产生，不设固定档位）。 */
+let rodLast = { x: 0, z: 0, t: 0 };
+
 /** 本次倾倒开始前目标容器的体积（mL）：用于记录**实际转移量**而非目标总量。 */
 let pourStartVolumeMl = 0;
 
 export const useLab = create<LabState>((set, get) => ({
-  reagents: [], apparatus: [], rulesetVersion: "—", catalogLoaded: false,
+  reagents: [], solids: [], apparatus: [], rulesetVersion: "—", catalogLoaded: false,
   loadCatalog: async () => {
     if (get().catalogLoaded) return;
     try {
       const res = await fetch("/api/v1/bench/catalog");
       if (!res.ok) throw new Error(`catalog HTTP ${res.status}`);
       const data = await res.json() as {
-        ruleset_version: string; reagents: ReagentOption[]; apparatus: ApparatusOption[];
+        ruleset_version: string; reagents: ReagentOption[]; solids?: SolidSpec[];
+        apparatus: ApparatusOption[];
       };
-      set({ reagents: data.reagents, apparatus: data.apparatus,
+      set({ reagents: data.reagents, solids: data.solids ?? [], apparatus: data.apparatus,
         rulesetVersion: data.ruleset_version, catalogLoaded: true });
     } catch (err) {
       set({ error: err instanceof Error ? err.message : "目录读取失败" });
@@ -374,7 +611,10 @@ export const useLab = create<LabState>((set, get) => ({
 
   items: [], selectedId: null, hoverId: null, mode: "idle", nearby: null,
   pourSourceId: null, pourTargetId: null, drag: null, heating: null,
-  panelByContainer: {}, selectedPanel: null, temperatureHistory: {}, loading: false, error: null, opCount: 0,
+  heldSolid: null, scoopHold: null, stirring: null, dropperHold: null,
+  snapshot: null, snapshotBusy: false,
+  panelByContainer: {}, speciationById: {}, selectedPanel: null, temperatureHistory: {}, pendingHeatJ: {},
+  loading: false, error: null, opCount: 0,
   wsStatus: "off",
 
   placeFromShelf: (kind, id, xMm, zMm) => {
@@ -402,21 +642,38 @@ export const useLab = create<LabState>((set, get) => ({
         x_mm: spot.x_mm, z_mm: spot.z_mm, tilt_deg: 0, volume_mL: shape.capacity_mL,
         temperature_K: ENV_TEMPERATURE_K,
         contents: [{ compound_id: reagent.compound_id, concentration_mol_L: reagent.concentration_mol_L, volume_L: shape.capacity_mL / 1000 }],
+        solids: [],
         reagent,
+      };
+    } else if (kind === "solid") {
+      const solid = get().solids.find((s) => s.compound_id === id);
+      if (!solid) return null;
+      const shape = shapeFor("reagent_jar", 250);
+      const spot = resolveSpot(shape.width_mm, shape.width_mm, 60);
+      if (!spot) { set({ error: "台面已无空位：先移走或移除器材" }); return null; }
+      item = {
+        instance_id: nextId("jar"), apparatus_id: "reagent_jar", kind: "solid_jar",
+        label: solid.label, formula: solid.formula, hazard: solid.hazard,
+        x_mm: spot.x_mm, z_mm: spot.z_mm, tilt_deg: 0, volume_mL: 0,
+        temperature_K: ENV_TEMPERATURE_K, contents: [],
+        // 瓶里本来就有一堆粉：质量由瓶腔与堆密度算，玩家看得见、挖得动
+        solids: [{ compound_id: solid.compound_id, mass_g: jarFillMassG(solid, get().apparatus), d32_mm: solid.d32_mm }],
+        solid,
       };
     } else {
       const ap = get().apparatus.find((a) => a.apparatus_id === id);
       if (!ap) return null;
       const isHeater = ap.type === "burner" || ap.type === "hot_plate";
+      const isTool = TOOL_TYPES.has(ap.type);
       const shape = shapeFor(ap.apparatus_id, ap.capacity_mL);
-      const size = isHeater ? 96 : shape.width_mm;
+      const size = isHeater ? 96 : (ap.render?.width_mm ?? shape.width_mm);
       const spot = resolveSpot(size, size, isHeater ? -40 : 60);
       if (!spot) { set({ error: "台面已无空位：先移走或移除器材" }); return null; }
       item = {
-        instance_id: nextId(isHeater ? "burner" : "vessel"), apparatus_id: ap.apparatus_id,
-        kind: isHeater ? "heater" : "vessel", label: ap.names.zh,
+        instance_id: nextId(isHeater ? "burner" : isTool ? "tool" : "vessel"), apparatus_id: ap.apparatus_id,
+        kind: isHeater ? "heater" : isTool ? "tool" : "vessel", label: ap.names.zh,
         x_mm: spot.x_mm, z_mm: spot.z_mm, tilt_deg: 0, volume_mL: 0,
-        temperature_K: ENV_TEMPERATURE_K, contents: [],
+        temperature_K: ENV_TEMPERATURE_K, contents: [], solids: [],
         power_W: isHeater ? (ap.heating?.power_W ?? DEFAULT_BURNER_POWER_W) : undefined,
         lit: isHeater ? false : undefined,
       };
@@ -441,14 +698,30 @@ export const useLab = create<LabState>((set, get) => ({
     const item = items.find((i) => i.instance_id === drag.instanceId);
     if (!item) return;
     const halfW = item.kind === "heater" ? 48 : shapeOf(item).width_mm / 2;
-    const x = Math.max(PLACE.xMin + halfW, Math.min(PLACE.xMax - halfW, xMm));
-    const z = Math.max(PLACE.zMin + 20, Math.min(PLACE.zMax - 20, zMm));
+    let x = Math.max(PLACE.xMin + halfW, Math.min(PLACE.xMax - halfW, xMm));
+    let z = Math.max(PLACE.zMin + 20, Math.min(PLACE.zMax - 20, zMm));
+    // 滴管/探针要插进杯口：落点进容器占地就吸附到容器轴心。
+    // 不吸附的话"对准杯口"退化成像素级操作，而尖端判定又要求落点在杯口投影内。
+    if (INSERTS_INTO_VESSEL.has(item.apparatus_id)) {
+      const host = hostVesselOf({ ...item, x_mm: x, z_mm: z }, items);
+      if (host) { x = host.x_mm; z = host.z_mm; }
+    }
     const moved = { ...item, x_mm: x, z_mm: z };
     const clash = items.some((it) => {
       if (it.instance_id === item.instance_id) return false;
       const heaterVessel = (item.kind === "heater" && it.kind !== "heater")
         || (item.kind !== "heater" && it.kind === "heater");
       if (heaterVessel) return false; // 容器与本生灯允许上下关系（灯在下、容器在上）
+      // 容器落到天平托盘上是称量的基本动作，二者允许上下关系
+      const onBalance = (it.kind === "tool" && it.apparatus_id === "electronic_balance"
+        && (item.kind === "vessel" || item.kind === "reagent_bottle"))
+        || (item.kind === "tool" && item.apparatus_id === "electronic_balance"
+          && (it.kind === "vessel" || it.kind === "reagent_bottle"));
+      if (onBalance) return false;
+      // 滴管/探针插进杯里，本来就是与容器共存的关系（不是摆在一旁）
+      const inserts = (INSERTS_INTO_VESSEL.has(item.apparatus_id) && it.kind !== "tool")
+        || (INSERTS_INTO_VESSEL.has(it.apparatus_id) && item.kind !== "tool");
+      if (inserts) return false;
       return overlaps(moved, it);
     });
     if (clash) {
@@ -459,9 +732,43 @@ export const useLab = create<LabState>((set, get) => ({
       drag: { ...drag, x_mm: x, z_mm: z, valid: true },
       items: items.map((it) => it.instance_id === item.instance_id ? { ...it, x_mm: x, z_mm: z } : it),
     });
+
+    // 玻璃棒在容器口内划圈 = 搅拌：转速 ω = v/r（r 为棒在杯内偏离轴心的半径 20 mm），
+    // 只提高传质系数、不改溶解度上限（01 §5.3 职责分离）。
+    if (item.apparatus_id === "stirring_rod") {
+      const now = performance.now();
+      const dt = Math.max(0.016, (now - rodLast.t) / 1000);
+      const speed = Math.hypot(x - rodLast.x, z - rodLast.z) / dt; // mm/s
+      rodLast = { x, z, t: now };
+      const vessel = items.find((it) => {
+        if (it.instance_id === item.instance_id) return false;
+        if (it.kind !== "vessel" && it.kind !== "reagent_bottle") return false;
+        const f = footprint(it);
+        return x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1;
+      });
+      const rate = vessel ? Math.min(12, Math.max(0, speed / 20)) : 0;
+      const prev = get().stirring;
+      const next = vessel && rate > 0.2
+        ? { rodId: item.instance_id, vesselId: vessel.instance_id, rateRadS: rate }
+        : null;
+      if ((prev?.vesselId ?? null) !== (next?.vesselId ?? null)
+        || Math.abs((prev?.rateRadS ?? 0) - (next?.rateRadS ?? 0)) > 0.05) {
+        set({ stirring: next });
+      }
+    }
   },
 
-  endDrag: () => set({ mode: "idle", drag: null }),
+  endDrag: () => {
+    const stir = get().stirring;
+    set({ mode: "idle", drag: null, stirring: null });
+    // 搅拌是操作事实（转速驱动 Re），松棒时入账一条；没转就不记，避免刷空事件
+    if (stir) {
+      void get().reportOp("stir", {
+        target_instance_id: stir.vesselId,
+        payload: { stir_rate_rad_s: stir.rateRadS },
+      });
+    }
+  },
 
   select: (instanceId) => set((s) => ({
     selectedId: instanceId,
@@ -471,8 +778,17 @@ export const useLab = create<LabState>((set, get) => ({
   setHover: (instanceId) => set({ hoverId: instanceId }),
 
   refreshNearby: () => {
-    const { items, mode, nearby, heating } = get();
+    const { items, mode, nearby, heating, heldSolid, selectedId } = get();
     let next: NearbyAction | null = null;
+    // 手里握着粉时，锚点是那瓶试剂：先找容器，再谈别的交互
+    if (heldSolid && selectedId && mode === "idle" && !heating) {
+      next = detectSolidNearby(items, selectedId);
+      const same = (!next && !nearby)
+        || Boolean(next && nearby && next.kind === nearby.kind
+          && next.sourceId === nearby.sourceId && next.targetId === nearby.targetId);
+      if (!same) set({ nearby: next });
+      return;
+    }
     if (mode === "idle" && !heating) {
       outer: for (let i = 0; i < items.length; i++) {
         for (let j = i + 1; j < items.length; j++) {
@@ -558,6 +874,307 @@ export const useLab = create<LabState>((set, get) => ({
     });
   },
 
+  // ── spec-010：舀取 / 加入 / 溶解 ───────────────────────────────────────────
+  tareBalance: (balanceId) => {
+    const { items, solids } = get();
+    const balance = items.find((i) => i.instance_id === balanceId);
+    if (!balance) return;
+    const pan = onPanOf(balance, items);
+    const load = pan.reduce((sum, it) => sum + itemLoadMassG(it, solids), 0);
+    set({
+      items: items.map((it) => it.instance_id === balanceId
+        ? { ...it, tare_g: load, tare_container_id: pan[0]?.instance_id }
+        : it),
+    });
+    // 去皮是称量动作的一部分：把皮重记进事件流，事后能复算"读数 = 毛重 − 皮重"
+    void get().reportOp("weigh", {
+      target_instance_id: balanceId,
+      payload: { tare_g: load, mass_g: Math.max(0, load) },
+    });
+  },
+
+  scoopSolid: async (jarId, fillRatio) => {
+    const { items, apparatus } = get();
+    const jar = items.find((i) => i.instance_id === jarId);
+    const entry = jar?.solids.find((s) => s.mass_g > 1e-9);
+    if (!jar || !entry) return 0;
+    const spec = get().solids.find((s) => s.compound_id === entry.compound_id);
+    if (!spec) return 0;
+    const spoon = apparatus.find((a) => a.apparatus_id === "spatula");
+    const spoonVolume = spoon?.physics?.spoon_volume_mL ?? 0.2;
+    // 勺取质量 = 堆密度 × 勺容 × 填充率；填充率由按住时长蓄积（手势产生，非随机）
+    const want = spoonMassG(fillRatio, spoonVolume, spec.bulk_density_g_ml);
+    const taken = Math.min(want, entry.mass_g);
+    if (taken <= 1e-9) return 0;
+    const left = entry.mass_g - taken;
+    set({
+      items: items.map((it) => it.instance_id === jarId
+        ? { ...it, solids: it.solids
+            .map((s) => (s === entry ? { ...s, mass_g: left } : s))
+            .filter((s) => s.mass_g > 1e-9) }
+        : it),
+      heldSolid: { compound_id: entry.compound_id, mass_g: taken, d32_mm: entry.d32_mm },
+      selectedId: jarId,
+      error: null,
+    });
+    return taken;
+  },
+
+  depositHeldSolid: async (targetId) => {
+    const { heldSolid, items } = get();
+    if (!heldSolid) return;
+    const target = items.find((i) => i.instance_id === targetId);
+    if (!target || target.kind === "heater" || target.kind === "solid_jar") return;
+    const merged = [...target.solids];
+    const same = merged.find((s) => s.compound_id === heldSolid.compound_id);
+    if (same) same.mass_g += heldSolid.mass_g;
+    else merged.push({ ...heldSolid });
+    set({
+      items: items.map((it) => it.instance_id === targetId ? { ...it, solids: merged } : it),
+      heldSolid: null,
+      selectedId: targetId,
+      error: null,
+    });
+    // 固体入容器不改溶液组成（还没溶），但「加了什么、加了多少」是操作事实
+    await get().reportOp("add_solid", {
+      target_instance_id: targetId,
+      payload: { mass_g: heldSolid.mass_g, compound_id: heldSolid.compound_id },
+    });
+  },
+
+  dissolveTick: (dtS) => {
+    const { items, solids, stirring } = get();
+    if (dtS <= 0) return;
+    const specs: Record<string, SolidSpec> = {};
+    for (const s of solids) specs[s.compound_id] = s;
+    let changed = false;
+    const heat: Record<string, number> = {};
+    const next = items.map((it) => {
+      // 广口瓶里的干粉不溶（没有水）；加热器没有内容物
+      if (it.solids.length === 0 || it.kind === "heater" || it.kind === "solid_jar") return it;
+      const rate = stirring?.vesselId === it.instance_id ? stirring.rateRadS : 0;
+      const out = dissolveStep(it, specs, dtS, rate);
+      if (out.dissolved_g <= 0 && out.precipitated_g <= 0) return it;
+      changed = true;
+      if (Math.abs(out.heat_J) > 1e-9) heat[it.instance_id] = (get().pendingHeatJ[it.instance_id] ?? 0) + out.heat_J;
+      return { ...it, contents: out.contents, solids: out.solids, volume_mL: out.volume_mL };
+    });
+    if (changed) {
+      set({
+        items: next,
+        // 溶解热交给求解器记账（它持有比热与水质量），前端只搬运焦耳数
+        pendingHeatJ: { ...get().pendingHeatJ, ...heat },
+      });
+    }
+  },
+
+  // ── spec-010：逐滴（两步先吸后滴） ─────────────────────────────────────────
+  dropperStart: (toolId) => {
+    const { items, apparatus } = get();
+    const tool = items.find((i) => i.instance_id === toolId);
+    if (!tool || tool.apparatus_id !== "dropper") return;
+    const host = hostVesselOf(tool, items);
+    if (!host) {
+      set({ error: "滴管要对准容器口：空管吸液，管里有液则滴出" });
+      return;
+    }
+    // 一步只做一件事：管里有液就是滴、空管就是吸。**不设模式开关**——
+    // 长按不会从吸切到滴，避免"吸到一半又开始往外滴"这种现实中不会发生的动作。
+    const mode: "suck" | "drop" = tool.volume_mL > 1e-6 ? "drop" : "suck";
+    const card = apparatus.find((a) => a.apparatus_id === "dropper");
+    const rho = host.solution_density_g_ml ?? WATER_DENSITY_G_ML;
+    const vDrop = tateDropVolumeMl(
+      card?.physics?.tip_outer_mm ?? 1.2, SURFACE_TENSION_WATER_N_M, rho,
+    );
+    set({
+      dropperHold: {
+        toolId, mode, squeeze_mL: 0, drops: 0, dropVolumeMl: vDrop,
+        hostId: host.instance_id, startedAtMs: Date.now(),
+      },
+      selectedId: toolId, error: null,
+    });
+  },
+
+  dropperTick: (dtS) => {
+    const hold = get().dropperHold;
+    if (!hold || dtS <= 0) return;
+    const { items, apparatus } = get();
+    const tool = items.find((i) => i.instance_id === hold.toolId);
+    const host = items.find((i) => i.instance_id === hold.hostId);
+    if (!tool || !host) { set({ dropperHold: null }); return; }
+    const card = apparatus.find((a) => a.apparatus_id === "dropper");
+    const capacity = card?.capacity_mL ?? 2;
+
+    if (hold.mode === "suck") {
+      if (host.volume_mL <= 1e-6 || host.contents.length === 0) {
+        set({ error: "瓶里没有液体可吸" });
+        return;
+      }
+      // 吸液速率 = 容量 / 充盈时长（手感参数）：管子容积决定吸多快，不按"秒数给体积"
+      const rate = capacity / DROPPER_FILL_S;
+      const take = Math.min(rate * dtS, capacity - tool.volume_mL, host.volume_mL);
+      if (take <= 1e-9) return;
+      const { kept, moved, movedL } = splitAliquot(host.contents, host.volume_mL, take);
+      set({
+        items: items.map((it) => {
+          if (it.instance_id === tool.instance_id) {
+            return {
+              ...it,
+              volume_mL: it.volume_mL + movedL,
+              contents: mergeContents(it.contents, moved),
+              // 密度随液体走：同一支滴管先吸水再吸饱和盐水，滴体积会变（Tate 定律里 ρ 在分母）
+              solution_density_g_ml: host.solution_density_g_ml ?? WATER_DENSITY_G_ML,
+            };
+          }
+          if (it.instance_id === host.instance_id) {
+            const left = Math.max(0, it.volume_mL - movedL);
+            return { ...it, volume_mL: left, contents: left > 1e-3 ? kept : [] };
+          }
+          return it;
+        }),
+        error: null,
+      });
+      return;
+    }
+
+    // ── 滴：挤出空气 → 攒够一滴的体积就落一滴 ──
+    const room = Math.max(0, shapeOf(host).capacity_mL - host.volume_mL);
+    let squeeze = hold.squeeze_mL + DROPPER_DISPLACEMENT_ML_PER_S * dtS;
+    let drops = hold.drops;
+    let toolVolume = tool.volume_mL;
+    let toolContents = tool.contents;
+    let hostVolume = host.volume_mL;
+    let hostContents = host.contents;
+    let emitted = 0;
+    while (squeeze >= hold.dropVolumeMl && toolVolume > 1e-6 && room - emitted >= hold.dropVolumeMl) {
+      squeeze -= hold.dropVolumeMl;
+      // 一滴 = 从管内等分取走 V_drop：溶质与体积一起走，进容器的浓度与管内一致
+      const split = splitAliquot(toolContents, toolVolume, hold.dropVolumeMl);
+      toolContents = split.kept;
+      toolVolume = Math.max(0, toolVolume - split.movedL);
+      hostContents = mergeContents(hostContents, split.moved);
+      hostVolume += split.movedL;
+      emitted += split.movedL;
+      drops += 1;
+    }
+    if (emitted <= 1e-9) {
+      if (room < hold.dropVolumeMl) set({ error: "目标容器已满：滴不进去了" });
+      else if (squeeze !== hold.squeeze_mL) set({ dropperHold: { ...hold, squeeze_mL: squeeze } });
+      return;
+    }
+    set({
+      items: items.map((it) => {
+        if (it.instance_id === tool.instance_id) {
+          return { ...it, volume_mL: toolVolume, contents: toolVolume > 1e-3 ? toolContents : [] };
+        }
+        if (it.instance_id === host.instance_id) {
+          return { ...it, volume_mL: hostVolume, contents: hostContents };
+        }
+        return it;
+      }),
+      dropperHold: { ...hold, squeeze_mL: squeeze, drops },
+      error: null,
+    });
+  },
+
+  dropperEnd: async () => {
+    const hold = get().dropperHold;
+    set({ dropperHold: null });
+    if (!hold || hold.mode !== "drop" || hold.drops <= 0 || !hold.hostId) return;
+    // 一次按压 = 一条 dose 事件：滴数与单滴体积都入账，累计体积可被外部复算
+    await get().reportOp("dose", {
+      target_instance_id: hold.hostId,
+      payload: {
+        drop_count: hold.drops,
+        drop_volume_L: hold.dropVolumeMl / 1000,
+        duration_ms: Math.max(0, Date.now() - hold.startedAtMs),
+      },
+    });
+    await solveContainer(hold.hostId);
+    set({ selectedId: hold.hostId });
+  },
+
+  settleDissolutionHeat: async (vesselId) => {
+    const q = get().pendingHeatJ[vesselId] ?? 0;
+    if (Math.abs(q) < 0.5) return; // 半焦耳以下不惊动求解器
+    const vessel = get().items.find((i) => i.instance_id === vesselId);
+    if (!vessel || vessel.contents.length === 0) return;
+    // 先清零再请求：请求失败也不重放，否则同一笔热量会被反复计入
+    set((s) => ({ pendingHeatJ: { ...s.pendingHeatJ, [vesselId]: 0 } }));
+    try {
+      const shape = shapeOf(vessel);
+      const baseR = shape.kind === "box" ? shape.width_mm / 2 - shape.wall_mm : shape.width_mm / 2 - 1.5;
+      const contactMm2 = Math.min(Math.PI * baseR * baseR, Math.PI * 36 * 36);
+      const res = await fetch("/api/v1/bench/thermal", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          container_id: vesselId, substances: vessel.contents,
+          temperature_K: vessel.temperature_K, power_W: 0, dt_s: 0.25,
+          exposed_area_m2: contactMm2 * 1e-6, env_temperature_K: ENV_TEMPERATURE_K,
+          pressure_mmHg: 760, extra_heat_J: -q, timestamp_ms: Date.now(),
+        }),
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!res.ok) throw new Error(`热演化 HTTP ${res.status}`);
+      const d = await res.json() as {
+        temperature_K: number; volume_mL: number; concentrated_substances: BenchItem["contents"];
+        speciation: SolutionSpeciation; directives: PhenomenonDirective[];
+      };
+      if (!Number.isFinite(d.temperature_K)) throw new Error("热演化返回缺少 temperature_K");
+      const panel = fromSpeciation(d.speciation);
+      panel.phenomena = d.directives;
+      set((s) => ({
+        items: s.items.map((it) => it.instance_id === vesselId
+          ? { ...it, temperature_K: d.temperature_K,
+            contents: Array.isArray(d.concentrated_substances) ? d.concentrated_substances : it.contents }
+          : it),
+        panelByContainer: { ...s.panelByContainer, [vesselId]: panel },
+        speciationById: { ...s.speciationById, [vesselId]: d.speciation },
+        selectedPanel: s.selectedId === vesselId ? panel : s.selectedPanel,
+      }));
+    } catch {
+      // 热量结算失败不阻塞台面：把焦耳数记回去，下一轮再试
+      set((s) => ({ pendingHeatJ: { ...s.pendingHeatJ, [vesselId]: (s.pendingHeatJ[vesselId] ?? 0) + q } }));
+    }
+  },
+
+  takeSnapshot: async () => {
+    const st = get();
+    set({ snapshotBusy: true, error: null });
+    try {
+      const containers = st.items
+        // 空器具（天平/温度计/空滴管）不是容器内容物，不进快照；
+        // 滴管吸了液就是台面上真实存在的 1 mL 溶液，必须入账，否则总量对不上
+        .filter((i) => i.kind !== "heater"
+          && (i.kind !== "tool" || i.volume_mL > 1e-6 || i.solids.length > 0))
+        .map((i) => ({
+          instance_id: i.instance_id,
+          apparatus_id: i.apparatus_id,
+          label: i.label,
+          volume_mL: i.volume_mL,
+          // 质量由溶液密度（求解出口）× 体积 + 未溶固体给出；未求解时按水+溶质质量
+          mass_g: itemLoadMassG(i, st.solids),
+          temperature_K: i.temperature_K,
+          contents: i.contents,
+          solids: i.solids,
+          ...(st.speciationById[i.instance_id]
+            ? { speciation: st.speciationById[i.instance_id] } : {}),
+        }));
+      const res = await fetch("/api/v1/bench/snapshot", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          timestamp_ms: Date.now(), operation_count: st.opCount, containers,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok) throw new Error(`快照 HTTP ${res.status}`);
+      const snap = await res.json() as BenchSnapshot;
+      set({ snapshot: snap, snapshotBusy: false });
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : "快照生成失败", snapshotBusy: false });
+    }
+  },
+
   toggleHeat: async (heaterId, vesselId) => {
     const cur = get().heating;
     if (cur && cur.heaterId === heaterId && cur.vesselId === vesselId) {
@@ -596,6 +1213,8 @@ export const useLab = create<LabState>((set, get) => ({
         body: JSON.stringify({
           container_id: vessel.instance_id, substances: vessel.contents,
           temperature_K: vessel.temperature_K, power_W: heater.power_W ?? 0,
+          // 溶解/结晶热随热源一起结算（正=放热，故取 dissolveStep 焦耳数的相反数）
+          extra_heat_J: -(get().pendingHeatJ[vessel.instance_id] ?? 0),
           dt_s: dtS, exposed_area_m2: contactMm2 * 1e-6, env_temperature_K: ENV_TEMPERATURE_K,
           // 标准大气压（760 mmHg）；站点/海拔气压接入后改为运行时输入
           pressure_mmHg: 760, timestamp_ms: Date.now(),
@@ -627,8 +1246,11 @@ export const useLab = create<LabState>((set, get) => ({
               contents: Array.isArray(d.concentrated_substances) ? d.concentrated_substances : it.contents }
             : it),
           panelByContainer: { ...s.panelByContainer, [h.vesselId]: panel },
+          speciationById: { ...s.speciationById, [h.vesselId]: d.speciation },
           selectedPanel: s.selectedId === h.vesselId ? panel : s.selectedPanel,
           temperatureHistory: { ...s.temperatureHistory, [h.vesselId]: nextHist },
+          // 反应热已在本次请求里结算掉，清零避免重复计入
+          pendingHeatJ: { ...s.pendingHeatJ, [h.vesselId]: 0 },
           error: null,
         };
       });
@@ -649,14 +1271,19 @@ export const useLab = create<LabState>((set, get) => ({
   closeItem: (instanceId) => set((s) => {
     const { [instanceId]: _panel, ...panelByContainer } = s.panelByContainer;
     const { [instanceId]: _hist, ...temperatureHistory } = s.temperatureHistory;
+    const { [instanceId]: _heat, ...pendingHeatJ } = s.pendingHeatJ;
     return {
       items: s.items.filter((i) => i.instance_id !== instanceId),
       nearby: null,
       panelByContainer,
+      speciationById: Object.fromEntries(
+        Object.entries(s.speciationById).filter(([k]) => k !== instanceId)),
       temperatureHistory,
+      pendingHeatJ,
       selectedId: s.selectedId === instanceId ? null : s.selectedId,
       selectedPanel: s.selectedId === instanceId ? null : s.selectedPanel,
       heating: s.heating?.heaterId === instanceId || s.heating?.vesselId === instanceId ? null : s.heating,
+      stirring: s.stirring?.rodId === instanceId || s.stirring?.vesselId === instanceId ? null : s.stirring,
       mode: s.heating?.heaterId === instanceId || s.heating?.vesselId === instanceId ? "idle" : s.mode,
       pourSourceId: s.pourSourceId === instanceId ? null : s.pourSourceId,
       pourTargetId: s.pourTargetId === instanceId ? null : s.pourTargetId,
@@ -666,8 +1293,11 @@ export const useLab = create<LabState>((set, get) => ({
   clearBench: () => {
     pourStartVolumeMl = 0;
     set({
-      items: [], panelByContainer: {}, selectedPanel: null, temperatureHistory: {},
-      nearby: null, error: null, heating: null, mode: "idle", drag: null,
+      items: [], panelByContainer: {}, speciationById: {}, selectedPanel: null,
+      temperatureHistory: {}, pendingHeatJ: {}, snapshot: null,
+      nearby: null, error: null, heating: null, stirring: null, heldSolid: null, scoopHold: null,
+      dropperHold: null,
+      mode: "idle", drag: null,
       pourSourceId: null, pourTargetId: null, selectedId: null,
     });
   },
@@ -729,7 +1359,10 @@ function openStateSocket(): void {
           panel.phenomena = msg.directives ?? [];
           useLab.setState((s) => ({
             panelByContainer: { ...s.panelByContainer, [msg.container_id!]: panel },
+            speciationById: { ...s.speciationById, [msg.container_id!]: msg.speciation! },
             selectedPanel: s.selectedId === msg.container_id ? panel : s.selectedPanel,
+            items: s.items.map((it) => it.instance_id === msg.container_id && panel.densityGml
+              ? { ...it, solution_density_g_ml: panel.densityGml } : it),
           }));
         }
       } catch { /* 忽略心跳/回显 */ }
@@ -768,7 +1401,11 @@ export async function solveContainer(containerId: string): Promise<void> {
     panel.phenomena = state.directives;
     useLab.setState((s) => ({
       panelByContainer: { ...s.panelByContainer, [containerId]: panel },
+      speciationById: { ...s.speciationById, [containerId]: state.speciation },
       selectedPanel: s.selectedId === containerId ? panel : s.selectedPanel,
+      // 溶液密度回写容器：天平载荷与体积核算都读它（不写死 1.0）
+      items: s.items.map((it) => it.instance_id === containerId && panel.densityGml
+        ? { ...it, solution_density_g_ml: panel.densityGml } : it),
       loading: false,
     }));
   } catch (err) {

@@ -68,6 +68,7 @@ def thermal_step(
     env_temperature_K: float,
     dt_s: float,
     pressure_mmHg: float = 760.0,
+    extra_heat_J: float = 0.0,
     consts: dict[str, Any] | None = None,
     root: Path | None = None,
 ) -> dict[str, Any]:
@@ -79,7 +80,10 @@ def thermal_step(
         heat_loss_W_per_m2K 散热系数 h（物理层近似、来源锚定）
         exposed_area_m2 容器暴露换热面积 m²（表现层几何近似）
         env_temperature_K 环境温度；dt_s 时间步长（来自真实帧间隔、非预设）
-        pressure_mmHg 环境气压（决定沸点）；consts 物理常数（默认从 ruleset 读）
+        pressure_mmHg 环境气压（决定沸点）
+        extra_heat_J 本步由**化学过程**额外放出/吸收的热 J（正为放热）。溶解吸热为负、
+            结晶放热为正——它是操作产生的能量，与热源功率一起进同一本能量账，
+            不能在前端换算成 ΔT（比热与水量属于求解侧，01 §5.3）。
 
     返回：
         temperature_K 演化后温度；volume_mL 蒸发失水后体积；evaporated_mL 本步蒸发量
@@ -107,7 +111,8 @@ def thermal_step(
         }
 
     heat_lost_J = heat_loss_W_per_m2K * exposed_area_m2 * (temperature_K - t_env) * dt
-    heat_in_J = power_W * dt
+    # 热源做功 + 反应热（可为负）：两者都是"进入这杯液体的能量"，同账结算
+    heat_in_J = power_W * dt + extra_heat_J
     # 散热可能使净热为负（冷却）；显热可为负（降温）
     available_J = heat_in_J - heat_lost_J
 
@@ -134,9 +139,15 @@ def thermal_step(
             evaporated_g = min(mass_g, to_vapor_J / h_vap)
             to_vapor_J = evaporated_g * h_vap  # 蒸发完则余量不再计入（守恒）
     else:
-        # 净热为负：冷却，显热为负、温度下降（不低于环境温度，牛顿冷却渐近）
+        # 净热为负：冷却，显热为负、温度下降
         to_sensible_J = available_J
-        new_T = max(t_env, temperature_K + available_J / (mass_g * cp))
+        new_T = temperature_K + available_J / (mass_g * cp)
+        # 纯散热时温度渐近环境温度、不会低于它（牛顿冷却的边界）；
+        # 但**有反应热时不能设这个下限**：真实吸热溶解（如 NaCl、NH4NO3）确实会把
+        # 溶液压到室温以下（冰盐混合物就靠这个），而下一 tick 的牛顿项
+        # (T<T_env → heat_lost 为负 → 从环境吸热) 会自动把它拉回来。
+        if extra_heat_J == 0.0:
+            new_T = max(t_env, new_T)
         # 冷却不产生新蒸发（沸腾中的惯性蒸发留待连续帧处理，不写死）
 
     evaporated_mL = evaporated_g / (density / 1000.0)  # g → mL（1 g/mL）
@@ -152,6 +163,7 @@ def thermal_step(
         "heat_to_sensible_J": to_sensible_J,
         "heat_to_vapor_J": to_vapor_J,
         "heat_lost_J": heat_lost_J,
+        "heat_from_reaction_J": extra_heat_J,
         "boiling_point_C": t_bp_C,
         "energy_balance_J": energy_balance_J,
     }
@@ -188,6 +200,7 @@ def thermal_settle(
     pressure_mmHg: float = 760.0,
     heat_loss_W_per_m2K: float | None = None,
     timestamp_ms: int = 0,
+    extra_heat_J: float = 0.0,
     root: Path | None = None,
 ) -> dict[str, Any]:
     """热演化一步的完整结算（供热调度 tick 调用）：
@@ -209,7 +222,7 @@ def thermal_settle(
         temperature_K=temperature_K, volume_mL=volume_before_mL,
         power_W=power_W, heat_loss_W_per_m2K=h, exposed_area_m2=exposed_area_m2,
         env_temperature_K=env_temperature_K, dt_s=dt_s,
-        pressure_mmHg=pressure_mmHg, consts=consts, root=root,
+        pressure_mmHg=pressure_mmHg, extra_heat_J=extra_heat_J, consts=consts, root=root,
     )
     volume_after_mL = step["volume_mL"]
     concentrated = concentrate_substances(substances, volume_before_mL, volume_after_mL)
@@ -257,6 +270,7 @@ def thermal_settle(
             "heat_to_sensible_J": round(step["heat_to_sensible_J"], 4),
             "heat_to_vapor_J": round(step["heat_to_vapor_J"], 4),
             "heat_lost_J": round(step["heat_lost_J"], 4),
+            "heat_from_reaction_J": round(step["heat_from_reaction_J"], 4),
             "energy_balance_J": round(step["energy_balance_J"], 6),
         },
     }

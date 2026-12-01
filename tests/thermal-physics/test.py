@@ -138,6 +138,24 @@ def main() -> None:
     ck(spec_hcl["outcome"] == "solved" and close(spec_hcl["temperature_K"], 323.15, 0.01),
        f"温度入求解、透传到输出（T={spec_hcl.get('temperature_K')}K, outcome={spec_hcl['outcome']}）")
 
+    # 9. 反应热（010）：溶解吸热让溶液降到室温以下，结晶放热抬高温度——
+    #    两者都进同一本能量账，且账本残差为 0（不凭空造热）。
+    cp = float(consts["water_cp_J_per_gK"]["value"])
+    cool = thermal.thermal_step(298.15, 100, 0, 12, 0.004, 298.15, 1.0,
+                                extra_heat_J=-2500.0, consts=consts)
+    dT = cool["temperature_K"] - 298.15
+    ck(close(dT, -2500.0 / (100 * cp), 0.02),
+       f"吸热溶解使 100 mL 水降温 {dT:.3f} K（−2500 J / (100 g × {cp} J/gK)）")
+    ck(cool["temperature_K"] < 298.15, "吸热反应允许温度低于环境温度（冰盐混合物同机理）")
+    ck(close(cool["energy"]["energy_balance_J"] if "energy" in cool else cool["energy_balance_J"], 0.0, 1e-6),
+       "反应热并入能量账后残差为 0")
+    warn = thermal.thermal_step(298.15, 100, 0, 12, 0.004, 298.15, 1.0,
+                                extra_heat_J=1500.0, consts=consts)
+    ck(warn["temperature_K"] > 298.15, f"放热反应使温度升高（+1500 J → {warn['temperature_K']:.2f} K）")
+    # 无反应热时仍受环境温度下限约束（牛顿冷却渐近，不被反应热路径改坏）
+    pure = thermal.thermal_step(310.0, 100, 0, 12, 0.4, 298.15, 1.0, consts=consts)
+    ck(pure["temperature_K"] >= 298.15, "纯散热不会低于环境温度（改动未影响原边界）")
+
     print(f"[thermal-physics] 通过：{passed} 项断言，常数来源=物化 ruleset physics_constants")
 
 

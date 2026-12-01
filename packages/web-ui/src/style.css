@@ -56,7 +56,7 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
 .scene-label {
   position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 5px 9px 6px; min-width: 96px; max-width: 220px;
+  padding: 5px 9px 6px; min-width: 96px; width: max-content; max-width: 340px;
   background: rgba(255,253,248,0.95); border: 1px solid #d8d0c0; border-radius: 8px;
   box-shadow: 0 4px 14px rgba(40,36,28,0.12);
 }
@@ -65,6 +65,7 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
 .scene-label__meta {
   font-size: 12px; color: #4d5a52; font-variant-numeric: tabular-nums;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: nowrap; /* 读数（体积/pH/温度/未溶）一行读完，折行会把 °C 甩到下一行 */
 }
 
 /* ---------- 临近交互浮标 ---------- */
@@ -182,6 +183,36 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
 .temp-axis__head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; font-size: 12px; }
 .temp-axis__head strong { color: #2f6b4f; }
 .temp-axis svg { display: block; max-width: 100%; }
+
+/* ---------- 称量/舀取（010） ---------- */
+.hud-hint progress {
+  width: 120px; height: 6px; appearance: none; border: none; border-radius: 999px;
+  background: #d8d0c0; overflow: hidden;
+}
+.hud-hint progress::-webkit-progress-bar { background: #d8d0c0; border-radius: 999px; }
+.hud-hint progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
+.hud-hint progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
+
+/* ---------- 台面快照卡片（010） ---------- */
+.snapshot {
+  position: absolute; right: 14px; bottom: 56px; z-index: 8; width: 320px;
+  max-height: min(62vh, 520px); overflow-y: auto;
+  background: rgba(250,248,241,0.97); border: 1px solid #d8d0c0; border-radius: 12px;
+  padding: 12px; box-shadow: 0 10px 30px rgba(40,36,28,0.14);
+}
+.snapshot__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.snapshot__head strong { font-size: 14px; }
+.snapshot__close {
+  width: 22px; height: 22px; padding: 0; line-height: 1; font-size: 16px; cursor: pointer;
+  background: transparent; border: none; color: #6f6a5c; border-radius: 6px;
+}
+.snapshot__close:hover { background: #eae6da; color: var(--ink); }
+.snapshot__actions { display: flex; gap: 8px; margin-top: 10px; }
+.snapshot__actions button {
+  flex: 1; padding: 7px 10px; font-size: 12px; cursor: pointer;
+  background: #f2efe5; color: #3b4a40; border: 1px solid #d8d0c0; border-radius: 8px;
+}
+.snapshot__actions button:hover { border-color: var(--accent); color: var(--accent); }
 
 .app-footer {
   position: absolute; left: 14px; bottom: 10px; margin: 0; z-index: 6;

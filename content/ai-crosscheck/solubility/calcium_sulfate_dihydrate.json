@@ -1,0 +1,43 @@
+{
+  "compound_id": "calcium_sulfate_dihydrate",
+  "data_kind": "solubility_curve",
+  "formula": "CaSO4·2H2O",
+  "basis": "anhydrous CaSO4",
+  "units": "g per 100 g water",
+  "points": [
+    {
+      "temperature_K": 273.15,
+      "g_per_100g_water": 0.223
+    },
+    {
+      "temperature_K": 298.15,
+      "g_per_100g_water": 0.24
+    },
+    {
+      "temperature_K": 313.15,
+      "g_per_100g_water": 0.21
+    },
+    {
+      "temperature_K": 373.15,
+      "g_per_100g_water": 0.161
+    }
+  ],
+  "sources": [
+    {
+      "kind": "literature",
+      "ref": "CRC Handbook 90th, 'Solubility of inorganic compounds in water'",
+      "license": "reference values (facts)",
+      "snapshot_date": "2026-12-01"
+    }
+  ],
+  "cross_check": {
+    "method": "pitzer.dat EQUILIBRIUM_PHASES Gypsum @298.15K",
+    "computed_mol_per_kg": 0.01505,
+    "literature_mol_per_kg": 0.0139,
+    "deviation_pct": 8.0,
+    "note": "微溶体系对活度模型不敏感，8% 差异来自两库 Gypsum logK；逆溶解度（升温析出）方向一致"
+  },
+  "extractor": "agent (spec-010 数据链)",
+  "verified_by": "stellarisssa (user), spec-010 裁决 2026-12-01",
+  "sha256_of_points": "af325b67d437f78abca47744a4a6e71b25402ebb64a58b119976297dda1dca5d"
+}

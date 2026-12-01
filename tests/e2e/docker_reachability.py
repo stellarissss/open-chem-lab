@@ -45,16 +45,27 @@ def main() -> int:
         assert spec["outcome"] == "solved" and 1.0 < spec["ph"] < 1.2, f"求解异常: {spec}"
         print(f"[docker] OK 求解 ph={spec['ph']:.4f}")
 
-        # 报告（覆盖容器内 golden-cases 来源锚点 COPY）
-        report, _ = request("POST", GATEWAY + "/api/v1/report", {
-            "operations": [{"seq": 1, "kind": "pour", "container_id": "b1",
-                            "compound_id": "hcl", "concentration_mol_L": 0.1, "volume_L": 1.0}],
-            "substances": acid["substances"], "system": "strong", "container_id": "b1"})
-        snap = report["snapshots"][0]
-        assert snap["ph"] == spec["ph"], "报告 pH 与求解不一致"
-        ids = {s["source_id"] for s in report["sources"]}
-        assert snap["source_ref"] in ids, "报告来源引用不闭合"
-        print(f"[docker] OK 报告 id={report['report_id']} 数值零加工 / 来源闭合")
+        # 台面快照（取代旧实验报告：数值零加工、逐条来源回指）
+        snap, _ = request("POST", GATEWAY + "/api/v1/bench/snapshot", {
+            "timestamp_ms": 1234, "operation_count": 1,
+            "containers": [{
+                "instance_id": "b1", "apparatus_id": "beaker_250ml", "label": "烧杯 250 mL",
+                "volume_mL": 250.0, "mass_g": 250.0, "temperature_K": 298.15,
+                "contents": [{
+                    "compound_id": "hcl",
+                    "concentration_mol_L": acid["substances"][0]["concentration_mol_L"],
+                    "volume_L": acid["substances"][0]["volume_L"],
+                }],
+                "solids": [], "speciation": spec,
+            }],
+        })
+        c0 = snap["containers"][0]
+        assert c0["speciation"]["ph"] == spec["ph"], "快照 pH 与求解不一致（数值被加工）"
+        refs = {(r["kind"], r["ref"]) for r in snap["source_refs"]}
+        assert ("solver_exit", spec["speciation_id"]) in refs, "快照未回指求解出口"
+        assert ("apparatus_card", "apparatus:beaker_250ml") in refs, "快照未回指器材卡"
+        assert ("fact_card", "compound:hcl") in refs, "快照未回指物质卡"
+        print(f"[docker] OK 台面快照 id={snap['snapshot_id']} 数值零加工 / 来源闭合 {len(refs)} 条")
 
         # 错误操作后果
         hazard = [

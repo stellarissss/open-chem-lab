@@ -15,7 +15,8 @@
     "wall_thickness_mm": 0.8,
     "thermal_shock_sensitive": false,
     "max_pressure_kPa": 101.3,
-    "notes": "逐滴滴加；胶头不可接触反应液"
+    "tip_outer_mm": 1.2,
+    "notes": "逐滴滴加；胶头不可接触反应液。出液口外径 1.2 mm 为常规胶头滴管规格，单滴体积由 Tate 定律从该孔径与表面张力算出（水 25 °C 约 0.028 mL）"
   },
   "source": {
     "kind": "asset_spec",

@@ -108,7 +108,13 @@ def guard_apparatus(data: dict, path: Path) -> None:
     if data.get("rule_revision", 0) < 1:
         fail(f"护栏拒绝 {path.name}: rule_revision 须 >=1")
     is_heat_source = data.get("type") in ("burner", "hot_plate")
-    if not is_heat_source and data.get("capacity_mL", 0) <= 0:
+    # 容器类必须给容量；工具类（天平/药匙/玻璃棒/温度计/pH 计/铁架台）本身不是容器，
+    # 容量对他们没有意义——用「有容量的类别」白名单判定，而不是给所有器材硬塞 capacity_mL。
+    container_types = {
+        "beaker", "flask", "test_tube", "burette", "pipette",
+        "graduated_cylinder", "dropper", "reagent_jar",
+    }
+    if data.get("type") in container_types and data.get("capacity_mL", 0) <= 0:
         fail(f"护栏拒绝 {path.name}: 容器类 apparatus 的 capacity_mL 须 > 0")
     if is_heat_source and not data.get("heating"):
         fail(f"护栏拒绝 {path.name}: 热源类 apparatus 须有 heating 参数（功率带来源）")

@@ -11,7 +11,7 @@ export interface Apparatus {
   apparatus_id: string;
   names: BilingualName;
   /**
-   * 器材类别（最小集，长线扩类别须升 schema_version）
+   * 器材类别（010 扩：balance 天平 / spatula 药匙 / thermometer 温度计 / ph_meter pH 计 / reagent_jar 广口瓶）
    */
   type:
     | "beaker"
@@ -26,6 +26,11 @@ export interface Apparatus {
     | "burner"
     | "stand"
     | "tube"
+    | "balance"
+    | "spatula"
+    | "thermometer"
+    | "ph_meter"
+    | "reagent_jar"
     | "other";
   /**
    * 容量 mL，驱动物理容量约束
@@ -75,6 +80,30 @@ export interface Physics {
    * 最大耐压（密闭后果）
    */
   max_pressure_kPa?: number;
+  /**
+   * 称量分辨率 g（天平读数量化步长，010）
+   */
+  resolution_g?: number;
+  /**
+   * 称量量程 g（超量程按真实天平行为显示 EEEE）
+   */
+  capacity_g?: number;
+  /**
+   * 传感器一阶响应时间常数 s（温度计/pH 计，010）
+   */
+  response_tau_s?: number;
+  /**
+   * 散粒物料休止角（固体堆积形态，010）
+   */
+  angle_of_repose_deg?: number;
+  /**
+   * 药匙勺容 mL（几何决定，010）
+   */
+  spoon_volume_mL?: number;
+  /**
+   * 出液口外径 mm（Tate 定律 d_tip 输入，决定单滴体积；010）
+   */
+  tip_outer_mm?: number;
   notes?: string;
 }
 /**

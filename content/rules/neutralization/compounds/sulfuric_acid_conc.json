@@ -13,7 +13,8 @@
     "density_g_ml": 1.84,
     "strong_electrolyte": true,
     "pka_note": "浓硫酸（约 98% 质量分数，约 18.4 mol/L）为浓区体系，活度远超稀区 Davies 适用域；水溶液平衡由长线 pitzer.dat 承担，本卡只供稀释热效应与危害操作计算，不进稀区平衡求解。无限稀释积分热 -95.28 kJ/mol（见 sulfuric_acid_dilution 规则）。",
-    "reference_temp_K": 298.15
+    "reference_temp_K": 298.15,
+    "phase": "liquid"
   },
   "safety": {
     "ghs_codes": [
@@ -62,6 +63,6 @@
     "date": "2026-11-24",
     "ai_crosscheck": "content/ai-crosscheck/neutralization/record.json"
   },
-  "rule_revision": 1,
+  "rule_revision": 2,
   "playable": true
 }

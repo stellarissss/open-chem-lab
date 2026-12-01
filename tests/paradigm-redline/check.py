@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""范式红线门禁（008 + 009）：静态扫描 web-ui，禁止旧演示层与写死演化以任何形式复活。
+"""范式红线门禁（008 + 009 + 010）：静态扫描 web-ui，禁止旧演示层与写死演化以任何形式复活。
 
 红线依据 01 §7.1 / §一：禁预设配比、预设反应单元、实验会话、按钮化操作、
 写死数值冒充操作；一切以物质为本体、手动操作、实时求解。009 起追加：禁前端
@@ -15,7 +15,11 @@
 3. 不含写死的本地温度演化：温度只能来自 /bench/thermal 求解响应，禁止前端
    对 temperature_K 做本地算术递增（009 范式红线）。
 4. 正向存在新范式标识：临近交互范式、倾角物理、container_state 定向订阅、
-   ruleset catalog 取数、热演化端点与临近加热范式（009）。
+   ruleset catalog 取数、热演化端点与临近加热范式（009）、Tate 逐滴与
+   Noyes–Whitney 溶解演化（010）。
+5. 010 追加红线：禁「目标浓度/目标 pH」输入、禁预设配比/一键配液、
+   禁前端写死溶解度表、禁写死滴体积与勺量——这四者都会让「操作产生数值」
+   退回「填表得到数值」，是比按钮化更隐蔽的范式偏移。
 
 用法：python3 tests/paradigm-redline/check.py [repo_root]
 依赖：仅标准库。
@@ -57,6 +61,14 @@ FORBIDDEN = [
     # 009：前端禁止本地写死升温（温度必须来自 /bench/thermal 求解响应）
     (r"temperature_K\s*\+=|temperature_K\s*=\s*[^;]*temperature_K\s*\+|temperature_K\s*-\s*\d+\s*\*\s*dt\b", "前端写死本地温度递增"),
     (r"预计算温度|presetTemperature|temperaturePreset|温度\s*=\s*\d+\s*\+\s*\d+\s*\*\s*t\b", "预计算温度轴"),
+    # 010：禁「目标浓度/目标 pH」输入框——浓度必须是称量+配液算出来的结果，不是用户填的期望值
+    (r"targetConcentration|target_concentration|desiredPh|desired_pH|targetPh\b|目标浓度|目标\s*pH|配液到\s*\d", "目标浓度/目标 pH 输入"),
+    # 010：禁预设配比（配方一键生成溶液）
+    (r"presetMixture|presetRecipe|recipe_id|配方表|一键配液|预设配液", "预设配比/一键配液"),
+    # 010：禁前端写死溶解度（溶解度只能来自 compound 卡曲线，经 solubilityAt 插值）
+    (r"SOLUBILITY_TABLE|solubilityTable|溶解度表\s*[:=]|\bg_per_100g\s*:", "前端写死溶解度表"),
+    # 010：禁写死单滴体积/勺量（必须由 Tate 定律/堆密度算出）
+    (r"DROP_VOLUME_ML\s*=|dropVolumeMl\s*=\s*0\.0[0-9]|勺量\s*[:=]\s*0\.", "写死滴体积/勺量"),
 ]
 
 # 新范式正向标识：至少各出现一处（防止空实现蒙混）。
@@ -69,6 +81,11 @@ REQUIRED = [
     (r"/api/v1/bench/thermal|tickHeat", "热演化求解接入（009 温度来自求解）"),
     (r"detectHeatingNearby|nearby-action--heat", "临近加热范式（009 本生灯）"),
     (r"temperatureHistory", "温度演化历史（求解点、非预计算）"),
+    (r"tateDropVolumeMl", "逐滴体积来自 Tate 定律（010）"),
+    (r"dropperStart|dropperTick", "滴管两步：先吸后滴（010）"),
+    (r"dissolveStep|dissolveTick", "溶解演化 Noyes–Whitney（010）"),
+    (r"spoonMassG|bulk_density_g_ml", "药匙取粉 = 勺容×堆密度×填充率（010）"),
+    (r"balanceReadingOf|tareBalance", "称量读数与去皮（010）"),
 ]
 
 

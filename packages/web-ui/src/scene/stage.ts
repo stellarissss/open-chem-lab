@@ -11,17 +11,25 @@ import {
   Scene, Vector2, Vector3, WebGLRenderer, SRGBColorSpace,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { backgroundTexture, glassMaterial, metalMaterial } from "./materials";
-import { SCENE_EXTENT, VIEW } from "./world";
+import { backgroundTexture, glassMaterial, labelTexture, metalMaterial } from "./materials";
+import { BENCH, SCENE_EXTENT, SHELF_LOWER_Y, VIEW } from "./world";
 import { buildBench, nearestBottle, type BenchBuild, type ShelfReagent } from "./bench";
 import { VesselObject } from "./vessel";
 import { BurnerObject } from "./burner";
 import { OutlineComposite } from "./outline";
 import { BubbleField, SplashPool, SteamField } from "./particles";
 import { PourStream } from "./pour";
-import { shapeFor } from "./profiles";
-import { tiltFromPointer } from "../benchPhysics";
-import { currentFlow, shapeOf, supportYOf, useLab, visualOf } from "../lab";
+import { levelForVolume, shapeFor } from "./profiles";
+import {
+  BalanceObject, DropperObject, JarObject, PhMeterObject, RodObject, SpatulaObject,
+  ThermometerObject, type ToolCard, type ToolObjectLike,
+} from "./tools";
+import { solidHeap } from "../benchPhysics";
+import { spoonFillFromHold, tiltFromPointer } from "../benchPhysics";
+import {
+  balanceReadingOf, currentFlow, footprint, hostVesselOf, jarFillMassG, shapeOf, supportYOf,
+  toolBaseYOf, useLab, visualOf, type BenchItem,
+} from "../lab";
 import type { VisualState } from "../phenomenaVisual";
 
 export interface StageStats {
@@ -37,7 +45,13 @@ export interface StageHooks {
   onDragStart: (id: string) => void;
   onDragTo: (x: number, z: number) => void;
   onDragEnd: () => void;
-  onShelfPlace: (kind: "reagent" | "apparatus", id: string, x: number, z: number) => void;
+  onShelfPlace: (kind: "reagent" | "apparatus" | "solid", id: string, x: number, z: number) => void;
+  /** 药匙舀取蓄积：按住时长 → 勺内填充率（null = 结束） */
+  onScoopHold: (jarId: string, ratio: number | null) => void;
+  /** 舀取落定：按填充率取粉 */
+  onScoop: (jarId: string, fillRatio: number) => void;
+  /** 按住/松开滴管（true=按住，false=松开收尾） */
+  onDropperHold: (toolId: string, holding: boolean) => void;
   onPourTilt: (deg: number) => void;
   onEndPour: () => void;
   onSelect: (id: string | null) => void;
@@ -47,6 +61,11 @@ export interface StageHooks {
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+
+/** 仪器垫上可用取的器具（其余 spot 由各自的专用构造函数建）。 */
+const TOOL_IDS = new Set([
+  "electronic_balance", "spatula", "stirring_rod", "digital_thermometer", "ph_meter_pen",
+]);
 
 interface VesselRuntime {
   vessel: VesselObject;
@@ -68,6 +87,8 @@ export class LabStage {
   private readonly bench: BenchBuild;
   private readonly vessels = new Map<string, VesselRuntime>();
   private readonly burners = new Map<string, BurnerObject>();
+  /** 工具类器材（天平/药匙/玻璃棒/温度计/pH 计/广口瓶）：无液体，按状态推进读数与堆积。 */
+  private readonly tools = new Map<string, ToolObjectLike>();
   private readonly shelfObjects = new Group();
   private readonly overlays = new Group();
   private readonly splash = new SplashPool(160);
@@ -93,6 +114,12 @@ export class LabStage {
   private panning = false;
   private panStart = { x: 0, y: 0, panX: 0, panY: 0 };
   private hoverId: string | null = null;
+  /** 舀取手势：按住广口瓶蓄积，指针位移超阈值则转为拖拽。 */
+  private scoop: { id: string; t0: number; x: number; y: number } | null = null;
+  /** 滴管按压态：按住不动=吸/滴，位移超阈值升级为拖拽（同一手势不打架） */
+  private dropper: { id: string; x: number; y: number } | null = null;
+  /** 每支滴管已出现的滴数（比对新值决定补几颗液珠） */
+  private readonly dropCount = new Map<string, number>();
   private degradeLevel = 0;
   private slowFrames = 0;
   private degradeTick = 0;
@@ -218,6 +245,17 @@ export class LabStage {
     addVessel("beaker_250ml");
     addVessel("graduated_cylinder_100ml");
 
+    // 台面仪器垫上的五件工具：直接放实体模型，拾取后落台（不改状态）
+    for (const [toolId, spot] of spots) {
+      if (!TOOL_IDS.has(toolId)) continue;
+      const t = this.createTool(toolId, `shelf:${toolId}`);
+      if (!t) continue;
+      t.root.position.set(spot.x, spot.y, spot.z);
+      t.root.userData.shelfApparatus = toolId;
+      t.root.traverse((o) => { o.userData.shelfApparatus = toolId; });
+      this.shelfObjects.add(t.root);
+    }
+
     const burnerSpot = spots.get("bunsen_burner");
     if (burnerSpot) {
       const b = new BurnerObject("shelf:burner", { showGrid: false });
@@ -226,6 +264,29 @@ export class LabStage {
       b.root.traverse((o) => { o.userData.shelfApparatus = "bunsen_burner"; });
       this.shelfObjects.add(b.root);
     }
+
+    // 固体试剂：广口瓶按「盐」格摆放（NaCl/Na2CO3/CuSO4/CaSO4 都是盐，该格原本空着）
+    const catalogSolids = useLab.getState().solids;
+    const saltFromX = -60;
+    catalogSolids.forEach((spec, i) => {
+      const card = this.toolCard("reagent_jar");
+      const jar = new JarObject(`shelf:solid:${spec.compound_id}`, card, shapeFor("reagent_jar", 250));
+      const x = saltFromX + 20 + i * 58;
+      jar.root.position.set(x, SHELF_LOWER_Y, BENCH.upright.z + 8);
+      // 瓶里那堆粉：与落台后的初始装量同一口径（瓶腔 × 堆密度）
+      const mass = jarFillMassG(spec, useLab.getState().apparatus);
+      const heap = solidHeap(mass, spec.bulk_density_g_ml, spec.angle_of_repose_deg,
+        Math.max(4, shapeFor("reagent_jar", 250).mouthRadius_mm - 2.2));
+      jar.setHeap(heap.radius_mm, heap.height_mm, spec.color);
+      jar.root.userData.shelfSolid = spec.compound_id;
+      jar.root.traverse((o) => { o.userData.shelfSolid = spec.compound_id; });
+      const label = new Mesh(new PlaneGeometry(34, 16), new MeshBasicMaterial({
+        map: labelTexture(spec.label, spec.formula, spec.hazard), transparent: true, side: DoubleSide,
+      }));
+      label.position.set(x, SHELF_LOWER_Y + 46, BENCH.upright.z + 8 + 30.2);
+      jar.root.add(label);
+      this.shelfObjects.add(jar.root);
+    });
 
     const dropperSpot = spots.get("dropper");
     if (dropperSpot) {
@@ -249,6 +310,114 @@ export class LabStage {
     }
   }
 
+  /** 器材卡里工具类需要的物理字段（尺寸/分辨率/勺容/时间常数）。 */
+  private toolCard(apparatusId: string): ToolCard | undefined {
+    const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === apparatusId);
+    if (!ap) return undefined;
+    return {
+      width_mm: ap.render?.width_mm,
+      height_mm: ap.render?.height_mm,
+      wall_thickness_mm: ap.physics?.wall_thickness_mm,
+      resolution_g: ap.physics?.resolution_g,
+      capacity_g: ap.physics?.capacity_g,
+      capacity_mL: ap.capacity_mL,
+      spoon_volume_mL: ap.physics?.spoon_volume_mL,
+      tip_outer_mm: ap.physics?.tip_outer_mm,
+      response_tau_s: ap.physics?.response_tau_s,
+    };
+  }
+
+  private createTool(apparatusId: string, id: string): ToolObjectLike | null {
+    const card = this.toolCard(apparatusId);
+    switch (apparatusId) {
+      case "electronic_balance": return new BalanceObject(id, card);
+      case "spatula": return new SpatulaObject(id, card);
+      case "stirring_rod": return new RodObject(id, card);
+      case "digital_thermometer": return new ThermometerObject(id, card);
+      case "ph_meter_pen": return new PhMeterObject(id, card);
+      case "dropper": return new DropperObject(id, card);
+      case "reagent_jar": return new JarObject(id, card, shapeFor("reagent_jar", 250));
+      default: return null;
+    }
+  }
+
+  /** 容器里的未溶固体：按休止角堆在杯底（质量来自 store，形状来自事实层粒径/堆密度）。 */
+  private applyVesselSolids(vessel: VesselObject, item: BenchItem): void {
+    if (item.solids.length === 0) { vessel.setSolids(0, 0, "#f2f1ea"); return; }
+    const top = item.solids.reduce((a, b) => (b.mass_g > a.mass_g ? b : a));
+    const spec = useLab.getState().solids.find((s) => s.compound_id === top.compound_id);
+    if (!spec) { vessel.setSolids(0, 0, "#f2f1ea"); return; }
+    const heap = solidHeap(top.mass_g, spec.bulk_density_g_ml, spec.angle_of_repose_deg,
+      Math.max(3, vessel.shape.width_mm / 2 - 3));
+    vessel.setSolids(heap.radius_mm, heap.height_mm, spec.color);
+  }
+
+  /** 工具状态：广口瓶显示瓶内粉堆（休止角锥），药匙显示勺里的粉。 */
+  private applyToolState(tool: ToolObjectLike, item: BenchItem): void {
+    if (tool instanceof BalanceObject) {
+      const state = useLab.getState();
+      tool.setReading(balanceReadingOf(item, state.items, state.solids).reading_g);
+      return;
+    }
+    if (tool instanceof ThermometerObject || tool instanceof PhMeterObject) {
+      // 探头插进哪个容器就读哪个：按探头尖端的台面落点判定，液面高度也参与
+      const state = useLab.getState();
+      const tip = tool.tipWorld();
+      const target = state.items.find((it) => {
+        if (it.kind !== "vessel" && it.kind !== "reagent_bottle") return false;
+        if (it.volume_mL <= 0.05) return false;
+        const f = footprint(it);
+        if (tip.x < f.x0 || tip.x > f.x1 || tip.z < f.z0 || tip.z > f.z1) return false;
+        // 探头尖端要低于液面：液面高度由体积-高度积分给出
+        return tip.y <= supportYOf(it, state.items) + levelForVolume(shapeOf(it), it.volume_mL) + 2;
+      });
+      const panel = target ? state.panelByContainer[target.instance_id] : undefined;
+      const now = performance.now();
+      if (tool instanceof ThermometerObject) {
+        tool.updateReading(target ? target.temperature_K - 273.15 : null, now, 1, " °C");
+      } else {
+        tool.updateReading(target && Number.isFinite(panel?.ph) ? panel!.ph : null, now, 2);
+      }
+      return;
+    }
+    if (tool instanceof DropperObject) {
+      const state = useLab.getState();
+      const card = state.apparatus.find((a) => a.apparatus_id === "dropper");
+      const capacity = card?.capacity_mL ?? 2;
+      // 液体颜色跟着溶液走：滴管里装的是硫酸铜就不是清水色
+      const solute = item.contents.find((c) => c.compound_id !== "water");
+      const color = solute
+        ? state.reagents.find((r) => r.compound_id === solute.compound_id)?.solution_color
+        : undefined;
+      tool.setFill(capacity > 0 ? item.volume_mL / capacity : 0, color ?? undefined);
+      // 滴数增加 → 补出对应颗数的液珠（一次最多补 3 颗，避免长按后一帧爆出十几颗）
+      const hold = state.dropperHold;
+      const shown = this.dropCount.get(item.instance_id) ?? 0;
+      if (hold && hold.toolId === item.instance_id) {
+        const grow = hold.drops - shown;
+        if (grow > 0) {
+          for (let i = 0; i < Math.min(3, grow); i++) tool.spawnDrop(color ?? undefined);
+          this.dropCount.set(item.instance_id, hold.drops);
+        }
+      } else if (shown > 0) {
+        this.dropCount.delete(item.instance_id);
+      }
+      return;
+    }
+    if (tool instanceof JarObject) {
+      const entry = item.solids.reduce<{ compound_id: string; mass_g: number } | null>(
+        (acc, s) => (acc && acc.mass_g >= s.mass_g ? acc : { compound_id: s.compound_id, mass_g: s.mass_g }),
+        null,
+      );
+      const spec = entry ? useLab.getState().solids.find((s) => s.compound_id === entry.compound_id) : undefined;
+      if (!entry || !spec) { tool.setHeap(0, 0, "#f2f1ea"); return; }
+      const shape = tool.readShape();
+      const baseR = shape.kind === "lathe" ? Math.max(4, shape.mouthRadius_mm - 2.2) : shape.width_mm / 2;
+      const heap = solidHeap(entry.mass_g, spec.bulk_density_g_ml, spec.angle_of_repose_deg, baseR);
+      tool.setHeap(heap.radius_mm, heap.height_mm, spec.color);
+    }
+  }
+
   /* ----------------------------- 同步状态 ----------------------------- */
 
   /** 每帧把 store 的台面实例同步到场景图（增删/位置/液体/现象）。 */
@@ -268,6 +437,21 @@ export class LabStage {
         }
         burner.setTransform(item.x_mm, item.z_mm);
         burner.setLit(Boolean(item.lit));
+        continue;
+      }
+
+      if (item.kind === "tool" || item.kind === "solid_jar") {
+        let tool = this.tools.get(item.instance_id);
+        if (!tool) {
+          const made = this.createTool(item.apparatus_id, item.instance_id);
+          if (!made) continue;
+          this.tools.set(item.instance_id, made);
+          this.scene.add(made.root);
+          tool = made;
+        }
+        tool.setTransform(item.x_mm, toolBaseYOf(item, state.items), item.z_mm);
+        this.applyToolState(tool, item);
+        tool.setSelected(state.selectedId === item.instance_id, state.hoverId === item.instance_id);
         continue;
       }
 
@@ -329,6 +513,7 @@ export class LabStage {
         rt.signature = signature;
         rt.vessel.applyState(item.volume_mL, rt.visual, item.temperature_K);
       }
+      this.applyVesselSolids(rt.vessel, item);
       rt.vessel.setSelected(state.selectedId === item.instance_id, state.hoverId === item.instance_id);
     }
 
@@ -343,6 +528,11 @@ export class LabStage {
       if (seen.has(id)) continue;
       b.root.removeFromParent();
       this.burners.delete(id);
+    }
+    for (const [id, t] of this.tools) {
+      if (seen.has(id)) continue;
+      t.dispose();
+      this.tools.delete(id);
     }
   }
 
@@ -375,11 +565,12 @@ export class LabStage {
   }
 
   /** 拾取：台面实例优先，其次货架陈列与试剂瓶。 */
-  private pick(): { instanceId?: string; shelf?: { kind: "reagent" | "apparatus"; id: string } } | null {
+  private pick(): { instanceId?: string; shelf?: { kind: "reagent" | "apparatus" | "solid"; id: string } } | null {
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const targets: Mesh[] = [];
     for (const rt of this.vessels.values()) targets.push(...rt.vessel.pickTargets());
     for (const b of this.burners.values()) targets.push(...b.pickTargets());
+    for (const t of this.tools.values()) targets.push(...t.pickTargets());
     this.shelfObjects.traverse((o) => {
       const m = o as Mesh;
       if (m.isMesh) targets.push(m);
@@ -388,6 +579,8 @@ export class LabStage {
     for (const hit of hits) {
       const obj = hit.object as Mesh;
       if (obj.userData.pickId) return { instanceId: obj.userData.pickId as string };
+      const solidId = obj.userData.shelfSolid as string | undefined;
+      if (solidId) return { shelf: { kind: "solid", id: solidId } };
       const shelf = obj.userData.shelfApparatus as string | undefined;
       if (shelf) return { shelf: { kind: "apparatus", id: shelf } };
     }
@@ -410,6 +603,19 @@ export class LabStage {
       const item = state.items.find((i) => i.instance_id === hit.instanceId);
       if (!item) return;
       this.hooks.onSelect(hit.instanceId);
+      // 广口瓶：先按「舀取」处理，位移超阈值才升级为拖拽（同一手势不打架）
+      if (item.kind === "solid_jar") {
+        this.scoop = { id: hit.instanceId, t0: performance.now(), x: e.clientX, y: e.clientY };
+        (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+        return;
+      }
+      // 滴管：按下即挤压（空管吸、有液滴）；拖开才变成搬动
+      if (item.apparatus_id === "dropper") {
+        this.dropper = { id: hit.instanceId, x: e.clientX, y: e.clientY };
+        this.hooks.onDropperHold(hit.instanceId, true);
+        (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+        return;
+      }
       this.dragging = true;
       this.hooks.onDragStart(hit.instanceId);
       (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -437,6 +643,31 @@ export class LabStage {
       this.panX = clamp(this.panStart.panX - (e.clientX - this.panStart.x) * k, -lim.x, lim.x);
       this.panY = clamp(this.panStart.panY + (e.clientY - this.panStart.y) * k, -lim.down, lim.up);
       return;
+    }
+    if (this.dropper) {
+      const moved = Math.hypot(e.clientX - this.dropper.x, e.clientY - this.dropper.y);
+      if (moved > 6) {
+        const id = this.dropper.id;
+        this.dropper = null;
+        this.hooks.onDropperHold(id, false);
+        this.dragging = true;
+        this.hooks.onDragStart(id);
+      } else {
+        return;
+      }
+    }
+    if (this.scoop) {
+      const moved = Math.hypot(e.clientX - this.scoop.x, e.clientY - this.scoop.y);
+      if (moved > 6) {
+        const id = this.scoop.id;
+        this.scoop = null;
+        this.hooks.onScoopHold(id, null);
+        this.dragging = true;
+        this.hooks.onDragStart(id);
+      } else {
+        this.hooks.onScoopHold(this.scoop.id, spoonFillFromHold((performance.now() - this.scoop.t0) / 1000));
+        return;
+      }
     }
     if (state.mode === "dragging" && this.dragging) {
       const p = this.pointerToBench();
@@ -472,6 +703,27 @@ export class LabStage {
     void e;
     const state = useLab.getState();
     if (this.panning) { this.panning = false; return; }
+    if (this.dropper) {
+      const moved = Math.hypot(e.clientX - this.dropper.x, e.clientY - this.dropper.y);
+      const id = this.dropper.id;
+      this.dropper = null;
+      this.hooks.onDropperHold(id, false);
+      if (moved > 6) { this.dragging = true; this.hooks.onDragStart(id); }
+      return;
+    }
+    if (this.scoop) {
+      const moved = Math.hypot(e.clientX - this.scoop.x, e.clientY - this.scoop.y);
+      if (moved > 6) {
+        const id = this.scoop.id;
+        this.scoop = null;
+        this.hooks.onScoopHold(id, null);
+        this.dragging = true;
+        this.hooks.onDragStart(id);
+      } else {
+        this.hooks.onScoopHold(this.scoop.id, spoonFillFromHold((performance.now() - this.scoop.t0) / 1000));
+        return;
+      }
+    }
     if (state.mode === "dragging" && this.dragging) {
       this.dragging = false;
       this.hooks.onDragEnd();
@@ -546,7 +798,8 @@ export class LabStage {
   private frame(ts: number): void {
     const rawDt = this.lastTs ? (ts - this.lastTs) / 1000 : 0.016;
     this.lastTs = ts;
-    const dt = Math.min(0.05, Math.max(0, rawDt));
+    // 固定时间 = 定格：dt 归零，液珠/气泡/蒸汽都不再走，黄金截图因此可复现
+    const dt = this.fixedTime !== null ? 0 : Math.min(0.05, Math.max(0, rawDt));
     this.timeS = this.fixedTime ?? this.timeS + dt;
 
     this.syncItems();
@@ -626,6 +879,18 @@ export class LabStage {
       rt.bubbles.update(dt, intensity, boiling, radius, 1.5, Math.max(3, level - 1.5), this.timeS);
       rt.steam.update(dt, boiling, radius, level + 3, this.timeS);
       count += rt.bubbles.mesh.count;
+    }
+    // 滴管液珠：落到目标液面即消失（没对准容器就落到台面基线）
+    for (const [id, tool] of this.tools) {
+      if (!(tool instanceof DropperObject)) continue;
+      const item = state.items.find((i) => i.instance_id === id);
+      if (!item) continue;
+      const host = hostVesselOf(item, state.items);
+      const floorY = host
+        ? supportYOf(host, state.items) + levelForVolume(shapeOf(host), host.volume_mL)
+          - toolBaseYOf(item, state.items)
+        : -toolBaseYOf(item, state.items);
+      tool.update(dt, floorY);
     }
     this.splash.update(dt);
     count += this.splash.mesh.count;
@@ -899,8 +1164,9 @@ export class LabStage {
   /** 场景包围盒（视觉基线脚本核对比例用）。 */
   measure(instanceId: string): { width_mm: number; height_mm: number } | null {
     const rt = this.vessels.get(instanceId);
-    if (!rt) return null;
-    const box = new Box3().setFromObject(rt.vessel.glass);
+    const obj = rt ? rt.vessel.glass : this.tools.get(instanceId)?.root;
+    if (!obj) return null;
+    const box = new Box3().setFromObject(obj);
     const size = box.getSize(new Vector3());
     return { width_mm: size.x, height_mm: size.y };
   }
@@ -921,6 +1187,7 @@ export class LabStage {
       rt.steam.dispose();
     }
     for (const b of this.burners.values()) b.root.removeFromParent();
+    for (const t of this.tools.values()) t.dispose();
     this.splash.dispose();
     this.stream.dispose();
     this.post.dispose();

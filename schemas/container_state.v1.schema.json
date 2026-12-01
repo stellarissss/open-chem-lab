@@ -17,6 +17,27 @@
     },
     "solve_latency_ms": { "type": "number", "minimum": 0, "description": "本次求解耗时 ms（反馈真实开销，非虚标）" },
     "solver_version": { "type": "string", "minLength": 1, "description": "求解器版本，供缓存失效与证据自证" },
-    "ruleset_version": { "type": "string", "description": "规则集版本（可选，与 bench_world 对齐）" }
+    "ruleset_version": { "type": "string", "description": "规则集版本（可选，与 bench_world 对齐）" },
+    "volume_mL": { "type": "number", "minimum": 0, "description": "溶液体积 mL（010：蒸发/溶解后由求解侧结算回传，供液面与天平读数）" },
+    "mass_g": { "type": "number", "minimum": 0, "description": "溶液质量 g（= 求解密度 × 体积；010 天平读数用，非写死 1.0 g/mL）" },
+    "activity_model": {
+      "type": "string",
+      "enum": ["davies", "pitzer"],
+      "description": "本次求解所用活度模型：I≤0.5 走 Davies(minteq)，I>0.5 切 Pitzer（01 §5.3，010 裁决）"
+    },
+    "solids": {
+      "type": "array",
+      "description": "容器内未溶固体（010）：只参与质量/体积/堆积形态，不参与平衡求解；溶解量由溶解度曲线与传质速率决定",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["compound_id", "mass_g"],
+        "properties": {
+          "compound_id": { "type": "string", "minLength": 1 },
+          "mass_g": { "type": "number", "minimum": 0 },
+          "d32_mm": { "type": "number", "exclusiveMinimum": 0, "description": "Sauter 粒径 mm（比表面积来源；缺省取事实层值）" }
+        }
+      }
+    }
   }
 }

@@ -21,21 +21,36 @@ from pathlib import Path
 from typing import Any
 
 from phreeqpython import PhreeqPython
+import phreeqpython as _phreeqpython_pkg
 
 # 单位换算：输入浓度 mol/L → phreeqpython add_solution_simple 的 mmol（默认水 1L）
 _MMOL_PER_MOL_L = 1000.0
-# 活度模型适用域上限（01 第五节 5.2：稀区 Davies，浓区 pitzer 长线）
+# 活度模型适用域上限（01 §5.3：稀区 Davies，浓区 pitzer）
 _ACTIVITY_I_LIMIT = 0.5
-# 期望物种到 phreeqpython 元素的映射（仅中和体系已签核物质）
-# 中南物质卡 formula → 求解输入元素；强电解质用配对离子避免电荷失衡。
-_ELEMENT_OF: dict[str, str] = {
-    "hcl": "Cl",
-    "hno3": "NO3",
-    "naoh": "Na",
-    "koh": "K",
-    "acetic_acid": "Acetate",
-    "ammonia": "NH3",
+# 物质 → 求解输入元素计量（仅已签核物质）。
+# 值可以是多元素：Na2CO3 给 Na 2 + C(4) 1，CuSO4 给 Cu 1 + S(6) 1。
+_ELEMENTS_OF: dict[str, dict[str, float]] = {
+    "hcl": {"Cl": 1},
+    "hno3": {"N(5)": 1},
+    "naoh": {"Na": 1},
+    "koh": {"K": 1},
+    "acetic_acid": {"Acetate": 1},
+    "ammonia": {"N(-3)": 1},
+    "sodium_chloride": {"Na": 1, "Cl": 1},
+    "sodium_carbonate": {"Na": 2, "C(4)": 1},
+    "copper_sulfate_pentahydrate": {"Cu": 1, "S(6)": 1},
+    "calcium_sulfate_dihydrate": {"Ca": 1, "S(6)": 1},
 }
+# 关注物种（面板与现象派生只需要这些；其余留在求解内核里，不铺满推送体）。
+# 电荷守恒断言只统计以 + / - 结尾的单价物种，多价物种（Ca+2）不计入，故不破坏既有断言。
+_KEEP_SPECIES = {
+    "H+", "OH-", "Na+", "K+", "Cl-", "NO3-", "NH4+", "NH3", "Acetate", "HAc",
+    "Ca+2", "Cu+2", "CuOH+", "SO4-2", "HSO4-", "HCO3-", "CO3-2", "NaHCO3", "CaSO4", "CaCO3",
+}
+# 强酸/强碱的「净质子计量」：一分子该物质在完全解离时净给出的 H+ / OH- 数。
+# 不用元素反推（否则 NaCl 会同时命中 Na 与 Cl，被误判成强酸强碱对而凭空放热）。
+_STRONG_ACID_H = {"hcl": 1.0, "hno3": 1.0}
+_STRONG_BASE_OH = {"naoh": 1.0, "koh": 1.0}
 # 指示剂 compound_id：痕量探针，不参与平衡求解（权威源 .dat 未定义其平衡），
 # 只记录到 indicators 供现象派生；倒什么看什么，且不以伪元素破坏求解收敛。
 _INDICATOR_IDS = {"methyl_orange", "phenolphthalein"}
@@ -70,6 +85,11 @@ def _database_name() -> str:
     return "minteq.dat.snapshot"
 
 
+def _pitzer_dir() -> Path:
+    """pitzer.dat 随 phreeqpython 分发（零新增依赖），用于高离子强度区。"""
+    return Path(_phreeqpython_pkg.__file__).resolve().parent / "database"
+
+
 # PHREEQC 实例进程内复用 + 串行访问。
 #
 # 早期每次 solve 都新建 PhreeqPython：每个实例都要重新加载 minteq.dat（≈3 MB 常驻，
@@ -80,8 +100,11 @@ _ENGINES: dict[tuple[str, str], PhreeqPython] = {}
 _ENGINE_LOCK = threading.RLock()
 
 
-def make_phreeq(root: Path | None = None) -> PhreeqPython:
-    key = (_database_name(), str(_database_dir(root)))
+def make_phreeq(root: Path | None = None, database: str | None = None,
+                database_dir: Path | None = None) -> PhreeqPython:
+    name = database or _database_name()
+    directory = database_dir or _database_dir(root)
+    key = (name, str(directory))
     with _ENGINE_LOCK:
         pp = _ENGINES.get(key)
         if pp is None:
@@ -109,12 +132,14 @@ class SolutionSnapshot:
     故求解结束（锁内、状态还是本次的）立刻把读数固化下来，把活引用挡在求解内核里。
     """
 
-    __slots__ = ("pH", "I", "species", "_molality", "_activity")
+    __slots__ = ("pH", "I", "density", "species", "_molality", "_activity")
 
     def __init__(self, ph: float, ionic: float, species: list[str],
-                 molality: dict[str, float], activity: dict[str, float]) -> None:
+                 molality: dict[str, float], activity: dict[str, float],
+                 density: float = 1.0) -> None:
         self.pH = ph
         self.I = ionic
+        self.density = density
         self.species = species
         self._molality = molality
         self._activity = activity
@@ -134,7 +159,24 @@ def _snapshot(solution: Any) -> SolutionSnapshot:
         species=names,
         molality={sp: float(solution.molality(sp)) for sp in names},
         activity={sp: float(solution.activity(sp)) for sp in names},
+        density=float(solution.density),
     )
+
+
+def _phreeqc_input(totals: dict[str, float], temp_C: float) -> str:
+    """一组元素总量 → PHREEQC 输入。
+
+    写法取 SOLUTION 而非 REACTION（phreeqpython 的 add_solution_simple 走 REACTION）：
+    REACTION 的操作数是**化学式**，`S(6)` / `C(4)` 这类带价态的元素在那里会被公式解析器
+    拒收（"unexpected character"）；而 SOLUTION 原生接受 `S(6) 50`。价态必须显式给出，
+    否则总硫/总碳要由 pe 在 S(-2)…S(6) 之间分配，等于替玩家猜一个氧化态。
+    `pH 7 charge` = 初值 7、由电中性条件反解 pH：元素总量不含 H+/OH-，
+    酸碱强弱因此全部交给平衡算，不由输入预设。
+    """
+    lines = ["SOLUTION 1", f"-temp {temp_C}", "units mmol/kgw", "pH 7 charge"]
+    lines += [f"{element} {mmol}" for element, mmol in totals.items()]
+    lines += ["SAVE SOLUTION 1", "END"]
+    return "\n".join(lines) + "\n"
 
 
 def solve_pure_water(temp_C: float, root: Path | None = None) -> SolutionSnapshot:
@@ -144,25 +186,9 @@ def solve_pure_water(temp_C: float, root: Path | None = None) -> SolutionSnapsho
     pH 恒返回 7.0，导致纯水在 25°C 外的中性点科学错误（100°C 应约 6.02）。
     权威 .dat 的水解离带 delta_h 13.345 kcal，PHREEQC 原生输入能正确算温度依赖，
     实测与 IAPWS 中性点序列吻合（0°C 7.45 / 25°C 7.00 / 100°C 6.02）。
-    返回 SolutionSnapshot（pH/I/species/molality/activity），不是活引用。
+    返回 SolutionSnapshot（pH/I/density/species/molality/activity），不是活引用。
     """
-    with _ENGINE_LOCK:
-        pp = make_phreeq(root)
-        _reset_engine(pp)
-        inp = (
-            "SOLUTION 1\n"
-            f"-temp {temp_C}\n"
-            "units mmol/L\n"
-            "pH 7 charge\n"
-            "SAVE SOLUTION 1\n"
-            "END\n"
-        )
-        pp.ip.run_string(inp)
-        # 不能假设 SAVE SOLUTION 1 一定会拿到编号 1：复用同一实例时编号会单调递增，
-        # 旧编号的 SOLUTION 仍在缓存里，get_solution(1) 会取到上一次（不同温度）的结果。
-        # 取「本次运行后列表里的最后一个」才是刚算出来的那支。
-        lst = list(pp.ip.get_solution_list())
-        return _snapshot(pp.get_solution(lst[-1] if lst else 1))
+    return _run_engine({}, temp_C, root, 0.0)
 
 
 def _empty_outcome(container_id: str, ruleset_version: str, outcome: str,
@@ -186,6 +212,48 @@ def _empty_outcome(container_id: str, ruleset_version: str, outcome: str,
     if reason:
         result["reason"] = reason
     return result
+
+
+def _run_engine(totals: dict[str, float], temp_C: float, root: Path | None,
+                solute_mass_per_L: float, database: str | None = None,
+                database_dir: Path | None = None) -> SolutionSnapshot:
+    """一次平衡求解的读数快照（锁内取完、只带出纯标量）。
+
+    totals 为空即纯水（无元素线），温度依赖由 PHREEQC 原生水解离给出。
+    """
+    with _ENGINE_LOCK:
+        pp = make_phreeq(root, database=database, database_dir=database_dir)
+        _reset_engine(pp)
+        pp.ip.run_string(_phreeqc_input(totals, temp_C))
+        # run_string 不抛异常，解析/收敛错误只落在错误串里；不查就会把上一次的溶液
+        # 当成这次的结果返回（NaN 与「静默沿用旧值」都比报错更难查）。
+        err = pp.ip.get_error_string()
+        if err:
+            raise RuntimeError(" ".join(str(err).split()))
+        # 不能假设 SAVE SOLUTION 1 一定拿到编号 1：复用实例时编号单调递增，旧编号
+        # 的溶液仍在缓存里。取「本次运行后列表里的最后一个」才是刚算出来的那支。
+        lst = list(pp.ip.get_solution_list())
+        return _snapshot(pp.get_solution(lst[-1] if lst else 1))
+
+
+def _species_rows(snap: SolutionSnapshot, solute_mass_per_L: float) -> list[dict[str, Any]]:
+    """物种 mol/kgw → mol/L。
+
+    每升溶液含水千克数由质量守恒直接给出：m_water_per_L = ρ − m_solute_per_L
+    （溶质总质量来自输入、配平不改变总质量）。稀区该系数≈1、浓区不可忽略，
+    写死 1.0 会让 5 mol/L 体系的浓度偏高一成。活度是量纲一量（γ·m/m°），原值输出。
+    """
+    water_kg_per_L = max(snap.density - solute_mass_per_L / 1000.0, 1e-3)
+    return [
+        {
+            "species_id": sp,
+            # phreeqpython 的 molality 以 mmol/kgw 给出（add_solution 的 units 口径）
+            "concentration_mol_L": snap.molality(sp) / 1000.0 * water_kg_per_L,
+            "activity": snap.activity(sp),
+        }
+        for sp in snap.species
+        if sp in _KEEP_SPECIES
+    ]
 
 
 def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
@@ -218,7 +286,7 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     playable = {c["compound_id"] for c in ruleset.get("compounds", []) if c.get("playable")}
     for sub in substances:
         cid = sub.get("compound_id")
-        allowed = cid in _ELEMENT_OF or cid in _INDICATOR_IDS or cid in _SOLVENT_IDS
+        allowed = cid in _ELEMENTS_OF or cid in _INDICATOR_IDS or cid in _SOLVENT_IDS
         if cid not in playable or not allowed:
             return _empty_outcome(container_id, ruleset_version, "no_significant_change",
                                   reason=f"out-of-coverage: {cid}")
@@ -239,51 +307,49 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         return _empty_outcome(container_id, ruleset_version, "degraded",
                               confidence=0.2, reason="non-positive reactive volume")
     totals: dict[str, float] = {}
+    molar_mass = {
+        c["compound_id"]: float((c.get("properties") or {}).get("molar_mass_g_mol") or 0.0)
+        for c in ruleset.get("compounds", [])
+    }
+    solute_mass_g = 0.0
     for sub in reactive:
         cid = sub["compound_id"]
         if cid in _SOLVENT_IDS:
             # 溶剂（水）不贡献溶质元素，只贡献体积；体积已在 total_volume_L 计入。
             continue
-        element = _ELEMENT_OF[cid]
         conc = float(sub.get("concentration_mol_L", 0.1))
         vol = float(sub.get("volume_L", 1.0))
-        total_mmol = conc * vol * _MMOL_PER_MOL_L
-        totals[element] = totals.get(element, 0.0) + total_mmol / total_volume_L
+        n_mol = conc * vol
+        # 多元素计量：一张物质卡可同时供多个元素（Na2CO3 → Na×2 + C(4)×1）；
+        # 单元素物质即 coeff=1 的退化情形，无需特判。
+        for element, coeff in _ELEMENTS_OF[cid].items():
+            totals[element] = totals.get(element, 0.0) + n_mol * coeff * _MMOL_PER_MOL_L / total_volume_L
+        solute_mass_g += n_mol * molar_mass.get(cid, 0.0)
+    solute_mass_per_L = solute_mass_g / total_volume_L
 
     temp_C = temp_K - 273.15
     try:
-        # 同一把锁保护「复用实例 + 清场 + 求解 + 读数」：ThreadingHTTPServer 下
-        # 并发 tick 会同时打进来，IPhreeqc 实例不是线程安全的。
-        with _ENGINE_LOCK:
-            pp = make_phreeq(root)
-            _reset_engine(pp)
-            if not totals:
-                # 纯水/仅溶剂：走原生 SOLUTION 路径，温度依赖正确（add_solution_simple({}) 恒 pH 7）。
-                solution = solve_pure_water(temp_C, root)
-            else:
-                # 含溶质：REACTION 路径正确（氨水/乙酸等中性物种靠它平衡），稀释已由体积归一处理。
-                solution = pp.add_solution_simple(totals, temperature=temp_C)
-            # 读数必须在锁内完成、且只把 float 带出：solution 是活引用（见 SolutionSnapshot），
-            # 一旦泄漏到锁外，下一次求解就会把它「改掉」。
-            ph = float(solution.pH)          # 活度口径（主文档裁决）
-            ionic = float(solution.I)
-            species = [
-                {
-                    "species_id": sp,
-                    "concentration_mol_L": float(solution.molality(sp)) / _MMOL_PER_MOL_L,
-                    "activity": float(solution.activity(sp)) / _MMOL_PER_MOL_L,
-                }
-                for sp in solution.species
-                if sp in ("H+", "OH-", "Acetate", "HAc", "NH4+", "NH3", "Na+", "K+", "Cl-", "NO3-")
-            ]
+        snap = _run_engine(totals, temp_C, root, solute_mass_per_L)
     except Exception as exc:  # 数值不收敛 → 诚实降级
         return _empty_outcome(container_id, ruleset_version, "degraded",
                               confidence=0.3, reason=f"non-convergence: {exc}")
 
-    if ionic >= _ACTIVITY_I_LIMIT:
-        return _empty_outcome(container_id, ruleset_version, "degraded",
-                              confidence=0.4,
-                              reason=f"ionic strength {ionic:.3f} >= {_ACTIVITY_I_LIMIT} (Davies domain)")
+    activity_model = "davies"
+    if snap.I >= _ACTIVITY_I_LIMIT and totals:
+        # Davies(minteq) 超出适用域（I ≥ 0.5）：切 Pitzer 离子互作用模型继续求解，
+        # 而不是把「模型换库能算」说成「算不出来」（01 §5.3 裁决）。
+        # pitzer.dat 随 phreeqpython 分发，零新增依赖。
+        try:
+            snap = _run_engine(totals, temp_C, root, solute_mass_per_L,
+                               database="pitzer.dat", database_dir=_pitzer_dir())
+            activity_model = "pitzer"
+        except Exception as exc:
+            return _empty_outcome(
+                container_id, ruleset_version, "degraded", confidence=0.4,
+                reason=(f"ionic strength {snap.I:.3f} >= {_ACTIVITY_I_LIMIT} "
+                        f"(Davies domain) and pitzer failed: {exc}"))
+    ph, ionic, density = snap.pH, snap.I, snap.density
+    species = _species_rows(snap, solute_mass_per_L)
 
     # 错误操作后果：强酸+强碱混合的中和放热回写 temperature_K，
     # 使状态派生能产出 temperature_change 现象（"错误混合入求解"）。
@@ -299,6 +365,8 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         "species": species,
         "ph": ph,
         "ionic_strength": ionic,
+        "density_g_ml": density,
+        "activity_model": activity_model,
         "outcome": "solved",
         "temperature_K": final_temp_K,
         "equilibria": [r["rule_id"] for r in ruleset.get("reaction_rules", [])
@@ -308,8 +376,9 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         "ruleset_version": ruleset_version,
         "source": {
             "kind": "solver",
-            "ref": "phreeqpython/minteq.dat.snapshot",
-            "version": "minteq-2024",
+            "ref": ("phreeqpython/pitzer.dat" if activity_model == "pitzer"
+                    else "phreeqpython/minteq.dat.snapshot"),
+            "version": "pitzer-2024" if activity_model == "pitzer" else "minteq-2024",
             "snapshot_date": "2026-11-22",
         },
     }
@@ -318,9 +387,10 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     return result
 
 
-# 强酸/强碱的配对元素（用于判定中和放热）
-_STRONG_ACID_ELEMENTS = {"Cl", "NO3"}
-_STRONG_BASE_ELEMENTS = {"Na", "K"}
+# 强酸/强碱的中和净计量（用于判定中和放热）：一分子完全解离净给 H+ / OH- 数。
+# 不用元素反推——NaCl 同时含 Na 与 Cl，按元素判会把它误当强酸强碱对而凭空放热。
+_STRONG_ACID_H = {"hcl": 1.0, "hno3": 1.0}
+_STRONG_BASE_OH = {"naoh": 1.0, "koh": 1.0}
 _WATER_CP = 4.184  # J/(g·K)
 _WATER_DENSITY_G_PER_L = 1000.0  # 1L 水 ≈ 1000 g（稀溶液近似）
 # 浓硫酸：浓区热效应物质，不进稀区平衡求解。物性来自已签核物质卡。
@@ -340,14 +410,15 @@ def neutralization_heat(substances: list[dict[str, Any]],
     温升高估一倍，违反事实零错，故按实际总体积折算。
     """
     ruleset = ruleset or load_ruleset()
-    acid_mmol = sum(
-        float(s.get("concentration_mol_L", 0.1)) * float(s.get("volume_L", 1.0)) * _MMOL_PER_MOL_L
-        for s in substances if _ELEMENT_OF.get(s.get("compound_id")) in _STRONG_ACID_ELEMENTS
-    )
-    base_mmol = sum(
-        float(s.get("concentration_mol_L", 0.1)) * float(s.get("volume_L", 1.0)) * _MMOL_PER_MOL_L
-        for s in substances if _ELEMENT_OF.get(s.get("compound_id")) in _STRONG_BASE_ELEMENTS
-    )
+    def _net(sub: dict[str, Any], table: dict[str, float]) -> float:
+        coeff = table.get(sub.get("compound_id"))
+        if not coeff:
+            return 0.0
+        return (float(sub.get("concentration_mol_L", 0.1))
+                * float(sub.get("volume_L", 1.0)) * coeff * _MMOL_PER_MOL_L)
+
+    acid_mmol = sum(_net(s, _STRONG_ACID_H) for s in substances)
+    base_mmol = sum(_net(s, _STRONG_BASE_OH) for s in substances)
     n_mol = min(acid_mmol, base_mmol) / _MMOL_PER_MOL_L
     if n_mol <= 0:
         return {"outcome": "no_significant_change", "reason": "no strong acid/base pair"}

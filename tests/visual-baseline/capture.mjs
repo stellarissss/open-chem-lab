@@ -28,6 +28,9 @@ const reset = async () => {
     const s = window.__stLab.getState();
     if (s.mode === 'pouring') s.endPour();
     s.clearBench();
+    // 抽屉只留给 07：它挡住右侧 1/3 画面，会让后续构图偏
+    const tab = document.querySelector('.drawer__tab');
+    if (tab?.getAttribute('aria-expanded') === 'true') tab.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
   await page.waitForTimeout(400);
 };
@@ -166,6 +169,109 @@ await view(1.15, -20, 130);
 await page.evaluate(() => document.querySelector('.drawer__tab')?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
 await page.waitForTimeout(900);
 await shot('07-drawer-open.png');
+
+// ------------------------------------------------------- 08 称量（010）
+await reset();
+await lab(async () => {
+  const s = window.__stLab.getState();
+  const beaker = s.placeFromShelf('apparatus', 'beaker_250ml', -520, 40);
+  const bal = s.placeFromShelf('apparatus', 'electronic_balance', -260, 40);
+  const jar = s.placeFromShelf('solid', 'sodium_chloride', 0, 40);
+  const water = s.placeFromShelf('reagent', 'water', 220, -60);
+  await new Promise((r) => setTimeout(r, 300));
+  const st = window.__stLab.getState();
+  // 先倒水、再舀两勺盐，最后整体上秤
+  st.beginPour(water, beaker); st.setPourTilt(95);
+  for (let i = 0; i < 4; i++) window.__stLab.getState().pourTick(0.3);
+  await window.__stLab.getState().endPour();
+  for (let k = 0; k < 2; k++) {
+    await window.__stLab.getState().scoopSolid(jar, 0.8);
+    await window.__stLab.getState().depositHeldSolid(beaker);
+  }
+  await new Promise((r) => setTimeout(r, 600));
+  const st2 = window.__stLab.getState();
+  const b = st2.items.find((i) => i.instance_id === beaker);
+  const balItem = st2.items.find((i) => i.instance_id === bal);
+  st2.startDrag(beaker); st2.dragTo(balItem.x_mm, balItem.z_mm); st2.endDrag();
+  await new Promise((r) => setTimeout(r, 700));
+  window.__stLab.getState().select(bal);
+});
+await page.waitForTimeout(900);
+await view(2.2, -300, 100);
+await shot('08-weighing.png');
+
+// ------------------------------------------------------- 09 溶解（010）
+await reset();
+await lab(async () => {
+  const s = window.__stLab.getState();
+  const beaker = s.placeFromShelf('apparatus', 'beaker_250ml', -420, 40);
+  // 石膏溶解度 0.24 g/100 g 水：倒进去基本不溶，杯底会留下真实的未溶堆
+  const jar = s.placeFromShelf('solid', 'calcium_sulfate_dihydrate', -100, 40);
+  const water = s.placeFromShelf('reagent', 'water', 120, -60);
+  await new Promise((r) => setTimeout(r, 300));
+  const st = window.__stLab.getState();
+  st.beginPour(water, beaker); st.setPourTilt(95);
+  for (let i = 0; i < 4; i++) window.__stLab.getState().pourTick(0.3);
+  await window.__stLab.getState().endPour();
+  for (let k = 0; k < 12; k++) {
+    await window.__stLab.getState().scoopSolid(jar, 1.0);
+    await window.__stLab.getState().depositHeldSolid(beaker);
+  }
+  window.__stLab.getState().select(beaker);
+});
+// 让溶解走 2.5 s：杯底留下明显的一堆未溶盐，液面已涨
+await page.waitForTimeout(2500);
+await view(3.2, -420, 105);
+await shot('09-dissolving.png');
+
+// ------------------------------------------------------- 10 逐滴（010）
+await reset();
+const doseSetup = await lab(async () => {
+  const s = window.__stLab.getState();
+  const beaker = s.placeFromShelf('apparatus', 'beaker_250ml', -420, 40);
+  const drop = s.placeFromShelf('apparatus', 'dropper', -120, 140);
+  const water = s.placeFromShelf('reagent', 'water', 120, -60);
+  await new Promise((r) => setTimeout(r, 300));
+  const st = window.__stLab.getState();
+  st.beginPour(water, beaker); st.setPourTilt(95);
+  for (let i = 0; i < 3; i++) window.__stLab.getState().pourTick(0.3);
+  await window.__stLab.getState().endPour();
+  await new Promise((r) => setTimeout(r, 400));
+  const st2 = window.__stLab.getState();
+  const b = st2.items.find((i) => i.instance_id === beaker);
+  st2.startDrag(drop); st2.dragTo(b.x_mm, b.z_mm); st2.endDrag();
+  await new Promise((r) => setTimeout(r, 300));
+  window.__stLab.getState().dropperStart(drop);          // 第一步：吸
+  for (let i = 0; i < 14; i++) window.__stLab.getState().dropperTick(0.1);
+  await window.__stLab.getState().dropperEnd();
+  window.__stLab.getState().dropperStart(drop);          // 第二步：滴
+  for (let i = 0; i < 12; i++) window.__stLab.getState().dropperTick(0.05);
+  const hold = window.__stLab.getState().dropperHold;
+  return { beaker, drop, drops: hold?.drops, vDrop: hold?.dropVolumeMl };
+});
+console.log('  dose', JSON.stringify(doseSetup));
+// 抓一帧「液珠已离开管口、还没落进液面」的画面，然后定格——黄金截图要能看见"一滴"
+await lab((dropId) => new Promise((res) => {
+  const raw = window.__stStage._raw();
+  const tool = raw.tools.get(dropId);
+  let guard = 0;
+  const iv = setInterval(() => {
+    if (guard++ > 400) { clearInterval(iv); res(); return; }
+    window.__stLab.getState().dropperTick(0.02);
+    const bead = tool.drops.find((m) => m.visible && m.position.y < -25 && m.position.y > -40);
+    if (bead) {
+      clearInterval(iv);
+      window.__stStage.setFixedTime(raw.timeS);
+      res();
+    }
+  }, 16);
+}), doseSetup.drop);
+await page.evaluate(() => { window.__stLab.getState().select(null); });
+await page.waitForTimeout(300);
+await view(4.2, -420, 110);
+await shot('10-dosing.png');
+await lab(() => window.__stStage.setFixedTime(null));
+await lab(() => { void window.__stLab.getState().dropperEnd(); });
 
 console.log('stats', JSON.stringify(await stats()));
 console.log('errors', errors.length ? errors.slice(0, 8).join(' | ') : 'none');

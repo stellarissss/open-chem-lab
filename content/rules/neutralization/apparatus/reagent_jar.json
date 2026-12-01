@@ -1,0 +1,53 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "reagent_jar",
+  "names": {
+    "zh": "广口试剂瓶 250 mL",
+    "en": "Wide-mouth reagent jar 250 mL"
+  },
+  "type": "reagent_jar",
+  "capacity_mL": 250,
+  "max_temp_K": 393.15,
+  "sealable": true,
+  "asset": "assets/apparatus/reagent_jar.svg",
+  "physics": {
+    "wall_thickness_mm": 2.2,
+    "thermal_shock_sensitive": true,
+    "notes": "磨砂广口 φ45，固体试剂取用容器；舀取与颗粒流倾倒都以瓶口为操作锚点"
+  },
+  "render": {
+    "height_mm": 90,
+    "width_mm": 60,
+    "baseline_frac": 1.0,
+    "mouth_frac": 0.06,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "常规 250 mL 广口试剂瓶（瓶身 φ60×90、瓶口 φ45、标签区 36×40）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-01",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规广口试剂瓶规格",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-01",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准器材规格"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-01",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1
+}
