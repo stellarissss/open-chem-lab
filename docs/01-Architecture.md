@@ -220,6 +220,7 @@ flowchart TB
 - **浓硫酸稀释与飞溅分层**：稀释焓 ΔH = -95.28 kJ/mol（液相生成焓差 `-909.27 - (-813.99)`，工程通用值 -95 交叉印证），签核入 `sulfuric_acid_dilution` 规则。**事实层**：ΔH 是状态函数、与加入方向无关，故浓硫酸入水与水入浓酸的整体温升相同；**安全层**：飞溅由可观测的加入顺序派生——水入浓酸时水密度小浮于酸面、界面薄层闪沸裹挟酸液飞溅，酸入水时酸沉底、热量分散不飞溅；飞溅强度是表现层近似，不进化学事实层。浓硫酸属浓区体系，不进稀区平衡求解，长线由 `pitzer.dat` 承担。
 - **活度域出口**：稀区（I < 0.5 mol/L）用 Davies/延展 Debye–Hückel 给出定量解；越界或不收敛走 `outcome: degraded` 附置信度；覆盖范围外走 `no_significant_change`（合法结论）。浓区数值由长线 `pitzer.dat` 承担。
 - **实例复用 + 读数快照（内存与正确性双约束）**：`PhreeqPython` 在求解进程内**单实例复用**（每实例重载 minteq.dat，实测 200 次调用常驻内存 49 MB → 673 MB，加热数分钟后 OOM 表现为「实验室失联」），每次求解前 `DELETE; -all` 清场、`RLock` 串行（IPhreeqc 非线程安全）。**代价是 `Solution` 是活引用**——只持实例 + 溶液编号，`pH`/`I`/`molality`/`species` 全是 property、每次访问回当前状态现读；清场后编号又从 1 开始，故第二次求解会覆写同一编号的读数，先取到的对象会「跟着变」（实测 1°C 与 99°C 两次调用返回同一 pH）。因此**读数必须在锁内取完、只把 float 带出**，对外返回 `SolutionSnapshot` 而非 `Solution`（`solve_pure_water` 已按此固化，纯水温度依赖断言即该缺陷的回归测试）。
+- **溶解度上限走数据表、溶液内活度走模型（010 裁决，双职责分离）**：固相饱和**不由相平衡求解判定**。实测两份权威库对同一固相给出互斥的 logK（Na₂CO₃·10H₂O：pitzer −0.825 / minteq −1.311），且各自有硬缺陷——Pitzer 缺铜参数，minteq 的 Davies 模型在 I>0.5 失效（CuSO₄·5H₂O 饱和给出 5.26 mol/kg，实测仅 0.92；NaCl 6.693 vs 文献 6.14）。故 **`C_s(T)` 由事实层签核的溶解度曲线给出**（Lange's/CRC/NTP-HSDB 直接测量值，分段插值），**溶液内 pH/物种/活度仍由求解器算**，I ≤ 0.5 用 minteq（Davies）、I > 0.5 切 pitzer（`pitzer.dat` 随 phreeqpython 分发，零新增依赖；实测 NaCl 饱和 6.129 mol/kg 对文献 6.14，偏差 0.2%），契约以 `activity_model` 标注所用模型。二者独立：溶解度决定「最多能溶多少」，求解器决定「溶了多少之后溶液是什么样」。溶解速率用 Noyes–Whitney（`k_c` 由 Ranz–Marshall 关联、`D` 由 Stokes–Einstein 算），**溶解焓由溶解度曲线的 van't Hoff 斜率反算**，不另签裸常数。
 
 ---
 
