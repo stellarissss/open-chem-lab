@@ -62,8 +62,14 @@ const a = sampleJoint("snap-42|j-7", 12);
 const b = sampleJoint("snap-42|j-7", 12);
 ok(JSON.stringify(a) === JSON.stringify(b), "同一 snapshot_id+joint_id 重放同一样本（可复现）");
 ok(a.seal_quality >= 0 && a.seal_quality <= 1, "抽样 q 落在 [0,1]");
-ok(Math.abs(stopperSizeFit(20, 29) - 0) < 1e-9, "20 mm 塞配 29 mm 口 → 尺寸匹配 0（会掉进去）");
-ok(stopperSizeFit(20, 20.2) > 0.8, "20 mm 塞配 20.2 mm 口 → 匹配良好");
+ok(Math.abs(stopperSizeFit(17.5, 29, 24) - 0) < 1e-9,
+  "24/29 的塞子（下径 17.5 / 上径 24）配 29 mm 的口 → 0（整只掉进去）");
+ok(stopperSizeFit(17.5, 18, 24) > 0.85,
+  "同一只塞子配 18 mm 的口 → 紧配合（锥面压在瓶口上）");
+ok(stopperSizeFit(17.5, 13.5, 24) === 0,
+  "18 mm 的塞子配 13.5 mm 的口 → 0（瓶口太小，塞不进）");
+ok(stopperSizeFit(17.5, 17.5, 24) < stopperSizeFit(17.5, 22, 24),
+  "同一只塞子：瓶口越靠上径（越粗）压得越紧，不是越大越松");
 
 /* --------------------- 4. 压强与塞飞（验收 5） --------------------- */
 ok(Math.abs(saturationVaporPressureKPa(373.15) - 101.3) < 1.5, "Antoine：100 °C 水汽压 ≈ 101.3 kPa");
