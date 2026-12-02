@@ -10,10 +10,13 @@ import {
 import { alphaOver, cssRgba, transformVisual } from "./phenomenaVisual";
 import {
   BOROSILICATE_3_3, SODA_LIME, damageStep, dryWallStepC, hash32, innerWallTempC,
-  jointKindFor, leakAreaMm2, sampleJoint, seededRandom, shardImpulse, shardLayout, stopperSizeFit,
+  bubbleRatePerS, jointKindFor, leakAreaMm2, leakFlowM3S, sampleJoint, seededRandom, shardImpulse, shardLayout, stopperSizeFit,
   type GlassMaterial, type JointKind, type Point2, type PortKind,
 } from "./devicePhysics";
-import { CRACK_WINDOW_S } from "./benchDevice";
+import {
+  createDeviceState, createVesselDevice, drainEvents, stepDevice,
+  type DeviceState, type PortSeal,
+} from "./benchDevice";
 import { shapeFor, type VesselShape } from "./scene/profiles";
 import { BURNER_GRID_Y } from "./scene/burner";
 import { PLACE } from "./scene/world";
@@ -235,6 +238,8 @@ export interface JointRecord {
   wetted: boolean;
   /** 抽样档位（仅调试/日志，不进 UI） */
   tier: string;
+  /** 接口上抹过肥皂水（只有抹过，漏气才看得见气泡——真实就是这样） */
+  soaped?: boolean;
 }
 
 export interface NearbyAction {
@@ -349,6 +354,8 @@ export interface LabState {
   clearBench: () => void;
   reportOp: (opType: string, detail: Record<string, unknown>) => Promise<void>;
 
+  /** 一次性提示（塞飞、炸裂等后果的即时反馈）；3 秒后自动清掉 */
+  notice: { text: string; at: number } | null;
   /** 台面上的接合关系（011）：谁插在谁身上、封得怎么样 */
   joints: JointRecord[];
   /**
@@ -359,6 +366,11 @@ export interface LabState {
   connectJoints: (hostId: string, guestId: string, kind: JointKind) => JointRecord | null;
   /** 拔开（重新接 = 重新抽样，这是「重塞一次」的唯一手段） */
   disconnectJoint: (jointId: string) => void;
+  /**
+   * 往接口上抹肥皂水（检漏）。只产生现象：冒泡或不动。
+   * 有压差才有泡——没加热、没产气的装置抹了也不冒，这在真实实验室里也一样。
+   */
+  soapJoint: (jointId: string) => { bubbles: boolean; ratePerS: number };
 
   /** 留在台面上的玻璃碎片（永久损毁；抹布擦掉前一直在，容器会叠在上面倾斜） */
   debris: DebrisPiece[];
@@ -403,6 +415,80 @@ const RIG_TYPES = new Set([
  * 玻璃棒不在其列——它要偏离轴心划圈才产生搅拌半径（20 mm）。
  */
 const INSERTS_INTO_VESSEL = new Set(["dropper", "digital_thermometer", "ph_meter_pen"]);
+
+/**
+ * 装置状态机（011 §6）：容器 → 顶空压强 → 漏气 → 塞飞/开裂。
+ * 放在模块级而不是 zustand state 里：它每帧都在变，进状态树会让每次 set 都
+ * 深拷贝上百个浮点数，而这套数字**永远不该出现在 UI 上**（011 §5 红线）。
+ */
+let deviceStore: DeviceState | null = null;
+function ensureDeviceState(): DeviceState {
+  if (!deviceStore) deviceStore = createDeviceState();
+  return deviceStore;
+}
+
+/**
+ * 检漏的瞬时结果：容器 id → 冒泡速率（个/s）。
+ * 只在「接口抹过肥皂水」时写值——没抹肥皂时气体照样在漏，只是看不见。
+ */
+export const bubbleRate = new Map<string, number>();
+
+/**
+ * 把 store 里的接合关系翻译成物理端口。
+ * 两个非显然的细节：
+ *  1) 没有接合 = 敞口（不是「q=0 的塞子」）：敞口容器与大气直通，永远不建压；
+ *  2) 单孔塞没插导管，孔是敞的——「塞了但没接管」在物理上就是个开口，
+ *     拿它去集气会一直漏，这跟真实实验室一模一样。
+ */
+function portsForVessel(
+  vessel: BenchItem, items: BenchItem[], joints: JointRecord[], apparatus: ApparatusOption[],
+): PortSeal[] {
+  const ap = apparatus.find((a) => a.apparatus_id === vessel.apparatus_id);
+  const neck = ap?.physics?.neck_inner_mm ?? 17.5;
+  const mine = joints.filter((j) => j.host_id === vessel.instance_id);
+  if (mine.length === 0) {
+    return [{
+      port_id: `${vessel.instance_id}-mouth`,
+      kind: "vessel_mouth",
+      joined_to: null,
+      seal_quality: 0,
+      open_to_air: true,
+      leak_area_mm2: Math.PI * (neck / 2) ** 2,
+      joint: null,
+    }];
+  }
+  const ports: PortSeal[] = mine.map((j) => ({
+    port_id: j.joint_id,
+    kind: "vessel_mouth" as const,
+    joined_to: j.guest_id,
+    seal_quality: j.seal_quality,
+    open_to_air: false,
+    leak_area_mm2: j.leak_area_mm2,
+    joint: j.kind,
+  }));
+  const stopperJoint = mine.find((j) => j.kind === "stopper_in_neck");
+  if (stopperJoint) {
+    const guest = items.find((i) => i.instance_id === stopperJoint.guest_id);
+    const guestAp = guest
+      ? apparatus.find((a) => a.apparatus_id === guest.apparatus_id) : undefined;
+    const holes = guestAp?.physics?.stopper_holes ?? 0;
+    const tubes = joints.filter((j) => j.host_id === stopperJoint.guest_id
+      && j.kind === "tube_in_stopper");
+    const holeMm = guestAp?.physics?.tube_inner_mm ?? 6;
+    for (let i = tubes.length; i < holes; i++) {
+      ports.push({
+        port_id: `${stopperJoint.joint_id}-hole${i}`,
+        kind: "stopper_hole",
+        joined_to: null,
+        seal_quality: 0,
+        open_to_air: true,
+        leak_area_mm2: Math.PI * (holeMm / 2) ** 2,
+        joint: null,
+      });
+    }
+  }
+  return ports;
+}
 
 /** 多边形顶点均值（碎片刚体原点要落在质心，才不会绕角落甩）。 */
 function centroidOf(points: Point2[]): Point2 {
@@ -719,6 +805,10 @@ function portsOf(item: BenchItem, apparatus: ApparatusOption[]): PortKind[] {
 }
 
 const HOST_KINDS = new Set(["vessel", "reagent_bottle"]);
+/** 承接口：被插入/被套的一方。接合方向由它决定，而不是由器材类型决定。 */
+const RECEIVING_PORTS = new Set<PortKind>([
+  "vessel_mouth", "jar_mouth", "stopper_hole", "funnel_mouth", "ring", "rod",
+]);
 
 /**
  * 两件器材的端口能不能接上（不看重不重叠）。
@@ -759,17 +849,22 @@ export function detectConnectNearby(
         || (jt.host_id === b.instance_id && jt.guest_id === a.instance_id));
       if (already) continue;
       let kind: JointKind | null = null;
+      let hostIsA = HOST_KINDS.has(a.kind);
       for (const x of pa) {
         for (const y of pb) {
           kind = jointKindFor(x, y);
-          if (kind) break;
+          if (kind) {
+            // 方向由**承接口**决定：瓶口/塞孔/铁圈是「被插入」的一方。
+            // 塞子对瓶口是 guest，对导管却是 host——同一件器材在两个接合里方向相反。
+            hostIsA = RECEIVING_PORTS.has(x) || !RECEIVING_PORTS.has(y);
+            break;
+          }
         }
         if (kind) break;
       }
       if (!kind) continue;
-      // 宿主 = 容器（瓶口/瓶身被插入的一方）；都不是容器时按 a 为宿主
-      const host = HOST_KINDS.has(a.kind) ? a : HOST_KINDS.has(b.kind) ? b : a;
-      const guest = host === a ? b : a;
+      const host = hostIsA ? a : b;
+      const guest = hostIsA ? b : a;
       return {
         sourceId: guest.instance_id, targetId: host.instance_id, kind: "connect", joint: kind,
         x_mm: (a.x_mm + b.x_mm) / 2,
@@ -869,6 +964,7 @@ export const useLab = create<LabState>((set, get) => ({
   panelByContainer: {}, speciationById: {}, selectedPanel: null, temperatureHistory: {}, pendingHeatJ: {},
   loading: false, error: null, opCount: 0,
   debris: [],
+  notice: null,
   joints: [],
   wsStatus: "off",
 
@@ -1693,126 +1789,217 @@ export const useLab = create<LabState>((set, get) => ({
     });
   },
 
+  soapJoint: (jointId) => {
+    const { joints, items } = get();
+    const j = joints.find((x) => x.joint_id === jointId);
+    if (!j) return { bubbles: false, ratePerS: 0 };
+    set({ joints: joints.map((x) => x.joint_id === jointId ? { ...x, soaped: true } : x) });
+    // 抹完立刻按当前状态算一次：有压差才冒泡
+    const v = ensureDeviceState().vessels[j.host_id];
+    if (!v) return { bubbles: false, ratePerS: 0 };
+    const gauge = v.gauge_kPa;
+    if (gauge <= 0.05) return { bubbles: false, ratePerS: 0 };
+    const flow = leakFlowM3S({
+      sealQuality: j.seal_quality,
+      perimeterMm: Math.PI * (items.find((i) => i.instance_id === j.host_id)
+        ? (get().apparatus.find((a) => a.apparatus_id
+          === items.find((i) => i.instance_id === j.host_id)!.apparatus_id)?.physics?.neck_inner_mm ?? 17.5)
+        : 17.5),
+      gapDepthMm: 8,
+      deltaPressurePa: gauge * 1000,
+    });
+    const rate = bubbleRatePerS(flow);
+    if (rate > 0.2) bubbleRate.set(j.host_id, rate);
+    void get().reportOp("smear", {
+      target_instance_id: j.host_id,
+      payload: { joint_id: j.joint_id, wipe_target: "joint", purity: undefined },
+    });
+    return { bubbles: rate > 0.2, ratePerS: rate };
+  },
+
   /* ------------------------- 装置演化与损毁 ------------------------- */
 
   deviceTick: (dtS) => {
     if (!(dtS > 0)) return;
     const st = get();
+    const dev = ensureDeviceState();
     const heaterId = st.heating?.heaterId;
     const heaterLit = heaterId
       ? Boolean(st.items.find((i) => i.instance_id === heaterId)?.lit) : false;
-    const patches = new Map<string, Partial<BenchItem>>();
-    const born: DebrisPiece[] = [];
-    let seq = 0;
 
+    /* ---------- 1. 同步：容器、液体、端口 ---------- */
+    const alive = new Set<string>();
     for (const item of st.items) {
-      if (item.kind !== "vessel" && item.kind !== "reagent_bottle") continue;
-      const status = item.status ?? "intact";
-      if (status === "broken") continue;
+      if (item.kind !== "vessel") continue;
+      alive.add(item.instance_id);
+      const broken = (item.status ?? "intact") === "broken";
+      if (broken) { delete dev.vessels[item.instance_id]; continue; }
       const ap = st.apparatus.find((a) => a.apparatus_id === item.apparatus_id);
       const matName: "borosilicate_3_3" | "soda_lime" =
         ap?.physics?.material === "soda_lime" ? "soda_lime" : "borosilicate_3_3";
-      const mat: GlassMaterial = matName === "soda_lime" ? SODA_LIME : BOROSILICATE_3_3;
-      const liquidC = item.temperature_K - 273.15;
-      const hasLiquid = item.volume_mL > 0.5;
-      const heated = heaterLit && st.heating?.vesselId === item.instance_id;
-      let dryWall = item.dry_wall_c ?? liquidC;
+      let v = dev.vessels[item.instance_id];
+      if (!v) {
+        v = createVesselDevice({
+          instance_id: item.instance_id,
+          capacity_mL: shapeOf(item).capacity_mL,
+          liquid_mL: item.volume_mL,
+          temperature_K: item.temperature_K,
+          material: matName,
+          empty_mass_g: ap?.physics?.empty_mass_g ?? 95,
+          stopper_hold_kPa: Number.POSITIVE_INFINITY,
+          stopper_top_mm: ap?.physics?.stopper_top_mm ?? 24,
+        });
+        dev.vessels[item.instance_id] = v;
+      }
+      v.liquid_mL = item.volume_mL;
+      v.temperature_K = item.temperature_K;
+      v.heating = heaterLit && st.heating?.vesselId === item.instance_id;
+      v.ports = portsForVessel(item, st.items, st.joints, st.apparatus);
+      // 塞子的耐压阈值来自**塞子卡**（24/29 是 35 kPa、19/26 是 28 kPa），
+      // 不是写死的常数：换一只塞子，顶飞的门槛就该跟着变。
+      const firstJoint = st.joints.find((j) => j.host_id === item.instance_id);
+      const stopperItem = firstJoint
+        ? st.items.find((i) => i.instance_id === firstJoint.guest_id) : undefined;
+      const stopperAp = stopperItem
+        ? st.apparatus.find((a) => a.apparatus_id === stopperItem.apparatus_id) : undefined;
+      v.stopper_hold_kPa = stopperAp?.physics?.stopper_hold_kPa ?? Number.POSITIVE_INFINITY;
+    }
+    for (const id of Object.keys(dev.vessels)) if (!alive.has(id)) delete dev.vessels[id];
 
-      if (!hasLiquid) {
-        if (heated) {
-          // 干烧：火焰直冲底部，只有「烧空了的容器」才走这条升温曲线
-          dryWall = dryWallStepC({
-            tempC: dryWall,
-            powerW: st.items.find((i) => i.instance_id === heaterId)?.power_W ?? 300,
-            emptyMassG: ap?.physics?.empty_mass_g ?? 95,
-            material: mat,
-            ambientC: 25,
-            dtS,
-          });
-        } else {
-          // 撤火/没点火：向环境散热（玻璃热容小，几秒就凉下来）
-          dryWall += (25 - dryWall) * Math.min(1, dtS / 2.2);
-        }
-      } else {
-        // 有液膜：壁温贴着液温（过热度 8 K），热量都进了汽化/对流
-        dryWall = Math.min(dryWall, liquidC + 8);
-        if (dryWall < liquidC) dryWall += (liquidC + 8 - dryWall) * Math.min(1, dtS / 3);
+    /* ---------- 2. 演化一步 ---------- */
+    stepDevice(dev, dtS);
+
+    /* ---------- 3. 事件 → 后果 ---------- */
+    const events = drainEvents(dev);
+    if (events.length === 0) {
+      // 没有事件也要把损伤写回：否则重开装置态时损伤从 0 起算，干烧永远烧不裂
+      const patch: Record<string, number> = {};
+      for (const [id, v] of Object.entries(dev.vessels)) patch[id] = v.damage;
+      if (Object.keys(patch).length) {
+        set((s0) => ({
+          items: s0.items.map((it) => (it.instance_id in patch
+            ? { ...it, damage: patch[it.instance_id]!, dry_wall_c: dev.vessels[it.instance_id]!.dry_wall_c }
+            : it)),
+        }));
+      }
+      return;
+    }
+
+    const patches = new Map<string, Partial<BenchItem>>();
+    const born: DebrisPiece[] = [];
+    const ejected: JointRecord[] = [];
+    let seq = 0;
+
+    for (const ev of events) {
+      const item = st.items.find((i) => i.instance_id === ev.instance_id);
+      if (!item) continue;
+      const v = dev.vessels[ev.instance_id];
+
+      if (ev.type === "stopper_eject") {
+        // 塞子被顶飞：接合解除，塞子离开瓶口（视觉抛体由场景层按这个标记播）
+        const j = st.joints.find((jj) => jj.host_id === ev.instance_id);
+        if (j) ejected.push(j);
+        patches.set(ev.instance_id, { ...(patches.get(ev.instance_id) ?? {}) });
+        continue;
       }
 
-      const innerC = innerWallTempC({
-        liquidTempC: liquidC, dryWallTempC: dryWall, hasLiquid,
-      });
-      const damage = damageStep({
-        damage: item.damage ?? 0, innerC, strainPointC: mat.strainPointC, dtS,
-      });
-
-      if (status === "intact" && damage >= 1) {
-        patches.set(item.instance_id, {
-          damage, dry_wall_c: dryWall, status: "cracked", cracked_at_ms: performance.now(),
+      if (ev.type === "glass_crack") {
+        patches.set(ev.instance_id, {
+          ...(patches.get(ev.instance_id) ?? {}),
+          status: "cracked",
+          cracked_at_ms: performance.now(),
+          damage: v?.damage ?? 1,
+          dry_wall_c: v?.dry_wall_c,
+        });
+        void get().reportOp("crack", {
+          target_instance_id: ev.instance_id,
+          payload: { severity: ev.severity, at_x: ev.crack_at?.x, at_y: ev.crack_at?.y },
         });
         continue;
       }
-      if (status === "cracked") {
-        const ageS = (performance.now() - (item.cracked_at_ms ?? performance.now())) / 1000;
-        if (ageS >= CRACK_WINDOW_S) {
-          // 贯穿：永久损毁。碎片在这里**只生成描述**，刚体交给场景层。
-          const shape = shapeOf(item);
-          const w = Math.max(24, shape.width_mm);
-          const h = Math.max(30, shape.height_mm);
-          const seed = `${item.instance_id}|${st.opCount}|${Math.round(damage * 1000)}`;
-          const cells = shardLayout({
-            widthMm: w, heightMm: h, seed, count: denomShardCount(w, h),
+
+      if (ev.type === "glass_burst") {
+        // 贯穿：永久损毁。碎片在这里只生成**描述**，刚体交给场景层的 Physics2D。
+        const shape = shapeOf(item);
+        const ap = st.apparatus.find((a) => a.apparatus_id === item.apparatus_id);
+        const w = Math.max(24, shape.width_mm);
+        const h = Math.max(30, shape.height_mm);
+        const severity = Math.max(0.35, Math.min(1, ev.severity ?? 1));
+        const seed = `${item.instance_id}|${st.opCount}|${Math.round(severity * 1000)}`;
+        const cells = shardLayout({ widthMm: w, heightMm: h, seed, count: denomShardCount(w, h) });
+        const massG = ap?.physics?.empty_mass_g ?? 95;
+        const rnd = seededRandom(hash32(seed));
+        for (const c of cells) {
+          const ctr = centroidOf(c.points);
+          const imp = shardImpulse({
+            shard: c, centerMm: { x: w / 2, y: h * 0.4 },
+            severity, originMm: { x: w / 2, y: 0 }, rnd,
           });
-          const massG = ap?.physics?.empty_mass_g ?? 95;
-          const rnd = seededRandom(hash32(seed));
-          for (const c of cells) {
-            const ctr = centroidOf(c.points);
-            const imp = shardImpulse({
-              shard: c, centerMm: { x: w / 2, y: h * 0.4 },
-              severity: Math.max(0.35, Math.min(1, damage)), originMm: { x: w / 2, y: 0 }, rnd,
-            });
-            born.push({
-              debris_id: `debris-${item.instance_id}-${seq++}`,
-              vessel_id: item.instance_id,
-              // 器皿局部 → 世界：底心为原点，向上为 +y
-              points: c.points.map((pt) => ({ x: pt.x - w / 2, y: pt.y })),
-              area_fraction: c.areaFraction,
-              mass_g: massG * c.areaFraction,
-              x_mm: item.x_mm + ctr.x - w / 2,
-              y_mm: ctr.y,
-              z_mm: (seq % 10) * 1.2 - 6,
-              vx_mm_s: imp.vxMmS, vy_mm_s: imp.vyMmS, omega_rad_s: imp.omegaRadS,
-              material: matName,
-            });
-          }
-          patches.set(item.instance_id, {
-            status: "broken", damage: 1, volume_mL: 0, contents: [], solids: [],
-            temperature_K: ENV_TEMPERATURE_K, dry_wall_c: 25,
+          born.push({
+            debris_id: `debris-${item.instance_id}-${seq++}`,
+            vessel_id: item.instance_id,
+            points: c.points.map((pt) => ({ x: pt.x - w / 2, y: pt.y })),
+            area_fraction: c.areaFraction,
+            mass_g: massG * c.areaFraction,
+            x_mm: item.x_mm + ctr.x - w / 2,
+            y_mm: ctr.y,
+            z_mm: (seq % 10) * 1.2 - 6,
+            vx_mm_s: imp.vxMmS, vy_mm_s: imp.vyMmS, omega_rad_s: imp.omegaRadS,
+            material: ap?.physics?.material === "soda_lime" ? "soda_lime" : "borosilicate_3_3",
           });
-          void CRACK_WINDOW_S;
-          continue;
+        }
+        patches.set(ev.instance_id, {
+          status: "broken", damage: 1, volume_mL: 0, contents: [], solids: [],
+          temperature_K: ENV_TEMPERATURE_K, dry_wall_c: 25,
+        });
+        continue;
+      }
+
+      // leak_bubble：只在「涂过肥皂水」时才有视觉；否则缝里漏的气看不见（真实如此）
+      if (ev.type === "leak_bubble" && ev.rate_per_s) {
+        const joint = st.joints.find((jj) => jj.host_id === ev.instance_id);
+        if (joint?.soaped) {
+          patches.set(ev.instance_id, patches.get(ev.instance_id) ?? {});
+          bubbleRate.set(ev.instance_id, ev.rate_per_s);
         }
       }
-      patches.set(item.instance_id, { damage, dry_wall_c: dryWall });
     }
 
-    if (patches.size === 0 && born.length === 0) return;
-    set((s) => ({
-      items: s.items.map((it) => {
+    const ejectIds = new Set(ejected.map((j) => j.guest_id));
+    set((s0) => ({
+      items: s0.items.map((it) => {
         const p = patches.get(it.instance_id);
+        if (ejectIds.has(it.instance_id)) {
+          // 塞子落回台面：离开瓶口，横向偏出去一点（视觉上就是被顶到一边）
+          return {
+            ...it, ...(p ?? {}),
+            mounted_on: undefined, mount_depth_mm: undefined, mount_coax_mm: undefined,
+            x_mm: it.x_mm + 70, z_mm: it.z_mm + 40,
+          };
+        }
         return p ? { ...it, ...p } : it;
       }),
-      debris: born.length ? [...s.debris, ...born] : s.debris,
-      // 炸掉的容器失去焦点：面板还挂着会让玩家以为还能往里倒东西
-      selectedId: s.items.some((it) => it.instance_id === s.selectedId
-        && patches.get(it.instance_id)?.status === "broken") ? null : s.selectedId,
+      joints: s0.joints.filter((j) => !ejectIds.has(j.guest_id)),
+      notice: ejectIds.size
+        ? { text: "塞子被顶飞了 —— 里面憋住的气把塞子顶开了（塞得越紧越容易发生）", at: Date.now() }
+        : s0.notice,
+      debris: born.length ? [...s0.debris, ...born] : s0.debris,
+      selectedId: s0.items.some((it) => it.instance_id === s0.selectedId
+        && patches.get(it.instance_id)?.status === "broken") ? null : s0.selectedId,
     }));
-    for (const b of born) {
-      void get().reportOp("burst", {
-        target_instance_id: b.vessel_id,
-        payload: { debris_count: born.length, shard_mass_g: Math.round(b.mass_g * 100) / 100 },
+
+    for (const j of ejected) {
+      void get().reportOp("stopper_eject", {
+        target_instance_id: j.host_id,
+        payload: { joint_id: j.joint_id, joint_type: j.kind, seal_quality: j.seal_quality },
       });
-      break;
+    }
+    if (born.length) {
+      const first = born[0]!;
+      void get().reportOp("burst", {
+        target_instance_id: first.vessel_id,
+        payload: { debris_count: born.length, shard_mass_g: Math.round(first.mass_g * 100) / 100 },
+      });
     }
   },
 
@@ -1927,6 +2114,7 @@ if (import.meta.env.DEV) {
   // 纯函数出口：脚本若要复算天平读数/载荷，直接用页面这一份模块，
   // 不要 `import('/src/lab.ts')`——那会让 Vite 新建一个模块实例、
   // 重新执行 `window.__stLab = useLab`，把页面 store 换成空 store。
+  (window as unknown as Record<string, unknown>).__stDev = () => deviceStore;
   (window as unknown as Record<string, unknown>).__stLib = {
     balanceReadingOf, itemLoadMassG, emptyMassOf, onPanOf, shapeOf, toolBaseYOf, solveContainer,
   };

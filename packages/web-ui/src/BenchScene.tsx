@@ -65,6 +65,7 @@ export default function BenchScene() {
   const heldSolid = useLab((s) => s.heldSolid);
   const snapshot = useLab((s) => s.snapshot);
   const snapshotBusy = useLab((s) => s.snapshotBusy);
+  const notice = useLab((s) => s.notice);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<LabStage | null>(null);
@@ -75,8 +76,17 @@ export default function BenchScene() {
   const [cabOpen, setCabOpen] = useState(false);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
   const [label, setLabel] = useState<LabelInfo | null>(null);
+  /** 抹肥皂水后的观察结果（只是现象：冒泡 / 不动，不给「漏/不漏」的结论） */
+  const [soap, setSoap] = useState<{ jointId: string; bubbles: boolean } | null>(null);
 
   useEffect(() => { void loadCatalog(); return connectWs(); }, [loadCatalog, connectWs]);
+
+  // 后果提示自动消失：3.6 s 够读完一句话，又不至于一直挂在台面上
+  useEffect(() => {
+    if (!notice) return;
+    const id = window.setTimeout(() => useLab.setState({ notice: null }), 3600);
+    return () => window.clearTimeout(id);
+  }, [notice]);
 
   useEffect(() => {
     if (catalogLoaded || error) setBooted(true);
@@ -351,6 +361,7 @@ export default function BenchScene() {
       )}
 
       <div className="hud-bottom">
+        {notice && <div className="hud-hint hud-hint--warn">{notice.text}</div>}
         {mode === "pouring" && (
           <div className="hud-hint">
             <span>倾倒中 · 移动指针改变倾角，液面保持世界水平</span>
@@ -389,6 +400,25 @@ export default function BenchScene() {
             <span>勺里 {heldSolid.mass_g.toFixed(3)} g · 靠近容器点「加入」</span>
           </div>
         )}
+        {mode === "idle" && selectedId && (() => {
+          const j = useLab.getState().joints.find((x) => x.host_id === selectedId);
+          if (!j) return null;
+          const seen = soap?.jointId === j.joint_id ? soap : null;
+          return (
+            <div className="hud-hint">
+              <span>
+                {seen
+                  ? (seen.bubbles ? "接口在冒泡（越冒越大，成串往上顶）" : "肥皂膜鼓了一下，没破")
+                  : `接口已接上 · 抹点肥皂水看看漏不漏`}
+              </span>
+              <button type="button" onClick={() => {
+                const r = useLab.getState().soapJoint(j.joint_id);
+                setSoap({ jointId: j.joint_id, bubbles: r.bubbles });
+                window.setTimeout(() => setSoap(null), 3200);
+              }}>抹肥皂水</button>
+            </div>
+          );
+        })()}
         {mode === "idle" && selectedId && (() => {
           const sel = useLab.getState().items.find((i) => i.instance_id === selectedId);
           if (!sel?.mounted_on) return null;
