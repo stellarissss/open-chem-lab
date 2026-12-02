@@ -54,9 +54,17 @@
         "dose",
         "stir",
         "ignite",
-        "extinguish"
+        "extinguish",
+        "connect",
+        "disconnect",
+        "clamp",
+        "smear",
+        "wipe",
+        "filter",
+        "collect_gas",
+        "ignite_gas"
       ],
-      "description": "操作原语：place/remove=器材取放；pour=倾倒转移；tilt=倾角调整；take_reagent=从试剂架取用；weigh=称量读数与去皮；add_solid=固体转移入容器；dose=逐滴滴加；stir=搅拌；ignite/extinguish=热源点火与熄火（009 起有实际日志，010 补登枚举）"
+      "description": "操作原语：place/remove=取放；pour=倾倒；tilt=倾角；take_reagent=取试剂；weigh=称量；add_solid=加固体；dose=逐滴；stir=搅拌；ignite/extinguish=点火/熄火；connect/disconnect=接合/拆开（011）；clamp=夹紧；smear=涂肥皂水检漏（011）；wipe=抹布清理（011）；filter=过滤；collect_gas=集气；ignite_gas=点燃气体（011）"
     },
     "OpPayload": {
       "type": "object",
@@ -146,6 +154,54 @@
           "type": "number",
           "minimum": 0,
           "description": "去皮基准质量 g（称量前载荷）"
+        },
+        "joint_type": {
+          "type": "string",
+          "description": "接合类型（stopper_in_neck / tube_in_stopper / …，011）"
+        },
+        "joint_id": {
+          "type": "string",
+          "description": "接合 ID（同一次抽样的复现键，011）"
+        },
+        "insert_depth_mm": {
+          "type": "number",
+          "minimum": 0,
+          "description": "实际插入深度 mm（抽样派生，011）"
+        },
+        "coax_offset_mm": {
+          "type": "number",
+          "minimum": 0,
+          "description": "同轴偏移 mm（抽样派生，011）"
+        },
+        "seal_quality": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "接合密封质量（乘法串联派生，011）"
+        },
+        "gas": {
+          "type": "string",
+          "enum": [
+            "co2",
+            "h2",
+            "o2"
+          ],
+          "description": "集气/点燃涉及的气体（011）"
+        },
+        "purity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "集气纯度（完全混合模型派生，011）"
+        },
+        "leaked_mol": {
+          "type": "number",
+          "minimum": 0,
+          "description": "本次 tick 漏气摩尔数（011）"
+        },
+        "wipe_target": {
+          "type": "string",
+          "description": "抹布清理的对象（fragment / debris / spill，011）"
         }
       }
     }

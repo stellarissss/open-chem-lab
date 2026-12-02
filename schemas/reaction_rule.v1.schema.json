@@ -5,9 +5,22 @@
   "description": "条件化真实反应（核心事实层）。定量 equilibrium/kinetics/thermo + 适用条件 applicability + 数值护栏 numerics + 现象 effects + 来源/置信度/对拍/签核 完整。计量守恒、条件互斥（同一反应物集合+条件不得有两条 verified）、applicability 必填、ml_guess 禁用。参数变更走 rule_revision 禁原地覆盖。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "rule_id", "reaction", "applicability", "data_class", "source", "confidence", "ai_crosscheck", "review", "rule_revision"],
+  "required": [
+    "schema_version",
+    "rule_id",
+    "reaction",
+    "applicability",
+    "data_class",
+    "source",
+    "confidence",
+    "ai_crosscheck",
+    "review",
+    "rule_revision"
+  ],
   "properties": {
-    "schema_version": { "const": "st.reaction_rule.v1" },
+    "schema_version": {
+      "const": "st.reaction_rule.v1"
+    },
     "rule_id": {
       "type": "string",
       "minLength": 1,
@@ -18,54 +31,102 @@
       "type": "string",
       "description": "所属化学体系（如 neutralization），对应 content/rules/ 子目录名"
     },
-    "reaction": { "$ref": "#/$defs/Reaction" },
-    "equilibrium": { "$ref": "#/$defs/Equilibrium" },
-    "kinetics": { "$ref": "#/$defs/Kinetics" },
-    "thermo": { "$ref": "#/$defs/Thermo" },
-    "applicability": { "$ref": "#/$defs/Applicability" },
-    "numerics": { "$ref": "#/$defs/Numerics" },
+    "reaction": {
+      "$ref": "#/$defs/Reaction"
+    },
+    "equilibrium": {
+      "$ref": "#/$defs/Equilibrium"
+    },
+    "kinetics": {
+      "$ref": "#/$defs/Kinetics"
+    },
+    "thermo": {
+      "$ref": "#/$defs/Thermo"
+    },
+    "applicability": {
+      "$ref": "#/$defs/Applicability"
+    },
+    "numerics": {
+      "$ref": "#/$defs/Numerics"
+    },
     "effects": {
       "type": "array",
       "description": "关联现象 ID（指向 phenomenon 注册表，表现层按 ID 渲染，不进化学事实层）",
-      "items": { "type": "string", "minLength": 1 }
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "data_class": {
       "type": "string",
-      "enum": ["fact", "presentation", "safety"],
+      "enum": [
+        "fact",
+        "presentation",
+        "safety"
+      ],
       "description": "反应规则主数据类型；数值规则须为 fact"
     },
-    "source": { "$ref": "#/$defs/Source" },
-    "confidence": { "$ref": "#/$defs/Confidence" },
-    "ai_crosscheck": { "$ref": "#/$defs/AiCrosscheck" },
-    "review": { "$ref": "#/$defs/Review" },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "confidence": {
+      "$ref": "#/$defs/Confidence"
+    },
+    "ai_crosscheck": {
+      "$ref": "#/$defs/AiCrosscheck"
+    },
+    "review": {
+      "$ref": "#/$defs/Review"
+    },
     "rule_revision": {
       "type": "integer",
       "minimum": 1,
       "description": "规则修订号，参数变更须递增而非原地覆盖，支持回滚"
+    },
+    "endpoint": {
+      "$ref": "#/$defs/Endpoint"
     }
   },
   "$defs": {
     "Reaction": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["reactants", "products"],
+      "required": [
+        "reactants",
+        "products"
+      ],
       "description": "反应计量。reactants/products 均为 species 计量映射，供计量守恒校验（RDKit/CI）",
       "properties": {
-        "equation": { "type": "string", "description": "人类可读反应式（如 H+ + OH- = H2O）" },
+        "equation": {
+          "type": "string",
+          "description": "人类可读反应式（如 H+ + OH- = H2O）"
+        },
         "reactants": {
           "type": "object",
           "minProperties": 1,
-          "additionalProperties": { "type": "number", "exclusiveMinimum": 0 },
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
           "description": "反应物 -> 计量系数（正数）"
         },
         "products": {
           "type": "object",
           "minProperties": 1,
-          "additionalProperties": { "type": "number", "exclusiveMinimum": 0 },
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
           "description": "产物 -> 计量系数（正数）"
         },
-        "net_charge_reactants": { "type": "integer", "description": "反应物净电荷，供电荷守恒校验" },
-        "net_charge_products": { "type": "integer", "description": "产物净电荷，供电荷守恒校验" }
+        "net_charge_reactants": {
+          "type": "integer",
+          "description": "反应物净电荷，供电荷守恒校验"
+        },
+        "net_charge_products": {
+          "type": "integer",
+          "description": "产物净电荷，供电荷守恒校验"
+        }
       }
     },
     "Equilibrium": {
@@ -73,16 +134,34 @@
       "additionalProperties": false,
       "description": "平衡定量（至少提供 log_k 或 delta_g_kj 之一用于平衡求解）",
       "properties": {
-        "log_k_25C": { "type": "number", "description": "25°C 平衡常数 log10 K" },
-        "delta_g_kj_mol": { "type": "number", "description": "标准吉布斯自由能变 kJ/mol" },
-        "delta_h_kj_mol": { "type": "number", "description": "标准焓变 kJ/mol" },
+        "log_k_25C": {
+          "type": "number",
+          "description": "25°C 平衡常数 log10 K"
+        },
+        "delta_g_kj_mol": {
+          "type": "number",
+          "description": "标准吉布斯自由能变 kJ/mol"
+        },
+        "delta_h_kj_mol": {
+          "type": "number",
+          "description": "标准焓变 kJ/mol"
+        },
         "analytic_expression": {
           "type": "array",
           "description": "PHREEQC -analytic/-analytical 温度系数 A1..A6（如有）",
-          "items": { "type": "number" }
+          "items": {
+            "type": "number"
+          }
         },
-        "analytic_note": { "type": "string", "description": "温度系数说明（随求解层接入）" },
-        "temperature_K": { "type": "number", "default": 298.15, "description": "常数参考温度 K" }
+        "analytic_note": {
+          "type": "string",
+          "description": "温度系数说明（随求解层接入）"
+        },
+        "temperature_K": {
+          "type": "number",
+          "default": 298.15,
+          "description": "常数参考温度 K"
+        }
       }
     },
     "Kinetics": {
@@ -90,12 +169,31 @@
       "additionalProperties": false,
       "description": "动力学定量（可选；中和等快反应用平衡描述，慢反应填此节）",
       "properties": {
-        "rate_law": { "type": "string", "description": "速率方程表达式" },
-        "a_arrhenius": { "type": "number", "description": "Arrhenius 指前因子" },
-        "ea_kj_mol": { "type": "number", "description": "活化能 kJ/mol" },
-        "rate_constant_25C": { "type": "number", "description": "25°C 速率常数" },
-        "fast_equilibrium": { "type": "boolean", "default": false, "description": "true=瞬时平衡，无需动力学积分（中和反应）" },
-        "note": { "type": "string", "description": "动力学说明" }
+        "rate_law": {
+          "type": "string",
+          "description": "速率方程表达式"
+        },
+        "a_arrhenius": {
+          "type": "number",
+          "description": "Arrhenius 指前因子"
+        },
+        "ea_kj_mol": {
+          "type": "number",
+          "description": "活化能 kJ/mol"
+        },
+        "rate_constant_25C": {
+          "type": "number",
+          "description": "25°C 速率常数"
+        },
+        "fast_equilibrium": {
+          "type": "boolean",
+          "default": false,
+          "description": "true=瞬时平衡，无需动力学积分（中和反应）"
+        },
+        "note": {
+          "type": "string",
+          "description": "动力学说明"
+        }
       }
     },
     "Thermo": {
@@ -103,38 +201,61 @@
       "additionalProperties": false,
       "description": "热效应（驱动温度变化现象，数值进 fact 层）",
       "properties": {
-        "delta_h_kj_mol": { "type": "number", "description": "反应焓变 kJ/mol（放热为负）" },
-        "exothermic": { "type": "boolean", "description": "是否放热" },
-        "notes": { "type": "string" }
+        "delta_h_kj_mol": {
+          "type": "number",
+          "description": "反应焓变 kJ/mol（放热为负）"
+        },
+        "exothermic": {
+          "type": "boolean",
+          "description": "是否放热"
+        },
+        "notes": {
+          "type": "string"
+        }
       }
     },
     "Applicability": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["conditions"],
+      "required": [
+        "conditions"
+      ],
       "description": "适用条件（必填）。条件互斥护栏：同一反应物集合 + 条件组合不得有两条 verified 规则",
       "properties": {
         "conditions": {
           "type": "array",
           "minItems": 1,
           "description": "适用条件列表（如 aqueous_25C、ph_range）",
-          "items": { "type": "string", "minLength": 1 }
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "ph_range": {
           "type": "array",
           "minItems": 2,
           "maxItems": 2,
           "description": "适用 pH 区间 [min, max]",
-          "items": { "type": "number" }
+          "items": {
+            "type": "number"
+          }
         },
         "temp_range_K": {
           "type": "array",
           "minItems": 2,
           "maxItems": 2,
           "description": "适用温度区间 [min, max] K",
-          "items": { "type": "number" }
+          "items": {
+            "type": "number"
+          }
         },
-        "excludes": { "type": "array", "description": "排除条件", "items": { "type": "string" } }
+        "excludes": {
+          "type": "array",
+          "description": "排除条件",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "Numerics": {
@@ -142,61 +263,258 @@
       "additionalProperties": false,
       "description": "数值护栏：rtol/atol 由求解器决定，此处只标注数值稳定性约束，禁硬编码时间阈值（01 第四节）",
       "properties": {
-        "rtol": { "type": "number", "exclusiveMinimum": 0, "description": "相对容差" },
-        "atol": { "type": "number", "exclusiveMinimum": 0, "description": "绝对容差" },
-        "stiff": { "type": "boolean", "description": "是否刚性（提示 LSODA/BDF 切换）" },
-        "note": { "type": "string", "description": "数值护栏说明" },
-        "notes": { "type": "string" }
+        "rtol": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "相对容差"
+        },
+        "atol": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "绝对容差"
+        },
+        "stiff": {
+          "type": "boolean",
+          "description": "是否刚性（提示 LSODA/BDF 切换）"
+        },
+        "note": {
+          "type": "string",
+          "description": "数值护栏说明"
+        },
+        "notes": {
+          "type": "string"
+        }
       }
     },
     "Source": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "ref"],
+      "required": [
+        "kind",
+        "ref"
+      ],
       "properties": {
-        "kind": { "type": "string", "enum": ["authoritative_db", "official_doc", "literature", "cameo_fact", "computed", "ord_derived"] },
-        "ref": { "type": "string", "minLength": 1 },
-        "endpoint": { "type": ["string", "null"] },
-        "license": { "type": ["string", "null"], "description": "ord_derived 须标 CC-BY-SA 溯源" },
-        "version": { "type": ["string", "null"] },
-        "snapshot_date": { "type": ["string", "null"] },
-        "sha256": { "type": ["string", "null"] }
+        "kind": {
+          "type": "string",
+          "enum": [
+            "authoritative_db",
+            "official_doc",
+            "literature",
+            "cameo_fact",
+            "computed",
+            "ord_derived"
+          ]
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "endpoint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "license": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ord_derived 须标 CC-BY-SA 溯源"
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "snapshot_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
     "Confidence": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["level"],
+      "required": [
+        "level"
+      ],
       "properties": {
-        "level": { "type": "string", "enum": ["verified", "extracted", "crosschecked", "ml_guess"], "description": "ml_guess 门禁拒绝" },
-        "note": { "type": "string" }
+        "level": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "extracted",
+            "crosschecked",
+            "ml_guess"
+          ],
+          "description": "ml_guess 门禁拒绝"
+        },
+        "note": {
+          "type": "string"
+        }
       }
     },
     "AiCrosscheck": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["method"],
+      "required": [
+        "method"
+      ],
       "description": "AI 独立对拍记录（权威源→对拍→签核链的一环）",
       "properties": {
-        "method": { "type": "string", "description": "对拍方法（如 analytic_25C / chempy / phreeqpython）" },
-        "record_path": { "type": ["string", "null"], "description": "对拍记录文件路径" },
+        "method": {
+          "type": "string",
+          "description": "对拍方法（如 analytic_25C / chempy / phreeqpython）"
+        },
+        "record_path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "对拍记录文件路径"
+        },
         "expected_values": {
           "type": "object",
           "additionalProperties": true,
           "description": "对拍期望值（如 pH、浓度），键由体系定义"
         },
-        "note": { "type": "string" }
+        "note": {
+          "type": "string"
+        }
       }
     },
     "Review": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status"],
+      "required": [
+        "status"
+      ],
       "properties": {
-        "status": { "type": "string", "enum": ["signed_off", "pending", "rejected"] },
-        "reviewer": { "type": ["string", "null"] },
-        "date": { "type": ["string", "null"] },
-        "note": { "type": "string" }
+        "status": {
+          "type": "string",
+          "enum": [
+            "signed_off",
+            "pending",
+            "rejected"
+          ]
+        },
+        "reviewer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "Endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "快速不可逆反应的**计量终态**（011）：活泼金属入水等无法用平衡网络实时求解的反应，按规则卡的元素计量取限量试剂算终态，产物溶液仍交求解器算 pH/物种；气相摩尔与定性现象分列，绝不把定性伪装成定量。",
+      "required": [
+        "reactants_compounds",
+        "products_compounds",
+        "gas_product",
+        "heat_kJ_per_extent",
+        "qualitative"
+      ],
+      "properties": {
+        "reactants_compounds": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "description": "化合物 ID → 计量系数（可玩固体，限量试剂）"
+        },
+        "solvent_compound": {
+          "type": "string",
+          "description": "过量溶剂（如 water）：不参与限量判定，只要求存在"
+        },
+        "products_compounds": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "description": "产物化合物 ID → 计量系数（须为已签核物质）"
+        },
+        "gas_product": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "compound_id",
+            "mol_per_extent"
+          ],
+          "properties": {
+            "compound_id": {
+              "type": "string"
+            },
+            "mol_per_extent": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "heat_kJ_per_extent": {
+          "type": "number",
+          "description": "每 1 个反应进度（extent）的焓变 kJ（负为放热）"
+        },
+        "qualitative": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rate",
+            "note"
+          ],
+          "properties": {
+            "rate": {
+              "type": "string",
+              "enum": [
+                "violent",
+                "fast",
+                "moderate",
+                "slow"
+              ]
+            },
+            "flame": {
+              "type": "string",
+              "description": "可能出现的焰色（表现层，非定量）"
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        },
+        "gas_solubility": {
+          "type": "string",
+          "enum": [
+            "negligible",
+            "henry"
+          ],
+          "description": "气体在水中的溶解口径；H2 视为可忽略",
+          "default": "negligible"
+        }
       }
     }
   }

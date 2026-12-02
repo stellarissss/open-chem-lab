@@ -1,0 +1,58 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "glass_tube_bent",
+  "names": {
+    "zh": "玻璃导管（90°）",
+    "en": "Glass tube 90°"
+  },
+  "type": "glass_tube",
+  "asset": "assets/apparatus/glass_tube_bent.svg",
+  "physics": {
+    "empty_mass_g": 32,
+    "material": "borosilicate_3_3",
+    "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+    "tube_length_mm": 220,
+    "tube_inner_mm": 5.6,
+    "thermal_shock_limit_K": 180,
+    "strain_point_K": 788,
+    "port_kinds": [
+      "tube_end",
+      "tube_end"
+    ]
+  },
+  "render": {
+    "height_mm": 80,
+    "width_mm": 80,
+    "baseline_frac": 0.98,
+    "mouth_frac": 0.02,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-02",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-02",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "spec-011 范围裁决",
+    "date": "2026-12-02",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1
+}

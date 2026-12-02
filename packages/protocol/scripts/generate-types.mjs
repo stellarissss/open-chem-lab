@@ -23,6 +23,7 @@ const SCHEMAS = [
   ["bench_world.v1.schema.json", "BenchWorldV1"],
   ["operation_event.v1.schema.json", "OperationEventV1"],
   ["container_state.v1.schema.json", "ContainerStateV1"],
+  ["device_graph.v1.schema.json", "DeviceGraphV1"],
 ];
 
 await mkdir(outDir, { recursive: true });

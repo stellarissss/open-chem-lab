@@ -5,43 +5,115 @@
   "description": "实验台器材：参数单一事实源，驱动 2D SVG/容量/物理约束。路径与 ID 小写 snake_case（01 第六节双平台硬约束）。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "apparatus_id", "names", "type", "source", "confidence", "review"],
+  "required": [
+    "schema_version",
+    "apparatus_id",
+    "names",
+    "type",
+    "source",
+    "confidence",
+    "review"
+  ],
   "properties": {
-    "schema_version": { "const": "st.apparatus.v1" },
+    "schema_version": {
+      "const": "st.apparatus.v1"
+    },
     "apparatus_id": {
       "type": "string",
       "minLength": 1,
       "pattern": "^[a-z0-9_]+$",
       "description": "器材唯一 ID，小写 snake_case"
     },
-    "names": { "$ref": "#/$defs/BilingualName" },
+    "names": {
+      "$ref": "#/$defs/BilingualName"
+    },
     "type": {
       "type": "string",
-      "enum": ["beaker", "flask", "test_tube", "burette", "pipette", "graduated_cylinder", "dropper", "stirrer", "hot_plate", "burner", "stand", "tube", "balance", "spatula", "thermometer", "ph_meter", "reagent_jar", "reagent_bottle", "other"],
-      "description": "器材类别（010 扩：balance 天平 / spatula 药匙 / thermometer 温度计 / ph_meter pH 计 / reagent_jar 广口瓶 / reagent_bottle 细颈试剂瓶）"
+      "enum": [
+        "beaker",
+        "flask",
+        "test_tube",
+        "burette",
+        "pipette",
+        "graduated_cylinder",
+        "dropper",
+        "stirrer",
+        "hot_plate",
+        "burner",
+        "stand",
+        "tube",
+        "balance",
+        "spatula",
+        "thermometer",
+        "ph_meter",
+        "reagent_jar",
+        "reagent_bottle",
+        "retort_stand",
+        "clamp",
+        "iron_ring",
+        "tripod",
+        "wire_gauze",
+        "funnel",
+        "filter_paper",
+        "stopper",
+        "glass_tube",
+        "rubber_tubing",
+        "gas_jar",
+        "pneumatic_trough",
+        "glass_plate",
+        "soap_bottle",
+        "cleaning_cloth",
+        "other"
+      ],
+      "description": "器材类别（010 扩：天平/药匙/温度计/pH 计/广口瓶/细颈瓶；011 扩：铁架台/十字夹/铁圈/三脚架/石棉网/漏斗/滤纸/胶塞/玻璃导管/橡胶管/集气瓶/水槽/毛玻璃片/肥皂水瓶/抹布）"
     },
-    "capacity_mL": { "type": "number", "exclusiveMinimum": 0, "description": "容量 mL，驱动物理容量约束" },
+    "capacity_mL": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "容量 mL，驱动物理容量约束"
+    },
     "graduations": {
       "type": "array",
       "description": "刻度线（mL 值，升序）",
-      "items": { "type": "number", "minimum": 0 }
+      "items": {
+        "type": "number",
+        "minimum": 0
+      }
     },
-    "max_temp_K": { "type": "number", "exclusiveMinimum": 0, "description": "耐受最高温度 K" },
-    "sealable": { "type": "boolean", "default": false, "description": "是否可密封（密闭加热后果的前提）" },
+    "max_temp_K": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "耐受最高温度 K"
+    },
+    "sealable": {
+      "type": "boolean",
+      "default": false,
+      "description": "是否可密封（密闭加热后果的前提）"
+    },
     "asset": {
       "type": "string",
       "minLength": 1,
       "description": "写实 2D 资产引用（tikz-chemlab 输出物路径，见 01 第四节）"
     },
-    "physics": { "$ref": "#/$defs/Physics" },
+    "physics": {
+      "$ref": "#/$defs/Physics"
+    },
     "render": {
       "$ref": "#/$defs/Render",
       "description": "正立面渲染尺寸锚点：真实外形尺寸 mm（容量/SVG 比例联合校准）+ SVG 液位锚点，驱动台面真实比例与液面/倾倒物理"
     },
-    "heating": { "$ref": "#/$defs/Heating" },
-    "source": { "$ref": "#/$defs/Source" },
-    "confidence": { "$ref": "#/$defs/Confidence" },
-    "review": { "$ref": "#/$defs/Review" },
+    "heating": {
+      "$ref": "#/$defs/Heating"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "confidence": {
+      "$ref": "#/$defs/Confidence"
+    },
+    "review": {
+      "$ref": "#/$defs/Review"
+    },
     "rule_revision": {
       "type": "integer",
       "minimum": 1,
@@ -53,10 +125,19 @@
     "BilingualName": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["zh", "en"],
+      "required": [
+        "zh",
+        "en"
+      ],
       "properties": {
-        "zh": { "type": "string", "minLength": 1 },
-        "en": { "type": "string", "minLength": 1 }
+        "zh": {
+          "type": "string",
+          "minLength": 1
+        },
+        "en": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "Physics": {
@@ -64,38 +145,206 @@
       "additionalProperties": false,
       "description": "物理约束（驱动错误操作后果与现象，近似只作用于表现/时间尺度，不进化学事实层）",
       "properties": {
-        "wall_thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
-        "thermal_shock_sensitive": { "type": "boolean", "description": "是否耐热骤变（炸裂后果前提）" },
-        "max_pressure_kPa": { "type": "number", "exclusiveMinimum": 0, "description": "最大耐压（密闭后果）" },
-        "resolution_g": { "type": "number", "exclusiveMinimum": 0, "description": "称量分辨率 g（天平读数量化步长，010）" },
-        "capacity_g": { "type": "number", "exclusiveMinimum": 0, "description": "称量量程 g（超量程按真实天平行为显示 EEEE）" },
-        "response_tau_s": { "type": "number", "exclusiveMinimum": 0, "description": "传感器一阶响应时间常数 s（温度计/pH 计，010）" },
-        "angle_of_repose_deg": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 90, "description": "散粒物料休止角（固体堆积形态，010）" },
-        "empty_mass_g": { "type": "number", "exclusiveMinimum": 0, "description": "器皿自重 g（天平毛重的皮重项；常规产品规格，010）" },
-      "spoon_volume_mL": { "type": "number", "exclusiveMinimum": 0, "description": "药匙勺容 mL（几何决定，010）" },
-        "tip_outer_mm": { "type": "number", "exclusiveMinimum": 0, "description": "出液口外径 mm（Tate 定律 d_tip 输入，决定单滴体积；010）" },
-        "notes": { "type": "string" }
+        "wall_thickness_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "thermal_shock_sensitive": {
+          "type": "boolean",
+          "description": "是否耐热骤变（炸裂后果前提）"
+        },
+        "max_pressure_kPa": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "最大耐压（密闭后果）"
+        },
+        "resolution_g": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "称量分辨率 g（天平读数量化步长，010）"
+        },
+        "capacity_g": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "称量量程 g（超量程按真实天平行为显示 EEEE）"
+        },
+        "response_tau_s": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "传感器一阶响应时间常数 s（温度计/pH 计，010）"
+        },
+        "angle_of_repose_deg": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 90,
+          "description": "散粒物料休止角（固体堆积形态，010）"
+        },
+        "empty_mass_g": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "器皿自重 g（天平毛重的皮重项；常规产品规格，010）"
+        },
+        "spoon_volume_mL": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "药匙勺容 mL（几何决定，010）"
+        },
+        "tip_outer_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "出液口外径 mm（Tate 定律 d_tip 输入，决定单滴体积；010）"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "material": {
+          "type": "string",
+          "enum": [
+            "borosilicate_3_3",
+            "soda_lime",
+            "polypropylene",
+            "stainless_steel",
+            "cast_iron",
+            "rubber",
+            "glass_fiber",
+            "acrylic",
+            "cotton",
+            "other"
+          ],
+          "description": "材质（热震极限/应变点/密度的选择依据，011）"
+        },
+        "thermal_shock_limit_K": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "耐热震极限 ΔT K（超过即裂；硼硅 3.3 = 180 K / 钠钙 = 50 K，011）"
+        },
+        "strain_point_K": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "应变点 K（超过后干烧损伤累积；硼硅 3.3 = 788 K，011）"
+        },
+        "stopper_hold_kPa": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "胶塞在瓶口的静摩擦保持表压 kPa（超过即顶飞；24/29 硅胶塞 25–45 kPa，011）"
+        },
+        "burst_pressure_kPa": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "瓶体耐压表压 kPa（超过即炸裂；敞口容器不适用，011）"
+        },
+        "neck_inner_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "瓶口内径 mm（胶塞尺寸匹配与缝流周长的输入，011）"
+        },
+        "stopper_size": {
+          "type": "string",
+          "description": "胶塞规格（如 24/29；塞号与瓶颈的锥度配合，011）"
+        },
+        "stopper_bottom_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "胶塞下径 mm（尺寸匹配判定，011）"
+        },
+        "stopper_height_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "胶塞高度 mm（标称插入深度取 0.7×高度，011）"
+        },
+        "stopper_holes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "胶塞孔数（0 实心 / 1 单孔 / 2 双孔，011）"
+        },
+        "port_kinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "该器材暴露的接口类型（连接矩阵由它派生，011）"
+        },
+        "filter_pore_um": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "滤纸孔径 µm（截留率与 Ruth 阻力输入，011）"
+        },
+        "filter_area_mm2": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "滤纸有效面积 mm²（Ruth 方程 A 输入，011）"
+        },
+        "tube_length_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "导管长度 mm（气体转移 Hagen–Poiseuille 的 L，011）"
+        },
+        "tube_inner_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "导管/橡胶管内径 mm（气体流导输入，011）"
+        },
+        "cloth_area_mm2": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "抹布有效擦拭面积 mm²（清理范围，011）"
+        }
       }
     },
     "Render": {
       "type": "object",
       "additionalProperties": false,
       "description": "正立面渲染几何：真实外形尺寸（mm）与 SVG viewBox 液锚，均来自器材规格/资产比例，供表现层按统一标尺换算 px、供物理层算容量与液位；不硬编码统一框",
-      "required": ["height_mm", "width_mm", "baseline_frac", "mouth_frac"],
+      "required": [
+        "height_mm",
+        "width_mm",
+        "baseline_frac",
+        "mouth_frac"
+      ],
       "properties": {
-        "height_mm": { "type": "number", "exclusiveMinimum": 0, "description": "器材真实高度 mm（规格值）" },
-        "width_mm": { "type": "number", "exclusiveMinimum": 0, "description": "器材真实最大宽度 mm（规格值）" },
-        "baseline_frac": { "type": "number", "minimum": 0, "maximum": 1, "description": "SVG viewBox 内器材底部所在高度比例（0=顶 1=底），用于对齐台面基线" },
-        "mouth_frac": { "type": "number", "minimum": 0, "maximum": 1, "description": "SVG viewBox 内瓶口所在高度比例，倾角临界角物理锚点" },
-        "liquid_top_frac": { "type": "number", "minimum": 0, "maximum": 1, "description": "SVG 内资产示意液位比例（若资产内嵌写死液体层，表现层据此遮罩）" },
-        "source": { "$ref": "#/$defs/Source", "description": "尺寸来源（器材规格或资产实测）" }
+        "height_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "器材真实高度 mm（规格值）"
+        },
+        "width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "器材真实最大宽度 mm（规格值）"
+        },
+        "baseline_frac": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "SVG viewBox 内器材底部所在高度比例（0=顶 1=底），用于对齐台面基线"
+        },
+        "mouth_frac": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "SVG viewBox 内瓶口所在高度比例，倾角临界角物理锚点"
+        },
+        "liquid_top_frac": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "SVG 内资产示意液位比例（若资产内嵌写死液体层，表现层据此遮罩）"
+        },
+        "source": {
+          "$ref": "#/$defs/Source",
+          "description": "尺寸来源（器材规格或资产实测）"
+        }
       }
     },
     "Heating": {
       "type": "object",
       "additionalProperties": false,
       "description": "加热器材的热源参数（物理层、带来源；驱动热演化 dT/dt，不进化学事实层、不冒充求解结果）",
-      "required": ["power_W", "source"],
+      "required": [
+        "power_W",
+        "source"
+      ],
       "properties": {
         "power_W": {
           "type": "number",
@@ -104,45 +353,132 @@
         },
         "kind": {
           "type": "string",
-          "enum": ["flame", "electric", "water_bath", "oil_bath"],
+          "enum": [
+            "flame",
+            "electric",
+            "water_bath",
+            "oil_bath"
+          ],
           "description": "热源类型：明火/电热/水浴/油浴"
         },
-        "applicability": { "type": "string", "description": "适用范围与限制（如明火禁用于易燃物）" },
-        "source": { "$ref": "#/$defs/Source" }
+        "applicability": {
+          "type": "string",
+          "description": "适用范围与限制（如明火禁用于易燃物）"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        }
       }
     },
     "Source": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "ref"],
+      "required": [
+        "kind",
+        "ref"
+      ],
       "properties": {
-        "kind": { "type": "string", "enum": ["authoritative_db", "official_doc", "literature", "cameo_fact", "computed", "asset_spec"] },
-        "ref": { "type": "string", "minLength": 1 },
-        "endpoint": { "type": ["string", "null"] },
-        "license": { "type": ["string", "null"] },
-        "version": { "type": ["string", "null"] },
-        "snapshot_date": { "type": ["string", "null"] },
-        "sha256": { "type": ["string", "null"] }
+        "kind": {
+          "type": "string",
+          "enum": [
+            "authoritative_db",
+            "official_doc",
+            "literature",
+            "cameo_fact",
+            "computed",
+            "asset_spec"
+          ]
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "endpoint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "license": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "snapshot_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
     "Confidence": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["level"],
+      "required": [
+        "level"
+      ],
       "properties": {
-        "level": { "type": "string", "enum": ["verified", "extracted", "crosschecked", "ml_guess"] },
-        "note": { "type": "string" }
+        "level": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "extracted",
+            "crosschecked",
+            "ml_guess"
+          ]
+        },
+        "note": {
+          "type": "string"
+        }
       }
     },
     "Review": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status"],
+      "required": [
+        "status"
+      ],
       "properties": {
-        "status": { "type": "string", "enum": ["signed_off", "pending", "rejected"] },
-        "reviewer": { "type": ["string", "null"] },
-        "date": { "type": ["string", "null"] },
-        "ai_crosscheck": { "type": ["string", "null"] }
+        "status": {
+          "type": "string",
+          "enum": [
+            "signed_off",
+            "pending",
+            "rejected"
+          ]
+        },
+        "reviewer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ai_crosscheck": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     }
   }

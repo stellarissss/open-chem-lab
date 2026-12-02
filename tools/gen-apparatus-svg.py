@@ -113,6 +113,153 @@ def bottle(w: float, h: float) -> str:
     return svg(w, h, body)
 
 
+def stand(w: float, h: float) -> str:
+    body = (
+        f'<path d="M{w*0.04} {h*0.94}h{w*0.42}v{h*0.04}H{w*0.04}Z"/>'
+        f'<path d="M{w*0.25} {h*0.94}V{h*0.03}"/>'
+        f'<path d="M{w*0.25} {h*0.18}h{w*0.34}v{h*0.05}H{w*0.25}Z"/>'
+        f'<path d="M{w*0.62} {h*0.2}l{w*0.24} {h*0.03}"/>'
+    )
+    return svg(w, h, body)
+
+def clamp(w: float, h: float) -> str:
+    body = (
+        f'<path d="M{w*0.08} {h*0.2}h{w*0.44}v{h*0.6}H{w*0.08}Z"/>'
+        f'<path d="M{w*0.52} {h*0.32}h{w*0.32}v{h*0.1}H{w*0.52}"/>'
+        f'<path d="M{w*0.52} {h*0.58}h{w*0.32}v{h*0.1}H{w*0.52}"/>'
+        f'<path d="M{w*0.28} {h*0.2}v-{h*0.12}h{w*0.1}v{h*0.12}"/>'
+        f'<path d="M{w*0.86} {h*0.44}h{w*0.1}"/>'
+    )
+    return svg(w, h, body)
+
+def ring(w: float, h: float) -> str:
+    cy = h * 0.45
+    body = (
+        f'<ellipse cx="{w*0.38}" cy="{cy}" rx="{w*0.3}" ry="{h*0.3}"/>'
+        f'<ellipse cx="{w*0.38}" cy="{cy}" rx="{w*0.24}" ry="{h*0.2}"/>'
+        f'<path d="M{w*0.68} {cy}h{w*0.26}"/>'
+        f'<path d="M{w*0.94} {cy-h*0.12}v{h*0.24}"/>'
+    )
+    return svg(w, h, body)
+
+def tripod(w: float, h: float) -> str:
+    body = (
+        f'<ellipse cx="{w/2}" cy="{h*0.12}" rx="{w*0.28}" ry="{h*0.06}"/>'
+        f'<path d="M{w*0.26} {h*0.16}L{w*0.12} {h*0.95}"/>'
+        f'<path d="M{w*0.74} {h*0.16}L{w*0.88} {h*0.95}"/>'
+        f'<path d="M{w*0.5} {h*0.18}V{h*0.95}"/>'
+        f'<path d="M{w*0.12} {h*0.95}h{w*0.76}"/>'
+    )
+    return svg(w, h, body)
+
+def gauze(w: float, h: float) -> str:
+    lines = "".join(f'<path d="M{x} {h*0.1}v{h*0.8}"/>' for x in [w*0.1*i for i in range(1, 10)])
+    rows = "".join(f'<path d="M{w*0.04} {h*0.1*i}H{w*0.96}"/>' for i in range(1, 5))
+    body = (
+        f'<path d="M{w*0.04} {h*0.1}h{w*0.92}v{h*0.8}H{w*0.04}Z"/>'
+        f'<circle cx="{w/2}" cy="{h/2}" r="{min(w,h)*0.3}"/>'
+        + lines + rows
+    )
+    return svg(w, h, body)
+
+def funnel(w: float, h: float) -> str:
+    body = (
+        f'<path d="M{w*0.06} {h*0.04}h{w*0.88}L{w*0.56} {h*0.56}H{w*0.44}Z"/>'
+        f'<path d="M{w*0.44} {h*0.56}h{w*0.12}v{h*0.4}h-{w*0.12}Z"/>'
+        f'<path d="M{w*0.44} {h*0.96}h{w*0.12}"/>'
+    )
+    return svg(w, h, body)
+
+def paper(w: float, h: float) -> str:
+    body = (
+        f'<circle cx="{w/2}" cy="{h/2}" r="{w*0.46}"/>'
+        f'<path d="M{w/2} {h*0.06}v{h*0.88}"/>'
+        f'<path d="M{w*0.08} {h/2}h{w*0.84}"/>'
+    )
+    return svg(w, h, body)
+
+def stopper(w: float, h: float) -> str:
+    body = (
+        f'<path d="M{w*0.36} {h*0.94}h{w*0.28}l{w*0.1} -{h*0.8}h-{w*0.48}Z"/>'
+        f'<path d="M{w*0.44} {h*0.94}h{w*0.12}v-{h*0.8}h-{w*0.12}Z"/>'
+        f'<path d="M{w*0.2} {h*0.14}h{w*0.6}"/>'
+    )
+    return svg(w, h, body)
+
+def tube_straight(w: float, h: float) -> str:
+    body = (
+        f'<path d="M{w*0.3} {h*0.02}h{w*0.4}v{h*0.96}h-{w*0.4}Z"/>'
+        f'<path d="M{w*0.42} {h*0.02}v{h*0.96}"/>'
+    )
+    return svg(w, h, body)
+
+def tube_bent(w: float, h: float) -> str:
+    body = (
+        f'<path d="M{w*0.12} {h*0.12}h{w*0.18}v{h*0.66}h{w*0.58}v{h*0.14}H{w*0.12}Z"/>'
+        f'<path d="M{w*0.3} {h*0.24}v{h*0.54}h{w*0.58}"/>'
+    )
+    return svg(w, h, body)
+
+def tubing(w: float, h: float) -> str:
+    body = (
+        f'<path d="M{w*0.06} {h*0.3}c{w*0.18} -{h*0.4} {w*0.3} {h*0.5} {w*0.44} {h*0.2}'
+        f's{w*0.22} -{h*0.34} {w*0.44} {h*0.14}"/>'
+        f'<path d="M{w*0.06} {h*0.42}c{w*0.18} -{h*0.4} {w*0.3} {h*0.5} {w*0.44} {h*0.2}'
+        f's{w*0.22} -{h*0.34} {w*0.44} {h*0.14}"/>'
+    )
+    return svg(w, h, body)
+
+def gasjar(w: float, h: float) -> str:
+    body = (
+        f'<path d="M{w*0.14} {h*0.06}h{w*0.72}v{h*0.9}H{w*0.14}Z"/>'
+        f'<path d="M{w*0.08} {h*0.06}h{w*0.84}"/>'
+        f'<path d="M{w*0.08} {h*0.02}h{w*0.84}"/>'
+        f'<path d="M{w*0.16} {h*0.9}v{h*0.04}h{w*0.68}"/>'
+    )
+    return svg(w, h, body)
+
+def trough(w: float, h: float) -> str:
+    body = (
+        f'<path d="M{w*0.04} {h*0.1}h{w*0.92}v{h*0.84}H{w*0.04}Z"/>'
+        f'<path d="M{w*0.1} {h*0.1}v{h*0.7}h{w*0.8}v-{h*0.7}"/>'
+        f'<path d="M{w*0.1} {h*0.28}h{w*0.8}"/>'
+    )
+    return svg(w, h, body)
+
+def plate(w: float, h: float) -> str:
+    body = f'<path d="M{w*0.04} {h*0.2}h{w*0.92}v{max(2,h*0.6)}H{w*0.04}Z"/>'
+    return svg(w, h, body)
+
+def soap(w: float, h: float) -> str:
+    body = (
+        f'<path d="M{w*0.2} {h*0.32}h{w*0.6}v{h*0.62}H{w*0.2}Z"/>'
+        f'<path d="M{w*0.44} {h*0.32}v-{h*0.14}h{w*0.12}v{h*0.14}"/>'
+        f'<path d="M{w*0.56} {h*0.18}l{w*0.1} -{h*0.06}"/>'
+        f'<path d="M{w*0.22} {h*0.46}h{w*0.56}"/>'
+    )
+    return svg(w, h, body)
+
+def cloth(w: float, h: float) -> str:
+    body = (
+        f'<path d="M{w*0.06} {h*0.1}c{w*0.2} {h*0.06} {w*0.3} -{h*0.04} {w*0.44} {h*0.02}'
+        f's{w*0.28} {h*0.06} {w*0.44} -{h*0.02}v{h*0.82}'
+        f'c-{w*0.16} {h*0.06} -{w*0.3} -{h*0.04} -{w*0.44} {h*0.02}'
+        f's-{w*0.28} -{h*0.06} -{w*0.44} {h*0.02}Z"/>'
+        f'<path d="M{w*0.1} {h*0.5}c{w*0.26} {h*0.1} {w*0.52} -{h*0.1} {w*0.8} {h*0.04}"/>'
+    )
+    return svg(w, h, body)
+
+def flask(w: float, h: float) -> str:
+    body = (
+        f'<path d="M{w*0.38} {h*0.04}h{w*0.24}v{h*0.24}l{w*0.3} {h*0.6}'
+        f'a{w*0.05} {h*0.05} 0 0 1 -{w*0.02} {h*0.08}H{w*0.1}'
+        f'a{w*0.05} {h*0.05} 0 0 1 -{w*0.02} -{h*0.08}l{w*0.3} -{h*0.6}V{h*0.04}Z"/>'
+        f'<path d="M{w*0.38} {h*0.06}h{w*0.24}"/>'
+        f'<path d="M{w*0.14} {h*0.68}h{w*0.72}"/>'
+    )
+    return svg(w, h, body)
+
+
 RENDER = {
     "reagent_bottle": bottle,
     "electronic_balance": balance,
@@ -121,6 +268,24 @@ RENDER = {
     "digital_thermometer": thermometer,
     "ph_meter_pen": ph_meter,
     "reagent_jar": jar,
+    "retort_stand": stand,
+    "cross_clamp": clamp,
+    "iron_ring": ring,
+    "tripod_stand": tripod,
+    "wire_gauze": gauze,
+    "funnel_60mm": funnel,
+    "filter_paper_90mm": paper,
+    "rubber_stopper_24_29": stopper,
+    "rubber_stopper_19_26": stopper,
+    "glass_tube_straight": tube_straight,
+    "glass_tube_bent": tube_bent,
+    "rubber_tubing": tubing,
+    "gas_jar_250ml": gasjar,
+    "pneumatic_trough": trough,
+    "glass_plate_80mm": plate,
+    "soap_bottle": soap,
+    "cleaning_cloth": cloth,
+    "flask_250ml": flask,
 }
 
 

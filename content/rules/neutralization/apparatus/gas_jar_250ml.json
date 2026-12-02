@@ -1,0 +1,60 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "gas_jar_250ml",
+  "names": {
+    "zh": "集气瓶 250 mL",
+    "en": "Gas jar 250 mL"
+  },
+  "type": "gas_jar",
+  "asset": "assets/apparatus/gas_jar_250ml.svg",
+  "physics": {
+    "empty_mass_g": 130,
+    "material": "soda_lime",
+    "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+    "thermal_shock_limit_K": 50,
+    "strain_point_K": 743,
+    "neck_inner_mm": 68,
+    "wall_thickness_mm": 2.6,
+    "port_kinds": [
+      "jar_mouth"
+    ]
+  },
+  "render": {
+    "height_mm": 135,
+    "width_mm": 75,
+    "baseline_frac": 0.98,
+    "mouth_frac": 0.02,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-02",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-02",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "spec-011 范围裁决",
+    "date": "2026-12-02",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "capacity_mL": 250,
+  "max_temp_K": 373.15,
+  "sealable": true
+}

@@ -44,6 +44,14 @@ export interface ApparatusInstance {
    * 若为试剂瓶，指向瓶中溶液的 compound_id（浓度取该卡 reagent_solution）
    */
   reagent_compound_id?: string;
+  /**
+   * 器材损毁状态（011：裂而未碎 / 已碎不可用）
+   */
+  damage_state?: "intact" | "cracked" | "broken";
+  /**
+   * 因压在碎片上产生的倾角（由接触点高度差算出，011）
+   */
+  tilt_from_debris_deg?: number;
 }
 /**
  * 台面坐标（mm，原点左上角）

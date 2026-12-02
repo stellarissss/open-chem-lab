@@ -156,6 +156,14 @@ export interface CompoundProperties {
     }[]
   ];
   solubility_source?: Source;
+  /**
+   * 显式声明该固体在常温水中的溶解度低于可测阈值（金属/难溶氧化物/碳酸盐）。置 true 时 solubility_curve 可省略，但必须给 solubility_note 说明依据。
+   */
+  insoluble?: boolean;
+  /**
+   * 不溶/难溶的依据说明（为什么没有溶解度曲线）
+   */
+  solubility_note?: string;
 }
 /**
  * 溶解度曲线的来源（Lange's/CRC/NTP-HSDB 直接测量值；与 logK 快照分列，避免双真理源）

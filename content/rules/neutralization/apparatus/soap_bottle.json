@@ -1,0 +1,53 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "soap_bottle",
+  "names": {
+    "zh": "肥皂水瓶",
+    "en": "Soap solution bottle"
+  },
+  "type": "soap_bottle",
+  "asset": "assets/apparatus/soap_bottle.svg",
+  "physics": {
+    "empty_mass_g": 35,
+    "material": "polypropylene",
+    "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+    "port_kinds": [
+      "open"
+    ]
+  },
+  "render": {
+    "height_mm": 90,
+    "width_mm": 45,
+    "baseline_frac": 0.98,
+    "mouth_frac": 0.02,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-02",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-02",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "spec-011 范围裁决",
+    "date": "2026-12-02",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1
+}

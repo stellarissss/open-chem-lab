@@ -1,0 +1,60 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "sodium_metal",
+  "names": {
+    "zh": "钠",
+    "en": "sodium",
+    "common": "金属钠"
+  },
+  "formula": "Na",
+  "cas_number": "7440-23-5",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 22.98977,
+    "density_g_ml": 0.968,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "crystal_density_g_ml": 0.968,
+    "bulk_density_g_ml": 0.9,
+    "d32_mm": 3.0,
+    "angle_of_repose_deg": 35,
+    "solubility": "银白色软金属（通常浸在矿物油中保存）；遇水剧烈反应放出氢气",
+    "diffusivity_m2_s": 1e-09,
+    "diffusivity_note": "固相溶解速率用；金属/惰性固体不参与溶解传质",
+    "insoluble": true,
+    "solubility_note": "金属钠与水直接反应（2Na + 2H2O → 2NaOH + H2），不存在「溶解平衡」，故无溶解度曲线；溶解性以反应终态 NaOH 表述。"
+  },
+  "safety": {
+    "ghs_codes": [
+      "H260",
+      "H314"
+    ],
+    "signal_word": "danger",
+    "hazard_notes": "遇水放出可自燃的易燃气体（H260）；造成严重皮肤灼伤（H314）。"
+  },
+  "presentation": {
+    "appearance": "银白色软金属（通常浸在矿物油中保存）；遇水剧烈反应放出氢气",
+    "solid_color": "#c9ccd1"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook of Chemistry and Physics 90th（密度/摩尔质量）；PubChem（GHS 分类）",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "CRC 90th / PubChem 2026",
+    "snapshot_date": "2026-12-02",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "密度/摩尔质量为 CRC 参考值；GHS 取自 PubChem；反应热见对应 reaction_rule"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "spec-011 范围裁决",
+    "date": "2026-12-02",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

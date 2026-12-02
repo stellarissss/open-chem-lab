@@ -5,24 +5,63 @@
   "description": "st.container_state.v1 — 容器实时状态定向推送（008）：gateway 经 WS 按 container_id 定向推送，替换旧 phenomenon 全局广播。状态变化驱动求解的结果流，多容器现象不串扰。数值来自求解、原样转发不加工。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "container_id", "speciation", "directives", "solver_version"],
+  "required": [
+    "schema_version",
+    "container_id",
+    "speciation",
+    "directives",
+    "solver_version"
+  ],
   "properties": {
-    "schema_version": { "const": "st.container_state.v1" },
-    "container_id": { "type": "string", "minLength": 1, "description": "定向推送键：仅订阅该 container_id 的客户端收到" },
-    "speciation": { "type": "object", "description": "该容器的 st.solution_speciation.v1 求解结果（原样转发，含三态出口）" },
+    "schema_version": {
+      "const": "st.container_state.v1"
+    },
+    "container_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "定向推送键：仅订阅该 container_id 的客户端收到"
+    },
+    "speciation": {
+      "type": "object",
+      "description": "该容器的 st.solution_speciation.v1 求解结果（原样转发，含三态出口）"
+    },
     "directives": {
       "type": "array",
       "description": "该容器派生的 st.phenomenon.v1 现象指令（只含本容器）",
-      "items": { "type": "object" }
+      "items": {
+        "type": "object"
+      }
     },
-    "solve_latency_ms": { "type": "number", "minimum": 0, "description": "本次求解耗时 ms（反馈真实开销，非虚标）" },
-    "solver_version": { "type": "string", "minLength": 1, "description": "求解器版本，供缓存失效与证据自证" },
-    "ruleset_version": { "type": "string", "description": "规则集版本（可选，与 bench_world 对齐）" },
-    "volume_mL": { "type": "number", "minimum": 0, "description": "溶液体积 mL（010：蒸发/溶解后由求解侧结算回传，供液面与天平读数）" },
-    "mass_g": { "type": "number", "minimum": 0, "description": "溶液质量 g（= 求解密度 × 体积；010 天平读数用，非写死 1.0 g/mL）" },
+    "solve_latency_ms": {
+      "type": "number",
+      "minimum": 0,
+      "description": "本次求解耗时 ms（反馈真实开销，非虚标）"
+    },
+    "solver_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "求解器版本，供缓存失效与证据自证"
+    },
+    "ruleset_version": {
+      "type": "string",
+      "description": "规则集版本（可选，与 bench_world 对齐）"
+    },
+    "volume_mL": {
+      "type": "number",
+      "minimum": 0,
+      "description": "溶液体积 mL（010：蒸发/溶解后由求解侧结算回传，供液面与天平读数）"
+    },
+    "mass_g": {
+      "type": "number",
+      "minimum": 0,
+      "description": "溶液质量 g（= 求解密度 × 体积；010 天平读数用，非写死 1.0 g/mL）"
+    },
     "activity_model": {
       "type": "string",
-      "enum": ["davies", "pitzer"],
+      "enum": [
+        "davies",
+        "pitzer"
+      ],
       "description": "本次求解所用活度模型：I≤0.5 走 Davies(minteq)，I>0.5 切 Pitzer（01 §5.3，010 裁决）"
     },
     "solids": {
@@ -31,13 +70,63 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["compound_id", "mass_g"],
+        "required": [
+          "compound_id",
+          "mass_g"
+        ],
         "properties": {
-          "compound_id": { "type": "string", "minLength": 1 },
-          "mass_g": { "type": "number", "minimum": 0 },
-          "d32_mm": { "type": "number", "exclusiveMinimum": 0, "description": "Sauter 粒径 mm（比表面积来源；缺省取事实层值）" }
+          "compound_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mass_g": {
+            "type": "number",
+            "minimum": 0
+          },
+          "d32_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Sauter 粒径 mm（比表面积来源；缺省取事实层值）"
+          }
         }
       }
+    },
+    "pressure_gauge_kPa": {
+      "type": "number",
+      "description": "顶空表压 kPa（011：密闭容器加热/产气；负值为倒吸负压）"
+    },
+    "relief_event": {
+      "type": "string",
+      "enum": [
+        "none",
+        "stopper_ejected",
+        "burst"
+      ],
+      "description": "本 tick 的泄压事件（塞飞/炸裂，011）"
+    },
+    "gas": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "顶空气体摩尔账（011）",
+      "properties": {
+        "air": {
+          "type": "number",
+          "minimum": 0
+        },
+        "co2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "h2": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "damage": {
+      "type": "number",
+      "minimum": 0,
+      "description": "干烧损伤累积 0–1（011）"
     }
   }
 }

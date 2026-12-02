@@ -1,0 +1,85 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "calcium_carbonate",
+  "names": {
+    "zh": "碳酸钙",
+    "en": "calcium carbonate",
+    "common": "石灰石/大理石粉"
+  },
+  "formula": "CaCO3",
+  "cas_number": "471-34-1",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 100.0869,
+    "density_g_ml": 2.71,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "crystal_density_g_ml": 2.71,
+    "bulk_density_g_ml": 1.0,
+    "d32_mm": 0.08,
+    "angle_of_repose_deg": 35,
+    "solubility": "白色粉末（方解石）；25 °C 溶解度约 0.0013 g/100 g 水，遇酸放出 CO₂",
+    "solubility_curve": [
+      {
+        "temperature_K": 273.15,
+        "g_per_100g_water": 0.0019
+      },
+      {
+        "temperature_K": 298.15,
+        "g_per_100g_water": 0.0013
+      },
+      {
+        "temperature_K": 323.15,
+        "g_per_100g_water": 0.001
+      },
+      {
+        "temperature_K": 373.15,
+        "g_per_100g_water": 0.0006
+      }
+    ],
+    "solubility_source": {
+      "kind": "authoritative_db",
+      "ref": "CRC Handbook of Chemistry and Physics 90th（密度/摩尔质量）；PubChem（GHS 分类）",
+      "endpoint": null,
+      "license": "reference values",
+      "version": "CRC 90th / PubChem 2026",
+      "snapshot_date": "2026-12-02",
+      "sha256": null
+    },
+    "diffusivity_m2_s": 5e-10,
+    "diffusivity_note": "固相溶解速率用；金属/惰性固体不参与溶解传质"
+  },
+  "safety": {
+    "ghs_codes": [
+      "H315",
+      "H319"
+    ],
+    "signal_word": "danger",
+    "hazard_notes": "粉末刺激皮肤与眼睛（H315/H319）；不燃。"
+  },
+  "presentation": {
+    "appearance": "白色粉末（方解石）；25 °C 溶解度约 0.0013 g/100 g 水，遇酸放出 CO₂",
+    "solid_color": "#f7f7f2"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook of Chemistry and Physics 90th（密度/摩尔质量）；PubChem（GHS 分类）",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "CRC 90th / PubChem 2026",
+    "snapshot_date": "2026-12-02",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "密度/摩尔质量为 CRC 参考值；GHS 取自 PubChem；反应热见对应 reaction_rule"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "spec-011 范围裁决",
+    "date": "2026-12-02",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

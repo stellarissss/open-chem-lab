@@ -1,0 +1,60 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "manganese_dioxide",
+  "names": {
+    "zh": "二氧化锰",
+    "en": "manganese dioxide",
+    "common": "软锰矿"
+  },
+  "formula": "MnO2",
+  "cas_number": "1313-13-9",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 86.9368,
+    "density_g_ml": 5.026,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "crystal_density_g_ml": 5.026,
+    "bulk_density_g_ml": 1.6,
+    "d32_mm": 0.05,
+    "angle_of_repose_deg": 35,
+    "solubility": "黑色粉末；难溶于水，常用作过氧化氢分解催化剂",
+    "diffusivity_m2_s": 1e-09,
+    "diffusivity_note": "固相溶解速率用；金属/惰性固体不参与溶解传质",
+    "insoluble": true,
+    "solubility_note": "MnO2 常温水中溶解度低于 1e-5 g/100g（CRC），视为不溶惰性固体；其可玩性在于催化 H2O2 分解与制氯，不在溶解。"
+  },
+  "safety": {
+    "ghs_codes": [
+      "H302",
+      "H332"
+    ],
+    "signal_word": "warning",
+    "hazard_notes": "吞咽或吸入有害（H302/H332）；粉尘刺激呼吸道。"
+  },
+  "presentation": {
+    "appearance": "黑色粉末；难溶于水，常用作过氧化氢分解催化剂",
+    "solid_color": "#2f3033"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook of Chemistry and Physics 90th（密度/摩尔质量）；PubChem（GHS 分类）",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "CRC 90th / PubChem 2026",
+    "snapshot_date": "2026-12-02",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "密度/摩尔质量为 CRC 参考值；GHS 取自 PubChem；反应热见对应 reaction_rule"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "spec-011 范围裁决",
+    "date": "2026-12-02",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

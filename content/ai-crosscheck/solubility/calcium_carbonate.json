@@ -1,0 +1,35 @@
+{
+  "compound_id": "calcium_carbonate",
+  "data_kind": "solubility_curve",
+  "formula": "CaCO3",
+  "basis": "calcite",
+  "units": "g per 100 g water",
+  "points": [
+    {
+      "temperature_K": 273.15,
+      "g_per_100g_water": 0.0019
+    },
+    {
+      "temperature_K": 298.15,
+      "g_per_100g_water": 0.0013
+    },
+    {
+      "temperature_K": 323.15,
+      "g_per_100g_water": 0.001
+    },
+    {
+      "temperature_K": 373.15,
+      "g_per_100g_water": 0.0006
+    }
+  ],
+  "sources": [
+    {
+      "kind": "authoritative_db",
+      "ref": "CRC Handbook of Chemistry and Physics 90th, 'Solubility of inorganic compounds in water'（方解石）",
+      "license": "reference values (facts)",
+      "snapshot_date": "2026-12-02"
+    }
+  ],
+  "note": "低溶解度体系：曲线为「与卡同源同值」的一致性快照，用于检测卡片漂移；不引入新数据。碳酸钙的真实可玩路径是与酸反应放 CO2，不是溶解。",
+  "sha256_of_points": "203230e04cf105db4fdc229e401c639ffd4c9636569576818669abdabace12d4"
+}

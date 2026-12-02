@@ -1,0 +1,93 @@
+{
+  "schema_version": "st.reaction_rule.v1",
+  "rule_id": "potassium_water_endpoint",
+  "system": "active_metal",
+  "reaction": {
+    "equation": "2K + 2H2O = 2KOH + H2",
+    "reactants": {
+      "K": 2,
+      "H2O": 2
+    },
+    "products": {
+      "KOH": 2,
+      "H2": 1
+    },
+    "net_charge_reactants": 0,
+    "net_charge_products": 0
+  },
+  "kinetics": {
+    "fast_equilibrium": false,
+    "note": "不可逆快速反应：计量终态精确，速率与现象定性（011 诚实出口）"
+  },
+  "thermo": {
+    "delta_h_kj_mol": -196.0,
+    "exothermic": true,
+    "notes": "每摩尔金属的焓变，CRC 数据"
+  },
+  "applicability": {
+    "conditions": [
+      "aqueous",
+      "excess_water",
+      "25C"
+    ],
+    "temp_range_K": [
+      273.15,
+      373.15
+    ]
+  },
+  "numerics": {
+    "rtol": 1e-06,
+    "atol": 1e-09,
+    "note": "计量终态由限量试剂精确给出，无数值积分"
+  },
+  "effects": [
+    "gas_bubble",
+    "flame",
+    "temperature_change"
+  ],
+  "endpoint": {
+    "reactants_compounds": {
+      "potassium_metal": 2
+    },
+    "solvent_compound": "water",
+    "products_compounds": {
+      "koh": 2
+    },
+    "gas_product": {
+      "compound_id": "h2",
+      "mol_per_extent": 1
+    },
+    "heat_kJ_per_extent": -392.0,
+    "qualitative": {
+      "rate": "violent",
+      "flame": "lilac",
+      "note": "钾反应比钠更剧烈，常立即燃烧，焰色紫色（定性）"
+    },
+    "gas_solubility": "negligible"
+  },
+  "data_class": "fact",
+  "source": {
+    "kind": "literature",
+    "ref": "CRC Handbook 90th（碱金属与水反应焓）；元素计量由反应式守恒",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "CRC 90th",
+    "snapshot_date": "2026-12-02",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "元素计量与反应焓为权威值；『熔成小球游动/焰色』为定性现象，已在 endpoint.qualitative 标注"
+  },
+  "ai_crosscheck": {
+    "method": "stoichiometry",
+    "record_path": "content/ai-crosscheck/neutralization/record.json",
+    "note": "元素守恒 + 电荷守恒"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "spec-011 范围裁决",
+    "date": "2026-12-02"
+  },
+  "rule_revision": 1
+}

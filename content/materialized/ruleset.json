@@ -2,6 +2,7 @@
   "schema_version": "st.ruleset.v1",
   "ruleset_version": "neutralization-r1",
   "systems": [
+    "active_metal",
     "neutralization"
   ],
   "compounds": [
@@ -135,6 +136,91 @@
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
       "rule_revision": 2,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "calcium_carbonate",
+      "names": {
+        "zh": "碳酸钙",
+        "en": "calcium carbonate",
+        "common": "石灰石/大理石粉"
+      },
+      "formula": "CaCO3",
+      "cas_number": "471-34-1",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 100.0869,
+        "density_g_ml": 2.71,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 2.71,
+        "bulk_density_g_ml": 1.0,
+        "d32_mm": 0.08,
+        "angle_of_repose_deg": 35,
+        "solubility": "白色粉末（方解石）；25 °C 溶解度约 0.0013 g/100 g 水，遇酸放出 CO₂",
+        "solubility_curve": [
+          {
+            "temperature_K": 273.15,
+            "g_per_100g_water": 0.0019
+          },
+          {
+            "temperature_K": 298.15,
+            "g_per_100g_water": 0.0013
+          },
+          {
+            "temperature_K": 323.15,
+            "g_per_100g_water": 0.001
+          },
+          {
+            "temperature_K": 373.15,
+            "g_per_100g_water": 0.0006
+          }
+        ],
+        "solubility_source": {
+          "kind": "authoritative_db",
+          "ref": "CRC Handbook of Chemistry and Physics 90th（密度/摩尔质量）；PubChem（GHS 分类）",
+          "endpoint": null,
+          "license": "reference values",
+          "version": "CRC 90th / PubChem 2026",
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        },
+        "diffusivity_m2_s": 5e-10,
+        "diffusivity_note": "固相溶解速率用；金属/惰性固体不参与溶解传质"
+      },
+      "safety": {
+        "ghs_codes": [
+          "H315",
+          "H319"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "粉末刺激皮肤与眼睛（H315/H319）；不燃。"
+      },
+      "presentation": {
+        "appearance": "白色粉末（方解石）；25 °C 溶解度约 0.0013 g/100 g 水，遇酸放出 CO₂",
+        "solid_color": "#f7f7f2"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook of Chemistry and Physics 90th（密度/摩尔质量）；PubChem（GHS 分类）",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 90th / PubChem 2026",
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "密度/摩尔质量为 CRC 参考值；GHS 取自 PubChem；反应热见对应 reaction_rule"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
       "playable": true
     },
     {
@@ -526,6 +612,66 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "manganese_dioxide",
+      "names": {
+        "zh": "二氧化锰",
+        "en": "manganese dioxide",
+        "common": "软锰矿"
+      },
+      "formula": "MnO2",
+      "cas_number": "1313-13-9",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 86.9368,
+        "density_g_ml": 5.026,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 5.026,
+        "bulk_density_g_ml": 1.6,
+        "d32_mm": 0.05,
+        "angle_of_repose_deg": 35,
+        "solubility": "黑色粉末；难溶于水，常用作过氧化氢分解催化剂",
+        "diffusivity_m2_s": 1e-09,
+        "diffusivity_note": "固相溶解速率用；金属/惰性固体不参与溶解传质",
+        "insoluble": true,
+        "solubility_note": "MnO2 常温水中溶解度低于 1e-5 g/100g（CRC），视为不溶惰性固体；其可玩性在于催化 H2O2 分解与制氯，不在溶解。"
+      },
+      "safety": {
+        "ghs_codes": [
+          "H302",
+          "H332"
+        ],
+        "signal_word": "warning",
+        "hazard_notes": "吞咽或吸入有害（H302/H332）；粉尘刺激呼吸道。"
+      },
+      "presentation": {
+        "appearance": "黑色粉末；难溶于水，常用作过氧化氢分解催化剂",
+        "solid_color": "#2f3033"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook of Chemistry and Physics 90th（密度/摩尔质量）；PubChem（GHS 分类）",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 90th / PubChem 2026",
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "密度/摩尔质量为 CRC 参考值；GHS 取自 PubChem；反应热见对应 reaction_rule"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "methyl_orange",
       "names": {
         "zh": "甲基橙",
@@ -695,6 +841,125 @@
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
       "rule_revision": 2,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "potassium_metal",
+      "names": {
+        "zh": "钾",
+        "en": "potassium",
+        "common": "金属钾"
+      },
+      "formula": "K",
+      "cas_number": "7440-09-7",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 39.0983,
+        "density_g_ml": 0.862,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 0.862,
+        "bulk_density_g_ml": 0.85,
+        "d32_mm": 3.0,
+        "angle_of_repose_deg": 35,
+        "solubility": "银白色软金属；遇水反应比钠更剧烈，常伴紫色焰",
+        "diffusivity_m2_s": 1e-09,
+        "diffusivity_note": "固相溶解速率用；金属/惰性固体不参与溶解传质",
+        "insoluble": true,
+        "solubility_note": "金属钾与水直接反应（2K + 2H2O → 2KOH + H2），不存在「溶解平衡」，故无溶解度曲线。"
+      },
+      "safety": {
+        "ghs_codes": [
+          "H260",
+          "H314"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "遇水放出可自燃的易燃气体（H260）；造成严重皮肤灼伤（H314）。"
+      },
+      "presentation": {
+        "appearance": "银白色软金属；遇水反应比钠更剧烈，常伴紫色焰",
+        "solid_color": "#c6c9ce"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook of Chemistry and Physics 90th（密度/摩尔质量）；PubChem（GHS 分类）",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 90th / PubChem 2026",
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "密度/摩尔质量为 CRC 参考值；GHS 取自 PubChem；反应热见对应 reaction_rule"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "silicon_dioxide",
+      "names": {
+        "zh": "二氧化硅（石英砂）",
+        "en": "silicon dioxide",
+        "common": "石英砂"
+      },
+      "formula": "SiO2",
+      "cas_number": "14808-60-7",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 60.083,
+        "density_g_ml": 2.648,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 2.648,
+        "bulk_density_g_ml": 1.4,
+        "d32_mm": 0.2,
+        "angle_of_repose_deg": 35,
+        "solubility": "白色/浅灰色砂粒；难溶于水与酸（氢氟酸除外）",
+        "diffusivity_m2_s": 1e-09,
+        "diffusivity_note": "固相溶解速率用；金属/惰性固体不参与溶解传质",
+        "insoluble": true,
+        "solubility_note": "SiO2（石英砂）常温水中溶解度约 1e-4 g/100g 量级（以硅酸形式），工程上视为不溶；可玩性在于与 HF/熔融碱的反应，不在溶解。"
+      },
+      "safety": {
+        "ghs_codes": [
+          "H372"
+        ],
+        "signal_word": "warning",
+        "hazard_notes": "长期吸入结晶二氧化硅粉尘损害肺部（H372）；一次性接触无急性危害。"
+      },
+      "presentation": {
+        "appearance": "白色/浅灰色砂粒；难溶于水与酸（氢氟酸除外）",
+        "solid_color": "#e8e5dc"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook of Chemistry and Physics 90th（密度/摩尔质量）；PubChem（GHS 分类）",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 90th / PubChem 2026",
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "密度/摩尔质量为 CRC 参考值；GHS 取自 PubChem；反应热见对应 reaction_rule"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
       "playable": true
     },
     {
@@ -904,6 +1169,66 @@
         "ai_crosscheck": "content/ai-crosscheck/solubility/sodium_chloride.json"
       },
       "rule_revision": 2,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "sodium_metal",
+      "names": {
+        "zh": "钠",
+        "en": "sodium",
+        "common": "金属钠"
+      },
+      "formula": "Na",
+      "cas_number": "7440-23-5",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 22.98977,
+        "density_g_ml": 0.968,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 0.968,
+        "bulk_density_g_ml": 0.9,
+        "d32_mm": 3.0,
+        "angle_of_repose_deg": 35,
+        "solubility": "银白色软金属（通常浸在矿物油中保存）；遇水剧烈反应放出氢气",
+        "diffusivity_m2_s": 1e-09,
+        "diffusivity_note": "固相溶解速率用；金属/惰性固体不参与溶解传质",
+        "insoluble": true,
+        "solubility_note": "金属钠与水直接反应（2Na + 2H2O → 2NaOH + H2），不存在「溶解平衡」，故无溶解度曲线；溶解性以反应终态 NaOH 表述。"
+      },
+      "safety": {
+        "ghs_codes": [
+          "H260",
+          "H314"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "遇水放出可自燃的易燃气体（H260）；造成严重皮肤灼伤（H314）。"
+      },
+      "presentation": {
+        "appearance": "银白色软金属（通常浸在矿物油中保存）；遇水剧烈反应放出氢气",
+        "solid_color": "#c9ccd1"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook of Chemistry and Physics 90th（密度/摩尔质量）；PubChem（GHS 分类）",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 90th / PubChem 2026",
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "密度/摩尔质量为 CRC 参考值；GHS 取自 PubChem；反应热见对应 reaction_rule"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
       "playable": true
     },
     {
@@ -1162,6 +1487,113 @@
     },
     {
       "schema_version": "st.apparatus.v1",
+      "apparatus_id": "cleaning_cloth",
+      "names": {
+        "zh": "抹布",
+        "en": "Cleaning cloth"
+      },
+      "type": "cleaning_cloth",
+      "asset": "assets/apparatus/cleaning_cloth.svg",
+      "physics": {
+        "empty_mass_g": 25,
+        "material": "cotton",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "cloth_area_mm2": 20000,
+        "port_kinds": [
+          "open"
+        ]
+      },
+      "render": {
+        "height_mm": 120,
+        "width_mm": 120,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "cross_clamp",
+      "names": {
+        "zh": "十字夹",
+        "en": "Cross clamp"
+      },
+      "type": "clamp",
+      "asset": "assets/apparatus/cross_clamp.svg",
+      "physics": {
+        "empty_mass_g": 210,
+        "material": "stainless_steel",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "port_kinds": [
+          "clamp"
+        ]
+      },
+      "render": {
+        "height_mm": 35,
+        "width_mm": 60,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
       "apparatus_id": "digital_thermometer",
       "names": {
         "zh": "数显温度计",
@@ -1325,6 +1757,410 @@
     },
     {
       "schema_version": "st.apparatus.v1",
+      "apparatus_id": "filter_paper_90mm",
+      "names": {
+        "zh": "滤纸 90 mm",
+        "en": "Filter paper 90 mm"
+      },
+      "type": "filter_paper",
+      "asset": "assets/apparatus/filter_paper_90mm.svg",
+      "physics": {
+        "empty_mass_g": 0.8,
+        "material": "other",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "filter_pore_um": 2.5,
+        "filter_area_mm2": 2124,
+        "port_kinds": [
+          "paper"
+        ]
+      },
+      "render": {
+        "height_mm": 90,
+        "width_mm": 90,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "flask_250ml",
+      "names": {
+        "zh": "锥形瓶 250 mL",
+        "en": "Erlenmeyer flask 250 mL"
+      },
+      "type": "flask",
+      "asset": "assets/apparatus/flask_250ml.svg",
+      "physics": {
+        "empty_mass_g": 110,
+        "material": "borosilicate_3_3",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "thermal_shock_limit_K": 180,
+        "strain_point_K": 788,
+        "neck_inner_mm": 29,
+        "wall_thickness_mm": 1.5,
+        "port_kinds": [
+          "vessel_mouth"
+        ]
+      },
+      "render": {
+        "height_mm": 145,
+        "width_mm": 85,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "capacity_mL": 250,
+      "max_temp_K": 573.15,
+      "sealable": true
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "funnel_60mm",
+      "names": {
+        "zh": "漏斗 60 mm",
+        "en": "Funnel 60 mm"
+      },
+      "type": "funnel",
+      "asset": "assets/apparatus/funnel_60mm.svg",
+      "physics": {
+        "empty_mass_g": 55,
+        "material": "borosilicate_3_3",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "thermal_shock_limit_K": 180,
+        "strain_point_K": 788,
+        "wall_thickness_mm": 1.2,
+        "port_kinds": [
+          "funnel_mouth",
+          "funnel_spout"
+        ]
+      },
+      "render": {
+        "height_mm": 110,
+        "width_mm": 60,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "capacity_mL": 60,
+      "max_temp_K": 573.15
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "gas_jar_250ml",
+      "names": {
+        "zh": "集气瓶 250 mL",
+        "en": "Gas jar 250 mL"
+      },
+      "type": "gas_jar",
+      "asset": "assets/apparatus/gas_jar_250ml.svg",
+      "physics": {
+        "empty_mass_g": 130,
+        "material": "soda_lime",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "thermal_shock_limit_K": 50,
+        "strain_point_K": 743,
+        "neck_inner_mm": 68,
+        "wall_thickness_mm": 2.6,
+        "port_kinds": [
+          "jar_mouth"
+        ]
+      },
+      "render": {
+        "height_mm": 135,
+        "width_mm": 75,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "capacity_mL": 250,
+      "max_temp_K": 373.15,
+      "sealable": true
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "glass_plate_80mm",
+      "names": {
+        "zh": "毛玻璃片 80 mm",
+        "en": "Ground glass plate"
+      },
+      "type": "glass_plate",
+      "asset": "assets/apparatus/glass_plate_80mm.svg",
+      "physics": {
+        "empty_mass_g": 45,
+        "material": "soda_lime",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "thermal_shock_limit_K": 50,
+        "port_kinds": [
+          "plate"
+        ]
+      },
+      "render": {
+        "height_mm": 3,
+        "width_mm": 80,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "glass_tube_bent",
+      "names": {
+        "zh": "玻璃导管（90°）",
+        "en": "Glass tube 90°"
+      },
+      "type": "glass_tube",
+      "asset": "assets/apparatus/glass_tube_bent.svg",
+      "physics": {
+        "empty_mass_g": 32,
+        "material": "borosilicate_3_3",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "tube_length_mm": 220,
+        "tube_inner_mm": 5.6,
+        "thermal_shock_limit_K": 180,
+        "strain_point_K": 788,
+        "port_kinds": [
+          "tube_end",
+          "tube_end"
+        ]
+      },
+      "render": {
+        "height_mm": 80,
+        "width_mm": 80,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "glass_tube_straight",
+      "names": {
+        "zh": "玻璃导管（直）",
+        "en": "Glass tube straight"
+      },
+      "type": "glass_tube",
+      "asset": "assets/apparatus/glass_tube_straight.svg",
+      "physics": {
+        "empty_mass_g": 28,
+        "material": "borosilicate_3_3",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "tube_length_mm": 200,
+        "tube_inner_mm": 5.6,
+        "thermal_shock_limit_K": 180,
+        "strain_point_K": 788,
+        "port_kinds": [
+          "tube_end",
+          "tube_end"
+        ]
+      },
+      "render": {
+        "height_mm": 200,
+        "width_mm": 8,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
       "apparatus_id": "graduated_cylinder_100ml",
       "names": {
         "zh": "量筒 100 mL",
@@ -1393,6 +2229,59 @@
     },
     {
       "schema_version": "st.apparatus.v1",
+      "apparatus_id": "iron_ring",
+      "names": {
+        "zh": "铁圈",
+        "en": "Iron ring"
+      },
+      "type": "iron_ring",
+      "asset": "assets/apparatus/iron_ring.svg",
+      "physics": {
+        "empty_mass_g": 85,
+        "material": "stainless_steel",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "port_kinds": [
+          "ring"
+        ]
+      },
+      "render": {
+        "height_mm": 40,
+        "width_mm": 200,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
       "apparatus_id": "ph_meter_pen",
       "names": {
         "zh": "笔式 pH 计",
@@ -1439,6 +2328,59 @@
         "status": "signed_off",
         "reviewer": "stellarisssa (user)",
         "date": "2026-12-01",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "pneumatic_trough",
+      "names": {
+        "zh": "水槽",
+        "en": "Pneumatic trough"
+      },
+      "type": "pneumatic_trough",
+      "asset": "assets/apparatus/pneumatic_trough.svg",
+      "physics": {
+        "empty_mass_g": 420,
+        "material": "acrylic",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "port_kinds": [
+          "open"
+        ]
+      },
+      "render": {
+        "height_mm": 80,
+        "width_mm": 200,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
         "ai_crosscheck": null
       },
       "rule_revision": 1
@@ -1556,6 +2498,286 @@
     },
     {
       "schema_version": "st.apparatus.v1",
+      "apparatus_id": "retort_stand",
+      "names": {
+        "zh": "铁架台",
+        "en": "Retort stand"
+      },
+      "type": "retort_stand",
+      "asset": "assets/apparatus/retort_stand.svg",
+      "physics": {
+        "empty_mass_g": 3200,
+        "material": "cast_iron",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "port_kinds": [
+          "rod"
+        ]
+      },
+      "render": {
+        "height_mm": 600,
+        "width_mm": 200,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "rubber_stopper_19_26",
+      "names": {
+        "zh": "胶塞 19/26（单孔）",
+        "en": "Rubber stopper 19/26"
+      },
+      "type": "stopper",
+      "asset": "assets/apparatus/rubber_stopper_19_26.svg",
+      "physics": {
+        "empty_mass_g": 9,
+        "material": "rubber",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "stopper_bottom_mm": 16,
+        "stopper_height_mm": 26,
+        "stopper_holes": 1,
+        "stopper_hold_kPa": 28,
+        "port_kinds": [
+          "stopper_body",
+          "stopper_hole"
+        ]
+      },
+      "render": {
+        "height_mm": 26,
+        "width_mm": 19,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "sealable": true
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "rubber_stopper_24_29",
+      "names": {
+        "zh": "胶塞 24/29（单孔）",
+        "en": "Rubber stopper 24/29"
+      },
+      "type": "stopper",
+      "asset": "assets/apparatus/rubber_stopper_24_29.svg",
+      "physics": {
+        "empty_mass_g": 12,
+        "material": "rubber",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "stopper_bottom_mm": 20,
+        "stopper_height_mm": 28,
+        "stopper_holes": 1,
+        "stopper_hold_kPa": 35,
+        "port_kinds": [
+          "stopper_body",
+          "stopper_hole"
+        ]
+      },
+      "render": {
+        "height_mm": 28,
+        "width_mm": 24,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "sealable": true
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "rubber_tubing",
+      "names": {
+        "zh": "橡胶管",
+        "en": "Rubber tubing"
+      },
+      "type": "rubber_tubing",
+      "asset": "assets/apparatus/rubber_tubing.svg",
+      "physics": {
+        "empty_mass_g": 35,
+        "material": "rubber",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "tube_length_mm": 300,
+        "tube_inner_mm": 8,
+        "port_kinds": [
+          "tubing_end",
+          "tubing_end"
+        ]
+      },
+      "render": {
+        "height_mm": 60,
+        "width_mm": 120,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "soap_bottle",
+      "names": {
+        "zh": "肥皂水瓶",
+        "en": "Soap solution bottle"
+      },
+      "type": "soap_bottle",
+      "asset": "assets/apparatus/soap_bottle.svg",
+      "physics": {
+        "empty_mass_g": 35,
+        "material": "polypropylene",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "port_kinds": [
+          "open"
+        ]
+      },
+      "render": {
+        "height_mm": 90,
+        "width_mm": 45,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
       "apparatus_id": "spatula",
       "names": {
         "zh": "药匙",
@@ -1655,6 +2877,112 @@
         "status": "signed_off",
         "reviewer": "stellarisssa (user)",
         "date": "2026-12-01",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "tripod_stand",
+      "names": {
+        "zh": "三脚架",
+        "en": "Tripod stand"
+      },
+      "type": "tripod",
+      "asset": "assets/apparatus/tripod_stand.svg",
+      "physics": {
+        "empty_mass_g": 230,
+        "material": "cast_iron",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "port_kinds": [
+          "gauze"
+        ]
+      },
+      "render": {
+        "height_mm": 150,
+        "width_mm": 130,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "wire_gauze",
+      "names": {
+        "zh": "石棉网",
+        "en": "Wire gauze"
+      },
+      "type": "wire_gauze",
+      "asset": "assets/apparatus/wire_gauze.svg",
+      "physics": {
+        "empty_mass_g": 40,
+        "material": "glass_fiber",
+        "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
+        "port_kinds": [
+          "gauze"
+        ]
+      },
+      "render": {
+        "height_mm": 6,
+        "width_mm": 125,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-02",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02",
         "ai_crosscheck": null
       },
       "rule_revision": 1
@@ -1893,6 +3221,192 @@
     },
     {
       "schema_version": "st.reaction_rule.v1",
+      "rule_id": "potassium_water_endpoint",
+      "system": "active_metal",
+      "reaction": {
+        "equation": "2K + 2H2O = 2KOH + H2",
+        "reactants": {
+          "K": 2,
+          "H2O": 2
+        },
+        "products": {
+          "KOH": 2,
+          "H2": 1
+        },
+        "net_charge_reactants": 0,
+        "net_charge_products": 0
+      },
+      "kinetics": {
+        "fast_equilibrium": false,
+        "note": "不可逆快速反应：计量终态精确，速率与现象定性（011 诚实出口）"
+      },
+      "thermo": {
+        "delta_h_kj_mol": -196.0,
+        "exothermic": true,
+        "notes": "每摩尔金属的焓变，CRC 数据"
+      },
+      "applicability": {
+        "conditions": [
+          "aqueous",
+          "excess_water",
+          "25C"
+        ],
+        "temp_range_K": [
+          273.15,
+          373.15
+        ]
+      },
+      "numerics": {
+        "rtol": 1e-06,
+        "atol": 1e-09,
+        "note": "计量终态由限量试剂精确给出，无数值积分"
+      },
+      "effects": [
+        "gas_bubble",
+        "flame",
+        "temperature_change"
+      ],
+      "endpoint": {
+        "reactants_compounds": {
+          "potassium_metal": 2
+        },
+        "solvent_compound": "water",
+        "products_compounds": {
+          "koh": 2
+        },
+        "gas_product": {
+          "compound_id": "h2",
+          "mol_per_extent": 1
+        },
+        "heat_kJ_per_extent": -392.0,
+        "qualitative": {
+          "rate": "violent",
+          "flame": "lilac",
+          "note": "钾反应比钠更剧烈，常立即燃烧，焰色紫色（定性）"
+        },
+        "gas_solubility": "negligible"
+      },
+      "data_class": "fact",
+      "source": {
+        "kind": "literature",
+        "ref": "CRC Handbook 90th（碱金属与水反应焓）；元素计量由反应式守恒",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 90th",
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "元素计量与反应焓为权威值；『熔成小球游动/焰色』为定性现象，已在 endpoint.qualitative 标注"
+      },
+      "ai_crosscheck": {
+        "method": "stoichiometry",
+        "record_path": "content/ai-crosscheck/neutralization/record.json",
+        "note": "元素守恒 + 电荷守恒"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02"
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.reaction_rule.v1",
+      "rule_id": "sodium_water_endpoint",
+      "system": "active_metal",
+      "reaction": {
+        "equation": "2Na + 2H2O = 2NaOH + H2",
+        "reactants": {
+          "Na": 2,
+          "H2O": 2
+        },
+        "products": {
+          "NaOH": 2,
+          "H2": 1
+        },
+        "net_charge_reactants": 0,
+        "net_charge_products": 0
+      },
+      "kinetics": {
+        "fast_equilibrium": false,
+        "note": "不可逆快速反应：计量终态精确，速率与现象定性（011 诚实出口）"
+      },
+      "thermo": {
+        "delta_h_kj_mol": -184.0,
+        "exothermic": true,
+        "notes": "每摩尔金属的焓变，CRC 数据"
+      },
+      "applicability": {
+        "conditions": [
+          "aqueous",
+          "excess_water",
+          "25C"
+        ],
+        "temp_range_K": [
+          273.15,
+          373.15
+        ]
+      },
+      "numerics": {
+        "rtol": 1e-06,
+        "atol": 1e-09,
+        "note": "计量终态由限量试剂精确给出，无数值积分"
+      },
+      "effects": [
+        "gas_bubble",
+        "flame",
+        "temperature_change"
+      ],
+      "endpoint": {
+        "reactants_compounds": {
+          "sodium_metal": 2
+        },
+        "solvent_compound": "water",
+        "products_compounds": {
+          "naoh": 2
+        },
+        "gas_product": {
+          "compound_id": "h2",
+          "mol_per_extent": 1
+        },
+        "heat_kJ_per_extent": -368.0,
+        "qualitative": {
+          "rate": "violent",
+          "flame": "lilac",
+          "note": "钠熔成银白色小球在水面游动并嘶嘶作响；放热可点燃氢气，焰色淡紫（定性）"
+        },
+        "gas_solubility": "negligible"
+      },
+      "data_class": "fact",
+      "source": {
+        "kind": "literature",
+        "ref": "CRC Handbook 90th（碱金属与水反应焓）；元素计量由反应式守恒",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 90th",
+        "snapshot_date": "2026-12-02",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "元素计量与反应焓为权威值；『熔成小球游动/焰色』为定性现象，已在 endpoint.qualitative 标注"
+      },
+      "ai_crosscheck": {
+        "method": "stoichiometry",
+        "record_path": "content/ai-crosscheck/neutralization/record.json",
+        "note": "元素守恒 + 电荷守恒"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-02"
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.reaction_rule.v1",
       "rule_id": "strong_acid_strong_base",
       "system": "neutralization",
       "reaction": {
@@ -2101,5 +3615,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "f56d8637a5c85358392972dafa6adf76684fe2b99619701941943780af84ebe6"
+  "ruleset_sha256": "d09d77be7c868d8e00fd04e7069579fb2430634cb13c453e1ed8bc9874eed6b6"
 }

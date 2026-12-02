@@ -1,7 +1,7 @@
 // GENERATED from schemas/operation_event.v1.schema.json — DO NOT EDIT. Run pnpm build:types.
 
 /**
- * 操作原语：place/remove=器材取放；pour=倾倒转移；tilt=倾角调整；take_reagent=从试剂架取用；weigh=称量读数与去皮；add_solid=固体转移入容器；dose=逐滴滴加；stir=搅拌；ignite/extinguish=热源点火与熄火（009 起有实际日志，010 补登枚举）
+ * 操作原语：place/remove=取放；pour=倾倒；tilt=倾角；take_reagent=取试剂；weigh=称量；add_solid=加固体；dose=逐滴；stir=搅拌；ignite/extinguish=点火/熄火；connect/disconnect=接合/拆开（011）；clamp=夹紧；smear=涂肥皂水检漏（011）；wipe=抹布清理（011）；filter=过滤；collect_gas=集气；ignite_gas=点燃气体（011）
  */
 export type OpType =
   | "place"
@@ -14,7 +14,15 @@ export type OpType =
   | "dose"
   | "stir"
   | "ignite"
-  | "extinguish";
+  | "extinguish"
+  | "connect"
+  | "disconnect"
+  | "clamp"
+  | "smear"
+  | "wipe"
+  | "filter"
+  | "collect_gas"
+  | "ignite_gas";
 
 /**
  * st.operation_event.v1 — 操作原语事件（008）：取放/倾倒/倾角等一切玩家操作。物理量按操作类型承载，一切数值由操作与求解产生、绝无预设配比。事件幂等由 event_id 保证，供台面状态重建与现象溯源。
@@ -107,4 +115,40 @@ export interface OpPayload {
    * 去皮基准质量 g（称量前载荷）
    */
   tare_g?: number;
+  /**
+   * 接合类型（stopper_in_neck / tube_in_stopper / …，011）
+   */
+  joint_type?: string;
+  /**
+   * 接合 ID（同一次抽样的复现键，011）
+   */
+  joint_id?: string;
+  /**
+   * 实际插入深度 mm（抽样派生，011）
+   */
+  insert_depth_mm?: number;
+  /**
+   * 同轴偏移 mm（抽样派生，011）
+   */
+  coax_offset_mm?: number;
+  /**
+   * 接合密封质量（乘法串联派生，011）
+   */
+  seal_quality?: number;
+  /**
+   * 集气/点燃涉及的气体（011）
+   */
+  gas?: "co2" | "h2" | "o2";
+  /**
+   * 集气纯度（完全混合模型派生，011）
+   */
+  purity?: number;
+  /**
+   * 本次 tick 漏气摩尔数（011）
+   */
+  leaked_mol?: number;
+  /**
+   * 抹布清理的对象（fragment / debris / spill，011）
+   */
+  wipe_target?: string;
 }

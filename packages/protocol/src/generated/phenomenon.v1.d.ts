@@ -31,7 +31,13 @@ export interface PhenomenonDirective {
     | "smoke"
     | "glow"
     | "phase_separation"
-    | "motion";
+    | "motion"
+    | "glass_crack"
+    | "leak_bubble"
+    | "stopper_eject"
+    | "debris"
+    | "gas_flow"
+    | "filtration";
   /**
    * 相对仿真起点的毫秒时间戳，驱动时间轴对齐
    */

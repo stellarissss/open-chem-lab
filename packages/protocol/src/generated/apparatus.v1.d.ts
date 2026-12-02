@@ -11,7 +11,7 @@ export interface Apparatus {
   apparatus_id: string;
   names: BilingualName;
   /**
-   * 器材类别（010 扩：balance 天平 / spatula 药匙 / thermometer 温度计 / ph_meter pH 计 / reagent_jar 广口瓶 / reagent_bottle 细颈试剂瓶）
+   * 器材类别（010 扩：天平/药匙/温度计/pH 计/广口瓶/细颈瓶；011 扩：铁架台/十字夹/铁圈/三脚架/石棉网/漏斗/滤纸/胶塞/玻璃导管/橡胶管/集气瓶/水槽/毛玻璃片/肥皂水瓶/抹布）
    */
   type:
     | "beaker"
@@ -32,6 +32,21 @@ export interface Apparatus {
     | "ph_meter"
     | "reagent_jar"
     | "reagent_bottle"
+    | "retort_stand"
+    | "clamp"
+    | "iron_ring"
+    | "tripod"
+    | "wire_gauze"
+    | "funnel"
+    | "filter_paper"
+    | "stopper"
+    | "glass_tube"
+    | "rubber_tubing"
+    | "gas_jar"
+    | "pneumatic_trough"
+    | "glass_plate"
+    | "soap_bottle"
+    | "cleaning_cloth"
     | "other";
   /**
    * 容量 mL，驱动物理容量约束
@@ -110,6 +125,80 @@ export interface Physics {
    */
   tip_outer_mm?: number;
   notes?: string;
+  /**
+   * 材质（热震极限/应变点/密度的选择依据，011）
+   */
+  material?:
+    | "borosilicate_3_3"
+    | "soda_lime"
+    | "polypropylene"
+    | "stainless_steel"
+    | "cast_iron"
+    | "rubber"
+    | "glass_fiber"
+    | "acrylic"
+    | "cotton"
+    | "other";
+  /**
+   * 耐热震极限 ΔT K（超过即裂；硼硅 3.3 = 180 K / 钠钙 = 50 K，011）
+   */
+  thermal_shock_limit_K?: number;
+  /**
+   * 应变点 K（超过后干烧损伤累积；硼硅 3.3 = 788 K，011）
+   */
+  strain_point_K?: number;
+  /**
+   * 胶塞在瓶口的静摩擦保持表压 kPa（超过即顶飞；24/29 硅胶塞 25–45 kPa，011）
+   */
+  stopper_hold_kPa?: number;
+  /**
+   * 瓶体耐压表压 kPa（超过即炸裂；敞口容器不适用，011）
+   */
+  burst_pressure_kPa?: number;
+  /**
+   * 瓶口内径 mm（胶塞尺寸匹配与缝流周长的输入，011）
+   */
+  neck_inner_mm?: number;
+  /**
+   * 胶塞规格（如 24/29；塞号与瓶颈的锥度配合，011）
+   */
+  stopper_size?: string;
+  /**
+   * 胶塞下径 mm（尺寸匹配判定，011）
+   */
+  stopper_bottom_mm?: number;
+  /**
+   * 胶塞高度 mm（标称插入深度取 0.7×高度，011）
+   */
+  stopper_height_mm?: number;
+  /**
+   * 胶塞孔数（0 实心 / 1 单孔 / 2 双孔，011）
+   */
+  stopper_holes?: number;
+  /**
+   * 该器材暴露的接口类型（连接矩阵由它派生，011）
+   */
+  port_kinds?: string[];
+  /**
+   * 滤纸孔径 µm（截留率与 Ruth 阻力输入，011）
+   */
+  filter_pore_um?: number;
+  /**
+   * 滤纸有效面积 mm²（Ruth 方程 A 输入，011）
+   */
+  filter_area_mm2?: number;
+  /**
+   * 导管长度 mm（气体转移 Hagen–Poiseuille 的 L，011）
+   */
+  tube_length_mm?: number;
+  /**
+   * 导管/橡胶管内径 mm（气体流导输入，011）
+   */
+  tube_inner_mm?: number;
+  /**
+   * 抹布有效擦拭面积 mm²（清理范围，011）
+   */
+  cloth_area_mm2?: number;
 }
 /**
  * 正立面渲染尺寸锚点：真实外形尺寸 mm（容量/SVG 比例联合校准）+ SVG 液位锚点，驱动台面真实比例与液面/倾倒物理

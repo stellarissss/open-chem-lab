@@ -52,4 +52,24 @@ export interface ContainerState {
      */
     d32_mm?: number;
   }[];
+  /**
+   * 顶空表压 kPa（011：密闭容器加热/产气；负值为倒吸负压）
+   */
+  pressure_gauge_kPa?: number;
+  /**
+   * 本 tick 的泄压事件（塞飞/炸裂，011）
+   */
+  relief_event?: "none" | "stopper_ejected" | "burst";
+  /**
+   * 顶空气体摩尔账（011）
+   */
+  gas?: {
+    air?: number;
+    co2?: number;
+    h2?: number;
+  };
+  /**
+   * 干烧损伤累积 0–1（011）
+   */
+  damage?: number;
 }

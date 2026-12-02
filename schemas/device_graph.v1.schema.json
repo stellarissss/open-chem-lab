@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stellarissss.github.io/open-chem-lab/schemas/device_graph.v1.schema.json",
+  "title": "DeviceGraph",
+  "description": "st.device_graph.v1 — 台面装置的连接图（spec-011）：接口槽 ports、接合 joints（逐口密封质量与泄漏面积）、容器物理状态 vessels（顶空气体、表压、损伤）。摆放（x/z 位置）与连接（图拓扑）正交；密封与压强随时间演化，故独立于 bench_world。数值由操作与物理产生，密封质量是接合抽样与几何的派生量，不是写死值。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "graph_id", "ports", "joints", "vessels", "timestamp_ms"],
+  "properties": {
+    "schema_version": { "const": "st.device_graph.v1" },
+    "graph_id": { "type": "string", "minLength": 1, "description": "装置图 ID（单台面单图，按内容寻址可复现）" },
+    "ports": {
+      "type": "array",
+      "description": "接口槽：每件器材暴露的可接合点（瓶口、塞孔、导管端、铁圈…），由器材卡几何派生",
+      "items": { "$ref": "#/$defs/Port" }
+    },
+    "joints": {
+      "type": "array",
+      "description": "接合边：两端口之间的连接。密封质量与几何由同一次抽样派生（不各自掷骰）",
+      "items": { "$ref": "#/$defs/Joint" }
+    },
+    "vessels": {
+      "type": "array",
+      "description": "容器的物理状态（顶空气体、表压、损伤、是否开口）",
+      "items": { "$ref": "#/$defs/VesselState" }
+    },
+    "timestamp_ms": { "type": "integer", "minimum": 0, "description": "图状态时间戳 ms" }
+  },
+  "$defs": {
+    "Port": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["port_id", "instance_id", "kind"],
+      "properties": {
+        "port_id": { "type": "string", "minLength": 1, "description": "端口唯一 ID（如 flask-1:mouth）" },
+        "instance_id": { "type": "string", "minLength": 1, "description": "所属器材实例" },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "vessel_mouth", "jar_mouth", "stopper_body", "stopper_hole",
+            "tube_end", "tubing_end", "plate", "funnel_spout", "funnel_mouth",
+            "paper", "ring", "rod", "clamp", "gauze", "open"
+          ],
+          "description": "接口类型（决定可接合矩阵与密封机理）"
+        },
+        "inner_dia_mm": { "type": "number", "exclusiveMinimum": 0, "description": "接口内径 mm（缝流周长与塞号匹配的输入）" },
+        "position_mm": { "$ref": "#/$defs/Position" }
+      }
+    },
+    "Joint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "joint_id", "a", "b", "type", "seal_quality", "leak_area_mm2",
+        "insert_depth_mm", "coax_offset_mm", "wetted", "connected_at_ms"
+      ],
+      "properties": {
+        "joint_id": { "type": "string", "minLength": 1, "description": "接合唯一 ID（种子 = hash(snapshot_id + joint_id)）" },
+        "a": { "type": "string", "minLength": 1, "description": "端口 A" },
+        "b": { "type": "string", "minLength": 1, "description": "端口 B" },
+        "type": {
+          "type": "string",
+          "enum": [
+            "stopper_in_neck", "tube_in_stopper", "tubing_over_tube",
+            "funnel_in_ring", "paper_in_funnel", "plate_on_jar",
+            "clamp_on_rod", "vessel_on_gauze"
+          ]
+        },
+        "seal_quality": { "type": "number", "minimum": 0, "maximum": 1, "description": "密封质量（深度×同轴×尺寸×润湿 的乘积）" },
+        "leak_area_mm2": { "type": "number", "minimum": 0, "description": "等效泄漏面积 mm²（= 缝高 × 周长）" },
+        "insert_depth_mm": { "type": "number", "minimum": 0, "description": "实际插入深度 mm（抽样派生，渲染按它摆放塞子）" },
+        "coax_offset_mm": { "type": "number", "minimum": 0, "description": "同轴偏移 mm（抽样派生，渲染成轴倾）" },
+        "size_fit": { "type": "number", "minimum": 0, "maximum": 1, "description": "塞号与瓶口的过盈匹配度" },
+        "wetted": { "type": "boolean", "description": "是否已涂肥皂水（检漏操作事实）" },
+        "clamped": { "type": "boolean", "description": "十字夹是否拧紧" },
+        "connected_at_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "VesselState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instance_id", "headspace_mL", "pressure_gauge_kPa", "damage", "open"],
+      "properties": {
+        "instance_id": { "type": "string", "minLength": 1 },
+        "headspace_mL": { "type": "number", "minimum": 0, "description": "顶空体积 mL（容量 − 液体体积×热膨胀）" },
+        "pressure_gauge_kPa": { "type": "number", "description": "表压 kPa（绝对压 − 大气压，可为负＝负压/倒吸）" },
+        "gas": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "顶空气体摩尔账（集气纯度与压强共用）",
+          "properties": {
+            "air": { "type": "number", "minimum": 0 },
+            "co2": { "type": "number", "minimum": 0 },
+            "h2": { "type": "number", "minimum": 0 }
+          }
+        },
+        "open": { "type": "boolean", "description": "是否与大气连通（敞口或塞子已弹出）" },
+        "damage": { "type": "number", "minimum": 0, "description": "干烧损伤累积 0–1，≥1 开裂" }
+      }
+    },
+    "Position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" }
+      }
+    }
+  }
+}

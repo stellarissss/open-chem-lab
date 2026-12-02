@@ -5,7 +5,13 @@
   "description": "st.phenomenon.v1 — 求解层与表现层的解耦协议。服务端只发『现象指令』，WASM 表现层只认指令 ID 与物理量，不认分子、不认求解细节。数值零错红线不作用于本协议（表现层可夸张）。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "directive_id", "container_id", "type", "timestamp_ms"],
+  "required": [
+    "schema_version",
+    "directive_id",
+    "container_id",
+    "type",
+    "timestamp_ms"
+  ],
   "properties": {
     "schema_version": {
       "const": "st.phenomenon.v1",
@@ -56,19 +62,36 @@
     "StateTrigger": {
       "type": "object",
       "description": "可观测状态触发器：以求解输出的客观状态量为因、现象为果。表现层据此把手写规则与涌现反应一视同仁地映射为指令，实现『倒什么、算出什么、就看到什么』。",
-      "required": ["observable", "source"],
+      "required": [
+        "observable",
+        "source"
+      ],
       "properties": {
         "observable": {
           "type": "string",
           "description": "触发所用的可观测量：ph / temperature_K / species_concentration / ionic_strength / indicator_ratio / addition_order 等",
-          "enum": ["ph", "temperature_K", "species_concentration", "ionic_strength", "indicator_ratio", "time_ms", "addition_order"]
+          "enum": [
+            "ph",
+            "temperature_K",
+            "species_concentration",
+            "ionic_strength",
+            "indicator_ratio",
+            "time_ms",
+            "addition_order"
+          ]
         },
         "source": {
           "type": "string",
           "description": "取数来源：solution_speciation（求解输出）或 apparatus（器材/操作状态，如倾倒顺序）",
-          "enum": ["solution_speciation", "apparatus"]
+          "enum": [
+            "solution_speciation",
+            "apparatus"
+          ]
         },
-        "species_id": { "type": "string", "description": "observable=species_concentration 时指定的物种 ID" },
+        "species_id": {
+          "type": "string",
+          "description": "observable=species_concentration 时指定的物种 ID"
+        },
         "condition": {
           "type": "string",
           "description": "可选触发条件说明（如跨阈值、区间、单调变化），表现层据此决定 intensity 与时长"
@@ -81,7 +104,7 @@
     },
     "PhenomenonType": {
       "type": "string",
-      "description": "表现层现象类别。当前为最小集，长线扩到 12 类须升 schema_version。",
+      "description": "表现层现象类别。v1 内做加法扩展（新增类别不改变既有指令语义，旧客户端遇未知 type 应忽略）：011 增 glass_crack/leak_bubble/stopper_eject/debris/gas_flow/filtration。",
       "enum": [
         "liquid_change",
         "gas_bubble",
@@ -94,7 +117,13 @@
         "smoke",
         "glow",
         "phase_separation",
-        "motion"
+        "motion",
+        "glass_crack",
+        "leak_bubble",
+        "stopper_eject",
+        "debris",
+        "gas_flow",
+        "filtration"
       ]
     }
   }

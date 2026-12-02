@@ -35,6 +35,7 @@ export interface ReactionRule {
    * 规则修订号，参数变更须递增而非原地覆盖，支持回滚
    */
   rule_revision: number;
+  endpoint?: Endpoint;
 }
 /**
  * 反应计量。reactants/products 均为 species 计量映射，供计量守恒校验（RDKit/CI）
@@ -232,4 +233,45 @@ export interface Review {
   reviewer?: string | null;
   date?: string | null;
   note?: string;
+}
+/**
+ * 快速不可逆反应的**计量终态**（011）：活泼金属入水等无法用平衡网络实时求解的反应，按规则卡的元素计量取限量试剂算终态，产物溶液仍交求解器算 pH/物种；气相摩尔与定性现象分列，绝不把定性伪装成定量。
+ */
+export interface Endpoint {
+  /**
+   * 化合物 ID → 计量系数（可玩固体，限量试剂）
+   */
+  reactants_compounds: {
+    [k: string]: number;
+  };
+  /**
+   * 过量溶剂（如 water）：不参与限量判定，只要求存在
+   */
+  solvent_compound?: string;
+  /**
+   * 产物化合物 ID → 计量系数（须为已签核物质）
+   */
+  products_compounds: {
+    [k: string]: number;
+  };
+  gas_product: {
+    compound_id: string;
+    mol_per_extent: number;
+  };
+  /**
+   * 每 1 个反应进度（extent）的焓变 kJ（负为放热）
+   */
+  heat_kJ_per_extent: number;
+  qualitative: {
+    rate: "violent" | "fast" | "moderate" | "slow";
+    /**
+     * 可能出现的焰色（表现层，非定量）
+     */
+    flame?: string;
+    note: string;
+  };
+  /**
+   * 气体在水中的溶解口径；H2 视为可忽略
+   */
+  gas_solubility?: "negligible" | "henry";
 }
