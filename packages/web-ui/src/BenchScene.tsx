@@ -164,6 +164,9 @@ export default function BenchScene() {
       const dt = Math.min(1.5, Math.max(0.02, (nowTick - lastTick) / 1000));
       lastTick = nowTick;
       st.dissolveTick(dt);
+      // 装置演化（干烧 → 损伤 → 裂纹 → 贯穿）：与加热请求解耦，
+      // 空烧的容器没有求解请求可搭车，必须自己有一条时钟。
+      st.deviceTick(dt);
       // 溶解/结晶热结算：没在加热的容器也要把焦耳数换成温度（吸热就真的会降温），
       // 每杯 1.5 s 最多一次，避免与 speciation 求解抢队列
       const nowHeat = performance.now();

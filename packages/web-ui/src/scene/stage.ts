@@ -20,17 +20,22 @@ import { OutlineComposite } from "./outline";
 import { BubbleField, SplashPool, SteamField } from "./particles";
 import { PourStream } from "./pour";
 import { levelForVolume, shapeFor } from "./profiles";
+import { Physics2D } from "./physics2d";
+import { ApparatusObject, isApparatusType } from "./apparatus";
 import {
   BalanceObject, DropperObject, JarObject, PhMeterObject, RodObject, SpatulaObject,
   ThermometerObject, type ToolCard, type ToolObjectLike,
 } from "./tools";
 import { solidHeap } from "../benchPhysics";
+import { hash32, seededRandom } from "../devicePhysics";
 import { spoonFillFromHold, tiltFromPointer } from "../benchPhysics";
 import {
   balanceReadingOf, currentFlow, footprint, hostVesselOf, jarFillMassG, shapeOf, supportYOf,
   toolBaseYOf, useLab, visualOf, type BenchItem,
 } from "../lab";
 import type { VisualState } from "../phenomenaVisual";
+import type { DebrisPiece } from "../lab";
+import { ShapeGeometry, Shape, Line, LineBasicMaterial, BufferGeometry, Float32BufferAttribute } from "three";
 
 export interface StageStats {
   fps: number;
@@ -73,6 +78,8 @@ interface VesselRuntime {
   steam: SteamField;
   visual: VisualState | null;
   signature: string;
+  /** 裂纹折线（首次开裂时创建；碎片化后随容器一起隐藏） */
+  crack?: Line;
 }
 
 export class LabStage {
@@ -95,6 +102,11 @@ export class LabStage {
   private readonly stream = new PourStream();
   private readonly dragGhost: Mesh;
   private readonly dragBadge: Mesh;
+  /** 玻璃碎片的二维刚体世界（cannon-es）；台面 + 两侧挡边在构造时建好 */
+  private readonly physics = new Physics2D();
+  private readonly debrisMeshes = new Map<string, Mesh>();
+  /** 已生成的碎片签名（只用于快速判断「这帧有没有新碎片」） */
+  private debrisSig = "";
 
   private zoom = 1;
   private panX = 0;
@@ -175,6 +187,9 @@ export class LabStage {
 
     this.scene.add(this.stream.mesh);
     this.overlays.add(this.splash.mesh);
+    // 碎片刚体世界：台面（无限平面，顶面 y = 0）+ 两侧挡边（把碎屑留在台面上）
+    this.physics.ensureBench(780);
+    this.physics.ensureWalls(780);
 
     this.setupLights();
     this.post = new OutlineComposite(0.5);
@@ -257,6 +272,19 @@ export class LabStage {
       this.shelfObjects.add(t.root);
     }
 
+    // 装置区：按 type 判定（不按 id 白名单），新增的装置卡只要有取用位就自动上架
+    for (const [apparatusId, spot] of spots) {
+      if (TOOL_IDS.has(apparatusId)) continue;
+      const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === apparatusId);
+      if (!isApparatusType(ap?.type)) continue;
+      const obj = this.createTool(apparatusId, `shelf:${apparatusId}`);
+      if (!obj) continue;
+      obj.setTransform(spot.x, spot.y, spot.z);
+      obj.root.userData.shelfApparatus = apparatusId;
+      obj.root.traverse((o) => { o.userData.shelfApparatus = apparatusId; });
+      this.shelfObjects.add(obj.root);
+    }
+
     const burnerSpot = spots.get("bunsen_burner");
     if (burnerSpot) {
       const b = new BurnerObject("shelf:burner", { showGrid: false });
@@ -329,6 +357,30 @@ export class LabStage {
   }
 
   private createTool(apparatusId: string, id: string): ToolObjectLike | null {
+    const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === apparatusId);
+    // 装置类（铁架台/铁圈/三脚架/石棉网/漏斗/滤纸/胶塞/导管/橡胶管/水槽/毛玻璃片/肥皂水/抹布）
+    // 走独立的几何工厂：它们没有读数，但有接口与装配关系
+    if (isApparatusType(ap?.type)) {
+      return new ApparatusObject(id, apparatusId, {
+        type: ap?.type,
+        width_mm: ap?.render?.width_mm,
+        height_mm: ap?.render?.height_mm,
+        capacity_mL: ap?.capacity_mL,
+        wall_thickness_mm: ap?.physics?.wall_thickness_mm,
+        empty_mass_g: ap?.physics?.empty_mass_g,
+        port_kinds: ap?.physics?.port_kinds,
+        stopper_bottom_mm: ap?.physics?.stopper_bottom_mm,
+        stopper_height_mm: ap?.physics?.stopper_height_mm,
+        stopper_holes: ap?.physics?.stopper_holes,
+        neck_inner_mm: ap?.physics?.neck_inner_mm,
+        tube_length_mm: ap?.physics?.tube_length_mm,
+        tube_inner_mm: ap?.physics?.tube_inner_mm,
+        filter_pore_um: ap?.physics?.filter_pore_um,
+        filter_area_mm2: ap?.physics?.filter_area_mm2,
+        cloth_area_mm2: ap?.physics?.cloth_area_mm2,
+        stopper_hold_kPa: ap?.physics?.stopper_hold_kPa,
+      });
+    }
     const card = this.toolCard(apparatusId);
     switch (apparatusId) {
       case "electronic_balance": return new BalanceObject(id, card);
@@ -515,6 +567,10 @@ export class LabStage {
         rt.vessel.applyState(item.volume_mL, rt.visual, item.temperature_K);
       }
       this.applyVesselSolids(rt.vessel, item);
+      // 损毁表现（011 §8）：已碎 → 容器消失（只剩台面上的碎片）；已裂 → 加一条裂纹线
+      const status = item.status ?? "intact";
+      rt.vessel.root.visible = status !== "broken";
+      this.applyCrack(rt, item, status === "cracked");
       rt.vessel.setSelected(state.selectedId === item.instance_id, state.hoverId === item.instance_id);
     }
 
@@ -535,6 +591,95 @@ export class LabStage {
       t.dispose();
       this.tools.delete(id);
     }
+  }
+
+  /**
+   * 裂纹（011 §12）：从起裂点向器壁上游走的分支折线，0.15 s 内向贯穿扩展。
+   * 用折线而不是贴图：走向每次不同（由容器 id 派生），且能按损伤程度拉长。
+   */
+  private applyCrack(rt: VesselRuntime, item: BenchItem, cracked: boolean): void {
+    if (!cracked) {
+      if (rt.crack) rt.crack.visible = false;
+      return;
+    }
+    if (!rt.crack) {
+      const pts: number[] = [];
+      const rnd = seededRandom(hash32(item.instance_id));
+      const w = rt.vessel.shape.width_mm;
+      let x = (rnd() - 0.5) * w * 0.4;
+      let y = 6;
+      for (let i = 0; i < 7; i++) {
+        pts.push(x, y, rt.vessel.shape.width_mm / 2 + 0.4);
+        x += (rnd() - 0.5) * w * 0.22;
+        y += rt.vessel.shape.height_mm / 7;
+      }
+      const geo = new BufferGeometry();
+      geo.setAttribute("position", new Float32BufferAttribute(pts, 3));
+      const line = new Line(geo, new LineBasicMaterial({
+        color: new Color("#eaf6ff"), transparent: true, opacity: 0.92,
+        depthTest: false,
+      }));
+      line.renderOrder = 6;
+      rt.vessel.model.add(line);
+      rt.crack = line;
+    }
+    rt.crack.visible = true;
+    // 0.15 s 的贯穿窗口内裂纹由短到长（视觉与 status 的 crack→broken 同步）
+    const age = (performance.now() - (item.cracked_at_ms ?? performance.now())) / 1000;
+    const grow = Math.max(0.25, Math.min(1, age / 0.15));
+    rt.crack.scale.y = grow;
+  }
+
+  /**
+   * 碎片同步：store 里新增的碎片建刚体 + 网格，被抹布擦掉的回收。
+   * 描述（多边形/质量/冲量）来自 store，刚体只在场景层存在——状态树里不放物理对象。
+   */
+  private syncDebris(): void {
+    const list = useLab.getState().debris;
+    const sig = `${list.length}|${list[list.length - 1]?.debris_id ?? ""}`;
+    if (sig === this.debrisSig) return;
+    this.debrisSig = sig;
+    const alive = new Set<string>();
+    for (const d of list) {
+      alive.add(d.debris_id);
+      if (this.debrisMeshes.has(d.debris_id)) continue;
+      this.spawnDebris(d);
+    }
+    for (const [id, mesh] of this.debrisMeshes) {
+      if (alive.has(id)) continue;
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      (mesh.material as MeshBasicMaterial).dispose();
+      this.debrisMeshes.delete(id);
+      this.physics.remove(id);
+    }
+  }
+
+  private spawnDebris(d: DebrisPiece): void {
+    // 片形：把多边形挤出 2.2 mm（玻璃壁厚量级），厚度方向对着观察者
+    const shape = new Shape();
+    d.points.forEach((p, i) => (i === 0 ? shape.moveTo(p.x, p.y) : shape.lineTo(p.x, p.y)));
+    shape.closePath();
+    const geo = new ShapeGeometry(shape);
+    const color = d.material === "soda_lime" ? "#dff1ea" : "#e8f6f2";
+    const mat = new MeshBasicMaterial({
+      color: new Color(color), side: DoubleSide, transparent: true, opacity: 0.82,
+    });
+    const mesh = new Mesh(geo, mat);
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    this.scene.add(mesh);
+    this.debrisMeshes.set(d.debris_id, mesh);
+    // 局部多边形转「以质心为原点」：刚体原点在质心，mesh 才绕自己转
+    const cx = d.points.reduce((sum, p) => sum + p.x, 0) / d.points.length;
+    const cy = d.points.reduce((sum, p) => sum + p.y, 0) / d.points.length;
+    this.physics.addShard(d.debris_id, d.points, { x: d.x_mm, y: d.y_mm }, {
+      mass_kg: Math.max(0.002, d.mass_g / 1000),
+      vx_mm_s: d.vx_mm_s, vy_mm_s: d.vy_mm_s, omega_rad_s: d.omega_rad_s,
+      z_mm: d.z_mm, floorMm: 0,
+    });
+    mesh.userData.debris = d.debris_id;
+    void cx; void cy;
   }
 
   /* ----------------------------- 交互 ----------------------------- */
@@ -804,6 +949,15 @@ export class LabStage {
     this.timeS = this.fixedTime ?? this.timeS + dt;
 
     this.syncItems();
+    this.syncDebris();
+    // 碎片物理：固定步长 1/120 s，单帧最多 4 步（physics2d 内部累加器）
+    this.physics.step(dt);
+    this.physics.eachPose((id, p) => {
+      const mesh = this.debrisMeshes.get(id);
+      if (!mesh) return;
+      mesh.position.set(p.x_mm, p.y_mm, 0);
+      mesh.rotation.z = p.rot_rad;
+    });
     this.updatePour(dt);
     this.updateParticles(dt);
     this.updateCamera();
@@ -1189,6 +1343,13 @@ export class LabStage {
     }
     for (const b of this.burners.values()) b.root.removeFromParent();
     for (const t of this.tools.values()) t.dispose();
+    for (const m of this.debrisMeshes.values()) {
+      m.removeFromParent();
+      m.geometry.dispose();
+      (m.material as MeshBasicMaterial).dispose();
+    }
+    this.debrisMeshes.clear();
+    this.physics.dispose();
     this.splash.dispose();
     this.stream.dispose();
     this.post.dispose();

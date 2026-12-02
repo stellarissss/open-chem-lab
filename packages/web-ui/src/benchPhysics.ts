@@ -219,7 +219,7 @@ export interface SolubilityPoint {
  * 超出曲线范围按端点钳制（不外推——外推溶解度是伪科学）。
  */
 export function solubilityAt(curve: readonly SolubilityPoint[], tempK: number): number {
-  if (curve.length === 0) return 0;
+  if (curve.length === 0) return 0; // 无曲线 = 不溶（金属/惰性固体，011）
   const first = curve[0]!;
   const last = curve[curve.length - 1]!;
   if (tempK <= first.temperature_K) return first.g_per_100g_water;

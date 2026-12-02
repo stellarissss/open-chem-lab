@@ -18,7 +18,8 @@
     "dev": "pnpm -r --parallel --filter './packages/**' dev",
     "typecheck": "pnpm -r --filter './packages/**' typecheck",
     "clean": "pnpm -r --filter './packages/**' clean",
-    "license:scan": "python3 tests/license-scan/scan.py"
+    "license:scan": "python3 tests/license-scan/scan.py",
+    "validate:physics": "packages/gateway/node_modules/.bin/tsx tests/bench-physics/test.mjs && packages/gateway/node_modules/.bin/tsx tests/device-physics/test.mjs && packages/gateway/node_modules/.bin/tsx tests/device-physics/physics2d.test.mjs && packages/gateway/node_modules/.bin/tsx tests/device-physics/device-state.test.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3"

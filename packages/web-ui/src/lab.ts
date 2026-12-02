@@ -8,6 +8,12 @@ import {
   dissolveStep, payloadMassG, splitAliquot, WATER_DENSITY_G_ML, type SolidEntry, type SolidSpec,
 } from "./benchSolids";
 import { alphaOver, cssRgba, transformVisual } from "./phenomenaVisual";
+import {
+  BOROSILICATE_3_3, SODA_LIME, damageStep, dryWallStepC, hash32, innerWallTempC,
+  seededRandom, shardImpulse, shardLayout,
+  type GlassMaterial, type Point2,
+} from "./devicePhysics";
+import { CRACK_WINDOW_S } from "./benchDevice";
 import { shapeFor, type VesselShape } from "./scene/profiles";
 import { BURNER_GRID_Y } from "./scene/burner";
 import { PLACE } from "./scene/world";
@@ -101,6 +107,23 @@ export interface ApparatusOption {
     tip_outer_mm?: number;
     empty_mass_g?: number;
     thermal_shock_sensitive?: boolean;
+    /** 材质（011）：决定热震极限与应变点，硼硅 180 K / 钠钙 50 K */
+    material?: string;
+    thermal_shock_limit_K?: number;
+    strain_point_K?: number;
+    /** 塞子被顶飞的阈值 kPa（由卡给，不由代码写死） */
+    stopper_hold_kPa?: number;
+    stopper_bottom_mm?: number;
+    stopper_height_mm?: number;
+    stopper_holes?: number;
+    neck_inner_mm?: number;
+    tube_length_mm?: number;
+    tube_inner_mm?: number;
+    filter_pore_um?: number;
+    filter_area_mm2?: number;
+    cloth_area_mm2?: number;
+    /** 接口种类（011 §2 装置拓扑） */
+    port_kinds?: string[];
   };
 }
 
@@ -140,9 +163,47 @@ export interface BenchItem {
   tare_container_id?: string;
   power_W?: number;
   lit?: boolean;
+  /**
+   * 器壁干烧温度 °C（spec-011）：有液膜时被钳在沸点附近，无液时才会真的往上冲。
+   * 只有空烧才会用到，所以缺省 = 环境温度。
+   */
+  dry_wall_c?: number;
+  /** 损伤累积 0..1（到 1 就裂） */
+  damage?: number;
+  /** 完好 / 已裂（0.15 s 窗口） / 已碎（永久损毁，只剩碎片） */
+  status?: "intact" | "cracked" | "broken";
+  /** 裂纹起裂时刻（performance.now 口径，视觉用来画扩展动画） */
+  cracked_at_ms?: number;
 }
 
 export type BenchMode = "idle" | "dragging" | "pouring" | "heating";
+
+/**
+ * 一片玻璃碎片（spec-011 §8）。store 只存**描述**：多边形、质量、初始落位与冲量。
+ * 刚体与网格由 `scene/stage.ts` 的 `Physics2D` 持有——物理世界不进状态树，
+ * 否则每次 store 快照都会带上几百个浮点数，且 zustand 的浅比较直接失效。
+ */
+export interface DebrisPiece {
+  debris_id: string;
+  /** 来自哪个容器（抹布清理、倾斜判定按残骸归属） */
+  vessel_id: string;
+  /** 多边形（器皿局部 mm，原点底部中心） */
+  points: Point2[];
+  /** 面积分数（质量守恒） */
+  area_fraction: number;
+  /** 质量 g（= 器皿自重 × 面积分数） */
+  mass_g: number;
+  /** 生成时的台面落位（mm） */
+  x_mm: number;
+  y_mm: number;
+  z_mm: number;
+  /** 初始冲量 */
+  vx_mm_s: number;
+  vy_mm_s: number;
+  omega_rad_s: number;
+  /** 材质（碎片的折射/色调用） */
+  material: "borosilicate_3_3" | "soda_lime";
+}
 
 export interface NearbyAction {
   sourceId: string;
@@ -254,6 +315,16 @@ export interface LabState {
   clearBench: () => void;
   reportOp: (opType: string, detail: Record<string, unknown>) => Promise<void>;
 
+  /** 留在台面上的玻璃碎片（永久损毁；抹布擦掉前一直在，容器会叠在上面倾斜） */
+  debris: DebrisPiece[];
+  /**
+   * 装置演化一步（spec-011 §7）：干烧壁温 → 损伤累积 → 裂纹 → 0.15 s 后贯穿 → 碎片。
+   * 只有「空烧」才走得动这条链：有液膜时内壁被钳在沸点附近，烧多久都不裂。
+   */
+  deviceTick: (dtS: number) => void;
+  /** 抹布清理：擦掉某块残骸的碎片（清完容器才不会再倾斜） */
+  sweepDebris: (vesselId: string) => void;
+
   wsStatus: "off" | "connecting" | "on" | "error";
   connectWs: () => () => void;
 }
@@ -273,10 +344,37 @@ const ACID_IDS = new Set(["hcl", "hno3", "sulfuric_acid_conc", "acetic_acid"]);
 /** 工具类器材的 apparatus 卡 type（不装液体、无腔体，交互各自定义）。 */
 const TOOL_TYPES = new Set(["balance", "spatula", "stirrer", "thermometer", "ph_meter", "dropper"]);
 /**
+ * 装置类（011）：没有液体、没有读数，但有接口与装配关系。它们在台面上按「工具」路径处理
+ * （kind = "tool" → 用卡里的 render 尺寸判占地、按 toolBaseYOf 落位），
+ * 几何由 `scene/apparatus.ts` 生成，而不是容器路径——否则铁架台会被画成一个烧杯。
+ */
+const RIG_TYPES = new Set([
+  "retort_stand", "clamp", "iron_ring", "tripod", "wire_gauze", "funnel", "filter_paper",
+  "stopper", "glass_tube", "rubber_tubing", "pneumatic_trough", "glass_plate",
+  "soap_bottle", "cleaning_cloth",
+]);
+/**
  * 需要「插到容器口/液面上」工作的器具：落点进容器占地时吸附到轴心，并允许与容器重叠。
  * 玻璃棒不在其列——它要偏离轴心划圈才产生搅拌半径（20 mm）。
  */
 const INSERTS_INTO_VESSEL = new Set(["dropper", "digital_thermometer", "ph_meter_pen"]);
+
+/** 多边形顶点均值（碎片刚体原点要落在质心，才不会绕角落甩）。 */
+function centroidOf(points: Point2[]): Point2 {
+  const n = Math.max(1, points.length);
+  return {
+    x: points.reduce((sum, p) => sum + p.x, 0) / n,
+    y: points.reduce((sum, p) => sum + p.y, 0) / n,
+  };
+}
+
+/**
+ * 碎片片数：按受热/爆裂面积定，夹在 6–16。
+ * 小烧杯不该炸成 16 片（视觉过碎），大集气瓶也不该只 6 片（看不出炸）。
+ */
+function denomShardCount(widthMm: number, heightMm: number): number {
+  return Math.round(Math.max(6, Math.min(16, (widthMm * heightMm) / 900)));
+}
 
 let instanceSeq = 0;
 const nextId = (prefix: string) => `${prefix}-${++instanceSeq}`;
@@ -647,6 +745,7 @@ export const useLab = create<LabState>((set, get) => ({
   snapshot: null, snapshotBusy: false,
   panelByContainer: {}, speciationById: {}, selectedPanel: null, temperatureHistory: {}, pendingHeatJ: {},
   loading: false, error: null, opCount: 0,
+  debris: [],
   wsStatus: "off",
 
   placeFromShelf: (kind, id, xMm, zMm) => {
@@ -696,7 +795,7 @@ export const useLab = create<LabState>((set, get) => ({
       const ap = get().apparatus.find((a) => a.apparatus_id === id);
       if (!ap) return null;
       const isHeater = ap.type === "burner" || ap.type === "hot_plate";
-      const isTool = TOOL_TYPES.has(ap.type);
+      const isTool = TOOL_TYPES.has(ap.type) || RIG_TYPES.has(ap.type);
       const shape = shapeFor(ap.apparatus_id, ap.capacity_mL);
       const size = isHeater ? 96 : (ap.render?.width_mm ?? shape.width_mm);
       const spot = resolveSpot(size, size, isHeater ? -40 : 60);
@@ -1369,6 +1468,133 @@ export const useLab = create<LabState>((set, get) => ({
       }
     } catch { /* 操作计数非关键路径 */ }
   },
+
+  /* ------------------------- 装置演化与损毁 ------------------------- */
+
+  deviceTick: (dtS) => {
+    if (!(dtS > 0)) return;
+    const st = get();
+    const heaterId = st.heating?.heaterId;
+    const heaterLit = heaterId
+      ? Boolean(st.items.find((i) => i.instance_id === heaterId)?.lit) : false;
+    const patches = new Map<string, Partial<BenchItem>>();
+    const born: DebrisPiece[] = [];
+    let seq = 0;
+
+    for (const item of st.items) {
+      if (item.kind !== "vessel" && item.kind !== "reagent_bottle") continue;
+      const status = item.status ?? "intact";
+      if (status === "broken") continue;
+      const ap = st.apparatus.find((a) => a.apparatus_id === item.apparatus_id);
+      const matName: "borosilicate_3_3" | "soda_lime" =
+        ap?.physics?.material === "soda_lime" ? "soda_lime" : "borosilicate_3_3";
+      const mat: GlassMaterial = matName === "soda_lime" ? SODA_LIME : BOROSILICATE_3_3;
+      const liquidC = item.temperature_K - 273.15;
+      const hasLiquid = item.volume_mL > 0.5;
+      const heated = heaterLit && st.heating?.vesselId === item.instance_id;
+      let dryWall = item.dry_wall_c ?? liquidC;
+
+      if (!hasLiquid) {
+        if (heated) {
+          // 干烧：火焰直冲底部，只有「烧空了的容器」才走这条升温曲线
+          dryWall = dryWallStepC({
+            tempC: dryWall,
+            powerW: st.items.find((i) => i.instance_id === heaterId)?.power_W ?? 300,
+            emptyMassG: ap?.physics?.empty_mass_g ?? 95,
+            material: mat,
+            ambientC: 25,
+            dtS,
+          });
+        } else {
+          // 撤火/没点火：向环境散热（玻璃热容小，几秒就凉下来）
+          dryWall += (25 - dryWall) * Math.min(1, dtS / 2.2);
+        }
+      } else {
+        // 有液膜：壁温贴着液温（过热度 8 K），热量都进了汽化/对流
+        dryWall = Math.min(dryWall, liquidC + 8);
+        if (dryWall < liquidC) dryWall += (liquidC + 8 - dryWall) * Math.min(1, dtS / 3);
+      }
+
+      const innerC = innerWallTempC({
+        liquidTempC: liquidC, dryWallTempC: dryWall, hasLiquid,
+      });
+      const damage = damageStep({
+        damage: item.damage ?? 0, innerC, strainPointC: mat.strainPointC, dtS,
+      });
+
+      if (status === "intact" && damage >= 1) {
+        patches.set(item.instance_id, {
+          damage, dry_wall_c: dryWall, status: "cracked", cracked_at_ms: performance.now(),
+        });
+        continue;
+      }
+      if (status === "cracked") {
+        const ageS = (performance.now() - (item.cracked_at_ms ?? performance.now())) / 1000;
+        if (ageS >= CRACK_WINDOW_S) {
+          // 贯穿：永久损毁。碎片在这里**只生成描述**，刚体交给场景层。
+          const shape = shapeOf(item);
+          const w = Math.max(24, shape.width_mm);
+          const h = Math.max(30, shape.height_mm);
+          const seed = `${item.instance_id}|${st.opCount}|${Math.round(damage * 1000)}`;
+          const cells = shardLayout({
+            widthMm: w, heightMm: h, seed, count: denomShardCount(w, h),
+          });
+          const massG = ap?.physics?.empty_mass_g ?? 95;
+          const rnd = seededRandom(hash32(seed));
+          for (const c of cells) {
+            const ctr = centroidOf(c.points);
+            const imp = shardImpulse({
+              shard: c, centerMm: { x: w / 2, y: h * 0.4 },
+              severity: Math.max(0.35, Math.min(1, damage)), originMm: { x: w / 2, y: 0 }, rnd,
+            });
+            born.push({
+              debris_id: `debris-${item.instance_id}-${seq++}`,
+              vessel_id: item.instance_id,
+              // 器皿局部 → 世界：底心为原点，向上为 +y
+              points: c.points.map((pt) => ({ x: pt.x - w / 2, y: pt.y })),
+              area_fraction: c.areaFraction,
+              mass_g: massG * c.areaFraction,
+              x_mm: item.x_mm + ctr.x - w / 2,
+              y_mm: ctr.y,
+              z_mm: (seq % 10) * 1.2 - 6,
+              vx_mm_s: imp.vxMmS, vy_mm_s: imp.vyMmS, omega_rad_s: imp.omegaRadS,
+              material: matName,
+            });
+          }
+          patches.set(item.instance_id, {
+            status: "broken", damage: 1, volume_mL: 0, contents: [], solids: [],
+            temperature_K: ENV_TEMPERATURE_K, dry_wall_c: 25,
+          });
+          void CRACK_WINDOW_S;
+          continue;
+        }
+      }
+      patches.set(item.instance_id, { damage, dry_wall_c: dryWall });
+    }
+
+    if (patches.size === 0 && born.length === 0) return;
+    set((s) => ({
+      items: s.items.map((it) => {
+        const p = patches.get(it.instance_id);
+        return p ? { ...it, ...p } : it;
+      }),
+      debris: born.length ? [...s.debris, ...born] : s.debris,
+      // 炸掉的容器失去焦点：面板还挂着会让玩家以为还能往里倒东西
+      selectedId: s.items.some((it) => it.instance_id === s.selectedId
+        && patches.get(it.instance_id)?.status === "broken") ? null : s.selectedId,
+    }));
+    for (const b of born) {
+      void get().reportOp("burst", {
+        target_instance_id: b.vessel_id,
+        payload: { debris_count: born.length, shard_mass_g: Math.round(b.mass_g * 100) / 100 },
+      });
+      break;
+    }
+  },
+
+  sweepDebris: (vesselId) => set((s) => ({
+    debris: s.debris.filter((d) => d.vessel_id !== vesselId),
+  })),
 
   connectWs: () => {
     stateWsRefs += 1;

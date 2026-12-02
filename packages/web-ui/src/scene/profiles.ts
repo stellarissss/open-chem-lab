@@ -417,6 +417,44 @@ export function reagentJar250(): LatheShape {
   };
 }
 
+/** 锥形瓶 250 mL：φ85 × 145，锥体 + 24/29 瓶颈（011 产气装置的标准反应瓶）。 */
+export function flask250(): LatheShape {
+  const R = 42.5, H = 145, base = 2.4, wall = 1.5;
+  const shoulderY = 92, neckR = 14.5;
+  const shell: Array<[number, number]> = [
+    [0, base],
+    [R - wall - 4, base],
+    [R - wall, base + 3.2],
+    [neckR, shoulderY],
+    [neckR, H - 6],
+    [neckR + 0.5, H - 2],
+    [neckR + 1.4, H],
+    [neckR + 2.0, H],
+    [neckR + 1.4, H - 5],
+    [neckR + 0.2, H - 8],
+    [neckR + 0.2, shoulderY],
+    [R + 0.2, 5],
+    [R - 3, 1],
+    [0, 0],
+  ];
+  const cavity: Array<[number, number]> = [
+    [0, base],
+    [R - wall - 4, base],
+    [R - wall, base + 3.2],
+    [neckR - wall, shoulderY],
+    [neckR - wall, H - 8],
+  ];
+  return { kind: "lathe", shell, cavity, height_mm: H, width_mm: R * 2, mouthRadius_mm: neckR - wall, capacity_mL: 250, baseThickness_mm: base };
+}
+
+/** 集气瓶 250 mL：75 × 135，广口 + 卷边（011 排水/排空气集气）。 */
+export function gasJar250(): BoxShape {
+  return {
+    kind: "box", width_mm: 75, depth_mm: 75, height_mm: 135,
+    wall_mm: 2.6, baseThickness_mm: 3.2, bodyTop_mm: 128, mouthRadius_mm: 33, capacity_mL: 250,
+  };
+}
+
 /** 试剂卡 → 形状（唯一入口；未知器材按容量回退到最接近的器型）。 */
 export function shapeFor(apparatusId: string, capacityMl?: number): VesselShape {
   switch (apparatusId) {
@@ -424,6 +462,8 @@ export function shapeFor(apparatusId: string, capacityMl?: number): VesselShape 
     case "graduated_cylinder_100ml": return cylinder100();
     case "reagent_bottle": return reagentBottle250();
     case "reagent_jar": return reagentJar250();
+    case "flask_250ml": return flask250();
+    case "gas_jar_250ml": return gasJar250();
     default:
       if ((capacityMl ?? 0) >= 200) return beaker250();
       return reagentBottle250();

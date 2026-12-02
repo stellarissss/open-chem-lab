@@ -29,6 +29,12 @@ jobs:
         run: packages/gateway/node_modules/.bin/tsx tests/bench-physics/test.mjs
       - name: 调度器单测（关注度单调/帧预算回队/稳态缓存命中与失效/事件唤醒）
         run: packages/gateway/node_modules/.bin/tsx tests/scheduler/test.mts
+      - name: 装置物理单测（密封乘法/漏率两段/顶空压强/塞飞/热震/干烧/Voronoi/集气/过滤）
+        run: packages/gateway/node_modules/.bin/tsx tests/device-physics/test.mjs
+      - name: 二维刚体单测（碎片落台不穿地/5 s 内入睡/零漂移/挡边留台/塞飞抛体/步长纪律）
+        run: packages/gateway/node_modules/.bin/tsx tests/device-physics/physics2d.test.mjs
+      - name: 装置状态机单测（敞口不建压/塞严才顶飞/干烧必裂/热震判据/裂纹窗口）
+        run: packages/gateway/node_modules/.bin/tsx tests/device-physics/device-state.test.mjs
 
   content-validate:
     runs-on: ubuntu-latest

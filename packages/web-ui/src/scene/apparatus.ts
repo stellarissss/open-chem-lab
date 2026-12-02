@@ -1,0 +1,530 @@
+/**
+ * apparatus.ts — 装置类器材的程序化几何（spec-011 / 04 §三）
+ *
+ * 与 tools.ts 的分工：工具是「做事的手」（天平/药匙/温度计），装置是「把东西架起来、
+ * 连起来」的结构件——铁架台、铁圈、三脚架、石棉网、漏斗、滤纸、胶塞、导管、橡胶管、
+ * 集气瓶、水槽、毛玻璃片、肥皂水瓶、抹布。它们的共同点：**没有读数，但有接口**。
+ * 接口（`port_kinds`）决定它们能和谁接上，接上之后密封质量如何（011 第 4–6 步）。
+ *
+ * 一切尺寸来自 apparatus 卡（`render` / `physics`），不写死像素。
+ */
+import {
+  BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry,
+  Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
+  PlaneGeometry, Shape, TorusGeometry, TubeGeometry, Vector2, Vector3, CatmullRomCurve3,
+} from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { glassMaterial, metalMaterial } from "./materials";
+import { ToolBase, type ToolCard } from "./tools";
+
+/** 器材卡里装置类需要的字段。 */
+export interface ApparatusCard extends ToolCard {
+  type?: string;
+  /** 接口种类（决定能接谁、怎么判密封） */
+  port_kinds?: string[];
+  stopper_bottom_mm?: number;
+  stopper_height_mm?: number;
+  stopper_holes?: number;
+  neck_inner_mm?: number;
+  tube_length_mm?: number;
+  tube_inner_mm?: number;
+  filter_pore_um?: number;
+  filter_area_mm2?: number;
+  cloth_area_mm2?: number;
+  stopper_hold_kPa?: number;
+  empty_mass_g?: number;
+}
+
+const IRON = "#4a4f52";
+const CHROME = "#b8bec2";
+const RUBBER = "#7a2f2a";
+const ACRYLIC = "#e8f1f4";
+
+/** 铸铁底座：倒角 + 略暗的哑光，避免和台面糊在一起。 */
+function castIron(w: number, h: number, d: number): Mesh {
+  const m = new Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(4, h * 0.35)),
+    new MeshStandardMaterial({ color: new Color(IRON), roughness: 0.62, metalness: 0.55 }));
+  return m;
+}
+
+/* ============================ 各类装置 ============================ */
+
+/** 铁架台：铸铁底座 200×140×15 + 镀铬立杆 φ12×600（杆靠底座后缘，前面留出台面）。 */
+function buildRetortStand(card: ApparatusCard): Group {
+  const g = new Group();
+  const baseW = card.width_mm ?? 200;
+  const baseH = 15;
+  const baseD = Math.max(90, baseW * 0.7);
+  const rodH = card.height_mm ?? 600;
+  const base = castIron(baseW, baseH, baseD);
+  base.position.y = baseH / 2;
+  g.add(base);
+  const rod = new Mesh(new CylinderGeometry(6, 6, rodH, 20),
+    new MeshStandardMaterial({ color: new Color(CHROME), roughness: 0.18, metalness: 0.95 }));
+  rod.position.set(0, baseH + rodH / 2, -baseD / 2 + 16);
+  g.add(rod);
+  // 杆顶 M8 螺纹端：一小段略细的深色柱，提示「上面还能拧东西」
+  const cap = new Mesh(new CylinderGeometry(4, 4, 12, 14), metalMaterial("#6d7276", 0.5));
+  cap.position.set(0, baseH + rodH + 4, -baseD / 2 + 16);
+  g.add(cap);
+  g.userData.mountY = baseH; // 立杆可夹持段的起始高度
+  g.userData.rodZ = -baseD / 2 + 16;
+  return g;
+}
+
+/** 十字夹：夹体 60×35×22 + 两个滚花螺旋（夹杆 / 夹物各一）。 */
+function buildCrossClamp(card: ApparatusCard): Group {
+  const g = new Group();
+  const w = card.width_mm ?? 60;
+  const h = card.height_mm ?? 35;
+  const body = castIron(w, h, 22);
+  g.add(body);
+  const knob = (x: number, y: number, len: number, axis: "y" | "z"): Mesh => {
+    const m = new Mesh(new CylinderGeometry(5.5, 5.5, len, 16),
+      new MeshStandardMaterial({ color: new Color("#2f3437"), roughness: 0.5, metalness: 0.6 }));
+    if (axis === "z") m.rotation.x = Math.PI / 2; else m.rotation.x = 0;
+    m.position.set(x, y, axis === "z" ? 11 + len / 2 : 0);
+    return m;
+  };
+  g.add(knob(-w / 2 + 10, 6, 16, "z"));
+  g.add(knob(w / 2 - 10, 6, 16, "z"));
+  // 夹爪：两片开口，开口 6–16 mm 由卡里给，这里画 12
+  for (const s of [-1, 1]) {
+    const jaw = new Mesh(new BoxGeometry(10, 6, 20), metalMaterial(CHROME, 0.28));
+    jaw.position.set(s * 11, -h / 2 + 8, 0);
+    g.add(jaw);
+  }
+  return g;
+}
+
+/** 铁圈：内径 80 圆环 + 柄 120（柄朝 −x，末端方头）。 */
+function buildIronRing(card: ApparatusCard): Group {
+  const g = new Group();
+  const inner = 40;
+  const stem = 120;
+  const ring = new Mesh(new TorusGeometry(inner, 4, 12, 40), metalMaterial(IRON, 0.5));
+  ring.rotation.x = -Math.PI / 2;
+  g.add(ring);
+  const bar = new Mesh(new CylinderGeometry(4, 4, stem, 14), metalMaterial(IRON, 0.5));
+  bar.rotation.z = Math.PI / 2;
+  bar.position.set(-(inner + stem / 2), 0, 0);
+  g.add(bar);
+  const head = new Mesh(new BoxGeometry(12, 12, 12), metalMaterial(IRON, 0.55));
+  head.position.set(-(inner + stem), 0, 0);
+  g.add(head);
+  // 受热面：圈下那一层暗色氧化，提示「这东西是要被烧的」
+  const scorch = new Mesh(new TorusGeometry(inner, 4.6, 8, 32),
+    new MeshStandardMaterial({ color: new Color("#2b2622"), roughness: 0.9, metalness: 0.2 }));
+  scorch.rotation.x = -Math.PI / 2;
+  scorch.position.y = -0.6;
+  g.add(scorch);
+  return g;
+}
+
+/** 三脚架：展开 φ130、顶环 φ70、高 150（三腿内收）。 */
+function buildTripod(card: ApparatusCard): Group {
+  const g = new Group();
+  const h = card.height_mm ?? 150;
+  const spread = (card.width_mm ?? 130) / 2;
+  const topR = 35;
+  const ring = new Mesh(new TorusGeometry(topR, 4, 10, 32), metalMaterial(IRON, 0.5));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = h;
+  g.add(ring);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
+    const foot = new Vector3(Math.cos(a) * spread, 0, Math.sin(a) * spread);
+    const top = new Vector3(Math.cos(a) * topR, h, Math.sin(a) * topR);
+    const mid = foot.clone().lerp(top, 0.5);
+    const len = foot.distanceTo(top);
+    const leg = new Mesh(new CylinderGeometry(3.4, 3.4, len, 12), metalMaterial(IRON, 0.52));
+    leg.position.copy(mid);
+    // 让圆柱轴朝向 top−foot
+    const dir = top.clone().sub(foot).normalize();
+    leg.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), dir);
+    g.add(leg);
+  }
+  return g;
+}
+
+/** 石棉网：125×125 铁丝网 + 中心 φ60 白色石棉圆。 */
+function buildWireGauze(card: ApparatusCard): Group {
+  const g = new Group();
+  const w = card.width_mm ?? 125;
+  const mat = new MeshStandardMaterial({ color: new Color("#8d9298"), roughness: 0.55, metalness: 0.7 });
+  const frame = new Mesh(new BoxGeometry(w, 1.5, w), mat);
+  g.add(frame);
+  const pad = new Mesh(new CylinderGeometry(30, 30, 2.2, 28),
+    new MeshStandardMaterial({ color: new Color("#e8e4d8"), roughness: 0.95, metalness: 0 }));
+  pad.position.y = 1.1;
+  g.add(pad);
+  // 网格：几根细丝（不追求密，1 mm 一根在 2.5D 里会摩尔纹）
+  const wire = new MeshBasicMaterial({ color: new Color("#6e7378") });
+  for (let i = -2; i <= 2; i++) {
+    for (const axis of [0, 1]) {
+      const seg = new Mesh(new BoxGeometry(w * 0.98, 0.5, 0.5), wire);
+      seg.position.set(axis === 0 ? 0 : i * (w / 6), 0.9, axis === 0 ? i * (w / 6) : 0);
+      g.add(seg);
+    }
+  }
+  return g;
+}
+
+/** 漏斗 60 mm：60° 锥角 + 颈 φ8×75，总高 110。 */
+function buildFunnel(card: ApparatusCard): Group {
+  const g = new Group();
+  const h = card.height_mm ?? 110;
+  const mouthR = (card.width_mm ?? 60) / 2;
+  const neckR = 4;
+  const neckH = 75;
+  const coneH = h - neckH;
+  const wall = card.wall_thickness_mm ?? 1.2;
+  const glass = glassMaterial({ thickness: wall, transmission: false });
+  const outer: Vector2[] = [
+    new Vector2(neckR, 0),
+    new Vector2(neckR, neckH),
+    new Vector2(mouthR, h),
+    new Vector2(mouthR - wall, h),
+    new Vector2(neckR + wall, neckH),
+    new Vector2(neckR + wall, 0),
+    new Vector2(neckR, 0),
+  ];
+  const shell = new Mesh(new LatheGeometry(outer, 48), glass);
+  shell.position.y = 0;
+  g.add(shell);
+  // 颈口斜切：一小段斜置的环形收口
+  const lip = new Mesh(new TorusGeometry(neckR + wall / 2, 0.7, 8, 20), glass);
+  lip.rotation.x = Math.PI / 2;
+  lip.position.y = 0.4;
+  g.add(lip);
+  g.userData.coneH = coneH;
+  g.userData.mouthR = mouthR;
+  return g;
+}
+
+/** 滤纸 φ90：四折扇形（画成带折痕的锥面，塞进漏斗里时形状一致）。 */
+function buildFilterPaper(card: ApparatusCard): Group {
+  const g = new Group();
+  const r = (card.width_mm ?? 90) / 2;
+  const mat = new MeshPhysicalMaterial({
+    color: new Color("#f6f4ec"), roughness: 0.92, metalness: 0, side: DoubleSide,
+    transparent: true, opacity: 0.92, clearcoat: 0.05,
+  });
+  // 折成 90° 的锥：两条直边 + 一条圆弧，绕顶点收拢
+  for (let i = 0; i < 4; i++) {
+    const a0 = (i / 4) * Math.PI * 2;
+    const shape = new Shape();
+    shape.moveTo(0, 0);
+    shape.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
+    shape.absarc(0, 0, r, a0, a0 + Math.PI / 2, false);
+    shape.lineTo(0, 0);
+    const geo = new ExtrudeGeometry(shape, { depth: 0.18, bevelEnabled: false, curveSegments: 10 });
+    const quad = new Mesh(geo, mat);
+    // 每片折起 70°，形成「四层扇形」的锥
+    quad.rotation.x = -Math.PI / 2 + 0.35 * (i % 2 === 0 ? 1 : -1);
+    quad.rotation.z = a0;
+    g.add(quad);
+  }
+  return g;
+}
+
+/**
+ * 胶塞：上径 24 / 下径 20 / 高 28（24/29），锥度 1:10、单孔 φ7。
+ * 孔的可见性很重要——「导管插到底没有」全靠塞子孔与导管的关系读出来。
+ */
+function buildStopper(card: ApparatusCard): Group {
+  const g = new Group();
+  const top = card.width_mm ?? 24;
+  const bottom = card.stopper_bottom_mm ?? 20;
+  const h = card.stopper_height_mm ?? card.height_mm ?? 28;
+  const holes = card.stopper_holes ?? 1;
+  const rubber = new MeshStandardMaterial({ color: new Color(RUBBER), roughness: 0.82, metalness: 0.02 });
+  const body = new Mesh(new CylinderGeometry(top / 2, bottom / 2, h, 28), rubber);
+  body.position.y = h / 2;
+  g.add(body);
+  // 塞子顶面的孔（深色小圆：透光看进去就是「通孔」）
+  const holeMat = new MeshBasicMaterial({ color: new Color("#1e1512") });
+  for (let i = 0; i < holes; i++) {
+    const hole = new Mesh(new CircleGeometry(3.5, 16), holeMat);
+    hole.rotation.x = -Math.PI / 2;
+    hole.position.set(holes === 1 ? 0 : (i === 0 ? -6 : 6), h + 0.05, 0);
+    g.add(hole);
+  }
+  g.userData.topR = top / 2;
+  g.userData.bottomR = bottom / 2;
+  g.userData.height = h;
+  return g;
+}
+
+/** 玻璃导管：直管 / 90° 弯管（外径 8、壁 1.2）。 */
+function buildGlassTube(card: ApparatusCard, bent: boolean): Group {
+  const g = new Group();
+  const outer = 4;
+  const wall = card.wall_thickness_mm ?? 1.2;
+  const glass = glassMaterial({ thickness: wall, transmission: false });
+  const len = card.tube_length_mm ?? (bent ? 220 : 200);
+  if (!bent) {
+    const tube = new Mesh(new CylinderGeometry(outer, outer, len, 18, 1, true), glass);
+    tube.position.y = len / 2;
+    g.add(tube);
+    const inner = new Mesh(new CylinderGeometry(outer - wall, outer - wall, len - 1, 18, 1, true),
+      glassMaterial({ thickness: wall * 0.5 }));
+    inner.position.y = len / 2;
+    g.add(inner);
+    g.userData.tipY = len;
+    return g;
+  }
+  // 90° 弯：直段 + 四分之一圆弧 + 直段
+  const straight = len * 0.35;
+  const bendR = 26;
+  const legA = new Mesh(new CylinderGeometry(outer, outer, straight, 16, 1, true), glass);
+  legA.position.y = straight / 2;
+  g.add(legA);
+  const arc = new Mesh(new TorusGeometry(bendR, outer, 12, 20, Math.PI / 2), glass);
+  arc.position.set(bendR, straight, 0);
+  arc.rotation.z = Math.PI / 2;
+  g.add(arc);
+  const legB = new Mesh(new CylinderGeometry(outer, outer, straight, 16, 1, true), glass);
+  legB.rotation.z = Math.PI / 2;
+  legB.position.set(bendR + straight / 2, straight + bendR, 0);
+  g.add(legB);
+  g.userData.tipY = straight + bendR;
+  return g;
+}
+
+/** 橡胶管：暗红、微颗粒、松弛下垂的一段（300 mm 长，两端各有接管口）。 */
+function buildRubberTubing(card: ApparatusCard): Group {
+  const g = new Group();
+  const len = card.tube_length_mm ?? 300;
+  const rOuter = ((card.tube_inner_mm ?? 8) + 3) / 2;
+  const span = Math.min(len, (card.width_mm ?? 120));
+  const sag = Math.min(40, span * 0.35);
+  const curve = new CatmullRomCurve3([
+    new Vector3(-span / 2, 0, 0),
+    new Vector3(-span / 4, -sag, 0),
+    new Vector3(0, -sag * 1.15, 0),
+    new Vector3(span / 4, -sag, 0),
+    new Vector3(span / 2, 0, 0),
+  ]);
+  const mat = new MeshStandardMaterial({
+    color: new Color(RUBBER), roughness: 0.94, metalness: 0.01,
+    // 表面微颗粒：用粗糙度 + 轻微法线感（无贴图时靠 roughnessMap 缺省，这里只做色差）
+  });
+  const tube = new Mesh(new TubeGeometry(curve, 40, rOuter, 12, false), mat);
+  g.add(tube);
+  g.userData.sag = sag;
+  return g;
+}
+
+/** 水槽：200×150×80、壁 4，透明亚克力 + 底部防滑纹。 */
+function buildTrough(card: ApparatusCard): Group {
+  const g = new Group();
+  const w = card.width_mm ?? 200;
+  const h = card.height_mm ?? 80;
+  const d = Math.round(w * 0.75);
+  const wall = 4;
+  const acrylic = new MeshPhysicalMaterial({
+    color: new Color(ACRYLIC), roughness: 0.14, metalness: 0, transparent: true, opacity: 0.34,
+    side: DoubleSide, clearcoat: 0.6, clearcoatRoughness: 0.2,
+  });
+  const bottom = new Mesh(new BoxGeometry(w, wall, d), acrylic);
+  bottom.position.y = wall / 2;
+  g.add(bottom);
+  for (const s of [-1, 1]) {
+    const sideX = new Mesh(new BoxGeometry(wall, h, d), acrylic);
+    sideX.position.set(s * (w / 2 - wall / 2), h / 2, 0);
+    g.add(sideX);
+    const sideZ = new Mesh(new BoxGeometry(w, h, wall), acrylic);
+    sideZ.position.set(0, h / 2, s * (d / 2 - wall / 2));
+    g.add(sideZ);
+  }
+  // 防滑纹：底部几条浅色线条
+  const rib = new MeshBasicMaterial({ color: new Color("#b9cad0"), transparent: true, opacity: 0.5 });
+  for (let i = -2; i <= 2; i++) {
+    const line = new Mesh(new PlaneGeometry(w * 0.9, 1.2), rib);
+    line.rotation.x = -Math.PI / 2;
+    line.position.set(0, wall + 0.2, i * (d / 6));
+    g.add(line);
+  }
+  g.userData.waterTopY = h - 6;
+  g.userData.innerW = w - wall * 2;
+  return g;
+}
+
+/** 毛玻璃片 φ80：半透明、一面磨砂（磨砂面用略高的粗糙度表示）。 */
+function buildGlassPlate(card: ApparatusCard): Group {
+  const g = new Group();
+  const r = (card.width_mm ?? 80) / 2;
+  const frost = new MeshPhysicalMaterial({
+    color: new Color("#eef4f2"), roughness: 0.72, metalness: 0, transparent: true, opacity: 0.72,
+    transmission: 0, clearcoat: 0.2,
+  });
+  const disc = new Mesh(new CylinderGeometry(r, r, 3, 40), frost);
+  disc.position.y = 1.5;
+  g.add(disc);
+  return g;
+}
+
+/** 肥皂水瓶：45×90，挤嘴 + 半透明瓶身（液体肥皂色偏琥珀）。 */
+function buildSoapBottle(card: ApparatusCard): Group {
+  const g = new Group();
+  const w = card.width_mm ?? 45;
+  const h = card.height_mm ?? 90;
+  const bodyH = h * 0.72;
+  const body = new Mesh(new CylinderGeometry(w / 2, w / 2, bodyH, 24),
+    new MeshPhysicalMaterial({
+      color: new Color("#f3e3c0"), roughness: 0.35, transparent: true, opacity: 0.55,
+      clearcoat: 0.4,
+    }));
+  body.position.y = bodyH / 2;
+  g.add(body);
+  const shoulder = new Mesh(new CylinderGeometry(w / 2 - 4, w / 2, 8, 20),
+    new MeshStandardMaterial({ color: new Color("#cfd6d8"), roughness: 0.6 }));
+  shoulder.position.y = bodyH + 4;
+  g.add(shoulder);
+  const nozzle = new Mesh(new CylinderGeometry(2.6, 4, h - bodyH - 8, 14),
+    new MeshStandardMaterial({ color: new Color("#9aa3a6"), roughness: 0.55 }));
+  nozzle.position.y = bodyH + 8 + (h - bodyH - 8) / 2;
+  g.add(nozzle);
+  return g;
+}
+
+/** 抹布：160×160、厚 3，折边 + 表面绒感（用起伏顶点代替贴图）。 */
+function buildCloth(card: ApparatusCard): Group {
+  const g = new Group();
+  const w = card.width_mm ?? 120;
+  const geo = new PlaneGeometry(w, w, 18, 18);
+  const pos = geo.attributes.position as unknown as {
+    count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number;
+    setZ(i: number, v: number): void; needsUpdate: boolean;
+  };
+  // 折边 + 皱褶：确定性正弦叠加（不用随机，黄金截图要可复现）
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const wave = Math.sin(x * 0.16) * 1.6 + Math.cos(y * 0.21) * 1.3
+      + Math.sin((x + y) * 0.07) * 1.1;
+    pos.setZ(i, wave);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  const cloth = new Mesh(geo, new MeshStandardMaterial({
+    color: new Color("#cfcac0"), roughness: 0.97, metalness: 0, side: DoubleSide,
+  }));
+  cloth.rotation.x = -Math.PI / 2;
+  cloth.position.y = 1.6;
+  g.add(cloth);
+  // 厚度：一层极薄的底，让侧看时不至于是一张纸
+  const under = new Mesh(new BoxGeometry(w * 0.96, 2.4, w * 0.96),
+    new MeshStandardMaterial({ color: new Color("#bdb7ac"), roughness: 0.98 }));
+  under.position.y = 0.6;
+  g.add(under);
+  return g;
+}
+
+/* ============================ 工厂 ============================ */
+
+/**
+ * 装置类器材的几何工厂。返回 `null` 表示「这类不该走装置路径」（容器/工具各有专线）。
+ * `bent` 由 apparatus_id 决定：导管直弯在内容上是两张卡（不同 port_length），几何按卡画。
+ */
+export class ApparatusObject extends ToolBase {
+  readonly card: ApparatusCard;
+  /** 子类/装配层用的锚点（立杆夹持段高度、漏斗锥深、水槽水面上限…） */
+  readonly anchors: Record<string, number> = {};
+  private stopperPose: { insertDepthMm: number; tiltDeg: number; coaxMm: number } | null = null;
+  private stopperBaseY = 0;
+
+  constructor(id: string, apparatusId: string, card: ApparatusCard) {
+    super(id, apparatusId);
+    this.card = card;
+    const g = this.build(apparatusId);
+    this.root.add(g);
+    this.root.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      m.userData.pickId = id;
+      this.registerPick(m);
+      const mat = m.material as MeshStandardMaterial;
+      if (mat && "emissive" in mat) (this as unknown as { bodyMaterials: MeshStandardMaterial[] }).bodyMaterials.push(mat);
+    });
+    if (apparatusId.startsWith("rubber_stopper")) this.stopperBaseY = 0;
+  }
+
+  private build(apparatusId: string): Group {
+    const card = this.card;
+    switch (card.type) {
+      case "retort_stand": {
+        const g = buildRetortStand(card);
+        this.anchors.mountY = g.userData.mountY as number;
+        this.anchors.rodZ = g.userData.rodZ as number;
+        return g;
+      }
+      case "clamp": return buildCrossClamp(card);
+      case "iron_ring": return buildIronRing(card);
+      case "tripod": return buildTripod(card);
+      case "wire_gauze": return buildWireGauze(card);
+      case "funnel": {
+        const g = buildFunnel(card);
+        this.anchors.coneH = g.userData.coneH as number;
+        this.anchors.mouthR = g.userData.mouthR as number;
+        return g;
+      }
+      case "filter_paper": return buildFilterPaper(card);
+      case "stopper": {
+        const g = buildStopper(card);
+        this.anchors.height = g.userData.height as number;
+        this.anchors.topR = g.userData.topR as number;
+        return g;
+      }
+      case "glass_tube": return buildGlassTube(card, apparatusId.includes("bent"));
+      case "rubber_tubing": return buildRubberTubing(card);
+      case "pneumatic_trough": {
+        const g = buildTrough(card);
+        this.anchors.waterTopY = g.userData.waterTopY as number;
+        return g;
+      }
+      case "glass_plate": return buildGlassPlate(card);
+      case "soap_bottle": return buildSoapBottle(card);
+      case "cleaning_cloth": return buildCloth(card);
+      default: return new Group();
+    }
+  }
+
+  /**
+   * 胶塞姿态几何化（011 第 4 步）。
+   *
+   * 接合抽样的结果**只体现为塞子的落位**，不在 UI 上给任何数字：
+   * 插得浅就露一截在瓶口外、歪了就明显偏在一侧、型号偏小就整只往下坐。
+   * 玩家必须靠「看起来歪不歪 / 有没有露头」+ 检漏来自己判断——
+   * 一旦显示 seal_quality 数字，检漏这套玩法就失去意义（011 §5 的红线）。
+   */
+  setStopperPose(insertDepthMm: number, tiltDeg: number, coaxMm: number): void {
+    this.stopperPose = { insertDepthMm, tiltDeg, coaxMm };
+    const h = this.anchors.height ?? this.card.stopper_height_mm ?? 28;
+    // 插入深度 → 竖直位移：全插入时塞子大部分进颈内，只露 6 mm
+    const seat = h - 6;
+    this.root.position.y = this.stopperBaseY - Math.min(insertDepthMm, seat);
+    this.root.rotation.z = (tiltDeg * Math.PI) / 180;
+    this.root.position.x += coaxMm * 0.0;
+  }
+
+  /** 倾斜/偏移只影响表现，不影响任何化学量（数值在装配层）。 */
+  currentStopperPose(): { insertDepthMm: number; tiltDeg: number; coaxMm: number } | null {
+    void this.stopperPose;
+    return this.stopperPose;
+  }
+}
+
+/** 这些 `type` 走装置路径；容器（flask/gas_jar）与工具（天平/药匙…）各有专线。 */
+export const APPARATUS_TYPES = new Set([
+  "retort_stand", "clamp", "iron_ring", "tripod", "wire_gauze", "funnel", "filter_paper",
+  "stopper", "glass_tube", "rubber_tubing", "pneumatic_trough", "glass_plate",
+  "soap_bottle", "cleaning_cloth",
+]);
+
+export function isApparatusType(type: string | undefined): boolean {
+  return Boolean(type && APPARATUS_TYPES.has(type));
+}
