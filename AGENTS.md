@@ -27,9 +27,10 @@
 ## 当前焦点
 
 - 当前进行中：**011 装置固定与危险后果**（M2 第四片，进行中）。规格 `specs/spec-011-装置固定与危险后果.md`（任务清单带 ✅/◐/○ 进度标记，**以那里为准**）。
-  - 已过门禁的：`device_graph.v1` 契约与类型生成（`01` §5.1 已从规划移入现行）；18 件装置卡 + 5 种物质 + 2 条计量终态规则（`schema-validate` 56 文件、`asset-attribution` 41 SVG 全绿）；装置物理纯函数层（`device-physics` 59 断言）；二维刚体世界 `scene/physics2d.ts`（13 断言：落台不穿地 / 2 s 入睡 / 零漂移 / 挡边留台）；装置状态机 `benchDevice.ts`（10 断言：敞口不建压 / 塞严才顶飞 / 干烧必裂 / 热震判据 / 裂纹 0.15 s 窗口）；`CO2(g)` 真平衡经 `POST /api/v1/bench/gas`。
-  - 尚未接 UI 的核心玩法（下一段工作的起点）：接口吸附锥与「连接」浮按钮、肥皂水/水封两法检漏、集气与验满、过滤 Ruth 积分、残骸上容器倾斜、黄金截图 `11-assembly`/`12-burst`/`13-leak-test`。
+  - 已过门禁的：`device_graph.v1` 契约与类型生成（`01` §5.1 已从规划移入现行）；18 件装置卡 + 5 种物质 + 2 条计量终态规则（`schema-validate` 56 文件、`asset-attribution` 41 SVG 全绿）；装置物理纯函数层（`device-physics` 61 断言）；二维刚体世界 `scene/physics2d.ts`（13 断言）；装置状态机（10 断言）；**器材柜抽屉**（分类/检索/翻页，见 `ApparatusDrawer.tsx`）；**接合玩法**（端口矩阵 → 浮标 → 四档抽样 → 吸附/下沉/倾斜 → 拔下重塞）；**压强链路**（`stepDevice` 驱动顶空分压 → 漏气失压 → 塞飞）；**抹肥皂水检漏**（只给现象，不下结论）；`CO2(g)` 真平衡经 `POST /api/v1/bench/gas`。
+  - 尚未接 UI 的核心玩法（下一段工作的起点）：集气与验满、水封法检漏、过滤 Ruth 积分接线、残骸上容器倾斜、塞飞抛体动画、黄金截图 `11-assembly`/`12-burst`/`13-leak-test`。
   - **改物理/后果前先跑 `pnpm validate:physics`**（四套断言串跑），它守的是「规则可学习」的四条因果，不是几个数字。
+  - 器材缩略图由 `node tools/sync-apparatus-thumbs.mjs` 同步到 `packages/web-ui/public/apparatus/` 并生成清单；新增器材卡后要重跑，否则抽屉里是首字方章。
 - 010 已完成（称量配液与精细操作）：电子天平（0.01 g 量化 / EEEE 超量程 / 去皮绑容器）、4 种固体试剂与溶解度曲线、药匙「按住蓄积」取粉 + Beverloo 颗粒流、未溶固体休止角堆 + Noyes–Whitney 溶解动力学、玻璃棒搅拌（手势圆周速度 → Re → k_c）、逐滴（Tate 定律 + 挤压排量 → 滴数，两步先吸后滴）、数显温度计/pH 计、溶解热经 `extra_heat_J` 进热演化能量账、`bench_snapshot` 替代旧报告。规格 `specs/spec-010-称量配液与精细操作.md`；黄金截图 `08-weighing`/`09-dissolving`/`10-dosing` 见 `tests/visual-baseline/`。
 - 013 已完成（2.5D 渲染地基）：Three.js 正交 2.5D 表现层、程序化器材按 `apparatus` 卡生成、倒液全链、液体基础现象、贴标与抽屉 HUD；视觉基线见 `docs/04-Visual-Spec.md` 与 `tests/visual-baseline/REPORT.md`。
 - 012 已完成（场景骨架）：正立面实验台骨架、场景内柜架取用、`apparatus` 卡 `render` 尺寸、连续混色链路、`boiling` 类型修正；表现层视觉品质与全组现象由 013 重做。

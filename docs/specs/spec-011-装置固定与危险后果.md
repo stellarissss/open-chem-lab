@@ -326,12 +326,12 @@ dV/dt = A² · ΔP / (μ · (α · c · V + R_m · A))
 
 1. ✅ **物理引擎**：`cannon-es` 接入（`packages/web-ui/src/scene/physics2d.ts`）——2D 世界（`linearFactor(1,1,0)` / `angularFactor(0,0,1)`）、固定步长 1/120 s、累加器上限 4 步、休眠助推、与 Three 同步。`tests/device-physics/physics2d.test.mjs` 13 项断言：落台不穿地 / 5 s 内全部入睡 / 入睡后零漂移 / 挡边留在台面 / 塞飞抛体最高点 / 物理时间一致性。
 2. ✅ **契约**：`st.device_graph.v1` 新建 + `apparatus`/`bench_world`/`operation_event`/`phenomenon`/`container_state`/`reaction_rule` 扩字段；类型生成、`schema-validate` 转绿（56 个数据文件）。
-3. ◐ **器材几何**：18 件装置卡 + 程序化几何（`scene/apparatus.ts`）+ 台面前沿「装置取用区」已落地；黄金截图 `11-assembly` 待出。
-4. ○ **接口与接合**：8 种接口类型（`jointKindFor`）、接合抽样（`sampleJoint`，四档）、塞子姿态几何化（`ApparatusObject.setStopperPose`）引擎就绪；吸附锥与「连接」浮按钮的交互未接。
+3. ✅ **器材几何与取用**：18 件装置卡 + 程序化几何（`scene/apparatus.ts`）；取用改为**器材柜抽屉**（分类 / 检索 / 每页 24 件翻页 / 缩略图用线稿），台面前沿第三带撤掉。黄金截图 `11-assembly` 待出。
+4. ✅ **接口与接合**：8 种接口类型（`jointKindFor`）、接合抽样（`sampleJoint`，四档）、接合检测（`detectConnectNearby`，方向按承接口判定）、浮标「塞入/穿入/套上/盖上」、吸附 + 按深度下沉 + 按轴偏倾斜、拔下重塞（唯一的重来手段）。尺寸判据改为锥面配合（瓶口内径落在 [下径, 上径]）。
 5. ✅ **密封与漏气**：`seal_quality` → 缝流/孔口流 → 失压（`benchDevice.stepDevice`）；`device-physics` 门禁 59 项 + `device-state` 门禁 10 项覆盖。
-6. ○ **检漏两法**：肥皂水（`smear` + `leak_bubble`）与水封的数据出口已备（`leak_bubble` 事件带 `rate_per_s`）；UI 手势未接。
-7. ✅ **顶空压强**：气相摩尔、水热膨胀、漏气失压、`pressure_gauge_kPa` 口径落地（敞口表压恒 0）。
-8. ✅ **塞飞**：阈值判定（`stopper_hold_kPa` 由卡给）、冲量初速、刚体抛体、`stopper_eject` 事件与几何接入。
+6. ◐ **检漏两法**：肥皂水已接（选中已接合容器 → 抹肥皂水 → 只给现象：冒泡 / 肥皂膜鼓了一下没破；无压差时不冒泡，与真实一致）；水封法（导管末端入水）待集气接入后一并做。
+7. ✅ **顶空压强**：`stepDevice` 统一驱动——气相摩尔、水热膨胀、漏气失压、表压口径（敞口恒 0）。端口三态语义落地：敞口 / 接合 / 单孔塞无导管（孔即开口）。耐压阈值取自塞子卡。
+8. ◐ **塞飞**：阈值判定（`stopper_hold_kPa` 由卡给）、`stopper_eject` 事件、接合解除、塞子落回台面、提示条已接；**抛体动画**（cannon-es 自由刚体）待接。
 9. ✅ **玻璃热损**：内壁温度钳制模型、热震判据、干烧损伤累积、0.15 s 裂纹窗口（`CRACK_WINDOW_S`）。
 10. ◐ **碎片与抹布**：离线 Voronoi 预切、刚体生成、内容物损失、永久损毁（`status: broken` → 容器隐藏）、抹布清理（`sweepDebris`）已接；「残骸上容器倾斜」（`tiltOnDebris`）未接、黄金截图 `12-burst` 待出。
 11. ○ **链式后果**：倒吸判据 `backSuck` 已就绪，热瓶骤冷 → 二次炸裂的 UI 链路未接。
