@@ -21,6 +21,7 @@ import { BubbleField, SplashPool, SteamField } from "./particles";
 import { PourStream } from "./pour";
 import { levelForVolume, shapeFor } from "./profiles";
 import { Physics2D } from "./physics2d";
+import { BUBBLE_RATE_TTL_MS, bubbleRate, bubbleRateAt } from "../lab";
 import { ApparatusObject, isApparatusType } from "./apparatus";
 import {
   BalanceObject, DropperObject, JarObject, PhMeterObject, RodObject, SpatulaObject,
@@ -35,7 +36,10 @@ import {
 } from "../lab";
 import type { VisualState } from "../phenomenaVisual";
 import type { DebrisPiece } from "../lab";
-import { ShapeGeometry, Shape, Line, LineBasicMaterial, BufferGeometry, Float32BufferAttribute } from "three";
+import {
+  ExtrudeGeometry, ShapeGeometry, Shape, Line, LineBasicMaterial, BufferGeometry, Float32BufferAttribute,
+  SphereGeometry, MeshStandardMaterial,
+} from "three";
 
 export interface StageStats {
   fps: number;
@@ -105,6 +109,24 @@ export class LabStage {
   /** 玻璃碎片的二维刚体世界（cannon-es）；台面 + 两侧挡边在构造时建好 */
   private readonly physics = new Physics2D();
   private readonly debrisMeshes = new Map<string, Mesh>();
+  /**
+   * 检漏气泡（011 §6）：接口抹过肥皂水且当下有压差时才冒。
+   * 用固定池 + 复活，不每帧 new Mesh——气泡最多几十个，但每帧新建会让 GC 抖动。
+   */
+  private readonly bubbleGroup = new Group();
+  private readonly bubblePool: Mesh[] = [];
+  private readonly bubbleState: Array<{ life: number; vy: number; life0: number; size: number }> = [];
+  private bubbleAccum = new Map<string, number>();
+  /** 每只容器的冒泡相位：让新泡沿着缝**轮流落位**，而不是挤在一处 */
+  private bubblePhase = new Map<string, number>();
+  /** 当前可见的检漏气泡数（DEV 钩子/测试读，渲染不依赖它） */
+  private bubbleLive = 0;
+  /**
+   * 气泡用的确定性随机（LCG）。用 Math.random 会让黄金截图每次都不一样——
+   * 04 §10.1 要求「固定相机/固定状态 → 可复现」，所以画面里每一处随机都得可复算。
+   */
+  private bubbleRng = 0x9e3779b9;
+
   /** 已生成的碎片签名（只用于快速判断「这帧有没有新碎片」） */
   private debrisSig = "";
 
@@ -190,11 +212,54 @@ export class LabStage {
     // 碎片刚体世界：台面（无限平面，顶面 y = 0）+ 两侧挡边（把碎屑留在台面上）
     this.physics.ensureBench(780);
     this.physics.ensureWalls(780);
+    this.scene.add(this.bubbleGroup);
+    // 气泡池：48 个（一圈肥皂泡要铺满接合缝才像「抹了肥皂水」，
+    // 24 个在 84 mm 的口沿上只够排小半圈，看着像几颗珠子）
+    const bubbleGeo = new SphereGeometry(2.4, 12, 8);
+    {
+      // 顶点色：顶白、下蓝灰。不进描边之后球体只剩环境光的微小梯度，
+      // 在米色墙上就是一片白；给它一层纵向明暗，才看得出「是个鼓起来的泡」。
+      const pos = bubbleGeo.attributes.position!;
+      const cTop = new Color("#ffffff");
+      const cBot = new Color("#9dc2da");
+      const cols: number[] = [];
+      for (let i = 0; i < pos.count; i++) {
+        const t = Math.max(0, Math.min(1, (1 - pos.getY(i) / 2.4) / 2));
+        const c = cTop.clone().lerp(cBot, t ** 1.5);
+        cols.push(c.r, c.g, c.b);
+      }
+      bubbleGeo.setAttribute("color", new Float32BufferAttribute(cols, 3));
+    }
+    for (let i = 0; i < 48; i++) {
+      // 肥皂膜不是塑料珠：近白的本体 + 极低粗糙度（高光成一小点）+ 不加厚度。
+      const m = new Mesh(bubbleGeo, new MeshStandardMaterial({
+        vertexColors: true, roughness: 0.04, metalness: 0, envMapIntensity: 2.2,
+        transparent: true, opacity: 0, depthWrite: false,
+      }));
+      m.visible = false;
+      // layer 1 = 不进轮廓 pass。气泡是半透明的薄膜，被描一圈墨线就变成
+      // 「深色小浆果」——那是描边，不是肥皂泡（3–5 mm 时墨线仍占到直径的 1/4）。
+      // 立体感改由顶点色给：上白下蓝灰，球就有了明暗。
+      m.layers.set(1);
+      this.bubbleGroup.add(m);
+      this.bubblePool.push(m);
+      this.bubbleState.push({ life: 0, vy: 0, life0: 1.6, size: 1 });
+    }
 
     this.setupLights();
     this.post = new OutlineComposite(0.5);
     this.attachEvents();
     this.resize();
+    // DEV 钩子：检漏气泡的可观测性（测试读「此刻可见气泡数」与它们的屏幕位置）
+    if (import.meta.env.DEV) {
+      (window as unknown as Record<string, unknown>).__stBubbles = () => ({
+        live: this.bubbleLive,
+        rate: Object.fromEntries(bubbleRate),
+        at: this.bubblePool.filter((m) => m.visible).map((m) => ({
+          x: m.position.x, y: m.position.y, z: m.position.z,
+        })),
+      });
+    }
     this.raf = requestAnimationFrame(this.loop);
   }
 
@@ -647,19 +712,123 @@ export class LabStage {
     }
   }
 
+  /**
+   * 检漏气泡：从瓶口长出来、贴着肥皂膜鼓大、破掉。
+   * 全部是现象——冒泡不代表「一定漏」（可能只是热胀），不冒也不代表「一定严」
+   * （可能根本还没建压）。玩家要自己结合加热与时间判断。
+   */
+  private rndBubble(): number {
+    this.bubbleRng = (Math.imul(this.bubbleRng, 1664525) + 1013904223) >>> 0;
+    return this.bubbleRng / 4294967296;
+  }
+
+  private updateLeakBubbles(dt: number): void {
+    // 1) 生成：按每个容器的冒泡速率累加
+    const nowMs = performance.now();
+    for (const [id, rate] of bubbleRate) {
+      const rt = this.vessels.get(id);
+      // 速率有有效期：装置演化 4 Hz，渲染 60 Hz，靠时间戳判过期而不是每帧清空
+      if (!rt || nowMs - (bubbleRateAt.get(id) ?? 0) > BUBBLE_RATE_TTL_MS) {
+        bubbleRate.delete(id);
+        bubbleRateAt.delete(id);
+        this.bubbleAccum.delete(id);
+        this.bubblePhase.delete(id);
+        continue;
+      }
+      // 气泡池能同时容纳的数量有限，所以「漏得越猛」不是「同时出现越多泡」，
+      // 而是**一个泡活得更短**（泡泡堆一圈、不停破、不停冒）——这才是真实肥皂水漏气的样子。
+      // 但两端都要有地板：寿命太短只剩十来颗像珠子；生成率不封顶会挤成一条白棉絮。
+      // 状态层照旧报真实频率（门禁读的是 bubbleRate），这里封的是**画得出来的**那部分。
+      const life0 = Math.max(0.85, Math.min(2.0, 30 / Math.max(1, rate)));
+      const acc = Math.min(3, (this.bubbleAccum.get(id) ?? 0) + Math.min(rate, 34) * dt);
+      let n = Math.floor(acc);
+      this.bubbleAccum.set(id, acc - n);
+      // 气泡从**缝的外沿**挤出来：内径不动，玻璃壁还有 ~1.5 mm 厚，
+      // 放在内径上气泡会被瓶壁包住看不见（真实现象也确实是贴着外壁的缝冒出来）。
+      const rim = Math.max(2, rt.vessel.shape.mouthRadius_mm) + 4.5;
+      // 只在**朝向观众那半圈**生成：背面那半圈池子白占着，正面就稀了，
+      // 屏幕上一稀就成了「几颗珠子」。肥皂膜本来就糊满整圈缝，看不见的那半圈不生成不丢人。
+      const spread = rate > 25 ? 1.9 : 2.2;
+      // 冒泡相位：每冒一颗就把落点往前推一格，一圈（spread）走完再绕回来。
+      // 纯随机取角会让同一小段缝上连撞好几颗、别处空着——屏幕上就是一坨白点，
+      // 而不是「沿缝浮起来的一圈泡」。
+      const slotStep = spread / 9;
+      let phase = this.bubblePhase.get(id) ?? -spread / 2;
+      while (n-- > 0) {
+        const bubble = this.bubblePool.find((m) => !m.visible);
+        if (!bubble) break;
+        const idx = this.bubblePool.indexOf(bubble);
+        // 气泡冒在**接合缝**上，不是凭空飘在瓶口上方：沿口沿取一点。
+        phase += slotStep * (0.55 + this.rndBubble() * 0.9);
+        if (phase > spread / 2) phase -= spread;
+        this.bubblePhase.set(id, phase);
+        const ang = Math.PI / 2 + phase;
+        // 缝不是一条几何线：气泡在 ±1.4 mm 的带里挤出来，前后错落才不会排成一串珠子
+        const jitter = (this.rndBubble() - 0.5) * 2.8;
+        bubble.position.set(
+          rt.vessel.root.position.x + Math.cos(ang) * (rim + jitter),
+          rt.vessel.root.position.y + rt.vessel.shape.height_mm + 0.4 + this.rndBubble() * 1.6,
+          rt.vessel.root.position.z + Math.sin(ang) * (rim + jitter),
+        );
+        bubble.visible = true;
+        // 肥皂泡大小不齐才是肥皂泡：0.5–0.95 倍基半径（约 1.2–2.3 mm）
+        const size = 0.5 + this.rndBubble() * 0.45;
+        bubble.scale.setScalar(size * 0.62);
+        (bubble.material as MeshStandardMaterial).opacity = 0.66;
+        // 贴着缝的气泡几乎不往上走（肥皂膜拽着它），鼓大、撑一会儿、破
+        this.bubbleState[idx] = { life: 1, vy: 1.2 + this.rndBubble() * 4, life0, size };
+      }
+    }
+    // 2) 演化：鼓大 + 微微上爬 + 破掉
+    let alive = 0;
+    this.bubblePool.forEach((m, i) => {
+      if (!m.visible) return;
+      const st = this.bubbleState[i]!;
+      st.life -= dt / st.life0;
+      if (st.life <= 0) { m.visible = false; return; }
+      alive++;
+      m.position.y += st.vy * dt;
+      // 先鼓大（0.62→1.35 倍），最后 25% 生命期略微回缩并淡出（膜变薄、快破了）
+      const age = 1 - st.life;
+      m.scale.setScalar(st.size * (0.62 + age * 0.73 - Math.max(0, age - 0.78) * 0.7));
+      (m.material as MeshStandardMaterial).opacity = Math.min(0.66, st.life * 1.0);
+    });
+    this.bubbleLive = alive;
+  }
+
   private spawnDebris(d: DebrisPiece): void {
-    // 片形：把多边形挤出 2.2 mm（玻璃壁厚量级），厚度方向对着观察者
+    // 片形：把多边形挤出 2.2 mm（玻璃壁厚量级），厚度方向对着观察者。
+    // 用 ShapeGeometry（零厚度平面）描边 pass 会在同一片的正反面上反复判出边缘，
+    // 屏幕上就是「白色纸片 + 虚线毛边」——碎片必须有断面。
     const shape = new Shape();
     d.points.forEach((p, i) => (i === 0 ? shape.moveTo(p.x, p.y) : shape.lineTo(p.x, p.y)));
     shape.closePath();
-    const geo = new ShapeGeometry(shape);
+    const THICK = 2.2;
+    const geo = new ExtrudeGeometry(shape, {
+      // 不要 bevel：0.25 mm 的倒角在主视图里不足 1 px，渲染成一条忽明忽暗的
+      // 「打孔线」，看着像虚线毛边。断面要直，轮廓交给下面那条墨线。
+      depth: THICK, bevelEnabled: false, curveSegments: 1,
+    });
+    geo.translate(0, 0, -THICK / 2);
     const color = d.material === "soda_lime" ? "#dff1ea" : "#e8f6f2";
-    const mat = new MeshBasicMaterial({
+    // 碎片是**玻璃**，不是纸片：给标准材质 + 环境反射才有厚度感和高光。
+    // （曾经用 MeshBasicMaterial 平涂，炸裂瞬间看着像纸屑撒了一地。）
+    const mat = new MeshStandardMaterial({
       color: new Color(color), side: DoubleSide, transparent: true, opacity: 0.82,
+      roughness: 0.08, metalness: 0, envMapIntensity: 2.0,
     });
     const mesh = new Mesh(geo, mat);
     mesh.castShadow = false;
     mesh.receiveShadow = false;
+    // 自己描一圈墨线：碎片是正面朝观众的薄棱柱，边缘 pass 在它身上采到的深度差
+    // 只有 bevel 那一两个像素，采样会时有时无——屏幕上就是「虚线毛边」。
+    // 用多边形折线画死更稳（ink #2a2a28，与 04 §4.2 一致），且放 layer 1 不再进边缘 pass。
+    const loopPts = d.points.map((p) => new Vector3(p.x, p.y, THICK / 2 + 0.06));
+    loopPts.push(loopPts[0]!.clone());
+    const rim = new Line(new BufferGeometry().setFromPoints(loopPts),
+      new LineBasicMaterial({ color: new Color("#2a2a28"), transparent: true, opacity: 0.85 }));
+    rim.layers.set(1);
+    mesh.add(rim);
     this.scene.add(mesh);
     this.debrisMeshes.set(d.debris_id, mesh);
     // 局部多边形转「以质心为原点」：刚体原点在质心，mesh 才绕自己转
@@ -952,6 +1121,7 @@ export class LabStage {
     });
     this.updatePour(dt);
     this.updateParticles(dt);
+    this.updateLeakBubbles(dt);
     this.updateCamera();
     this.updateDragFeedback();
     this.updateDegrade(rawDt);

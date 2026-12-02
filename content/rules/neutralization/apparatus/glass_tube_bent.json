@@ -13,6 +13,7 @@
     "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
     "tube_length_mm": 220,
     "tube_inner_mm": 5.6,
+    "tube_outer_mm": 8.0,
     "thermal_shock_limit_K": 180,
     "strain_point_K": 788,
     "port_kinds": [

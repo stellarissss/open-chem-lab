@@ -129,7 +129,12 @@ export interface JointSample {
 }
 
 /**
- * 接合抽样：种子 = hash(snapshot_id + joint_id)。同一状态重放得到同一样本。
+ * 接合抽样：种子由调用方给（现为 `${宿主}|${客件}|${种类}|${第几次尝试}`）。
+ *
+ * 两条手感约定：
+ *  1) 同一个 seed 必得同一个样本——重放/回看时不会「换个结果」；
+ *  2) 种子带**尝试次数**，所以「拔出来重塞」确实能抽到不同的档——真实手感就是这样，
+ *     重塞是新手艺，不是把同一个倒霉结果再看一遍。
  * 注意：**不提供「按住时长决定质量」**——那是伪手法，会把整套检漏玩法关掉。
  */
 export function sampleJoint(
@@ -180,11 +185,15 @@ export function sealQuality(input: {
 }
 
 /**
- * 尺寸匹配度：塞外径与瓶颈内径的过盈量。
- * 24/29 塞（上径 24 / 下径 20）配 29 mm 口：下径比口小 9 mm 会直接掉进去；
- * 真实 24/29 指「塞上径 24、口内径 29」的锥度配合，故用锥面中径对齐判定。
- * 这里只取「下径与口内径之差」的工程近似：|Δd| ≤ 0.6 mm 视为匹配，
- * 差 1.2 mm 完全不合（塞子会骑沿或直接落入）。
+ * 尺寸匹配度：塞子锥面能否压在瓶口上。
+ *
+ * 24/29 橡胶塞是**锥形**的（上径 24 / 下径 17.5）：瓶口内径落在 [下径, 上径]
+ * 这个区间里，塞子就压得住（橡胶有弹性，会顺着锥面挤紧），越靠上径压得越实；
+ * 出区间才真的封不住——口比下径还小是塞不进，比上径还粗是整只掉进去/骑在口沿。
+ *
+ * 曾经把区间内的值封在 0.88，结果「塞得最正」也只能到 q≈0.88，
+ * 于是 q>0.9 在数值上不可达：玩家把塞子塞到完美也永远在慢慢漏气。
+ * 这是模型错，不是玩家手笨——橡胶塞压紧后是可以基本不漏的。
  */
 export function stopperSizeFit(
   stopperBottomMm: number, neckInnerMm: number, stopperTopMm = stopperBottomMm + 6,
@@ -196,7 +205,7 @@ export function stopperSizeFit(
   if (neckInnerMm < stopperBottomMm - 0.4) return 0;      // 瓶口比塞子下径小：塞不进
   if (neckInnerMm <= top) {
     const t = (neckInnerMm - stopperBottomMm) / (top - stopperBottomMm);
-    return 0.88 + 0.12 * Math.max(0, Math.min(1, t));
+    return 0.95 + 0.05 * Math.max(0, Math.min(1, t));
   }
   // 瓶口比上径还粗：整只掉进去或骑在口上，基本封不住
   return Math.max(0, 0.55 - (neckInnerMm - top) / 6);

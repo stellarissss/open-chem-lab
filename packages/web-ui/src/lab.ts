@@ -10,11 +10,11 @@ import {
 import { alphaOver, cssRgba, transformVisual } from "./phenomenaVisual";
 import {
   BOROSILICATE_3_3, SODA_LIME, damageStep, dryWallStepC, hash32, innerWallTempC,
-  bubbleRatePerS, jointKindFor, leakAreaMm2, leakFlowM3S, sampleJoint, seededRandom, shardImpulse, shardLayout, stopperSizeFit,
+  bubbleRatePerS, jointKindFor, leakAreaMm2, sampleJoint, seededRandom, shardImpulse, shardLayout, stopperSizeFit,
   type GlassMaterial, type JointKind, type Point2, type PortKind,
 } from "./devicePhysics";
 import {
-  createDeviceState, createVesselDevice, drainEvents, stepDevice,
+  createDeviceState, createVesselDevice, drainEvents, stepDevice, vesselLeakFlowM3S,
   type DeviceState, type PortSeal,
 } from "./benchDevice";
 import { shapeFor, type VesselShape } from "./scene/profiles";
@@ -123,6 +123,7 @@ export interface ApparatusOption {
     neck_inner_mm?: number;
     tube_length_mm?: number;
     tube_inner_mm?: number;
+    tube_outer_mm?: number;
     filter_pore_um?: number;
     filter_area_mm2?: number;
     cloth_area_mm2?: number;
@@ -232,6 +233,8 @@ export interface JointRecord {
   guest_id: string;
   seal_quality: number;
   leak_area_mm2: number;
+  /** 缝长 mm（接合处周长）。漏率对周长一次方，不能拿面积的平方根代替。 */
+  perimeter_mm: number;
   insert_depth_mm: number;
   coax_offset_mm: number;
   size_fit: number;
@@ -434,6 +437,25 @@ function ensureDeviceState(): DeviceState {
 export const bubbleRate = new Map<string, number>();
 
 /**
+ * 速率的「新鲜度」时间戳（performance.now()）。
+ *
+ * 装置演化是 4 Hz，渲染是 60 Hz。如果每帧把速率清掉再靠事件重填，只有 1/15 的帧
+ * 能拿到速率，气泡就少了 15 倍（实测每秒只冒 4 个，看着像卡住）。
+ * 改成带时间戳、由渲染侧判过期：速率在 0.7 s 内有效，漏气一停自然过期消失。
+ */
+export const bubbleRateAt = new Map<string, number>();
+
+/** 气泡速率有效期 ms：装置演化间隔 250 ms，留 3 个周期余量。 */
+export const BUBBLE_RATE_TTL_MS = 700;
+
+/**
+ * 每对（宿主, 客件, 接合种类）已经试过几次。
+ * 用途只有一个：**重塞要能抽到不一样的结果**。真实手感就是「这个塞子塞歪了，
+ * 拔出来重新塞一遍」——如果重塞永远回到同一个倒霉结果，玩家会以为游戏在整他。
+ */
+const jointAttempts = new Map<string, number>();
+
+/**
  * 把 store 里的接合关系翻译成物理端口。
  * 两个非显然的细节：
  *  1) 没有接合 = 敞口（不是「q=0 的塞子」）：敞口容器与大气直通，永远不建压；
@@ -446,6 +468,7 @@ function portsForVessel(
   const ap = apparatus.find((a) => a.apparatus_id === vessel.apparatus_id);
   const neck = ap?.physics?.neck_inner_mm ?? 17.5;
   const mine = joints.filter((j) => j.host_id === vessel.instance_id);
+  const neckPerim = Math.PI * neck;
   if (mine.length === 0) {
     return [{
       port_id: `${vessel.instance_id}-mouth`,
@@ -454,6 +477,7 @@ function portsForVessel(
       seal_quality: 0,
       open_to_air: true,
       leak_area_mm2: Math.PI * (neck / 2) ** 2,
+      perimeter_mm: neckPerim,
       joint: null,
     }];
   }
@@ -464,6 +488,7 @@ function portsForVessel(
     seal_quality: j.seal_quality,
     open_to_air: false,
     leak_area_mm2: j.leak_area_mm2,
+    perimeter_mm: j.perimeter_mm || neckPerim,
     joint: j.kind,
   }));
   const stopperJoint = mine.find((j) => j.kind === "stopper_in_neck");
@@ -475,6 +500,21 @@ function portsForVessel(
     const tubes = joints.filter((j) => j.host_id === stopperJoint.guest_id
       && j.kind === "tube_in_stopper");
     const holeMm = guestAp?.physics?.tube_inner_mm ?? 6;
+    // 已插进去的导管：孔被占住了，但**导管与孔之间的那道缝**照样是条漏路。
+    // 这一条以前漏掉了，结果是「导管松松地插在塞孔里」完全不影响顶空压强——
+    // 真实实验室里这是最常被忽略、又最常出事的一处。
+    for (const t of tubes) {
+      ports.push({
+        port_id: t.joint_id,
+        kind: "stopper_hole",
+        joined_to: t.guest_id,
+        seal_quality: t.seal_quality,
+        open_to_air: false,
+        leak_area_mm2: t.leak_area_mm2,
+        perimeter_mm: t.perimeter_mm,
+        joint: t.kind,
+      });
+    }
     for (let i = tubes.length; i < holes; i++) {
       ports.push({
         port_id: `${stopperJoint.joint_id}-hole${i}`,
@@ -483,6 +523,7 @@ function portsForVessel(
         seal_quality: 0,
         open_to_air: true,
         leak_area_mm2: Math.PI * (holeMm / 2) ** 2,
+        perimeter_mm: Math.PI * holeMm,
         joint: null,
       });
     }
@@ -730,11 +771,18 @@ function findFreeSpot(items: BenchItem[], widthMm: number, depthMm: number, z: n
   return null;
 }
 
+/** 只能当「配件」用的器材：管、塞、玻片、滤纸。见 detectNearby。 */
+const NOT_A_CONTAINER = /^(glass_tube|rubber_tubing|rubber_stopper|glass_plate|filter_paper)/;
+
 export function detectNearby(a: BenchItem, b: BenchItem, threshold = 150): NearbyAction | null {
   if (a.instance_id === b.instance_id) return null;
   if (a.kind === "heater" || b.kind === "heater") return null;
   // 工具不装东西：药匙/玻璃棒/探针有自己的交互，不进倾倒的源/靶
   if (a.kind === "tool" || b.kind === "tool" || a.kind === "solid_jar" || b.kind === "solid_jar") return null;
+  // 管、塞、玻片、滤纸不是容器：没有自由液面，也没有壶嘴——既倒不出也倒不进。
+  // （不排除的话，塞好导管的锥形瓶旁边放个集气瓶就会一直挂一个「倾倒」浮标压在管子上，
+  //   既是假交互，又挡住装置本身。）
+  if (NOT_A_CONTAINER.test(a.apparatus_id) || NOT_A_CONTAINER.test(b.apparatus_id)) return null;
   const dx = a.x_mm - b.x_mm;
   const dz = a.z_mm - b.z_mm;
   if (Math.hypot(dx, dz) > threshold) return null;
@@ -1672,6 +1720,13 @@ export const useLab = create<LabState>((set, get) => ({
 
   clearBench: () => {
     pourStartVolumeMl = 0;
+    // 碎片 / 接合 / 提示 / 装置态都是「台面状态」的一部分，清空台面必须一起抹掉：
+    // 否则接合会指向已经不存在的器材，碎片会留在台面上（黄金截图里就串了场），
+    // 装置态还会带着上一批容器的压强与损伤继续演化。
+    deviceStore = null;
+    bubbleRate.clear();
+    bubbleRateAt.clear();
+    jointAttempts.clear();
     set({
       items: [], panelByContainer: {}, speciationById: {}, selectedPanel: null,
       temperatureHistory: {}, pendingHeatJ: {}, snapshot: null,
@@ -1679,6 +1734,7 @@ export const useLab = create<LabState>((set, get) => ({
       dropperHold: null,
       mode: "idle", drag: null,
       pourSourceId: null, pourTargetId: null, selectedId: null,
+      debris: [], joints: [], notice: null,
     });
   },
 
@@ -1701,7 +1757,7 @@ export const useLab = create<LabState>((set, get) => ({
   /* ------------------------- 接合与装配 ------------------------- */
 
   connectJoints: (hostId, guestId, kind) => {
-    const { items, apparatus, joints, opCount } = get();
+    const { items, apparatus, joints } = get();
     const host = items.find((i) => i.instance_id === hostId);
     const guest = items.find((i) => i.instance_id === guestId);
     if (!host || !guest) return null;
@@ -1720,16 +1776,29 @@ export const useLab = create<LabState>((set, get) => ({
         guestAp?.physics?.stopper_top_mm ?? 24,
       )
       : 1;
-    const seed = `${host.instance_id}|${guest.instance_id}|${opCount}|${kind}`;
+    // 抽样种子：**每对器材的第几次尝试**，而不是 opCount。
+    // opCount 要等服务端回包才更新（异步），同步连点两下拿到的是同一个数，
+    // 于是「拔出来重塞」永远抽到同一个结果——这会把重塞这个动作变成假的。
+    const attemptKey = `${host.instance_id}|${guest.instance_id}|${kind}`;
+    const attempt = (jointAttempts.get(attemptKey) ?? 0) + 1;
+    jointAttempts.set(attemptKey, attempt);
+    const seed = `${attemptKey}|${attempt}`;
     const sample = sampleJoint(seed, nominal, sizeFit, false, kind);
     const neckMm = hostAp?.physics?.neck_inner_mm ?? 29;
+    // 缝长取实际接合处的周长：塞子入瓶口是瓶颈周长，导管穿塞孔是孔径周长
+    const perimeterMm = kind === "stopper_in_neck"
+      ? Math.PI * neckMm
+      : kind === "tube_in_stopper"
+        ? Math.PI * (guestAp?.physics?.tube_outer_mm ?? 7)
+        : Math.PI * neckMm;
     const joint: JointRecord = {
-      joint_id: `joint-${host.instance_id}-${guest.instance_id}-${opCount}`,
+      joint_id: `joint-${host.instance_id}-${guest.instance_id}-${attempt}`,
       kind,
       host_id: host.instance_id,
       guest_id: guest.instance_id,
       seal_quality: sample.seal_quality,
-      leak_area_mm2: leakAreaMm2(Math.PI * neckMm, sample.seal_quality),
+      leak_area_mm2: leakAreaMm2(perimeterMm, sample.seal_quality),
+      perimeter_mm: perimeterMm,
       insert_depth_mm: sample.insert_depth_mm,
       coax_offset_mm: sample.coax_offset_mm,
       size_fit: sample.size_fit,
@@ -1790,26 +1859,17 @@ export const useLab = create<LabState>((set, get) => ({
   },
 
   soapJoint: (jointId) => {
-    const { joints, items } = get();
+    const { joints } = get();
     const j = joints.find((x) => x.joint_id === jointId);
     if (!j) return { bubbles: false, ratePerS: 0 };
     set({ joints: joints.map((x) => x.joint_id === jointId ? { ...x, soaped: true } : x) });
-    // 抹完立刻按当前状态算一次：有压差才冒泡
+    // 抹完立刻按当前状态算一次：有压差才冒泡。
+    // 口径与 deviceTick 完全一致（vesselLeakFlowM3S），否则「抹上去的那一瞬」
+    // 与「之后每帧」会用两套数算出不同的泡速，看着像气泡忽快忽慢。
     const v = ensureDeviceState().vessels[j.host_id];
-    if (!v) return { bubbles: false, ratePerS: 0 };
-    const gauge = v.gauge_kPa;
-    if (gauge <= 0.05) return { bubbles: false, ratePerS: 0 };
-    const flow = leakFlowM3S({
-      sealQuality: j.seal_quality,
-      perimeterMm: Math.PI * (items.find((i) => i.instance_id === j.host_id)
-        ? (get().apparatus.find((a) => a.apparatus_id
-          === items.find((i) => i.instance_id === j.host_id)!.apparatus_id)?.physics?.neck_inner_mm ?? 17.5)
-        : 17.5),
-      gapDepthMm: 8,
-      deltaPressurePa: gauge * 1000,
-    });
-    const rate = bubbleRatePerS(flow);
-    if (rate > 0.2) bubbleRate.set(j.host_id, rate);
+    if (!v || v.gauge_kPa <= 0.05) return { bubbles: false, ratePerS: 0 };
+    const rate = bubbleRatePerS(vesselLeakFlowM3S(v, v.gauge_kPa * 1000));
+    if (rate > 0.2) { bubbleRate.set(j.host_id, rate); bubbleRateAt.set(j.host_id, performance.now()); }
     void get().reportOp("smear", {
       target_instance_id: j.host_id,
       payload: { joint_id: j.joint_id, wipe_target: "joint", purity: undefined },
@@ -1823,6 +1883,12 @@ export const useLab = create<LabState>((set, get) => ({
     if (!(dtS > 0)) return;
     const st = get();
     const dev = ensureDeviceState();
+    // 不做「每帧清空」：演化只有 4 Hz，渲染 60 Hz，清空会让气泡数少 15 倍。
+    // 改为只清理过期条目（见 bubbleRateAt / BUBBLE_RATE_TTL_MS）。
+    const nowMs = performance.now();
+    for (const [id, at] of bubbleRateAt) {
+      if (nowMs - at > BUBBLE_RATE_TTL_MS) { bubbleRateAt.delete(id); bubbleRate.delete(id); }
+    }
     const heaterId = st.heating?.heaterId;
     const heaterLit = heaterId
       ? Boolean(st.items.find((i) => i.instance_id === heaterId)?.lit) : false;
@@ -1961,6 +2027,7 @@ export const useLab = create<LabState>((set, get) => ({
         if (joint?.soaped) {
           patches.set(ev.instance_id, patches.get(ev.instance_id) ?? {});
           bubbleRate.set(ev.instance_id, ev.rate_per_s);
+          bubbleRateAt.set(ev.instance_id, performance.now());
         }
       }
     }

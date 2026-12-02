@@ -13,6 +13,7 @@
     "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
     "tube_length_mm": 300,
     "tube_inner_mm": 8,
+    "tube_outer_mm": 12.0,
     "port_kinds": [
       "tubing_end",
       "tubing_end"

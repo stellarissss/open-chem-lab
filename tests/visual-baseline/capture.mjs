@@ -43,6 +43,17 @@ const shot = async (name) => {
   console.log('  ->', name);
 };
 const stats = () => page.evaluate(() => window.__stStats);
+/**
+ * Xvfb 下 rAF 只在页面被「触碰」时才出帧（窗口被判遮挡 → 合成器不送帧），
+ * 于是 waitForTimeout 等不到画面推进。凡是依赖动画的现象都靠这个显式驱动。
+ */
+const drive = async (n = 8) => {
+  await page.evaluate((k) => new Promise((res) => {
+    let i = 0;
+    const tick = () => { if (++i >= k) res(); else requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }), n);
+};
 
 // ---------------------------------------------------------------- 01 空场景
 await reset();
@@ -272,6 +283,151 @@ await view(4.2, -420, 110);
 await shot('10-dosing.png');
 await lab(() => window.__stStage.setFixedTime(null));
 await lab(() => { void window.__stLab.getState().dropperEnd(); });
+
+// ------------------------------------------------ 11 装配完成（011）
+await reset();
+const asm = await lab(() => {
+  const g = window.__stLab.getState;
+  const flask = g().placeFromShelf('apparatus', 'flask_250ml', -160, 40); g().endDrag();
+  const stopper = g().placeFromShelf('apparatus', 'rubber_stopper_24_29', -420, 40); g().endDrag();
+  const tube = g().placeFromShelf('apparatus', 'glass_tube_bent', -560, 40); g().endDrag();
+  const jar = g().placeFromShelf('apparatus', 'gas_jar_250ml', -20, 40); g().endDrag();
+  window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === flask
+    ? { ...it, volume_mL: 90, temperature_K: 298.15,
+        contents: [{ compound_id: 'water', concentration_mol_L: 0, volume_L: 0.09 }] } : it) }));
+  // 重塞到「塞严」（q≥0.85：乘上深度与轴偏之后，这就是「塞得很正」的档）
+  let j = null;
+  for (let i = 0; i < 16; i++) {
+    const t = window.__stLab.getState().connectJoints(flask, stopper, 'stopper_in_neck');
+    if (!t) break;
+    j = t;
+    if (t.seal_quality >= 0.85) break;
+    if (i < 15) window.__stLab.getState().disconnectJoint(t.joint_id);
+  }
+  let tj = null;
+  for (let i = 0; i < 16; i++) {
+    const t = window.__stLab.getState().connectJoints(stopper, tube, 'tube_in_stopper');
+    if (!t) break;
+    tj = t;
+    if (t.seal_quality >= 0.85) break;
+    if (i < 15) window.__stLab.getState().disconnectJoint(t.joint_id);
+  }
+  // 集气瓶要正对导管出口：出口在导管局部坐标 x = bendR + straight = 26 + 77 = 103 mm
+  // （buildGlassTube：straight = tube_length_mm·0.35）
+  const tubeX = window.__stLab.getState().items.find((it) => it.instance_id === tube)?.x_mm ?? -20;
+  const jarX = tubeX + 103;
+  window.__stLab.setState((s) => ({
+    items: s.items.map((it) => (it.instance_id === jar ? { ...it, x_mm: jarX } : it)),
+  }));
+  // 悬停/浮标会画出一个「倾倒」按钮贴在导管上——黄金截图里不能带这类交互态
+  // 注意：select 是 action，不能塞进 setState 的 patch 里（会被 null 覆盖掉）
+  window.__stLab.getState().select(null);
+  // 就近交互浮标是「玩家站在台边」才有的东西，悬在装置上会挡住塞子与导管。
+  // 采集期间把 120 ms 的轮询置空（末尾恢复），这样构图里只剩器材本身。
+  window.__stRefresh = window.__stLab.getState().refreshNearby;
+  window.__stLab.setState({ refreshNearby: () => {}, nearby: null, hoverId: null, mode: 'idle' });
+  return { flask, q: j?.seal_quality, tubeQ: tj?.seal_quality, jar, jarX };
+});
+console.log('  assembly', JSON.stringify(asm));
+await drive(8);
+await view(2.1, -120, 110);
+// nearby 是 120 ms 轮询刷新的（BenchScene），清一次会被下一轮按「上一个指针位置」写回来，
+// 所以必须把指针真的挪到空白处，再等过一轮轮询。
+await page.mouse.move(150, 160);
+await page.waitForTimeout(280);
+await lab(() => { window.__stLab.setState({ nearby: null, hoverId: null }); });
+await drive(3);
+await shot('11-assembly.png');
+
+// ---------------------------------------- 12 炸裂瞬间（011，碎片在空中）
+await reset();
+const burst = await lab(async () => {
+  const g = window.__stLab.getState;
+  const flask = g().placeFromShelf('apparatus', 'flask_250ml', -160, 40); g().endDrag();
+  const burner = g().placeFromShelf('apparatus', 'bunsen_burner', -160, -40); g().endDrag();
+  // 空瓶上灯：干烧 → 器壁温度越过应变点 → 裂纹 → 0.15 s 贯穿。
+  // 不靠真实等待：直接按 0.2 s 的步长推 deviceTick，60 s 的干烧在几十毫秒里算完。
+  await window.__stLab.getState().toggleHeat(burner, flask);
+  for (let i = 0; i < 400; i++) {
+    window.__stLab.getState().deviceTick(0.2);
+    const it = window.__stLab.getState().items.find((x) => x.instance_id === flask);
+    if (it && (it.status === 'broken' || it.status === 'cracked')) break;
+  }
+  const it = window.__stLab.getState().items.find((x) => x.instance_id === flask);
+  const debris = window.__stLab.getState().debris.length;
+  window.__stLab.getState().select(null);
+  return { flask, burner, status: it?.status, debris };
+});
+console.log('  burst', JSON.stringify(burst));
+if (burst.debris > 0) {
+  // 炸裂瞬间：只推进两帧。0.3 s 之后碎片就落地躺平，拍到的会是「扫完地」；
+  // 初速 3–9 m/s，两帧就已经飞出去半个台面，所以机位要贴住爆点，
+  // 让空中的碎片吃满画面，而不是让观众看一张空台面。
+  // 机位要退到能装下「一次爆炸」的尺度：碎片 33 ms 就飞出 100–300 mm，
+  // 3× 的近距离只会拍到一两片擦身而过。
+  await view(1.55, -120, 118);
+  await drive(2);
+  await shot('12-burst.png');
+} else {
+  console.log('  skip 12-burst：本次未产生碎片（status=' + burst.status + '）');
+}
+
+// ------------------------------------- 13 检漏：肥皂水在接口起泡（011）
+await reset();
+const leak = await lab(() => {
+  const g = window.__stLab.getState;
+  const flask = g().placeFromShelf('apparatus', 'flask_250ml', -140, 40); g().endDrag();
+  const stopper = g().placeFromShelf('apparatus', 'rubber_stopper_24_29', -420, 40); g().endDrag();
+  const tube = g().placeFromShelf('apparatus', 'glass_tube_bent', -560, 40); g().endDrag();
+  window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === flask
+    ? { ...it, volume_mL: 55, temperature_K: 298.15,
+        contents: [{ compound_id: 'water', concentration_mol_L: 0, volume_L: 0.055 }] } : it) }));
+  // 塞子挑一个「微漏」的（q≈0.8）：建得起压、又确实在冒泡——这是检漏最有戏的一档
+  let j = null;
+  for (let i = 0; i < 20; i++) {
+    const t = window.__stLab.getState().connectJoints(flask, stopper, 'stopper_in_neck');
+    if (!t) break;
+    j = t;
+    if (t.seal_quality >= 0.75 && t.seal_quality <= 0.86) break;
+    if (i < 19) window.__stLab.getState().disconnectJoint(t.joint_id);
+  }
+  // 导管插严（不严的话塞孔敞着，一点压都留不住）
+  for (let i = 0; i < 20; i++) {
+    const t = window.__stLab.getState().connectJoints(stopper, tube, 'tube_in_stopper');
+    if (!t) break;
+    if (t.seal_quality >= 0.85) break;
+    window.__stLab.getState().disconnectJoint(t.joint_id);
+  }
+  return { flask, q: j?.seal_quality, jointId: j?.joint_id };
+});
+console.log('  leak', JSON.stringify(leak));
+await drive(6);
+// 塞好之后再加热到 55 °C：压力是「温度升上去」造出来的，不是塞的时候就在
+await lab((flask) => window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === flask
+  ? { ...it, temperature_K: 328.15 } : it) })), leak.flask);
+await page.waitForTimeout(600);   // 装置演化是 250 ms 一拍，等两拍把表压建立起来
+await drive(10);
+const soap = await lab((jid) => window.__stLab.getState().soapJoint(jid), leak.jointId);
+const gauge = await lab((flask) => window.__stStage && window.__stDev().vessels[flask]?.gauge_kPa, leak.flask);
+console.log('  soap', JSON.stringify(soap), 'gauge_kPa', gauge);
+await drive(34);                  // 冒够 30 帧，气泡池铺满口沿
+const bLive = await lab(() => (window.__stBubbles ? window.__stBubbles().live : 0));
+console.log('  bubbles live =', bLive);
+await lab(() => {
+  const raw = window.__stStage._raw();
+  window.__stStage.setFixedTime(raw.timeS);   // 定格：气泡不再上浮/破掉，画面可复现
+  window.__stLab.getState().select(null);
+});
+await view(2.6, -140, 118);
+// 同上：把指针挪到空白处，等过一轮 nearby 轮询
+await page.mouse.move(150, 160);
+await page.waitForTimeout(280);
+await lab(() => { window.__stLab.setState({ nearby: null, hoverId: null }); });
+await drive(3);
+console.log('  bubbles@shot =', await lab(() => (window.__stBubbles ? window.__stBubbles().live : 0)));
+await shot('13-leak-test.png');
+await lab(() => window.__stStage.setFixedTime(null));
+await lab(() => { if (window.__stRefresh) window.__stLab.setState({ refreshNearby: window.__stRefresh }); });
 
 console.log('stats', JSON.stringify(await stats()));
 console.log('errors', errors.length ? errors.slice(0, 8).join(' | ') : 'none');

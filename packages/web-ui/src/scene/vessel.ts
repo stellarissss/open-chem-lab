@@ -6,14 +6,14 @@
  * 体积→液面高度由器型截面积积分，禁用固定百分比（04 §5.1）。
  */
 import {
-  CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
+  CircleGeometry, Color, ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
   MeshPhysicalMaterial, MeshStandardMaterial, Plane, PlaneGeometry, RingGeometry, SRGBColorSpace,
   TorusGeometry, Vector3,
 } from "three";
 import type { VisualState } from "../phenomenaVisual";
 import {
   buildGlass, cavityGeometry, cylinderBase, innerRadiusAt, levelForVolume,
-  surfaceDisc, type VesselShape,
+  surfaceDisc, wallBand, type VesselShape,
 } from "./profiles";
 import {
   contactShadowTexture, glassMaterial, labelTexture, solutionMaterial, TOKEN,
@@ -203,14 +203,18 @@ export class VesselObject {
       // 刻度高度来自体积-高度积分：读数与真实液面必须一致（04 §三）
       const fracs = marks.map((m) => levelForVolume(shape, m) / shape.height_mm);
       const tex = makeTickTexture(this.apparatusId, shape.capacity_mL, marks, fracs);
-      const r = shape.width_mm / 2 + 0.5;
-      const geo = new CylinderGeometry(r, r, shape.height_mm, 48, 1, true, -1.3, 2.6);
+      // 贴在器壁上的曲面带（锥形瓶的壁是斜的，用等半径圆柱会套出一个方框）
+      const geo = wallBand(shape, { offsetMm: 0.45, phiStart: -1.3, phiLength: 2.6 });
       const mat = new MeshBasicMaterial({
         map: tex, transparent: true, depthWrite: false, side: DoubleSide, opacity: 0.92,
       });
       const mesh = new Mesh(geo, mat);
-      mesh.position.y = shape.height_mm / 2;
+      // 新几何自 0 起高（旧圆柱是居中于原点，需要抬 h/2）——这里不能再抬
+      mesh.position.y = 0;
       mesh.renderOrder = 4;
+      // 刻度带是「贴纸」不是玻璃：它薄薄一层贴在壁外，进轮廓 pass 会被描出
+      // 两条竖边 + 上下两道横边，远看就是给瓶子套了个方框。layer 1 = 不描边。
+      mesh.layers.set(1);
       g.add(mesh);
     }
     if (this.opts.showLabel && shape.kind === "box") {

@@ -14,9 +14,10 @@
  * 这边是**有状态积分器**（把公式串成时间演化并产生事件）。公式一律来自那边，不重写。
  */
 import {
-  BOROSILICATE_3_3, SODA_LIME, absolutePressurePa, bubbleRatePerS, damageStep,
-  dryWallStepC, effectiveDeltaTK, gapHeightMm, headspaceMl, innerWallTempC, leakAreaMm2,
-  leakFlowM3S, sampleJoint, stopperEjection, thermalShockCrack,
+  BOROSILICATE_3_3, P_ATM_PA, R_J_PER_MOL_K, SODA_LIME, absolutePressurePa, bubbleRatePerS,
+  damageStep, dryWallStepC, effectiveDeltaTK, gapHeightMm, headspaceMl, innerWallTempC,
+  leakAreaMm2, leakFlowM3S, sampleJoint, saturationVaporPressureKPa, stopperEjection,
+  thermalShockCrack,
   type GlassMaterial, type JointKind, type PortKind,
 } from "./devicePhysics";
 
@@ -32,6 +33,12 @@ export interface PortSeal {
   open_to_air: boolean;
   /** 有效漏孔面积 mm²（由 q 与周长算出；敞口时为口径面积） */
   leak_area_mm2: number;
+  /**
+   * 缝长 mm（= 接口周长）。
+   * 漏率对周长是**一次方**关系，对缝高是三次方：拿 `sqrt(面积)` 当周长会把漏率
+   * 低估一个数量级（πd 与 4√(πd·h) 差 25 倍），表现就是「明明在漏，气泡却半天一个」。
+   */
+  perimeter_mm: number;
   /** 接合种类（决定是否橡胶塞、是否玻璃磨口） */
   joint: JointKind | null;
 }
@@ -78,6 +85,8 @@ export interface DeviceEvent {
   instance_id: string;
   /** 气泡速率 个/s 或 表压 kPa（不同事件取不同字段） */
   rate_per_s?: number;
+  /** 实际漏气体积流率 mL/s（连续冒泡/嘶嘶用；比气泡个数更有物理意义） */
+  flow_mL_s?: number;
   gauge_kPa?: number;
   /** 塞飞初速 mm/s（向上） */
   eject_mm_s?: number;
@@ -101,6 +110,9 @@ const GLASS: Record<VesselDevice["material"], GlassMaterial> = {
 
 /** 裂纹到贯穿的窗口：0.15 s（04 §三「0.15 s 内从 3 mm 扩到贯穿」）。 */
 export const CRACK_WINDOW_S = 0.15;
+
+/** 可数气泡频率上限 个/s：再快就不是「一个泡一个泡地数」，而是连续泡沫/嘶嘶声。 */
+export const LEAK_BUBBLE_COUNT_CAP = 200;
 
 /** 一个塞子口径对应的受力面积（mm²）。 */
 export function stopperAreaMm2(topDiameterMm: number): number {
@@ -154,7 +166,8 @@ export function createVesselDevice(params: {
 export function openPort(port_id: string, kind: PortKind, innerDiaMm: number): PortSeal {
   return {
     port_id, kind, joined_to: null, seal_quality: 0, open_to_air: true,
-    leak_area_mm2: Math.PI * (innerDiaMm / 2) ** 2, joint: null,
+    leak_area_mm2: Math.PI * (innerDiaMm / 2) ** 2,
+    perimeter_mm: Math.PI * innerDiaMm, joint: null,
   };
 }
 
@@ -192,21 +205,66 @@ export function joinPort(params: {
     seal_quality: q,
     open_to_air: false,
     leak_area_mm2: leakAreaMm2(params.perimeter_mm, q),
+    perimeter_mm: params.perimeter_mm,
     joint: params.joint,
   };
 }
 
 /** 汇总一个容器的「对外通道」：敞口 / 各密封口的漏。 */
-export function vesselLeakMm2(v: VesselDevice): { open: boolean; leak_mm2: number; min_q: number } {
+export function vesselLeakMm2(v: VesselDevice): {
+  open: boolean; leak_mm2: number; min_q: number; perimeter_mm: number;
+} {
   let leak = 0;
   let open = false;
   let minQ = 1;
+  let perim = 0;
   for (const p of v.ports) {
     if (p.open_to_air) { open = true; continue; }
     leak += p.leak_area_mm2;
+    perim += p.perimeter_mm;
     minQ = Math.min(minQ, p.seal_quality);
   }
-  return { open, leak_mm2: leak, min_q: v.ports.length ? minQ : 1 };
+  return { open, leak_mm2: leak, min_q: v.ports.length ? minQ : 1, perimeter_mm: perim };
+}
+
+/**
+ * 一个容器对外的总漏率 m³/s。
+ *
+ * 多口并联 = 各口流量相加（这是电导并联，不是电阻串联）。
+ * 之前的实现只取 min_q 一个口算一遍，塞子+导管两条缝会少算一半漏量。
+ */
+export function vesselLeakFlowM3S(v: VesselDevice, deltaPressurePa: number): number {
+  let flow = 0;
+  for (const p of v.ports) {
+    if (p.open_to_air) continue;
+    flow += leakFlowM3S({
+      sealQuality: p.seal_quality,
+      perimeterMm: Math.max(1, p.perimeter_mm),
+      gapDepthMm: 8, // 缝深 ≈ 塞子与颈的接触长度
+      deltaPressurePa,
+    });
+  }
+  return flow;
+}
+
+/**
+ * 敞口容器的顶空换气：干气摩尔按「1 atm − 饱和水汽」重新对齐当前顶空体积。
+ * 干气各组分按原比例缩放（倒液、升温都会被换掉一部分顶空，这是真实发生的）。
+ */
+function equilibrateOpenPort(v: VesselDevice, headMl: number, hasLiquid: boolean): void {
+  const vM3 = Math.max(1e-9, headMl / 1e6);
+  const pH2O = hasLiquid ? saturationVaporPressureKPa(v.temperature_K) * 1000 : 0;
+  const pDryTarget = Math.max(0, P_ATM_PA - pH2O);
+  const nDryTarget = (pDryTarget * vM3) / (R_J_PER_MOL_K * v.temperature_K);
+  const nDryNow = v.gas.air + v.gas.co2 + v.gas.h2;
+  if (nDryNow > 1e-12) {
+    const k = nDryTarget / nDryNow;
+    v.gas.air *= k;
+    v.gas.co2 *= k;
+    v.gas.h2 *= k;
+  } else {
+    v.gas.air = nDryTarget;
+  }
 }
 
 /**
@@ -252,45 +310,61 @@ export function stepDevice(state: DeviceState, dtS: number): void {
 
     /* 2. 压强 */
     const head = headspaceMl(v.capacity_mL, v.liquid_mL, v.temperature_K);
+    const channel = vesselLeakMm2(v);
+    // 敞口 = 顶空与大气连通 → 干气按当前顶空体积重新对齐到 1 atm。
+    // 不这么做，往敞口瓶里倒 60 mL 水就把「250 mL 的空气」压进 190 mL 顶空，
+    // 一塞上塞子凭空多出 30 kPa——玩家会以为「没加热自己就憋上气了」。
+    if (channel.open) equilibrateOpenPort(v, head, hasLiquid);
     const pAbs = absolutePressurePa({
       gas: v.gas, headspaceMl: head, temperatureK: v.temperature_K, hasLiquid,
     });
-    const channel = vesselLeakMm2(v);
     // 敞口容器：与大气直通，表压恒为 0（不建压，也就谈不上塞飞/炸裂）
     v.gauge_kPa = channel.open ? 0 : (pAbs - 101325) / 1000;
 
-    /* 3. 泄漏 / 泄压 */
-    if (!channel.open && v.gauge_kPa > 0.05) {
-      const q = (pAbs - 101325);
-      // 缝流/孔口流在 devicePhysics 内部取小值，这里的 q 与周长都来自接合抽样
-      const flow = leakFlowM3S({
-        sealQuality: channel.min_q,
-        perimeterMm: Math.max(1, Math.sqrt(channel.leak_mm2) * 4),
-        gapDepthMm: 8,            // 缝深 ≈ 塞子与颈的接触长度
-        deltaPressurePa: q,
-      });
-      if (flow > 0) {
-        // 泄掉的摩尔数：按顶空内的平均压强折算
-        const leakedMol = (flow * dtS * ((pAbs + 101325) / 2)) / (8.314462618 * v.temperature_K);
-        const totalMol = v.gas.air + v.gas.co2 + v.gas.h2;
-        if (totalMol > 1e-12) {
-          const frac = Math.min(1, leakedMol / totalMol);
-          v.gas.air *= 1 - frac;
-          v.gas.co2 *= 1 - frac;
-          v.gas.h2 *= 1 - frac;
+    /* 3. 泄漏 / 泄压 / 回吸 */
+    // 漏孔是**双向**的：既漏出去，也会漏回来。只做「往外漏」会让密封瓶冷却后
+    // 算出 −80 kPa 这种不可能的负压——现实里空气顺着同一条缝补进来，表压停在 0 附近。
+    //
+    // 关键是**不许过冲**：按「本步最多能搬运多少摩尔」限幅，朝 1 atm 的平衡点单调逼近。
+    // 早期的写法两边各自乘一个增益，大漏时会在「抽空」和「补到 4 倍」之间来回弹，
+    // 一秒钟能报出几百个气泡——那不是物理，那是数值振荡。
+    if (!channel.open && channel.leak_mm2 > 0 && Math.abs(v.gauge_kPa) > 0.05) {
+      const dp = Math.abs(pAbs - P_ATM_PA);
+      const flow = vesselLeakFlowM3S(v, dp);
+      const totalMol = v.gas.air + v.gas.co2 + v.gas.h2;
+      const vM3 = Math.max(1e-9, head / 1e6);
+      const pH2O = hasLiquid ? saturationVaporPressureKPa(v.temperature_K) * 1000 : 0;
+      const nTarget = (Math.max(0, P_ATM_PA - pH2O) * vM3) / (R_J_PER_MOL_K * v.temperature_K);
+      const dn = nTarget - totalMol;                  // >0 要补气，<0 要漏气
+      if (flow > 0 && totalMol > 1e-14) {
+        // 本步最多搬运的摩尔（按平均压强折算体积流率）
+        const maxStep = (flow * dtS * ((pAbs + P_ATM_PA) / 2)) / (R_J_PER_MOL_K * v.temperature_K);
+        const step = Math.sign(dn) * Math.min(Math.abs(dn), maxStep);
+        const next = Math.max(1e-14, totalMol + step);
+        const k = next / totalMol;
+        v.gas.air *= k;
+        v.gas.co2 *= k;
+        v.gas.h2 *= k;
+        // 只有「气往外走」才吹得动肥皂泡（外面抹了肥皂水才看得见）
+        if (step < 0) {
+          const outFlow = (-step * R_J_PER_MOL_K * v.temperature_K)
+            / (((pAbs + P_ATM_PA) / 2) * dtS);
+          // rate_per_s 是**数得清的气泡频率**：缝小的时候一比一对应；
+          // 缝大时气是一股涌出来的（几万泡/秒），数不出个数，只当「连续冒泡/嘶嘶」看，
+          // 所以这里封顶，别让上游拿到一个没有物理意义的 6 万。
+          const rate = Math.min(LEAK_BUBBLE_COUNT_CAP, bubbleRatePerS(outFlow));
+          if (rate > 0.2) {
+            state.events.push({
+              type: "leak_bubble", instance_id: v.instance_id, rate_per_s: rate,
+              gauge_kPa: v.gauge_kPa, flow_mL_s: outFlow * 1e6,
+            });
+          }
         }
-        const rate = bubbleRatePerS(flow);
-        if (rate > 0.2) {
-          state.events.push({
-            type: "leak_bubble", instance_id: v.instance_id, rate_per_s: rate,
-            gauge_kPa: v.gauge_kPa,
-          });
-        }
-        // 漏完这一步的压强再算一次（顶空体积不变、摩尔少了，压强就低了）
+        // 搬运完这一步的压强再算一次（顶空体积不变、摩尔变了，压强就变了）
         const p2 = absolutePressurePa({
           gas: v.gas, headspaceMl: head, temperatureK: v.temperature_K, hasLiquid,
         });
-        v.gauge_kPa = (p2 - 101325) / 1000;
+        v.gauge_kPa = (p2 - P_ATM_PA) / 1000;
       }
     }
 

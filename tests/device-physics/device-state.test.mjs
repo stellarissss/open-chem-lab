@@ -10,8 +10,8 @@
  */
 import assert from "node:assert/strict";
 import {
-  CRACK_WINDOW_S, createDeviceState, createVesselDevice, drainEvents, joinPort, openPort,
-  stepDevice,
+  CRACK_WINDOW_S, LEAK_BUBBLE_COUNT_CAP, createDeviceState, createVesselDevice, drainEvents,
+  joinPort, openPort, stepDevice, vesselLeakFlowM3S,
 } from "../../packages/web-ui/src/benchDevice.ts";
 import { PHYS_DT_S } from "../../packages/web-ui/src/scene/physics2d.ts";
 
@@ -237,6 +237,147 @@ check("漏孔面积随 q 单调反向：q 越小洞越大（q=0 是洞不是缝�
   const worst = samples[0];
   assert.ok(best.leak_area_mm2 * 5 < worst.leak_area_mm2,
     `最好档的漏孔应远小于最差档（${best.leak_area_mm2.toFixed(3)} vs ${worst.leak_area_mm2.toFixed(3)} mm²）`);
+});
+
+/* ============================ 检漏（肥皂水） ============================ */
+
+/** 一个塞好的 250 mL 瓶：55 mL 水 + 指定密封质量的塞子。 */
+const sealedFlask = (q, temperatureK = 298.15) => {
+  const st = createDeviceState();
+  const v = createVesselDevice({
+    instance_id: "v1", capacity_mL: 250, liquid_mL: 55, temperature_K: temperatureK,
+    material: "borosilicate_3_3", empty_mass_g: 95,
+    stopper_hold_kPa: 35, stopper_top_mm: 24,
+  });
+  st.vessels.v1 = v;
+  const perim = 54.98; // 24/29 塞配 17.5 mm 口
+  v.ports = [{
+    port_id: "neck", kind: "vessel_mouth", joined_to: "stopper", seal_quality: q,
+    open_to_air: false, leak_area_mm2: perim * 0.25 * (1 - q) ** 2, perimeter_mm: perim,
+    joint: "stopper_in_neck",
+  }];
+  return { st, v };
+};
+
+check("敞口瓶倒液后不会凭空攒压：塞上前先去大气平衡", () => {
+  // 250 mL 的瓶先装着「250 mL 的空气」，再倒进 55 mL 水 → 顶空变 195 mL。
+  // 若不重新平衡，一塞上塞子就凭空多出 ~30 kPa（玩家会以为没加热自己就憋气了）。
+  const st = createDeviceState();
+  const v = createVesselDevice({
+    instance_id: "v1", capacity_mL: 250, liquid_mL: 0, temperature_K: 298.15,
+    material: "borosilicate_3_3", empty_mass_g: 95,
+  });
+  st.vessels.v1 = v;
+  v.ports = [openPort("mouth", "vessel_mouth", 17.5)];
+  simulate(st, 0.1);
+  v.liquid_mL = 55;          // 倒液（敞口）
+  simulate(st, 0.1);
+  v.ports = [joinPort({
+    port_id: "neck", kind: "vessel_mouth", perimeter_mm: 54.98, joint: "stopper_in_neck",
+    seed: "equilibrate", nominal_depth_mm: 23, size_fit: 1, wetted: false,
+  })];
+  simulate(st, 0.2);
+  assert.ok(Math.abs(v.gauge_kPa) < 1.5,
+    `敞口平衡后塞上塞子，表压应≈0（实际 ${v.gauge_kPa.toFixed(2)} kPa）`);
+});
+
+check("漏孔是双向的：冷却的密封瓶不会算出 −80 kPa 这种负压", () => {
+  const { st, v } = sealedFlask(0.4, 348.15); // 75 °C 塞上
+  v.ports[0].seal_quality = 0.4;             // 缝不小，但也不至于敞口
+  v.ports[0].leak_area_mm2 = 0.25 * (1 - 0.4) ** 2 * 54.98;
+  simulate(st, 1);
+  v.temperature_K = 293.15;                  // 冷却 55 K
+  simulate(st, 6);
+  assert.ok(v.gauge_kPa > -100, "表压不应低于 −100 kPa（那是不可能的真空度）");
+  // 有漏孔的瓶子，冷却后空气会顺着缝补回来，表压最终停在 0 附近
+  assert.ok(v.gauge_kPa > -2.5,
+    `带漏孔的瓶冷却后应基本回到常压（实际 ${v.gauge_kPa.toFixed(2)} kPa）`);
+});
+
+check("漏气一步不过冲：小漏时表压单调逼近而不是来回弹", () => {
+  // 数值振荡会让气泡速率一秒报出几百个「假泡」——这里直接看压强序列的单调性
+  const { st, v } = sealedFlask(0.8, 338.15);
+  simulate(st, 1.5);
+  v.temperature_K = 298.15; // 撤火骤冷
+  const series = [];
+  for (let i = 0; i < 80; i++) { stepDevice(st, DT); drainEvents(st); series.push(v.gauge_kPa); }
+  let directionChanges = 0;
+  for (let i = 2; i < series.length; i++) {
+    const d1 = series[i - 1] - series[i - 2];
+    const d2 = series[i] - series[i - 1];
+    if (d1 * d2 < -1e-6 && Math.abs(d2) > 0.5) directionChanges++;
+  }
+  assert.ok(directionChanges <= 2,
+    `压强序列应单调逼近常压（方向反转 ${directionChanges} 次，说明在振荡）`);
+});
+
+check("漏率对缝长是一次方：周长翻倍，漏率翻倍", () => {
+  const mk = (perim) => {
+    const { v } = sealedFlask(0.8, 328.15);
+    v.ports[0].perimeter_mm = perim;
+    v.ports[0].leak_area_mm2 = perim * 0.25 * (1 - 0.8) ** 2;
+    return vesselLeakFlowM3S(v, 22000);
+  };
+  const f1 = mk(54.98);
+  const f2 = mk(109.96);
+  assert.ok(Math.abs(f2 / f1 - 2) < 0.02,
+    `周长翻倍漏率应翻倍（实际 ${(f2 / f1).toFixed(3)} 倍）`);
+});
+
+check("几处缝并联：总漏率是各口相加，不是取最差那一个", () => {
+  const { v } = sealedFlask(0.95, 328.15);
+  const single = vesselLeakFlowM3S(v, 22000);
+  v.ports.push({
+    port_id: "hole", kind: "stopper_hole", joined_to: "tube", seal_quality: 0.7,
+    open_to_air: false, leak_area_mm2: 21.99 * 0.25 * (1 - 0.7) ** 2, perimeter_mm: 21.99,
+    joint: "tube_in_stopper",
+  });
+  const both = vesselLeakFlowM3S(v, 22000);
+  const holeOnly = vesselLeakFlowM3S({ ...v, ports: [v.ports[1]] }, 22000);
+  assert.ok(Math.abs(both - (single + holeOnly)) / both < 0.01,
+    `并联漏率应相加（${both.toExponential(2)} vs ${(single + holeOnly).toExponential(2)}）`);
+  assert.ok(both > single * 5, "导管插不严时漏率应显著变大（塞孔是第二条缝）");
+});
+
+check("可数气泡频率有上限：大漏是「连续冒泡」，不该报出六万泡/秒", () => {
+  const { st, v } = sealedFlask(0.3, 348.15);
+  simulate(st, 1, () => { /* 保持加热：靠温度差建一点压 */ });
+  v.temperature_K = 358.15;
+  const events = simulate(st, 2);
+  const rates = events.filter((e) => e.type === "leak_bubble").map((e) => e.rate_per_s ?? 0);
+  assert.ok(rates.length > 0, "大漏时应报出气泡事件");
+  assert.ok(Math.max(...rates) <= LEAK_BUBBLE_COUNT_CAP,
+    `气泡频率应封顶在 ${LEAK_BUBBLE_COUNT_CAP} 个/s（实际 ${Math.max(...rates).toFixed(0)}）`);
+});
+
+check("塞严不漏气 → 不报气泡；塞松漏气 → 才报（肥皂水只放大现象，不制造现象）", () => {
+  const tight = sealedFlask(0.995, 328.15);
+  simulate(tight.st, 1.5);
+  const tightBubbles = drainEvents(tight.st).filter((e) => e.type === "leak_bubble");
+  const loose = sealedFlask(0.8, 328.15);
+  const looseEvents = simulate(loose.st, 1.5);
+  const looseBubbles = looseEvents.filter((e) => e.type === "leak_bubble");
+  assert.equal(tightBubbles.length, 0, "q=0.995 的塞子在半小时尺度上应几乎不漏");
+  assert.ok(looseBubbles.length > 0, "q=0.8 的塞子应持续冒泡");
+});
+
+check("塞子被顶飞 vs 漏到不建压：同一只塞子，密封质量决定后果", () => {
+  // 必须用**渐进加热**：瞬间把温度从 25 跳到 65 °C，连大漏的瓶子都会先冲出一个压力尖峰
+  // （真实火焰不会一毫秒把整瓶水加热 40 K）。1.5 s 升到目标温度是 011 的加热口径。
+  const ramp = (v, targetK) => (t) => {
+    v.temperature_K = 298.15 + (targetK - 298.15) * Math.min(1, t / 1.5);
+  };
+
+  const tight = sealedFlask(0.97, 298.15);
+  simulate(tight.st, 0.3);
+  const tightEv = simulate(tight.st, 5, ramp(tight.v, 338.15));
+  assert.ok(tightEv.some((e) => e.type === "stopper_eject"), "塞严的瓶子 65 °C 应顶飞塞子");
+
+  const loose = sealedFlask(0.6, 298.15);
+  simulate(loose.st, 0.3);
+  const looseEv = simulate(loose.st, 5, ramp(loose.v, 338.15));
+  assert.ok(!looseEv.some((e) => e.type === "stopper_eject"),
+    "漏得厉害的瓶子永远建不起压，塞子不会飞——这正是「没塞紧反而炸不了」");
 });
 
 if (process.exitCode) {

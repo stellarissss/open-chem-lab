@@ -196,6 +196,10 @@ export interface Physics {
    */
   tube_inner_mm?: number;
   /**
+   * 导管/橡胶管外径 mm（穿过塞孔时的贴合周长与缝长输入，011）
+   */
+  tube_outer_mm?: number;
+  /**
    * 抹布有效擦拭面积 mm²（清理范围，011）
    */
   cloth_area_mm2?: number;

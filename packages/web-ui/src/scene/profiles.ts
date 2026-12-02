@@ -42,6 +42,78 @@ export type VesselShape = LatheShape | BoxShape;
 
 const EPS = 1e-6;
 
+/**
+ * 刻度/高光带：贴着器壁的一圈**曲面**（不是圆柱面）。
+ *
+ * 之前这条带子是固定半径的 `CylinderGeometry(width/2 + 0.5, 高度)`：
+ * 烧杯、量筒这类圆柱件看不出来，但锥形瓶的器壁是斜的，一条等半径的带子在
+ * 屏幕上就是两条竖线 + 上下两条横线——整只锥形瓶外面套了个「方框」。
+ * 这里按内腔轮廓逐层取半径、朝外偏 0.45 mm，于是带子自己就是锥面，
+ * 刻度与瓶身贴合（04 §三「刻度可透见、比例与卡参数一致」）。
+ */
+export function wallBand(
+  shape: VesselShape,
+  opts: {
+    /** 朝外偏移 mm（压在外壁之外，避免与玻璃 z-fighting） */
+    offsetMm?: number;
+    phiStart?: number;
+    phiLength?: number;
+    radialSegs?: number;
+    rows?: number;
+    /** 带的顶端高度 mm（默认到器口） */
+    topMm?: number;
+  } = {},
+): BufferGeometry {
+  const offset = opts.offsetMm ?? 0.45;
+  const phiStart = opts.phiStart ?? -1.3;
+  const phiLength = opts.phiLength ?? 2.6;
+  const radial = Math.max(2, opts.radialSegs ?? 48);
+  const rows = Math.max(2, opts.rows ?? 48);
+  const top = Math.min(shape.height_mm, opts.topMm ?? shape.height_mm);
+  // 壁厚由「外形最大宽度 − 内腔最大半径」反推，不写死（各瓶卡壁厚本来就不同）
+  let maxInner = 0;
+  for (let i = 0; i <= 40; i++) {
+    maxInner = Math.max(maxInner, innerRadiusAt(shape, (top * i) / 40));
+  }
+  const wall = Math.max(0.4, shape.width_mm / 2 - maxInner);
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  const radiusAt = (y: number): number => {
+    const inner = innerRadiusAt(shape, y);
+    // 内腔顶端以上（颈口段）内径会掉到 0，这里沿用例颈半径收口
+    const r = inner > 0.05 ? inner + wall : shape.mouthRadius_mm + wall * 0.5;
+    return r + offset;
+  };
+  for (let j = 0; j <= rows; j++) {
+    const v = j / rows;
+    const y = v * top;
+    const r = radiusAt(y);
+    for (let i = 0; i <= radial; i++) {
+      const u = i / radial;
+      const a = phiStart + u * phiLength;
+      pos.push(Math.cos(a) * r, y, Math.sin(a) * r);
+      uv.push(u, v); // v 按**高度**线性，刻度间距才与液面读数一致（不是按弧长）
+    }
+  }
+  const stride = radial + 1;
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < radial; i++) {
+      const a = j * stride + i;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 /** 内腔半径（mm）随液面高度变化——液体体积↔高度积分的被积函数。 */
 export function innerRadiusAt(shape: VesselShape, y: number): number {
   if (shape.kind === "box") {
