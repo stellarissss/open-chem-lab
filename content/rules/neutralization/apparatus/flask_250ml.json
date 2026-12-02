@@ -13,7 +13,7 @@
     "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
     "thermal_shock_limit_K": 180,
     "strain_point_K": 788,
-    "neck_inner_mm": 29,
+    "neck_inner_mm": 17.5,
     "wall_thickness_mm": 1.5,
     "port_kinds": [
       "vessel_mouth"

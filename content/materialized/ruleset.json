@@ -1825,7 +1825,7 @@
         "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
         "thermal_shock_limit_K": 180,
         "strain_point_K": 788,
-        "neck_inner_mm": 29,
+        "neck_inner_mm": 17.5,
         "wall_thickness_mm": 1.5,
         "port_kinds": [
           "vessel_mouth"
@@ -2562,14 +2562,15 @@
         "empty_mass_g": 9,
         "material": "rubber",
         "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
-        "stopper_bottom_mm": 16,
+        "stopper_bottom_mm": 13.5,
         "stopper_height_mm": 26,
         "stopper_holes": 1,
         "stopper_hold_kPa": 28,
         "port_kinds": [
           "stopper_body",
           "stopper_hole"
-        ]
+        ],
+        "stopper_top_mm": 19
       },
       "render": {
         "height_mm": 26,
@@ -2621,14 +2622,15 @@
         "empty_mass_g": 12,
         "material": "rubber",
         "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
-        "stopper_bottom_mm": 20,
-        "stopper_height_mm": 28,
+        "stopper_bottom_mm": 17.5,
+        "stopper_height_mm": 29,
         "stopper_holes": 1,
         "stopper_hold_kPa": 35,
         "port_kinds": [
           "stopper_body",
           "stopper_hole"
-        ]
+        ],
+        "stopper_top_mm": 24
       },
       "render": {
         "height_mm": 28,
@@ -3615,5 +3617,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "d09d77be7c868d8e00fd04e7069579fb2430634cb13c453e1ed8bc9874eed6b6"
+  "ruleset_sha256": "3eef7c3ea182704755538ed4a347f8208c110086e2a2c7810cdbd7d083f8a723"
 }

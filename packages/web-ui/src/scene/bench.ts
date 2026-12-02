@@ -180,15 +180,10 @@ function buildApparatusSources(): { group: Group; sources: Map<string, Vector3> 
   instrumentTray.receiveShadow = true;
   group.add(instrumentTray);
 
-  // 第三条垫子：装置区（011）。铁架台/铁圈/三脚架/石棉网/漏斗/滤纸/胶塞/导管/橡胶管/
-  // 水槽/毛玻璃片/肥皂水/抹布——这些没有读数，但要能被拖上台面组装，
-  // 所以按「器皿（左）｜仪器（右后）｜装置（前）」三带陈列，占台面前沿。
-  const rigTray = new Mesh(new RoundedBoxGeometry(1400, 3, 150, 2, 2), new MeshStandardMaterial({
-    color: new Color("#9c8f7a"), roughness: 0.74, metalness: 0.03,
-  }));
-  rigTray.position.set(0, 0.9, 168);
-  rigTray.receiveShadow = true;
-  group.add(rigTray);
+  // 装置（011）不再在台面上设第三带：装置件数会持续增长（当前 29 件，还会更多），
+  // 台面前沿再宽也放不下，且会把真正的操作区挤掉。
+  // 改为台面下方的「器材柜」抽屉（ApparatusDrawer：分类 / 检索 / 分页），
+  // 从柜里取件在物理上也是同构的——玩家以为它是收起来的，不是一直摆在那儿。
 
   const spots: Array<{ id: string; x: number }> = [
     { id: "beaker_250ml", x: -660 },
@@ -201,43 +196,6 @@ function buildApparatusSources(): { group: Group; sources: Map<string, Vector3> 
     { id: "digital_thermometer", x: 640 },
     { id: "ph_meter_pen", x: 726 },
   ];
-  // 装置区落位：按器材宽度累加，不挤在一起（铁架台 200、铁圈 200、水槽 200 最占地方）
-  const RIG_LAYOUT: Array<{ id: string; w: number }> = [
-    { id: "retort_stand", w: 200 },
-    { id: "iron_ring", w: 200 },
-    { id: "tripod_stand", w: 130 },
-    { id: "wire_gauze", w: 125 },
-    { id: "cross_clamp", w: 62 },
-    { id: "funnel_60mm", w: 62 },
-    { id: "filter_paper_90mm", w: 92 },
-    { id: "rubber_stopper_24_29", w: 30 },
-    { id: "rubber_stopper_19_26", w: 30 },
-    { id: "glass_tube_straight", w: 30 },
-    { id: "glass_tube_bent", w: 84 },
-    { id: "rubber_tubing", w: 124 },
-    { id: "pneumatic_trough", w: 150 },
-    { id: "glass_plate_80mm", w: 84 },
-    { id: "soap_bottle", w: 48 },
-    { id: "cleaning_cloth", w: 124 },
-  ];
-  {
-    const gap = 10;
-    const total = RIG_LAYOUT.reduce((sum, it) => sum + it.w + gap, -gap);
-    let cursor = -total / 2;
-    for (const it of RIG_LAYOUT) {
-      const cx = cursor + it.w / 2;
-      cursor += it.w + gap;
-      sources.set(it.id, new Vector3(cx, 2.2, 168));
-      const marker = new Mesh(new CircleGeometry(Math.min(34, it.w / 2 + 4), 24),
-        new MeshBasicMaterial({
-          color: new Color("#7d6f58"), transparent: true, opacity: 0.1, depthWrite: false,
-        }));
-      marker.rotation.x = -Math.PI / 2;
-      marker.position.set(cx, 2.6, 168);
-      group.add(marker);
-    }
-  }
-
   for (const spot of spots) {
     sources.set(spot.id, new Vector3(spot.x, 2.2, -190));
     const marker = new Mesh(new CircleGeometry(38, 32), new MeshBasicMaterial({

@@ -11,14 +11,15 @@
     "empty_mass_g": 12,
     "material": "rubber",
     "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
-    "stopper_bottom_mm": 20,
-    "stopper_height_mm": 28,
+    "stopper_bottom_mm": 17.5,
+    "stopper_height_mm": 29,
     "stopper_holes": 1,
     "stopper_hold_kPa": 35,
     "port_kinds": [
       "stopper_body",
       "stopper_hole"
-    ]
+    ],
+    "stopper_top_mm": 24
   },
   "render": {
     "height_mm": 28,

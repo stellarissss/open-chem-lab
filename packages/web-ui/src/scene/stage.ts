@@ -272,18 +272,7 @@ export class LabStage {
       this.shelfObjects.add(t.root);
     }
 
-    // 装置区：按 type 判定（不按 id 白名单），新增的装置卡只要有取用位就自动上架
-    for (const [apparatusId, spot] of spots) {
-      if (TOOL_IDS.has(apparatusId)) continue;
-      const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === apparatusId);
-      if (!isApparatusType(ap?.type)) continue;
-      const obj = this.createTool(apparatusId, `shelf:${apparatusId}`);
-      if (!obj) continue;
-      obj.setTransform(spot.x, spot.y, spot.z);
-      obj.root.userData.shelfApparatus = apparatusId;
-      obj.root.traverse((o) => { o.userData.shelfApparatus = apparatusId; });
-      this.shelfObjects.add(obj.root);
-    }
+    // 装置不再上架（011）：改由器材柜抽屉按需取出，台面只留器皿与仪器两带。
 
     const burnerSpot = spots.get("bunsen_burner");
     if (burnerSpot) {
@@ -502,7 +491,10 @@ export class LabStage {
           this.scene.add(made.root);
           tool = made;
         }
-        tool.setTransform(item.x_mm, toolBaseYOf(item, state.items), item.z_mm);
+        // 装配件（011）：轴偏变成横向微移，倾角由轴偏派生（歪得越明显，看起来越斜）
+        const coax = item.mounted_on ? (item.mount_coax_mm ?? 0) : 0;
+        tool.setTransform(item.x_mm + coax, toolBaseYOf(item, state.items), item.z_mm);
+        if (tool instanceof ApparatusObject) tool.setMountTilt(coax * 0.7);
         this.applyToolState(tool, item);
         tool.setSelected(state.selectedId === item.instance_id, state.hoverId === item.instance_id);
         continue;

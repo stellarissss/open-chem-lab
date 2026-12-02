@@ -10,8 +10,8 @@ import {
 import { alphaOver, cssRgba, transformVisual } from "./phenomenaVisual";
 import {
   BOROSILICATE_3_3, SODA_LIME, damageStep, dryWallStepC, hash32, innerWallTempC,
-  seededRandom, shardImpulse, shardLayout,
-  type GlassMaterial, type Point2,
+  jointKindFor, leakAreaMm2, sampleJoint, seededRandom, shardImpulse, shardLayout, stopperSizeFit,
+  type GlassMaterial, type JointKind, type Point2, type PortKind,
 } from "./devicePhysics";
 import { CRACK_WINDOW_S } from "./benchDevice";
 import { shapeFor, type VesselShape } from "./scene/profiles";
@@ -114,6 +114,7 @@ export interface ApparatusOption {
     /** 塞子被顶飞的阈值 kPa（由卡给，不由代码写死） */
     stopper_hold_kPa?: number;
     stopper_bottom_mm?: number;
+    stopper_top_mm?: number;
     stopper_height_mm?: number;
     stopper_holes?: number;
     neck_inner_mm?: number;
@@ -174,6 +175,15 @@ export interface BenchItem {
   status?: "intact" | "cracked" | "broken";
   /** 裂纹起裂时刻（performance.now 口径，视觉用来画扩展动画） */
   cracked_at_ms?: number;
+  /**
+   * 装配在谁身上（011）：塞子插在锥形瓶上、导管插在塞子上。
+   * 有值的件不落台面，而是坐在宿主端口上——位置跟宿主走，高度由 `toolBaseYOf` 抬。
+   */
+  mounted_on?: string;
+  /** 插入深度 mm（接合抽样给的几何量，决定塞子露多少在外面） */
+  mount_depth_mm?: number;
+  /** 接合轴偏 mm（歪向哪一侧，视觉用） */
+  mount_coax_mm?: number;
 }
 
 export type BenchMode = "idle" | "dragging" | "pouring" | "heating";
@@ -205,10 +215,34 @@ export interface DebrisPiece {
   material: "borosilicate_3_3" | "soda_lime";
 }
 
+/**
+ * 一处接合（spec-011 §3）。`seal_quality` 是**随样本派生的量**，与塞子的落位几何
+ * 同源：塞子看起来歪、露头、坐太深，和它实际漏不漏是同一件事。
+ * UI 上永远不显示这个数字——玩家靠看和试（011 §5 红线）。
+ */
+export interface JointRecord {
+  joint_id: string;
+  kind: JointKind;
+  /** 被插入/被套的一方（位置不动，是宿主） */
+  host_id: string;
+  /** 插进去/套上去的一方（吸附到 host 端口上） */
+  guest_id: string;
+  seal_quality: number;
+  leak_area_mm2: number;
+  insert_depth_mm: number;
+  coax_offset_mm: number;
+  size_fit: number;
+  wetted: boolean;
+  /** 抽样档位（仅调试/日志，不进 UI） */
+  tier: string;
+}
+
 export interface NearbyAction {
   sourceId: string;
   targetId: string;
-  kind: "pour" | "heat" | "add_solid";
+  kind: "pour" | "heat" | "add_solid" | "connect";
+  /** connect 时的接合类型（由端口矩阵决定；其余动作无此字段） */
+  joint?: JointKind;
   /** 场景世界坐标（mm），HUD 浮标定位用。 */
   x_mm: number;
   y_mm: number;
@@ -314,6 +348,17 @@ export interface LabState {
   closeItem: (instanceId: string) => void;
   clearBench: () => void;
   reportOp: (opType: string, detail: Record<string, unknown>) => Promise<void>;
+
+  /** 台面上的接合关系（011）：谁插在谁身上、封得怎么样 */
+  joints: JointRecord[];
+  /**
+   * 建立接合（011 §3）：抽样 → 记录 → 把 guest 吸附到 host 端口。
+   * 质量是**抽**出来的（四档 70/20/8/2%），不是玩家「按得久」按出来的——
+   * 后者是伪手法，会让整套检漏玩法失效。
+   */
+  connectJoints: (hostId: string, guestId: string, kind: JointKind) => JointRecord | null;
+  /** 拔开（重新接 = 重新抽样，这是「重塞一次」的唯一手段） */
+  disconnectJoint: (jointId: string) => void;
 
   /** 留在台面上的玻璃碎片（永久损毁；抹布擦掉前一直在，容器会叠在上面倾斜） */
   debris: DebrisPiece[];
@@ -525,6 +570,15 @@ export function hostVesselOf(tool: BenchItem, items: BenchItem[]): BenchItem | n
  */
 export function toolBaseYOf(item: BenchItem, items: BenchItem[]): number {
   if (item.kind !== "tool") return 0;
+  // 装配件（011）：塞子插在瓶口里、导管插在塞子里。
+  // 位置跟宿主走，高度 = 宿主底高 + 宿主身高 − 插入深度（插多深就沉多少）。
+  if (item.mounted_on) {
+    const host = items.find((i) => i.instance_id === item.mounted_on);
+    if (host) {
+      return supportYOf(host, items) + shapeOf(host).height_mm
+        - Math.max(0, Math.min(item.mount_depth_mm ?? 8, shapeOf(host).height_mm));
+    }
+  }
   if (item.apparatus_id === "dropper") {
     const host = hostVesselOf(item, items);
     if (!host) return 0;
@@ -658,6 +712,75 @@ export function detectHeatingNearby(items: BenchItem[], threshold = 130): Nearby
   return null;
 }
 
+/** 一件器材能接的端口（卡上的 `port_kinds`；没有就是不能接）。 */
+function portsOf(item: BenchItem, apparatus: ApparatusOption[]): PortKind[] {
+  const ap = apparatus.find((a) => a.apparatus_id === item.apparatus_id);
+  return (ap?.physics?.port_kinds as PortKind[] | undefined) ?? [];
+}
+
+const HOST_KINDS = new Set(["vessel", "reagent_bottle"]);
+
+/**
+ * 两件器材的端口能不能接上（不看重不重叠）。
+ * 拖拽落点的冲突判定要用它：装配本来就是「叠在宿主上」，
+ * 按 2D 占地判冲突会让「把塞子对准瓶口」永远被判成非法落点，玩家拖到头也接不上。
+ */
+function portsCompatible(a: BenchItem, b: BenchItem, apparatus: ApparatusOption[]): boolean {
+  const pa = portsOf(a, apparatus);
+  const pb = portsOf(b, apparatus);
+  if (pa.length === 0 || pb.length === 0) return false;
+  for (const x of pa) {
+    for (const y of pb) {
+      if (jointKindFor(x, y)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * 接合临近检测（011 §2）：两件端口兼容且靠得够近 → 浮出「连接」。
+ *
+ * 阈值比倾倒小得多（80 vs 150）：接合是「对准了才接」，倾倒只要够得着。
+ * 两个阈值重叠的区间里接合优先——先看能不能接上，接不上再谈倒。
+ */
+export function detectConnectNearby(
+  items: BenchItem[], apparatus: ApparatusOption[], joints: JointRecord[], threshold = 80,
+): NearbyAction | null {
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const a = items[i]!, b = items[j]!;
+      if (a.mounted_on || b.mounted_on) continue; // 已经装好了，不再提供接合
+      const pa = portsOf(a, apparatus);
+      const pb = portsOf(b, apparatus);
+      if (pa.length === 0 || pb.length === 0) continue;
+      if (Math.hypot(a.x_mm - b.x_mm, a.z_mm - b.z_mm) > threshold) continue;
+      const already = joints.some((jt) =>
+        (jt.host_id === a.instance_id && jt.guest_id === b.instance_id)
+        || (jt.host_id === b.instance_id && jt.guest_id === a.instance_id));
+      if (already) continue;
+      let kind: JointKind | null = null;
+      for (const x of pa) {
+        for (const y of pb) {
+          kind = jointKindFor(x, y);
+          if (kind) break;
+        }
+        if (kind) break;
+      }
+      if (!kind) continue;
+      // 宿主 = 容器（瓶口/瓶身被插入的一方）；都不是容器时按 a 为宿主
+      const host = HOST_KINDS.has(a.kind) ? a : HOST_KINDS.has(b.kind) ? b : a;
+      const guest = host === a ? b : a;
+      return {
+        sourceId: guest.instance_id, targetId: host.instance_id, kind: "connect", joint: kind,
+        x_mm: (a.x_mm + b.x_mm) / 2,
+        y_mm: Math.max(shapeOf(a).height_mm, shapeOf(b).height_mm) + 30,
+        z_mm: (a.z_mm + b.z_mm) / 2,
+      };
+    }
+  }
+  return null;
+}
+
 /**
  * 混合两份内容物：按 (n_i, V_i) 代数合并，Σ V 依旧等于混合后总体积。
  *
@@ -746,6 +869,7 @@ export const useLab = create<LabState>((set, get) => ({
   panelByContainer: {}, speciationById: {}, selectedPanel: null, temperatureHistory: {}, pendingHeatJ: {},
   loading: false, error: null, opCount: 0,
   debris: [],
+  joints: [],
   wsStatus: "off",
 
   placeFromShelf: (kind, id, xMm, zMm) => {
@@ -854,6 +978,9 @@ export const useLab = create<LabState>((set, get) => ({
       // 被天平挡住——真实操作里这三者是上下叠放，不是抢同一块台面。
       const inserts = INSERTS_INTO_VESSEL.has(item.apparatus_id) || INSERTS_INTO_VESSEL.has(it.apparatus_id);
       if (inserts) return false;
+      // 端口兼容的两件就该叠在一起（塞子进瓶口、导管进塞子孔）。
+      // 不放行的话 dragTo 会判「落点被占」，位置停在 100 mm 外，接合浮标永远不出现。
+      if (portsCompatible(moved, it, get().apparatus)) return false;
       return overlaps(moved, it);
     });
     if (clash) {
@@ -922,10 +1049,16 @@ export const useLab = create<LabState>((set, get) => ({
       return;
     }
     if (mode === "idle" && !heating) {
-      outer: for (let i = 0; i < items.length; i++) {
-        for (let j = i + 1; j < items.length; j++) {
-          const a = detectNearby(items[i]!, items[j]!);
-          if (a) { next = a; break outer; }
+      // 接合优先：对准了才接，接不上才谈倒。两套阈值重叠的区间里
+      // 如果先报倾倒，玩家把塞子凑到瓶口只会看到「倾倒」——接合就永远学不会。
+      const { apparatus, joints } = get();
+      next = detectConnectNearby(items, apparatus, joints);
+      if (!next) {
+        outer: for (let i = 0; i < items.length; i++) {
+          for (let j = i + 1; j < items.length; j++) {
+            const a = detectNearby(items[i]!, items[j]!);
+            if (a) { next = a; break outer; }
+          }
         }
       }
       if (!next) next = detectHeatingNearby(items);
@@ -1467,6 +1600,97 @@ export const useLab = create<LabState>((set, get) => ({
         set({ opCount: body.count });
       }
     } catch { /* 操作计数非关键路径 */ }
+  },
+
+  /* ------------------------- 接合与装配 ------------------------- */
+
+  connectJoints: (hostId, guestId, kind) => {
+    const { items, apparatus, joints, opCount } = get();
+    const host = items.find((i) => i.instance_id === hostId);
+    const guest = items.find((i) => i.instance_id === guestId);
+    if (!host || !guest) return null;
+    const hostAp = apparatus.find((a) => a.apparatus_id === host.apparatus_id);
+    const guestAp = apparatus.find((a) => a.apparatus_id === guest.apparatus_id);
+    // 名义插入深度：塞子全塞只露 6 mm（真实胶塞就是这么用的），其余接合按 8 mm
+    const nominal = kind === "stopper_in_neck"
+      ? Math.max(6, (guestAp?.physics?.stopper_height_mm ?? 28) - 6)
+      : 8;
+    // 型号贴合度：塞子下径与瓶颈内径的差。差得多就封不住——这是**几何事实**，
+    // 不是抽样给的随机（24/29 的塞子塞 19/26 的瓶口，怎么抽都漏）。
+    const sizeFit = kind === "stopper_in_neck"
+      ? stopperSizeFit(
+        guestAp?.physics?.stopper_bottom_mm ?? 17.5,
+        hostAp?.physics?.neck_inner_mm ?? 17.5,
+        guestAp?.physics?.stopper_top_mm ?? 24,
+      )
+      : 1;
+    const seed = `${host.instance_id}|${guest.instance_id}|${opCount}|${kind}`;
+    const sample = sampleJoint(seed, nominal, sizeFit, false, kind);
+    const neckMm = hostAp?.physics?.neck_inner_mm ?? 29;
+    const joint: JointRecord = {
+      joint_id: `joint-${host.instance_id}-${guest.instance_id}-${opCount}`,
+      kind,
+      host_id: host.instance_id,
+      guest_id: guest.instance_id,
+      seal_quality: sample.seal_quality,
+      leak_area_mm2: leakAreaMm2(Math.PI * neckMm, sample.seal_quality),
+      insert_depth_mm: sample.insert_depth_mm,
+      coax_offset_mm: sample.coax_offset_mm,
+      size_fit: sample.size_fit,
+      wetted: false,
+      tier: sample.tier,
+    };
+    set({
+      joints: [...joints, joint],
+      items: items.map((it) => it.instance_id === guest.instance_id
+        ? {
+          ...it,
+          x_mm: host.x_mm,
+          z_mm: host.z_mm,
+          mounted_on: host.instance_id,
+          mount_depth_mm: sample.insert_depth_mm,
+          mount_coax_mm: sample.coax_offset_mm,
+        }
+        : it),
+      nearby: null,
+      selectedId: guest.instance_id,
+    });
+    void get().reportOp("connect", {
+      source_instance_id: guest.instance_id,
+      target_instance_id: host.instance_id,
+      payload: {
+        joint_type: kind,
+        joint_id: joint.joint_id,
+        insert_depth_mm: joint.insert_depth_mm,
+        coax_offset_mm: joint.coax_offset_mm,
+        seal_quality: joint.seal_quality,
+      },
+    });
+    return joint;
+  },
+
+  disconnectJoint: (jointId) => {
+    const { joints, items } = get();
+    const j = joints.find((x) => x.joint_id === jointId);
+    if (!j) return;
+    set({
+      joints: joints.filter((x) => x.joint_id !== jointId),
+      items: items.map((it) => it.instance_id === j.guest_id
+        ? {
+          ...it,
+          mounted_on: undefined,
+          mount_depth_mm: undefined,
+          mount_coax_mm: undefined,
+          // 拔出来往右挪一点：否则下一帧立刻又被判成「可连接」，浮标闪个不停
+          x_mm: it.x_mm + 90,
+        }
+        : it),
+    });
+    void get().reportOp("disconnect", {
+      source_instance_id: j.guest_id,
+      target_instance_id: j.host_id,
+      payload: { joint_id: j.joint_id, joint_type: j.kind },
+    });
   },
 
   /* ------------------------- 装置演化与损毁 ------------------------- */

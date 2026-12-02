@@ -186,9 +186,20 @@ export function sealQuality(input: {
  * 这里只取「下径与口内径之差」的工程近似：|Δd| ≤ 0.6 mm 视为匹配，
  * 差 1.2 mm 完全不合（塞子会骑沿或直接落入）。
  */
-export function stopperSizeFit(stopperBottomMm: number, neckInnerMm: number): number {
-  const delta = Math.abs(stopperBottomMm - neckInnerMm);
-  return Math.max(0, 1 - delta / 1.2);
+export function stopperSizeFit(
+  stopperBottomMm: number, neckInnerMm: number, stopperTopMm = stopperBottomMm + 6,
+): number {
+  // 橡胶塞是**锥形**的：下径小于瓶口才插得进，上径大于瓶口才卡得住。
+  // 判据因此不是「两个直径相等」，而是「瓶口内径落在塞子的锥面区间里」——
+  // 落在下径附近偏松（能塞到底但接触面短），越靠上径越紧（压在锥面上）。
+  const top = Math.max(stopperBottomMm + 0.5, stopperTopMm);
+  if (neckInnerMm < stopperBottomMm - 0.4) return 0;      // 瓶口比塞子下径小：塞不进
+  if (neckInnerMm <= top) {
+    const t = (neckInnerMm - stopperBottomMm) / (top - stopperBottomMm);
+    return 0.88 + 0.12 * Math.max(0, Math.min(1, t));
+  }
+  // 瓶口比上径还粗：整只掉进去或骑在口上，基本封不住
+  return Math.max(0, 0.55 - (neckInnerMm - top) / 6);
 }
 
 /* ============================ 漏气 ============================ */

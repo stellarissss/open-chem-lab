@@ -5,6 +5,7 @@
  * 场景内贴标仅选中容器显示，不遮挡器材主体（04 §八）；位置在 rAF 中直接改 DOM，避免逐帧重渲染。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import ApparatusDrawer from "./ApparatusDrawer";
 import SpeciesPanel from "./SpeciesPanel";
 import SnapshotPanel from "./SnapshotPanel";
 import TemperatureAxis from "./TemperatureAxis";
@@ -24,6 +25,13 @@ const ICON_ADD = (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M4 9h10l1.4 8H2.6L4 9z" />
     <path d="M15 7l4 4M19 7l-4 4" />
+  </svg>
+);
+const ICON_CONNECT = (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M9 3v6M15 3v6" />
+    <path d="M6 9h12v3a6 6 0 01-12 0V9z" />
+    <path d="M12 18v3" />
   </svg>
 );
 const ICON_HEAT = (
@@ -63,6 +71,8 @@ export default function BenchScene() {
   const [booted, setBooted] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // 器材柜（011）：装置不再陈列在台面前沿，改为从柜体抽屉取用
+  const [cabOpen, setCabOpen] = useState(false);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
   const [label, setLabel] = useState<LabelInfo | null>(null);
 
@@ -267,8 +277,23 @@ export default function BenchScene() {
     if (!st.nearby) return;
     if (st.nearby.kind === "heat") void st.toggleHeat(st.nearby.sourceId, st.nearby.targetId);
     else if (st.nearby.kind === "add_solid") void st.depositHeldSolid(st.nearby.targetId);
-    else st.beginPour(st.nearby.sourceId, st.nearby.targetId);
+    else if (st.nearby.kind === "connect") {
+      // source = 插进去的那件，target = 被插的宿主
+      st.connectJoints(st.nearby.targetId, st.nearby.sourceId, st.nearby.joint ?? "stopper_in_neck");
+    } else st.beginPour(st.nearby.sourceId, st.nearby.targetId);
   }, []);
+
+  /** 接合动词：按接口类型说人话，不写「连接」这种抽象词。 */
+  const connectVerb = (kind?: string): string => {
+    switch (kind) {
+      case "stopper_in_neck": return "塞入";
+      case "tube_in_stopper": return "穿入";
+      case "tubing_over_tube": return "套上";
+      case "plate_on_jar": return "盖上";
+      case "paper_in_funnel": return "垫上";
+      default: return "接上";
+    }
+  };
 
   return (
     <div className="scene-root" ref={rootRef} aria-label="正立面实验台主视图">
@@ -314,9 +339,14 @@ export default function BenchScene() {
           onClick={onNearby}
           title={nearby.kind === "heat" ? "点火：持续加热，温度实时演化"
             : nearby.kind === "add_solid" ? "把这勺固体加进容器（未溶部分会沉底）"
-              : "倾倒：进入倾角控制"}>
-          {nearby.kind === "heat" ? ICON_HEAT : nearby.kind === "add_solid" ? ICON_ADD : ICON_POUR}
-          <span>{nearby.kind === "heat" ? "点火" : nearby.kind === "add_solid" ? "加入" : "倾倒"}</span>
+              : nearby.kind === "connect" ? "接上：塞得正不正、深不深由这一次的手感决定（每接一次都是新的抽样）"
+                : "倾倒：进入倾角控制"}>
+          {nearby.kind === "heat" ? ICON_HEAT
+            : nearby.kind === "add_solid" ? ICON_ADD
+              : nearby.kind === "connect" ? ICON_CONNECT : ICON_POUR}
+          <span>{nearby.kind === "heat" ? "点火"
+            : nearby.kind === "add_solid" ? "加入"
+              : nearby.kind === "connect" ? connectVerb(nearby.joint) : "倾倒"}</span>
         </button>
       )}
 
@@ -359,6 +389,18 @@ export default function BenchScene() {
             <span>勺里 {heldSolid.mass_g.toFixed(3)} g · 靠近容器点「加入」</span>
           </div>
         )}
+        {mode === "idle" && selectedId && (() => {
+          const sel = useLab.getState().items.find((i) => i.instance_id === selectedId);
+          if (!sel?.mounted_on) return null;
+          const jt = useLab.getState().joints.find((j) => j.guest_id === sel.instance_id);
+          if (!jt) return null;
+          return (
+            <div className="hud-hint">
+              <span>已装配 · 位置松动就拔出来重塞（每次接合都是新的抽样）</span>
+              <button type="button" onClick={() => useLab.getState().disconnectJoint(jt.joint_id)}>拔下</button>
+            </div>
+          );
+        })()}
         {mode === "idle" && selectedId && useLab.getState().items.find((i) => i.instance_id === selectedId)?.apparatus_id === "electronic_balance" && (
           <div className="hud-hint">
             <span>天平 · 容器落在托盘上才读数</span>
@@ -393,6 +435,8 @@ export default function BenchScene() {
           />
         </div>
       </aside>
+
+      <ApparatusDrawer open={cabOpen} onOpenChange={setCabOpen} />
 
       {snapshotOpen && (
         <SnapshotPanel

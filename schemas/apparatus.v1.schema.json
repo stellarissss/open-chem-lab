@@ -289,6 +289,10 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "抹布有效擦拭面积 mm²（清理范围，011）"
+        },
+        "stopper_top_mm": {
+          "type": "number",
+          "description": "胶塞上径 mm（锥形塞的大头）；与 stopper_bottom_mm 一起定义锥面配合区间"
         }
       }
     },

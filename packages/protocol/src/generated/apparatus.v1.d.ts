@@ -199,6 +199,10 @@ export interface Physics {
    * 抹布有效擦拭面积 mm²（清理范围，011）
    */
   cloth_area_mm2?: number;
+  /**
+   * 胶塞上径 mm（锥形塞的大头）；与 stopper_bottom_mm 一起定义锥面配合区间
+   */
+  stopper_top_mm?: number;
 }
 /**
  * 正立面渲染尺寸锚点：真实外形尺寸 mm（容量/SVG 比例联合校准）+ SVG 液位锚点，驱动台面真实比例与液面/倾倒物理

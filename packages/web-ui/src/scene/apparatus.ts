@@ -511,6 +511,14 @@ export class ApparatusObject extends ToolBase {
     this.root.position.x += coaxMm * 0.0;
   }
 
+  /**
+   * 装配后的倾斜（011）：接合抽样给的轴偏 → 视觉倾角。
+   * 只影响观感，不参与任何化学计算——所以不写回 store，也不该被当成「数据」。
+   */
+  setMountTilt(deg: number): void {
+    this.root.rotation.z = (deg * Math.PI) / 180;
+  }
+
   /** 倾斜/偏移只影响表现，不影响任何化学量（数值在装配层）。 */
   currentStopperPose(): { insertDepthMm: number; tiltDeg: number; coaxMm: number } | null {
     void this.stopperPose;
