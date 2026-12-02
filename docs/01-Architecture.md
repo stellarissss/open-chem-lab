@@ -175,9 +175,10 @@ flowchart TB
 | `bench_world` | 自由台面世界状态（`st.bench_world.v1`）：器材/试剂瓶统一实例、位置/倾角/内容，前端权威 | `apparatus_instances[]`、`bench_bounds`、`ruleset_version` |
 | `operation_event` | 操作原语事件（`st.operation_event.v1`）：取放/倾倒/倾角/称量/加固体/逐滴/搅拌/点火/灭火，物理量由操作产生无预设配比 | `event_id`、`op_type`、`source/target_instance_id`、`payload`（含 `mass_g`/`tare_g`/`drop_count`/`stir_rate_rad_s`/`power_W`）、`timestamp_ms`；坐标 `position_mm` 为正立面 `{x, z}`（台面左右 + 纵深），`y` 由支撑面派生 |
 | `container_state` | 容器实时状态 WS 定向推送（`st.container_state.v1`）：按 `container_id` 定向、替换旧全局广播 | `container_id`、`speciation`、`directives[]`、`solve_latency_ms`、`solver_version` |
+| `device_graph` | 装置连接图（`st.device_graph.v1`，011 起现行）：**摆放与连接正交**——`bench_world` 管 x/z 位置，本实体管图拓扑与逐口物理 | `ports[]`（`port_id`/`instance_id`/`kind`/`inner_dia_mm`）、`joints[]`（`type`/`seal_quality`/`leak_area_mm2`/`insert_depth_mm`/`coax_offset_mm`/`size_fit`/`wetted`/`clamped`）、`vessels[]`（`headspace_mL`/`pressure_gauge_kPa`/`gas{air,co2,h2}`/`open`/`damage`）、`timestamp_ms`。承载「漏气 / 塞飞 / 炸裂」的物理状态；密封质量是随时间演化的量，需独立推送与内容寻址键，故不塞进 `bench_world` |
 | `bench_snapshot` | 台面快照（`st.bench_snapshot.v1`，010 起取代旧实验报告）：**汇编投影，非事实层**，只记「此刻台面是什么」 | `snapshot_id`（内容寻址）、`containers[]`（含 `speciation` 引用与 `solids[]`）、`items[]`、`source_refs[]`；数值零加工、逐条回指上游 |
 
-**规划中实体（schemas/ 尚无对应文件）**：`device_graph`（`st.device_graph.v1`，011 规划）：装置连接图——`ports[]`（接口槽）、`joints[]`（接合，含逐口 `seal_quality` 与泄漏面积）、`vessels[]`（顶空体积与表压），承载「漏气/塞飞/炸裂」的物理状态。规格见 `specs/spec-011-装置固定与危险后果.md`。连接之所以另立而不塞进 `bench_world`：摆放（x/y 位置）与连接（图拓扑）正交，且密封与压强是随时间演化的物理量，需要独立的推送与内容寻址键。
+**规划中实体（schemas/ 尚无对应文件）**：暂无。011 把 `device_graph` 从规划移入现行（见上表），此前列出的其余实体均已发布。
 
 **三类数据分层**：`fact`（计量/热力学/动力学，零错签核）、`presentation`（颜色/焰色/外观，可夸张但标来源，不受零错红线）、`safety`（GHS/危害，严谨签核，驱动错误操作后果）。
 
@@ -211,6 +212,12 @@ flowchart TB
 **缓存**：物化层构建期 O(1) 查表（免计算）；求解缓存用内容寻址键 `sha256(canonical(system) + canonical(conditions) + solver_ver + ruleset_ver)`，失效由数据快照/求解器/ruleset 三版本驱动，复用 `solve_cache`、**零新中间件**。缓存价值在免计算与可复现，不在提速。
 
 ### 5.3 求解口径与状态派生（已裁决的实现决策）
+
+- **密封质量是乘法串联，不是加权和（011）**：`q = f_depth · f_coax · f_size · f_wet`。加法模型下「深度 0 但很正」的塞子仍有一半密封度，玩家会把塞子轻搭在口上就以为封好了；真实橡胶塞是**压进去才封**，乘法才能表达这个「与」关系。接合质量由种子 `hash(snapshot_id + joint_id)` 抽四档（0.70/0.20/0.08/0.02），且 `q` 与几何（轴倾/插入深度）**由同一样本派生**——玩家看到的「塞子歪了」和实际漏气量必须是同一件事；一旦解耦，就会出现不可学习的随机。**不提供「按住时长决定质量」**：那是伪手法，会把整套检漏玩法关掉。
+- **漏率两段式取小值（011）**：`Q_leak = min(Q_黏性缝流, Q_孔口流)`。缝隙极小时由 Hagen–Poiseuille 矩形缝黏性流主导（∝ h³），骑沿时退化为孔口流（`Cd = 0.61`，∝ h）；两段取小让过渡自然且不出现「缝越大流量反而越小」的非物理拐点。缝高按 `h = 0.25 mm · (1−q)²`：q=0.9 → 2.5 µm（30 s 量级可检出慢漏）、q→0 → 0.25 mm（几乎全开）。
+- **玻璃热损的统一判据是「有效温差」，不是「烧了多久」（011）**：`T_inner = min(T_dry, T_liquid + 8 K)`。有液膜时内壁被沸腾核化过热度钳在沸点上方 8 K，ΔT_eff ≤ 108 K < 硼硅 180 K 极限 → **正常煮水永远炸不了**；没有液膜时 `T_dry` 由火焰功率直接驱动（95 g 硼硅件在 300 W 上约 46 s 越过 515 °C 应变点），越过应变点后按 `(T−T_strain)/60` 每秒累积损伤。一个公式同时解释「煮水安全」与「干烧必炸」。
+- **顶空压强按分压相加，且水汽不按空气算（011）**：`P = (n_air + n_CO2 + n_H2)·R·T / V_head + p_sat(T)`。`p_sat` 由 Antoine 给出（有液体时才有饱水源）。敞口容器与大气直通，表压恒为 0——**没塞子的东西永远不会炸**，这是规则可学习性的前提。塞飞判据用**泄漏之后**的压强：漏得厉害的装置压强上不去，塞子纹丝不动（「没塞紧炸不了」这条负向路径必须成立）。
+- **碎屑用二维刚体，且碎屑之间不碰撞（011）**：世界约束在 XY 平面（`linearFactor(1,1,0)` / `angularFactor(0,0,1)`），台面是**无限平面半空间**而非 Box（cannon-es 无连续碰撞检测，4.2 m/s 的薄片会穿板且 SAT 可能挑中侧面法线，碎片卡在板里永不休眠）。碎屑只与台面碰：薄片互碰会产生 100 mm/s 量级的接触尖峰，把休眠计时反复清零，实测「10 秒后 12 片仍全部醒着、以 2 mm/s 蠕动」；改为同批碎片按深度分层 + 互不碰撞后，**全部在 2.0 s 内入睡、入睡后零漂移**。
 
 以下决策已由切片 003 落地并经用户裁决，是现行口径，开发须遵循：
 

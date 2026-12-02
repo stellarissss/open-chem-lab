@@ -322,28 +322,25 @@ dV/dt = A² · ΔP / (μ · (α · c · V + R_m · A))
 
 ## 任务拆解
 
-单轮交付，按下列顺序推进（每一步做完即验证，不留未验证的堆积）：
+按下列顺序推进（每一步做完即验证，不留未验证的堆积）。**进度标记**：✅ 完成并过门禁 · ◐ 引擎完成、UI 未接 · ○ 未开始。
 
-1. **物理引擎**：`cannon-es` 接入——2D 世界（`linearFactor(1,1,0)` / `angularFactor(0,0,1)`）、固定步长 1/120 s、休眠、与 Three 场景同步；先做「碎片落台」垂直切片验证手感与帧率。
-2. **契约**：`st.device_graph.v1` 新建 + `apparatus`/`bench_world`/`operation_event` 扩字段；类型生成、`schema-validate` 转绿。
-3. **器材几何 13 件**（`04` §三 回写）+ 黄金截图 `11-assembly`。
-4. **接口与接合**：8 种接口类型、吸附锥、连接按钮、接合抽样与几何化姿态。
-5. **密封与漏气**：`seal_quality` → 缝流/孔口流 → 失压；`device-physics` 门禁上线。
-6. **检漏两法**：肥皂水（`smear` 操作 + `leak_bubble` 现象）、水封（导管口入水 + 微热）。
-7. **顶空压强**：气相摩尔、水热膨胀、漏气失压、`pressure_gauge_kPa` 进 `container_state`。
-8. **塞飞**：阈值判定、冲量初速、刚体抛体、`stopper_eject` 现象。
-9. **玻璃热损**：内壁温度钳制模型、热震判据、干烧损伤累积、0.15 s 裂纹窗口。
-10. **碎片与抹布**：离线 Voronoi 预切、刚体生成、内容物损失、永久损毁、抹布清理、叠在残骸上的倾斜；黄金截图 `12-burst`。
-11. **链式后果**：倒吸（先撤灯）→ 热瓶骤冷 → 二次炸裂。
-12. **碳酸盐产气**：`EQUILIBRIUM_PHASES CO2(g)` 接入、pCO₂ 入求解、气泡速率派生。
-13. **活泼金属**：计量终态（NaOH 精确）+ 定性现象（速率/火焰标 `extracted`）。
-14. **集气**：排水法/排空气法、纯度模型、验满木条。
-15. **过滤**：滤纸/漏斗/滤液/滤饼、Ruth 方程、截留率、黄金截图 `13-leak-test`。
-16. **收尾**：全套门禁、`01` §5.1/§5.3 回写、`02` 路线图更新、三样产出物。
+1. ✅ **物理引擎**：`cannon-es` 接入（`packages/web-ui/src/scene/physics2d.ts`）——2D 世界（`linearFactor(1,1,0)` / `angularFactor(0,0,1)`）、固定步长 1/120 s、累加器上限 4 步、休眠助推、与 Three 同步。`tests/device-physics/physics2d.test.mjs` 13 项断言：落台不穿地 / 5 s 内全部入睡 / 入睡后零漂移 / 挡边留在台面 / 塞飞抛体最高点 / 物理时间一致性。
+2. ✅ **契约**：`st.device_graph.v1` 新建 + `apparatus`/`bench_world`/`operation_event`/`phenomenon`/`container_state`/`reaction_rule` 扩字段；类型生成、`schema-validate` 转绿（56 个数据文件）。
+3. ◐ **器材几何**：18 件装置卡 + 程序化几何（`scene/apparatus.ts`）+ 台面前沿「装置取用区」已落地；黄金截图 `11-assembly` 待出。
+4. ○ **接口与接合**：8 种接口类型（`jointKindFor`）、接合抽样（`sampleJoint`，四档）、塞子姿态几何化（`ApparatusObject.setStopperPose`）引擎就绪；吸附锥与「连接」浮按钮的交互未接。
+5. ✅ **密封与漏气**：`seal_quality` → 缝流/孔口流 → 失压（`benchDevice.stepDevice`）；`device-physics` 门禁 59 项 + `device-state` 门禁 10 项覆盖。
+6. ○ **检漏两法**：肥皂水（`smear` + `leak_bubble`）与水封的数据出口已备（`leak_bubble` 事件带 `rate_per_s`）；UI 手势未接。
+7. ✅ **顶空压强**：气相摩尔、水热膨胀、漏气失压、`pressure_gauge_kPa` 口径落地（敞口表压恒 0）。
+8. ✅ **塞飞**：阈值判定（`stopper_hold_kPa` 由卡给）、冲量初速、刚体抛体、`stopper_eject` 事件与几何接入。
+9. ✅ **玻璃热损**：内壁温度钳制模型、热震判据、干烧损伤累积、0.15 s 裂纹窗口（`CRACK_WINDOW_S`）。
+10. ◐ **碎片与抹布**：离线 Voronoi 预切、刚体生成、内容物损失、永久损毁（`status: broken` → 容器隐藏）、抹布清理（`sweepDebris`）已接；「残骸上容器倾斜」（`tiltOnDebris`）未接、黄金截图 `12-burst` 待出。
+11. ○ **链式后果**：倒吸判据 `backSuck` 已就绪，热瓶骤冷 → 二次炸裂的 UI 链路未接。
+12. ✅ **碳酸盐产气**：`EQUILIBRIUM_PHASES CO2(g)` 接入、`pCO2` 入求解（`/solve/gas`）、气泡速率派生。
+13. ✅ **活泼金属**：计量终态（`Endpoint`，NaOH 精确）+ 定性现象（速率/火焰标 `extracted`）。
+14. ○ **集气**：纯度模型与验满木条（`gasPurity`/`emberTest`）就绪；排水法/排空气法交互未接。
+15. ○ **过滤**：Ruth 积分与截留率（`ruthStep`/`retentionFraction`）就绪；漏斗/滤纸交互未接。
+16. ◐ **收尾**：门禁全绿（physics 88+59+13+10、schema 56、attribution 41、consistency、redline、golden 10/10、license）；`01` §5.1/§5.3 与 `04` §三 已回写；`02` 路线图已更新；黄金截图与「三样产出物」中的下一片 spec 粗稿待出。
 
 ## 状态
 
-**待开始**（已裁决：cannon-es + 永久损毁可从架取新；接合走临近交互按钮、密封质量纯随机抽样并几何化为塞子姿态，视觉可辨但不提示；检漏两法都做；碎屑以抹布清理，不清则容器叠在残骸上会倾斜）
-## 状态
-
-**待开始**（物理引擎选型与损毁代价已裁决：cannon-es + 永久损毁可从架取新；气密判定为接口拓扑 + 逐口密封状态，含「一次塞不准」与「压强过大顶飞塞子」；首批后果为干烧炸裂与热震炸裂）
+**进行中**。已裁决：cannon-es 物理引擎；损毁永久、可从柜里取新的；气密 = 接口拓扑 + 逐口密封状态（含「一次塞不准」与「压强过大顶飞塞子」）；首批后果为干烧炸裂与热震炸裂。

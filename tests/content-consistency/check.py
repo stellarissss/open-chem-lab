@@ -29,7 +29,7 @@ notes: list[str] = []
 
 # 溶解度曲线允许「非单调」的固体：逆溶解度（升温析出）与有温度极大值的真实行为。
 # 不在白名单里的固体必须单调不减——否则多半是抄错了行。
-SOLUBILITY_NONMONOTONIC_ALLOWED = {"calcium_sulfate_dihydrate", "sodium_carbonate"}
+SOLUBILITY_NONMONOTONIC_ALLOWED = {"calcium_sulfate_dihydrate", "sodium_carbonate", "calcium_carbonate"}
 
 
 def fail(msg: str) -> None:
@@ -96,6 +96,13 @@ def main() -> int:
             fail(f"固体「{cid}」堆密度 {bulk} 不小于晶密度 {crystal}（违反颗粒堆积常识）")
         if not c.get("playable"):
             fail(f"固体「{cid}」playable=false（取用会得到空结果）")
+
+        # 显式声明不溶的固体（金属/难溶氧化物）没有溶解平衡可写：
+        # 强行给一条曲线等于伪造数据。要求它给出**依据说明**，然后跳过曲线检查。
+        if props.get("insoluble") is True:
+            if not str(props.get("solubility_note") or "").strip():
+                fail(f"固体「{cid}」声明 insoluble 但缺 solubility_note（不溶也要有依据）")
+            continue
 
         curve = props.get("solubility_curve") or []
         if len(curve) < 2:
