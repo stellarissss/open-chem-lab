@@ -177,7 +177,7 @@ flowchart TB
 | `container_state` | 容器实时状态 WS 定向推送（`st.container_state.v1`）：按 `container_id` 定向、替换旧全局广播 | `container_id`、`speciation`、`directives[]`、`solve_latency_ms`、`solver_version` |
 | `bench_snapshot` | 台面快照（`st.bench_snapshot.v1`，010 起取代旧实验报告）：**汇编投影，非事实层**，只记「此刻台面是什么」 | `snapshot_id`（内容寻址）、`containers[]`（含 `speciation` 引用与 `solids[]`）、`items[]`、`source_refs[]`；数值零加工、逐条回指上游 |
 
-**规划中实体（schemas/ 尚无对应文件）**：无。011 的装置连接状态与器材损毁状态将在 `apparatus`/`bench_world` 现有契约上扩字段，是否另立 `device_link` 实体见 `specs/spec-011-*.md`。
+**规划中实体（schemas/ 尚无对应文件）**：`device_graph`（`st.device_graph.v1`，011 规划）：装置连接图——`ports[]`（接口槽）、`joints[]`（接合，含逐口 `seal_quality` 与泄漏面积）、`vessels[]`（顶空体积与表压），承载「漏气/塞飞/炸裂」的物理状态。规格见 `specs/spec-011-装置固定与危险后果.md`。连接之所以另立而不塞进 `bench_world`：摆放（x/y 位置）与连接（图拓扑）正交，且密封与压强是随时间演化的物理量，需要独立的推送与内容寻址键。
 
 **三类数据分层**：`fact`（计量/热力学/动力学，零错签核）、`presentation`（颜色/焰色/外观，可夸张但标来源，不受零错红线）、`safety`（GHS/危害，严谨签核，驱动错误操作后果）。
 
