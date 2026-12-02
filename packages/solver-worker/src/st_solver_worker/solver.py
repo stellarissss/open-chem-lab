@@ -40,12 +40,14 @@ _ELEMENTS_OF: dict[str, dict[str, float]] = {
     "sodium_carbonate": {"Na": 2, "C(4)": 1},
     "copper_sulfate_pentahydrate": {"Cu": 1, "S(6)": 1},
     "calcium_sulfate_dihydrate": {"Ca": 1, "S(6)": 1},
+    "calcium_carbonate": {"Ca": 1, "C(4)": 1},
 }
 # 关注物种（面板与现象派生只需要这些；其余留在求解内核里，不铺满推送体）。
 # 电荷守恒断言只统计以 + / - 结尾的单价物种，多价物种（Ca+2）不计入，故不破坏既有断言。
 _KEEP_SPECIES = {
     "H+", "OH-", "Na+", "K+", "Cl-", "NO3-", "NH4+", "NH3", "Acetate", "HAc",
     "Ca+2", "Cu+2", "CuOH+", "SO4-2", "HSO4-", "HCO3-", "CO3-2", "NaHCO3", "CaSO4", "CaCO3",
+    "H2CO3", "CO2",
 }
 # 强酸/强碱的「净质子计量」：一分子该物质在完全解离时净给出的 H+ / OH- 数。
 # 不用元素反推（否则 NaCl 会同时命中 Na 与 Cl，被误判成强酸强碱对而凭空放热）。
@@ -256,6 +258,36 @@ def _species_rows(snap: SolutionSnapshot, solute_mass_per_L: float) -> list[dict
     ]
 
 
+def _totals_for(substances: list[dict[str, Any]], ruleset: dict[str, Any]
+                ) -> tuple[dict[str, float], float, float]:
+    """物质列表 → (元素总量 mmol/L, 总体积 L, 溶质质量 g/L)。
+
+    浓度按各自体积折成摩尔数后除以总体积归一（pH 是强度量，与绝对体积无关）；
+    溶剂只贡献体积；指示剂是痕量探针，不参与元素统计。
+    """
+    reactive = [s for s in substances if s["compound_id"] not in _INDICATOR_IDS]
+    total_volume_L = sum(float(s.get("volume_L", 1.0)) for s in reactive)
+    totals: dict[str, float] = {}
+    molar_mass = {
+        c["compound_id"]: float((c.get("properties") or {}).get("molar_mass_g_mol") or 0.0)
+        for c in ruleset.get("compounds", [])
+    }
+    solute_mass_g = 0.0
+    if total_volume_L <= 0:
+        return totals, total_volume_L, 0.0
+    for sub in reactive:
+        cid = sub["compound_id"]
+        if cid in _SOLVENT_IDS:
+            continue
+        conc = float(sub.get("concentration_mol_L", 0.1))
+        vol = float(sub.get("volume_L", 1.0))
+        n_mol = conc * vol
+        for element, coeff in _ELEMENTS_OF.get(cid, {}).items():
+            totals[element] = totals.get(element, 0.0) + n_mol * coeff * _MMOL_PER_MOL_L / total_volume_L
+        solute_mass_g += n_mol * molar_mass.get(cid, 0.0)
+    return totals, total_volume_L, solute_mass_g / total_volume_L
+
+
 def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
           root: Path | None = None) -> dict[str, Any]:
     """对一组物质求解中和体系。
@@ -301,31 +333,10 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     #   total_mmol / total_volume_L == Σ(conc_i × vol_i) / Σ(vol_i) × 1000
     # 缺此归一会让 0.1M×2L 被当成 0.2M（pH 从 1.08 错到 0.80），违反事实零错。
     # 指示剂是被动探针，不贡献体积基准也不参与平衡。
-    reactive = [s for s in substances if s["compound_id"] not in _INDICATOR_IDS]
-    total_volume_L = sum(float(s.get("volume_L", 1.0)) for s in reactive)
+    totals, total_volume_L, solute_mass_per_L = _totals_for(substances, ruleset)
     if total_volume_L <= 0:
         return _empty_outcome(container_id, ruleset_version, "degraded",
                               confidence=0.2, reason="non-positive reactive volume")
-    totals: dict[str, float] = {}
-    molar_mass = {
-        c["compound_id"]: float((c.get("properties") or {}).get("molar_mass_g_mol") or 0.0)
-        for c in ruleset.get("compounds", [])
-    }
-    solute_mass_g = 0.0
-    for sub in reactive:
-        cid = sub["compound_id"]
-        if cid in _SOLVENT_IDS:
-            # 溶剂（水）不贡献溶质元素，只贡献体积；体积已在 total_volume_L 计入。
-            continue
-        conc = float(sub.get("concentration_mol_L", 0.1))
-        vol = float(sub.get("volume_L", 1.0))
-        n_mol = conc * vol
-        # 多元素计量：一张物质卡可同时供多个元素（Na2CO3 → Na×2 + C(4)×1）；
-        # 单元素物质即 coeff=1 的退化情形，无需特判。
-        for element, coeff in _ELEMENTS_OF[cid].items():
-            totals[element] = totals.get(element, 0.0) + n_mol * coeff * _MMOL_PER_MOL_L / total_volume_L
-        solute_mass_g += n_mol * molar_mass.get(cid, 0.0)
-    solute_mass_per_L = solute_mass_g / total_volume_L
 
     temp_C = temp_K - 273.15
     try:
@@ -520,3 +531,114 @@ def solve_heat(compound_ids: list[str] | None = None, ruleset: dict[str, Any] | 
         return dilution_heat(substances, ruleset, addition_order)
     return neutralization_heat(substances, ruleset)
 
+
+
+# ============================ 气相平衡（spec-011） ============================
+
+def _phreeqc_input_co2(totals: dict[str, float], temp_C: float, log_p_co2: float) -> str:
+    """带固定 CO₂ 分压的 SOLUTION 输入（EQUILIBRIUM_PHASES CO2(g)）。
+
+    与 `_phreeqc_input` 的唯一差别是多了一行气相平衡：CO₂ 的溶解量由
+    `p_CO2` 与溶液 pH 共同决定，而不是「全留在液相」。
+    """
+    lines = ["SOLUTION 1", f"-temp {temp_C}", "units mmol/kgw", "pH 7 charge"]
+    lines += [f"{element} {mmol}" for element, mmol in totals.items()]
+    lines += ["EQUILIBRIUM_PHASES 1", f"CO2(g) {log_p_co2:.6f} 10", "SAVE SOLUTION 1", "END"]
+    return "\n".join(lines) + "\n"
+
+
+def _dissolved_c_mol_per_l(totals: dict[str, float], temp_C: float, root: Path | None,
+                           solute_mass_per_L: float, log_p_co2: float) -> tuple[float, float]:
+    """固定 p_CO2 求解一次，返回 (溶解总碳 mol/L, pH)。"""
+    with _ENGINE_LOCK:
+        pp = make_phreeq(root)
+        _reset_engine(pp)
+        pp.ip.run_string(_phreeqc_input_co2(totals, temp_C, log_p_co2))
+        err = pp.ip.get_error_string()
+        if err:
+            raise RuntimeError(" ".join(str(err).split()))
+        lst = list(pp.ip.get_solution_list())
+        sol = pp.get_solution(lst[-1] if lst else 1)
+        c_mmol_per_kgw = float(sol.total_element("C"))
+        density = float(sol.density)
+        ph = float(sol.pH)
+    water_kg_per_l = max(density - solute_mass_per_L / 1000.0, 1e-3)
+    return c_mmol_per_kgw / 1000.0 * water_kg_per_l, ph
+
+
+def solve_gas(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
+              root: Path | None = None) -> dict[str, Any]:
+    """顶空气相平衡：给定溶液组成与顶空体积，算 CO₂ 分压与气相摩尔数。
+
+    为什么需要单独一条路径：PHREEQC 的常规 SOLUTION 是**封闭**体系，碳酸盐加酸
+    生成的 CO₂ 会全部留在液相里（以 H2CO3/HCO3- 形式），不会冒泡、不会憋压。
+    真实烧杯是开放的、密闭瓶是有顶空的——所以按 `EQUILIBRIUM_PHASES CO2(g)` 固定
+    分压求解，再对「气相摩尔 = 总碳 − 溶解碳」与「p = nRT/V」做一维二分。
+
+    守恒口径：总碳来自物质卡的元素计量（碳酸盐/碳酸氢盐），不写死产气量；
+    压力用理想气体；溶解碳的活度由 PHREEQC 与所选活度模型给出。
+    """
+    ruleset = ruleset or load_ruleset(root)
+    container_id = system.get("container_id", "default")
+    substances = system.get("substances", [])
+    temp_K = float(system.get("temperature_K", 298.15))
+    headspace_mL = float(system.get("headspace_mL", 0.0))
+    totals, total_volume_L, solute_mass_per_L = _totals_for(substances, ruleset)
+    total_c_mol = totals.get("C(4)", 0.0) / 1000.0 * total_volume_L
+    base = {
+        "schema_version": "st.gas_equilibrium.v1",
+        "container_id": container_id,
+        "total_carbon_mol": total_c_mol,
+        "headspace_mL": headspace_mL,
+        "outcome": "solved",
+    }
+    if total_c_mol <= 1e-12 or headspace_mL <= 0:
+        return {**base, "p_co2_kPa": 0.0, "n_gas_mol": 0.0,
+                "dissolved_c_mol": total_c_mol, "iterations": 0}
+
+    v_head_m3 = headspace_mL / 1e6
+    temp_C = temp_K - 273.15
+
+    def residual(log_p: float) -> float:
+        c_diss, _ = _dissolved_c_mol_per_l(totals, temp_C, root, solute_mass_per_L, log_p)
+        p_pa = 101325.0 * (10.0 ** log_p)
+        gas_mol = total_c_mol - c_diss * total_volume_L
+        # 气相摩尔不能超过该压力下顶空能容纳的量：超过即压力应更高
+        return gas_mol - (p_pa * v_head_m3) / (8.314462618 * temp_K)
+
+    lo, hi = -8.0, 3.0
+    f_lo, f_hi = residual(lo), residual(hi)
+    if f_lo <= 0:
+        # 全部碳都能溶在液相（极少见：碱度极高），没有气相
+        c_diss, ph = _dissolved_c_mol_per_l(totals, temp_C, root, solute_mass_per_L, lo)
+        return {**base, "p_co2_kPa": 0.0, "n_gas_mol": 0.0,
+                "dissolved_c_mol": c_diss * total_volume_L, "iterations": 1, "ph": ph}
+    if f_hi > 0:
+        hi = 6.0
+    it = 0
+    mid = lo
+    ph = 7.0
+    c_diss = total_c_mol
+    for _ in range(22):
+        mid = (lo + hi) / 2
+        c_diss, ph = _dissolved_c_mol_per_l(totals, temp_C, root, solute_mass_per_L, mid)
+        r = total_c_mol - c_diss * total_volume_L - (101325.0 * (10.0 ** mid) * v_head_m3) / (
+            8.314462618 * temp_K)
+        it += 1
+        if abs(r) < max(1e-9, total_c_mol * 1e-6):
+            break
+        if r > 0:
+            lo = mid
+        else:
+            hi = mid
+    p_pa = 101325.0 * (10.0 ** mid)
+    n_gas = (p_pa * v_head_m3) / (8.314462618 * temp_K)
+    return {
+        **base,
+        "p_co2_kPa": p_pa / 1000.0,
+        "n_gas_mol": n_gas,
+        "dissolved_c_mol": max(0.0, total_c_mol - n_gas),
+        "ph": ph,
+        "iterations": it,
+        "source": {"kind": "solver", "ref": "phreeqpython/minteq.dat.snapshot + EQUILIBRIUM_PHASES CO2(g)"},
+    }

@@ -91,6 +91,9 @@ class Handler(BaseHTTPRequestHandler):
                     extra_heat_J=float(payload.get("extra_heat_J", 0.0)),
                 )
                 self._send(200, settled)
+            elif self.path == "/solve/gas":
+                # spec-011 气相平衡：碳酸盐加酸后，CO2 分压与气相摩尔由气液平衡给出。
+                self._send(200, solver.solve_gas(payload))
             elif self.path == "/solve/bench-snapshot":
                 # spec-010：台面快照只汇编前端上传的台面状态 + 求解出口原值，不改化学口径。
                 built = bench_snapshot.build_bench_snapshot(payload)

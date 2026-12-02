@@ -93,7 +93,7 @@ function loadBenchCatalog(): BenchCatalog {
         d32_mm: p.d32_mm,
         diffusivity_m2_s: p.diffusivity_m2_s,
         angle_of_repose_deg: p.angle_of_repose_deg,
-        solubility_curve: p.solubility_curve,
+        solubility_curve: p.solubility_curve ?? [],
         hazard: ghs.length > 0,
       };
     });
@@ -360,6 +360,24 @@ app.post("/api/v1/bench/thermal", async (request, reply) => {
     });
     reply.header("x-protocol", CONTAINER_STATE_SCHEMA_VERSION);
     return reply.send(state.result);
+  } catch (err) {
+    request.log.error(err);
+    return reply.code(502).send({ error: "solver unavailable" });
+  }
+});
+
+/**
+ * 气相平衡（spec-011）：顶空 CO₂ 分压与气相摩尔。不排队——它是一次独立的
+ * 物理平衡计算，与容器状态的调度频率无关；前端在产气/密封变化时调用。
+ */
+app.post("/api/v1/bench/gas", async (request, reply) => {
+  try {
+    const body = request.body as Record<string, unknown> | null;
+    if (!body || !Array.isArray(body.substances)) {
+      return reply.code(400).send({ error: "expected { substances, headspace_mL }" });
+    }
+    const result = await callSolver<Record<string, unknown>>("/solve/gas", body);
+    return reply.send(result);
   } catch (err) {
     request.log.error(err);
     return reply.code(502).send({ error: "solver unavailable" });
