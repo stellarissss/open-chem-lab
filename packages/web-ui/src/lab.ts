@@ -188,6 +188,15 @@ export interface BenchItem {
   mount_depth_mm?: number;
   /** 接合轴偏 mm（歪向哪一侧，视觉用） */
   mount_coax_mm?: number;
+  /**
+   * 被顶飞的塞子（011）：这里只存**初速与起点**，轨迹由场景层的 cannon-es 刚体算。
+   * 落地静止后由场景层回调 `landEjected` 把最终位置写回 x_mm / z_mm 并清掉本字段。
+   * 不在这里逐帧存坐标——否则 60 Hz 的状态快照会把整棵树重渲染一遍。
+   */
+  eject?: {
+    x_mm: number; y_mm: number; z_mm: number;
+    vx_mm_s: number; vy_mm_s: number; omega_rad_s: number;
+  };
 }
 
 export type BenchMode = "idle" | "dragging" | "pouring" | "heating";
@@ -367,6 +376,8 @@ export interface LabState {
    * 后者是伪手法，会让整套检漏玩法失效。
    */
   connectJoints: (hostId: string, guestId: string, kind: JointKind) => JointRecord | null;
+  /** 塞子落地静止：把刚体算出来的落点写回台面坐标（场景层调用，一次） */
+  landEjected: (instanceId: string, x_mm: number, z_mm: number) => void;
   /** 拔开（重新接 = 重新抽样，这是「重塞一次」的唯一手段） */
   disconnectJoint: (jointId: string) => void;
   /**
@@ -1858,6 +1869,12 @@ export const useLab = create<LabState>((set, get) => ({
     });
   },
 
+  /** 塞子落地静止：把刚体算出来的落点写回台面坐标（场景层调用，一次） */
+  landEjected: (instanceId, x_mm, z_mm) => set((s) => ({
+    items: s.items.map((it) => (it.instance_id === instanceId
+      ? { ...it, eject: undefined, x_mm, z_mm } : it)),
+  })),
+
   soapJoint: (jointId) => {
     const { joints } = get();
     const j = joints.find((x) => x.joint_id === jointId);
@@ -1954,6 +1971,8 @@ export const useLab = create<LabState>((set, get) => ({
     const patches = new Map<string, Partial<BenchItem>>();
     const born: DebrisPiece[] = [];
     const ejected: JointRecord[] = [];
+    /** 每只被顶飞的塞子：起点 + 初速（轨迹交给场景层刚体，不在这里积分） */
+    const ejectPlan = new Map<string, NonNullable<BenchItem["eject"]>>();
     let seq = 0;
 
     for (const ev of events) {
@@ -1962,9 +1981,21 @@ export const useLab = create<LabState>((set, get) => ({
       const v = dev.vessels[ev.instance_id];
 
       if (ev.type === "stopper_eject") {
-        // 塞子被顶飞：接合解除，塞子离开瓶口（视觉抛体由场景层按这个标记播）
+        // 塞子被顶飞：接合解除，塞子成了抛体。
+        // 冲量给的是**速度**（benchDevice 按 v=(Δp·A·Δt)/m 算），这里只决定方向：
+        // 竖直为主，略偏一侧——往哪边偏由 joint_id 的散列定，重放同一状态得到同一轨迹。
         const j = st.joints.find((jj) => jj.host_id === ev.instance_id);
-        if (j) ejected.push(j);
+        if (j) {
+          ejected.push(j);
+          const side = (hash32(j.joint_id) & 1) ? 1 : -1;
+          const v = Math.max(400, Math.min(4200, ev.eject_mm_s ?? 900));
+          ejectPlan.set(j.guest_id, {
+            x_mm: item.x_mm, y_mm: shapeOf(item).height_mm - 4, z_mm: item.z_mm,
+            vx_mm_s: side * v * 0.26,
+            vy_mm_s: v * 0.94,
+            omega_rad_s: side * (v / 260),
+          });
+        }
         patches.set(ev.instance_id, { ...(patches.get(ev.instance_id) ?? {}) });
         continue;
       }
@@ -2033,20 +2064,35 @@ export const useLab = create<LabState>((set, get) => ({
     }
 
     const ejectIds = new Set(ejected.map((j) => j.guest_id));
+    // 塞子飞了，插在它孔里的导管也跟着掉：导管是插在橡胶里的，
+    // 没有塞子拖着它，它只能落回台面（否则会留一根悬在半空的管子）。
+    const dropIds = new Set<string>();
+    for (const j of ejected) {
+      for (const k of st.joints) if (k.host_id === j.guest_id) dropIds.add(k.guest_id);
+    }
     set((s0) => ({
       items: s0.items.map((it) => {
         const p = patches.get(it.instance_id);
+        if (dropIds.has(it.instance_id)) {
+          return {
+            ...it,
+            mounted_on: undefined, mount_depth_mm: undefined, mount_coax_mm: undefined,
+            x_mm: it.x_mm + 46, z_mm: it.z_mm + 26,
+          };
+        }
         if (ejectIds.has(it.instance_id)) {
-          // 塞子落回台面：离开瓶口，横向偏出去一点（视觉上就是被顶到一边）
+          // 离开瓶口，挂在瓶口位置等场景层接手：x_mm/z_mm 暂时还是瓶的位置，
+          // 落地后由 `landEjected` 写回真实落点（不再「瞬移到 +70」）。
+          const plan = ejectPlan.get(it.instance_id);
           return {
             ...it, ...(p ?? {}),
             mounted_on: undefined, mount_depth_mm: undefined, mount_coax_mm: undefined,
-            x_mm: it.x_mm + 70, z_mm: it.z_mm + 40,
+            eject: plan,
           };
         }
         return p ? { ...it, ...p } : it;
       }),
-      joints: s0.joints.filter((j) => !ejectIds.has(j.guest_id)),
+      joints: s0.joints.filter((j) => !ejectIds.has(j.guest_id) && !dropIds.has(j.guest_id)),
       notice: ejectIds.size
         ? { text: "塞子被顶飞了 —— 里面憋住的气把塞子顶开了（塞得越紧越容易发生）", at: Date.now() }
         : s0.notice,

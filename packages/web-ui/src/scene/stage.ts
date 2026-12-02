@@ -117,6 +117,8 @@ export class LabStage {
   private readonly bubblePool: Mesh[] = [];
   private readonly bubbleState: Array<{ life: number; vy: number; life0: number; size: number }> = [];
   private bubbleAccum = new Map<string, number>();
+  /** 正在飞的塞子（id → 刚体已建）：位姿由物理决定，落地后才交回 store */
+  private readonly flying = new Set<string>();
   /** 每只容器的冒泡相位：让新泡沿着缝**轮流落位**，而不是挤在一处 */
   private bubblePhase = new Map<string, number>();
   /** 当前可见的检漏气泡数（DEV 钩子/测试读，渲染不依赖它） */
@@ -556,6 +558,13 @@ export class LabStage {
           this.scene.add(made.root);
           tool = made;
         }
+        // 被顶飞的塞子（011）：从这一帧起它的位姿不再由 store 决定，由刚体决定。
+        // 落地静止后把落点写回 store（只写一次），之后又回到「摆在台面上」的普通件。
+        if (item.eject) {
+          this.driveEjected(item, tool);
+          this.applyToolState(tool, item);
+          continue;
+        }
         // 装配件（011）：轴偏变成横向微移，倾角由轴偏派生（歪得越明显，看起来越斜）
         const coax = item.mounted_on ? (item.mount_coax_mm ?? 0) : 0;
         tool.setTransform(item.x_mm + coax, toolBaseYOf(item, state.items), item.z_mm);
@@ -647,6 +656,12 @@ export class LabStage {
       if (seen.has(id)) continue;
       t.dispose();
       this.tools.delete(id);
+    }
+    // 飞行中的塞子被一并清台（抹布/清台/取走）时，刚体不能留在世界里
+    for (const id of [...this.flying]) {
+      if (seen.has(id)) continue;
+      this.physics.remove(id);
+      this.flying.delete(id);
     }
   }
 
@@ -794,6 +809,39 @@ export class LabStage {
       (m.material as MeshStandardMaterial).opacity = Math.min(0.66, st.life * 1.0);
     });
     this.bubbleLive = alive;
+  }
+
+  /**
+   * 顶飞的塞子：首帧按 store 给的初速建刚体，此后每帧读刚体位姿驱动网格；
+   * 落台静止后把落点写回 store 并撤掉刚体。
+   * 物理量（初速）来自 benchDevice 的冲量计算，这里只负责把它演出来。
+   */
+  private driveEjected(item: BenchItem, tool: ToolObjectLike): void {
+    const id = item.instance_id;
+    const shape = shapeOf(item);
+    if (!this.flying.has(id)) {
+      if (!item.eject) return;
+      this.physics.addBoxBody(id, {
+        w: Math.max(8, shape.width_mm * 0.78), h: Math.max(8, shape.height_mm * 0.9), d: 22,
+      }, { x: item.eject.x_mm, y: item.eject.y_mm }, {
+        mass_kg: 0.02, material: "rubber",
+        vx_mm_s: item.eject.vx_mm_s, vy_mm_s: item.eject.vy_mm_s,
+        omega_rad_s: item.eject.omega_rad_s,
+      });
+      this.flying.add(id);
+    }
+    const pose = this.physics.pose(id);
+    if (!pose) { this.flying.delete(id); return; }
+    const halfH = Math.max(4, shape.height_mm * 0.45);
+    tool.setTransform(pose.x_mm, pose.y_mm - halfH, item.z_mm);
+    tool.root.rotation.z = -pose.rot_rad;
+    // 落地判定：睡着，或已经贴到台面
+    if (pose.asleep || pose.y_mm - halfH <= 0.6) {
+      this.physics.remove(id);
+      this.flying.delete(id);
+      tool.root.rotation.z = 0;
+      useLab.getState().landEjected(id, pose.x_mm, item.z_mm);
+    }
   }
 
   private spawnDebris(d: DebrisPiece): void {
