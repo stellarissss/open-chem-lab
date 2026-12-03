@@ -10,7 +10,7 @@
 import {
   BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group,
   LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
-  SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2,
+  SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { buildGlass } from "./profiles";
@@ -298,6 +298,68 @@ export class RodObject extends ToolBase {
       cap.userData.pickId = id;
       this.root.add(cap);
     }
+  }
+}
+
+/**
+ * 木条（011 验满）：一根 160 mm 的木条，斜倚在台面上；点燃后尖端有一小簇火焰。
+ * 火焰不是装饰——它是验满判定的读数面：CO₂ 熄灭、O₂ 复燃、H₂ 爆鸣，玩家看火。
+ */
+export class SplintObject extends ToolBase {
+  private readonly flame = new Group();
+  private lit = false;
+  private readonly tipLocal = new Vector3();
+  /** 杆身所在的分组：尖端坐标要经它变换，不能用 root（root 不含倾角）。 */
+  private readonly stick = new Group();
+
+  constructor(id: string, card: ToolCard | undefined) {
+    super(id, "wooden_splint");
+    const length = card?.width_mm ?? 160;
+    const t = Math.max(3, card?.height_mm ?? 5);
+    const stick = new Group();
+    // 木条是**斜着往上**举到瓶口的：集气瓶高 135 mm，瓶口在瓶子最上面，
+    // 横着拿只能戳到瓶身。锚点是握持端，尖端朝左上：160 mm 的杆举 33°（距竖直线），
+    // 尖端刚好落在 135 mm 高、横向偏出 86 mm —— 这就是「验满时手为什么要抬起来」。
+    stick.rotation.z = 0.57;
+    stick.position.y = Math.max(1, t * 0.4);
+    const wood = new MeshStandardMaterial({ color: new Color("#c8a471"), roughness: 0.9, metalness: 0 });
+    const shaft = new Mesh(new BoxGeometry(t, length, t).translate(0, length / 2, 0), wood);
+    stick.add(this.register(shaft));
+    // 烧焦的尖端：一小段深色，提示「这一头是点过的」
+    const charred = new Mesh(
+      new BoxGeometry(t * 1.02, 9, t * 1.02).translate(0, length - 4.5, 0),
+      new MeshStandardMaterial({ color: new Color("#3a2b20"), roughness: 0.95 }),
+    );
+    stick.add(this.register(charred));
+    // 火焰：外焰（橙）+ 内焰（蓝白），低多边形即可，靠亮度读
+    const outer = new Mesh(new ConeGeometry(4.2, 17, 10).translate(0, 8.5, 0),
+      new MeshBasicMaterial({ color: new Color("#ff9b3d"), transparent: true, opacity: 0.9 }));
+    const inner = new Mesh(new ConeGeometry(2.2, 9, 8).translate(0, 4.5, 0),
+      new MeshBasicMaterial({ color: new Color("#bfe6ff"), transparent: true, opacity: 0.95 }));
+    this.flame.add(outer, inner);
+    this.flame.position.set(0, length + 1, 0);
+    this.flame.visible = false;
+    stick.add(this.flame);
+    this.tipLocal.set(0, length + 2, 0);
+    this.stick = stick;
+    this.root.add(stick);
+    this.root.userData.splint = true;
+  }
+
+  setLit(on: boolean): void {
+    this.lit = on;
+    this.flame.visible = on;
+  }
+
+  isLit(): boolean { return this.lit; }
+
+  /**
+   * 火焰尖端的台面世界坐标（验满判定与浮标定位用）。
+   * 必须经 `stick` 变换：`root` 只有位置没有倾角，用它算出来的尖端会停在
+   * 「杆子竖直时」的位置，和画面上那根斜着的木条差 80 mm 以上。
+   */
+  tipWorld(target = new Vector3()): Vector3 {
+    return this.stick.localToWorld(target.copy(this.tipLocal));
   }
 }
 

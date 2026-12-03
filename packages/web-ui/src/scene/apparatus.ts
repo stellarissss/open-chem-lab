@@ -28,6 +28,9 @@ export interface ApparatusCard extends ToolCard {
   neck_inner_mm?: number;
   tube_length_mm?: number;
   tube_inner_mm?: number;
+  tube_outer_mm?: number;
+  tube_outlet_dx_mm?: number;
+  tube_outlet_dy_mm?: number;
   filter_pore_um?: number;
   filter_area_mm2?: number;
   cloth_area_mm2?: number;
@@ -292,6 +295,45 @@ function buildGlassTube(card: ApparatusCard, bent: boolean): Group {
   return g;
 }
 
+/**
+ * 下弯导气管（011 集气）：一腿插塞孔，拱顶跨过，另一腿垂入水面以下。
+ * 出口偏移**由卡给出**（`tube_outlet_dx_mm/dy_mm`），交接层与几何层读同一份数字——
+ * 出口位置一旦两边各写一套，屏幕上「管口在水里」和逻辑上「管口在空气中」就会分家。
+ */
+function buildDeliveryTube(card: ApparatusCard): Group {
+  const g = new Group();
+  const outer = (card.tube_outer_mm ?? 8) / 2;
+  const wall = 1.2;
+  const dx = card.tube_outlet_dx_mm ?? 100;
+  const dy = card.tube_outlet_dy_mm ?? -100;
+  const riser = Math.max(40, dy + 190);  // 拱顶高度的基准：管座以上 90 mm
+  const glass = glassMaterial({ thickness: wall, transmission: false });
+
+  // 左腿：从管座向上
+  const legA = new Mesh(new CylinderGeometry(outer, outer, riser, 16, 1, true), glass);
+  legA.position.y = riser / 2;
+  g.add(legA);
+  // 拱顶：半圆（从 (0,riser) 跨到 (dx,riser)）
+  const arc = new Mesh(new TorusGeometry(dx / 2, outer, 12, 36, Math.PI), glass);
+  arc.position.set(dx / 2, riser, 0);
+  g.add(arc);
+  // 右腿：从拱顶向下垂到出口（dy 为负）
+  const down = Math.max(20, riser - dy);
+  const legB = new Mesh(new CylinderGeometry(outer, outer, down, 16, 1, true), glass);
+  legB.position.set(dx, riser - down / 2, 0);
+  g.add(legB);
+  // 管口：一圈磨圆的玻璃口（侧看是一小段横口，提示「气从这里出来」）
+  const lip = new Mesh(new TorusGeometry(outer - 0.4, 0.55, 6, 18), glass);
+  lip.rotation.x = Math.PI / 2;
+  lip.position.set(dx, dy, 0);
+  g.add(lip);
+
+  g.userData.outletX = dx;
+  g.userData.outletY = dy;
+  g.userData.riser = riser;
+  return g;
+}
+
 /** 橡胶管：暗红、微颗粒、松弛下垂的一段（300 mm 长，两端各有接管口）。 */
 function buildRubberTubing(card: ApparatusCard): Group {
   const g = new Group();
@@ -434,6 +476,17 @@ export class ApparatusObject extends ToolBase {
   readonly anchors: Record<string, number> = {};
   private stopperPose: { insertDepthMm: number; tiltDeg: number; coaxMm: number } | null = null;
   private stopperBaseY = 0;
+  /** 水槽里的水（体积 → 液面高度由内腔截面积积分，不按百分比） */
+  private water: Mesh | null = null;
+  private waterSurface: Mesh | null = null;
+  private troughInner = { w: 0, d: 0, h: 0, wall: 4 };
+  /**
+   * 漏斗锥斗内腔（011 过滤）：`H` 锥深、`rT` 口半径、`rB` 锥底半径。
+   * 漏斗里排队的液体要看得见——否则「漏斗满了」只是弹一行字。
+   */
+  private funnelInner: { H: number; rT: number; rB: number } | null = null;
+  /** 锥斗底面在漏斗局部坐标里的高度（原点在颈口） */
+  private funnelBaseY = 0;
 
   constructor(id: string, apparatusId: string, card: ApparatusCard) {
     super(id, apparatusId);
@@ -451,6 +504,116 @@ export class ApparatusObject extends ToolBase {
       if (mat && "emissive" in mat) (this as unknown as { bodyMaterials: MeshStandardMaterial[] }).bodyMaterials.push(mat);
     });
     if (apparatusId.startsWith("rubber_stopper")) this.stopperBaseY = 0;
+    if (card.type === "pneumatic_trough") this.buildTroughWater();
+    if (card.type === "funnel") this.buildFunnelWater();
+  }
+
+  /**
+   * 漏斗里的液体。锥斗是倒圆锥台，液面高度要按**锥体积分**反解（不是按百分比）：
+   * 30 mL 在锥底会积到近半高，按线性比例会画成刚没过锥底。
+   */
+  private buildFunnelWater(): void {
+    const H = this.anchors.coneH || 35;
+    const fullH = this.card.height_mm ?? 110;
+    // 漏斗几何的原点在**颈口**：颈从 0 到 (fullH − H)，锥斗再往上 H。
+    // 液柱必须坐在锥斗底（不是颈口），否则整根液柱藏在不透明的颈里看不见。
+    this.funnelBaseY = fullH - H;
+    const rT = (this.anchors.mouthR || 30) - 1.4;     // 贴内壁
+    const rB = 5.2;                                    // 锥斗底（颈内径 + 壁厚）
+    this.funnelInner = { H, rT, rB };
+    // 浑浊液：乳白半透明。真正的颜色仍由求解给容器里的液体，这里只表示「漏斗里有东西」
+    const mat = new MeshPhysicalMaterial({
+      color: new Color("#e9e7df"), roughness: 0.25, metalness: 0,
+      transparent: true, opacity: 0.72, transmission: 0.18, thickness: 8,
+      side: DoubleSide, depthWrite: false,
+    });
+    const body = new Mesh(new CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0), mat);
+    body.renderOrder = 1;
+    body.visible = false;
+    this.root.add(body);
+    this.water = body;
+    const surf = new Mesh(
+      new CircleGeometry(1, 20).rotateX(-Math.PI / 2),
+      new MeshBasicMaterial({ color: new Color("#f4f2ea"), transparent: true, opacity: 0.55, depthWrite: false }),
+    );
+    surf.renderOrder = 2;
+    surf.visible = false;
+    this.root.add(surf);
+    this.waterSurface = surf;
+  }
+
+  /**
+   * 水槽的水体。高 1 mm 的盒子按液面高度缩放——体积一变只改 scale，
+   * 不重建几何；液面高度 = V / 内腔截面积（1 mL = 1000 mm³）。
+   */
+  private buildTroughWater(): void {
+    const w = this.card.width_mm ?? 200;
+    const h = this.card.height_mm ?? 80;
+    const d = Math.round(w * 0.75);
+    const wall = 4;
+    this.troughInner = { w: w - wall * 2, d: d - wall * 2, h: h - wall - 1, wall };
+    const mat = new MeshPhysicalMaterial({
+      color: new Color("#cfe6ee"), roughness: 0.05, metalness: 0,
+      transparent: true, opacity: 0.5, transmission: 0.35, thickness: 20,
+      side: DoubleSide, depthWrite: false,
+    });
+    const body = new Mesh(new BoxGeometry(this.troughInner.w - 1, 1, this.troughInner.d - 1).translate(0, 0.5, 0), mat);
+    body.position.y = wall;
+    body.renderOrder = 1;
+    body.visible = false;
+    this.root.add(body);
+    this.water = body;
+    const surf = new Mesh(
+      new PlaneGeometry(this.troughInner.w - 1, this.troughInner.d - 1).rotateX(-Math.PI / 2),
+      new MeshBasicMaterial({ color: new Color("#eaf7fb"), transparent: true, opacity: 0.42, depthWrite: false }),
+    );
+    surf.renderOrder = 2;
+    surf.visible = false;
+    this.root.add(surf);
+    this.waterSurface = surf;
+  }
+
+  /** 水槽水位（mL）：0 时隐藏水体。 */
+  setWater(volumeMl: number): void {
+    if (!this.water || !this.waterSurface) return;
+    if (this.funnelInner) { this.setFunnelWater(volumeMl); return; }
+    const area = Math.max(1, this.troughInner.w * this.troughInner.d); // mm²
+    const level = Math.max(0, Math.min(this.troughInner.h, (volumeMl * 1000) / area));
+    const on = level > 0.2;
+    this.water.visible = on;
+    this.waterSurface.visible = on;
+    if (!on) return;
+    this.water.scale.y = level;
+    this.water.position.y = this.troughInner.wall;
+    this.waterSurface.position.y = this.troughInner.wall + level + 0.2;
+  }
+
+  /** 漏斗里的液体：二分反解锥台体积，得到液面高度与当时的半径。 */
+  private setFunnelWater(volumeMl: number): void {
+    const { H, rT, rB } = this.funnelInner!;
+    const volAt = (h: number): number => {
+      const r = rB + (rT - rB) * (h / H);
+      return (Math.PI * h / 3) * (rB * rB + rB * r + r * r);   // mm³
+    };
+    const full = volAt(H);
+    const want = Math.max(0, volumeMl) * 1000;
+    const on = want > 20 && full > 1;
+    this.water!.visible = on;
+    this.waterSurface!.visible = on;
+    if (!on) return;
+    let lo = 0; let hi = H;
+    for (let i = 0; i < 16; i++) {
+      const mid = (lo + hi) / 2;
+      if (volAt(mid) < want) lo = mid; else hi = mid;
+    }
+    const h = Math.min(H, (lo + hi) / 2);
+    const r = rB + (rT - rB) * (h / H);
+    // 液体柱按**液面处的半径**画，高度 = 液面高度：锥斗里看着就是一根浅色液柱，
+    // 不会穿出锥壁（半径取液面处，往下自然更窄）
+    this.water!.scale.set(r, h, r);
+    this.water!.position.y = this.funnelBaseY;
+    this.waterSurface!.scale.set(r, 1, r);
+    this.waterSurface!.position.y = this.funnelBaseY + h + 0.15;
   }
 
   private build(apparatusId: string): Group {
@@ -479,7 +642,15 @@ export class ApparatusObject extends ToolBase {
         this.anchors.topR = g.userData.topR as number;
         return g;
       }
-      case "glass_tube": return buildGlassTube(card, apparatusId.includes("bent"));
+      case "glass_tube": {
+        if (apparatusId.includes("delivery")) {
+          const g = buildDeliveryTube(card);
+          this.anchors.outletX = (g.userData.outletX as number) ?? 100;
+          this.anchors.outletY = (g.userData.outletY as number) ?? -100;
+          return g;
+        }
+        return buildGlassTube(card, apparatusId.includes("bent"));
+      }
       case "rubber_tubing": return buildRubberTubing(card);
       case "pneumatic_trough": {
         const g = buildTrough(card);

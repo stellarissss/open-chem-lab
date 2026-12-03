@@ -1,0 +1,61 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "glass_tube_delivery",
+  "names": {
+    "zh": "导气管（下弯）",
+    "en": "Gas delivery tube (down-bent)"
+  },
+  "type": "glass_tube",
+  "asset": "assets/apparatus/glass_tube_delivery.svg",
+  "physics": {
+    "empty_mass_g": 38,
+    "material": "borosilicate_3_3",
+    "notes": "集气/水封用的下弯导气管：一腿插塞孔、拱顶跨过、另一腿垂入水面以下。出口相对管座的偏移由卡给出（场景与交互共用同一份几何，不各写一套）。",
+    "tube_length_mm": 380,
+    "tube_inner_mm": 5.6,
+    "tube_outer_mm": 8.0,
+    "tube_outlet_dx_mm": 100,
+    "tube_outlet_dy_mm": -100,
+    "thermal_shock_limit_K": 180,
+    "strain_point_K": 788,
+    "port_kinds": [
+      "tube_end",
+      "tube_end"
+    ]
+  },
+  "render": {
+    "height_mm": 80,
+    "width_mm": 80,
+    "baseline_frac": 0.98,
+    "mouth_frac": 0.02,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-03",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-03",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "spec-011 范围裁决",
+    "date": "2026-12-03",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1
+}

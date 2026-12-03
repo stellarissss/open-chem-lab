@@ -2058,6 +2058,7 @@
         "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
         "tube_length_mm": 220,
         "tube_inner_mm": 5.6,
+        "tube_outer_mm": 8.0,
         "thermal_shock_limit_K": 180,
         "strain_point_K": 788,
         "port_kinds": [
@@ -2103,6 +2104,67 @@
     },
     {
       "schema_version": "st.apparatus.v1",
+      "apparatus_id": "glass_tube_delivery",
+      "names": {
+        "zh": "导气管（下弯）",
+        "en": "Gas delivery tube (down-bent)"
+      },
+      "type": "glass_tube",
+      "asset": "assets/apparatus/glass_tube_delivery.svg",
+      "physics": {
+        "empty_mass_g": 38,
+        "material": "borosilicate_3_3",
+        "notes": "集气/水封用的下弯导气管：一腿插塞孔、拱顶跨过、另一腿垂入水面以下。出口相对管座的偏移由卡给出（场景与交互共用同一份几何，不各写一套）。",
+        "tube_length_mm": 380,
+        "tube_inner_mm": 5.6,
+        "tube_outer_mm": 8.0,
+        "tube_outlet_dx_mm": 100,
+        "tube_outlet_dy_mm": -100,
+        "thermal_shock_limit_K": 180,
+        "strain_point_K": 788,
+        "port_kinds": [
+          "tube_end",
+          "tube_end"
+        ]
+      },
+      "render": {
+        "height_mm": 80,
+        "width_mm": 80,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-03",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规器材规格（尺寸按产品目录典型值）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-03",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-03",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
       "apparatus_id": "glass_tube_straight",
       "names": {
         "zh": "玻璃导管（直）",
@@ -2116,6 +2178,7 @@
         "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
         "tube_length_mm": 200,
         "tube_inner_mm": 5.6,
+        "tube_outer_mm": 8.0,
         "thermal_shock_limit_K": 180,
         "strain_point_K": 788,
         "port_kinds": [
@@ -2684,6 +2747,7 @@
         "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
         "tube_length_mm": 300,
         "tube_inner_mm": 8,
+        "tube_outer_mm": 12.0,
         "port_kinds": [
           "tubing_end",
           "tubing_end"
@@ -2985,6 +3049,57 @@
         "status": "signed_off",
         "reviewer": "spec-011 范围裁决",
         "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "wooden_splint",
+      "names": {
+        "zh": "木条",
+        "en": "Wooden splint"
+      },
+      "type": "splint",
+      "asset": "assets/apparatus/wooden_splint.svg",
+      "physics": {
+        "empty_mass_g": 2,
+        "material": "other",
+        "notes": "验满用木条：在本生灯上点燃，靠近瓶口观察火焰（CO₂ 熄灭 / O₂ 复燃 / H₂ 爆鸣）。尺寸按常规木条规格，非化学数值。",
+        "port_kinds": []
+      },
+      "render": {
+        "height_mm": 6,
+        "width_mm": 160,
+        "baseline_frac": 0.5,
+        "mouth_frac": 0.5,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规木条规格（约 160 mm）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-03",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规木条规格（约 160 mm）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-03",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验耗材规格（长度/自重），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "spec-011 范围裁决",
+        "date": "2026-12-03",
         "ai_crosscheck": null
       },
       "rule_revision": 1
@@ -3617,5 +3732,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "3eef7c3ea182704755538ed4a347f8208c110086e2a2c7810cdbd7d083f8a723"
+  "ruleset_sha256": "4e20b328a98ed564091568c527a14eb3fa3ebbd5fbec4fcb6044aed602a888d7"
 }

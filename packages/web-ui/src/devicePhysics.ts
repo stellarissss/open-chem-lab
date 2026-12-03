@@ -88,6 +88,7 @@ export type JointKind =
   | "tube_in_stopper"
   | "tubing_over_tube"
   | "funnel_in_ring"
+  | "funnel_in_mouth"
   | "paper_in_funnel"
   | "plate_on_jar"
   | "clamp_on_rod"
@@ -591,6 +592,48 @@ export function emberTest(purity: number, gas: "co2" | "h2" | "o2"): "extinguish
 }
 
 /**
+ * 集气瓶的**累计纯度**：进出气了这么多，其中目标气体占多少（摩尔分数）。
+ *
+ * 为什么不用上面的 `gasPurity`（1−exp）：那个式子描述的是「排空气法」——瓶口一直
+ * 敞着，进气边进边混边溢出，是单向稀释的工程近似。排水法不是这样：瓶里只有进气、
+ * 没有出气（水被压出去，气留下），所以纯度只跟**累计进账**有关，不会因为「冲得久」
+ * 就自动逼近 1。用 1−exp 算排水法会高估——瓶子收满时它会给出 0.99，而真实瓶子
+ * 里那半分空气根本出不去。
+ *
+ * `prev` 是上一次的账（purity × purged 还原成「目标气体累计摩尔」），
+ * `co2Ml` / `totalMl` 是这一步进账的目标气体与总体积。返回 0..1。
+ */
+export function collectedGasPurity(
+  prev: { purity: number; purged_mL: number },
+  co2Ml: number,
+  totalMl: number,
+): number {
+  const prevPurged = Math.max(0, prev.purged_mL);
+  const purged = prevPurged + Math.max(0, totalMl);
+  if (!(purged > 0)) return 0;
+  const prevCo2 = Math.max(0, Math.min(1, prev.purity)) * prevPurged;
+  return Math.max(0, Math.min(1, (prevCo2 + Math.max(0, co2Ml)) / purged));
+}
+
+/**
+ * 碳酸盐能放出多少 CO₂：CO₃²⁻ + 2H⁺ → CO₂ + H₂O，**每 mol CO₂ 要 2 mol 质子**。
+ * 传进来的是「可用质子摩尔数」（各酸按元数加权求和），产气量由它封顶——
+ * 酸不够时倒再多苏打也变不出气来。台面上看得见：泡沫先猛后停，停的时候瓶底还有白粉。
+ */
+export function carbonateYieldCapMol(protonMol: number): number {
+  return Math.max(0, protonMol) / 2;
+}
+
+/**
+ * 水下排气口的背压：ρg·h（h = 管口以上的水深）。
+ * 单位换算后 = 9.81 · h[mm]（ρ=1000 kg/m³、g=9.81 与 mm→m 的 1/1000 正好抵掉）。
+ * 管口插得越深，气越顶不动水——水封检漏和排水集气都要先付这笔「开阀费」。
+ */
+export function hydrostaticBackPressurePa(depthMm: number): number {
+  return Math.max(0, depthMm) * 9.81;
+}
+
+/**
  * 两容器间气体转移（经导管）：Q = π·d⁴·Δp / (128·μ·L)（Hagen–Poiseuille，层流）。
  * 返回转移摩尔数（正 = 从 a 流向 b），受源侧现有摩尔限制。
  */
@@ -688,6 +731,10 @@ export function jointKindFor(a: PortKind, b: PortKind): JointKind | null {
       return "tubing_over_tube";
     case "funnel_spout|ring":
       return "funnel_in_ring";
+    // 60 mm 漏斗的锥柄本来就插得进锥形瓶/试管口——常压过滤最常见的摆法，
+    // 比「必须上铁架台铁圈」更贴近台面上的真实操作。
+    case "funnel_spout|vessel_mouth":
+      return "funnel_in_mouth";
     case "funnel_mouth|paper":
       return "paper_in_funnel";
     case "jar_mouth|plate":

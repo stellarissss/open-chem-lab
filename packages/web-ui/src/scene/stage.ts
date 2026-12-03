@@ -21,14 +21,17 @@ import { BubbleField, SplashPool, SteamField } from "./particles";
 import { PourStream } from "./pour";
 import { levelForVolume, shapeFor } from "./profiles";
 import { Physics2D } from "./physics2d";
-import { BUBBLE_RATE_TTL_MS, bubbleRate, bubbleRateAt } from "../lab";
+import {
+  BUBBLE_RATE_TTL_MS, bubbleRate, bubbleRateAt, outletBubble, reactionBubble, reactionBubbleAt,
+  TROUGH_CLEARANCE_MM,
+} from "../lab";
 import { ApparatusObject, isApparatusType } from "./apparatus";
 import {
   BalanceObject, DropperObject, JarObject, PhMeterObject, RodObject, SpatulaObject,
-  ThermometerObject, type ToolCard, type ToolObjectLike,
+  SplintObject, ThermometerObject, type ToolCard, type ToolObjectLike,
 } from "./tools";
 import { solidHeap } from "../benchPhysics";
-import { hash32, seededRandom } from "../devicePhysics";
+import { hash32, seededRandom, tiltOnDebris } from "../devicePhysics";
 import { spoonFillFromHold, tiltFromPointer } from "../benchPhysics";
 import {
   balanceReadingOf, currentFlow, footprint, hostVesselOf, jarFillMassG, shapeOf, supportYOf,
@@ -84,6 +87,26 @@ interface VesselRuntime {
   signature: string;
   /** 裂纹折线（首次开裂时创建；碎片化后随容器一起隐藏） */
   crack?: Line;
+  /** 当前绘制位姿（倒扣/提出水面的过渡期间与 store 的最终位姿不同） */
+  lastX: number;
+  lastY: number;
+  lastZ: number;
+  /** 当前绘制翻转角：0 = 正放，π = 倒扣 */
+  flipAngle: number;
+  /** 倒扣入水的动画起点（拿到 at_ms 时建一次） */
+  flip?: {
+    t0: number; dur: number;
+    fromX: number; fromY: number; fromZ: number; fromRot: number;
+    toX: number; toY: number; toZ: number; toRot: number;
+  };
+  /** 本次入水的 at_ms，用来识别「新的一次入水」而不是每帧重启动画 */
+  submergedAt?: number;
+  /**
+   * 压在碎玻璃上的支撑倾角（°，正 = 向右倒）。
+   * 由 `tiltOnDebris` 按碎片真实高度算出，与 `item.tilt_deg`（倾倒角）相加——
+   * 歪着摆在残骸上再倒液，两个角当然叠加。
+   */
+  supportTilt: number;
 }
 
 export class LabStage {
@@ -115,8 +138,16 @@ export class LabStage {
    */
   private readonly bubbleGroup = new Group();
   private readonly bubblePool: Mesh[] = [];
-  private readonly bubbleState: Array<{ life: number; vy: number; life0: number; size: number }> = [];
+  /**
+   * `topY` 只给**水下管口**的气泡：它们升到水面就该破，不能像肥皂泡那样一路飘到天上。
+   * 检漏气泡没有 topY（贴着缝鼓大、破），两类共用同一个池子靠这一个字段区分。
+   */
+  private readonly bubbleState: Array<{
+    life: number; vy: number; life0: number; size: number; topY?: number;
+  }> = [];
   private bubbleAccum = new Map<string, number>();
+  /** 水下管口的气泡生成余数（按导管 id 记，和检漏的 bubbleAccum 互不干扰） */
+  private readonly outletAccum = new Map<string, number>();
   /** 正在飞的塞子（id → 刚体已建）：位姿由物理决定，落地后才交回 store */
   private readonly flying = new Set<string>();
   /** 每只容器的冒泡相位：让新泡沿着缝**轮流落位**，而不是挤在一处 */
@@ -445,6 +476,7 @@ export class LabStage {
       case "digital_thermometer": return new ThermometerObject(id, card);
       case "ph_meter_pen": return new PhMeterObject(id, card);
       case "dropper": return new DropperObject(id, card);
+      case "wooden_splint": return new SplintObject(id, card);
       case "reagent_jar": return new JarObject(id, card, shapeFor("reagent_jar", 250));
       default: return null;
     }
@@ -513,6 +545,10 @@ export class LabStage {
       }
       return;
     }
+    if (tool instanceof SplintObject) {
+      tool.setLit(Boolean(item.lit));
+      return;
+    }
     if (tool instanceof JarObject) {
       const entry = item.solids.reduce<{ compound_id: string; mass_g: number } | null>(
         (acc, s) => (acc && acc.mass_g >= s.mass_g ? acc : { compound_id: s.compound_id, mass_g: s.mass_g }),
@@ -567,8 +603,28 @@ export class LabStage {
         }
         // 装配件（011）：轴偏变成横向微移，倾角由轴偏派生（歪得越明显，看起来越斜）
         const coax = item.mounted_on ? (item.mount_coax_mm ?? 0) : 0;
-        tool.setTransform(item.x_mm + coax, toolBaseYOf(item, state.items), item.z_mm);
-        if (tool instanceof ApparatusObject) tool.setMountTilt(coax * 0.7);
+        let tx = item.x_mm + coax;
+        let ty = toolBaseYOf(item, state.items);
+        let tz = item.z_mm;
+        // 毛玻璃片贴在瓶口：瓶子在倒扣/出水动画里，玻片得跟着**当前绘制位姿**走，
+        // 按 store 的最终位置算会出现「瓶子翻了、盖子留在原地」。
+        if (item.mount_point === "mouth" && item.mounted_on) {
+          const host = state.items.find((i) => i.instance_id === item.mounted_on);
+          const hrt = host ? this.vessels.get(host.instance_id) : undefined;
+          if (host && hrt) {
+            ty = hrt.lastY + hrt.vessel.shape.height_mm * Math.cos(hrt.flipAngle);
+            tx = hrt.lastX + coax;
+            tz = hrt.lastZ;
+          }
+        }
+        tool.setTransform(tx, ty, tz);
+        if (tool instanceof ApparatusObject) {
+          // 滤纸是平的：给它加装倾角会变成「歪戴的帽子」，滤纸该躺在锥斗里
+          if (item.apparatus_id !== "filter_paper_90mm") tool.setMountTilt(coax * 0.7);
+          if (item.apparatus_id === "pneumatic_trough") tool.setWater(item.water_mL ?? 0);
+          // 漏斗里排队的液体（过滤）：看不见就只剩「漏斗满了」一行字
+          if (item.apparatus_id === "funnel_60mm") tool.setWater(item.volume_mL ?? 0);
+        }
         this.applyToolState(tool, item);
         tool.setSelected(state.selectedId === item.instance_id, state.hoverId === item.instance_id);
         continue;
@@ -595,7 +651,7 @@ export class LabStage {
         const steam = new SteamField(36);
         vessel.model.add(bubbles.mesh);
         vessel.model.add(steam.points);
-        rt = { vessel, bubbles, steam, visual: null, signature: "" };
+        rt = { vessel, bubbles, steam, visual: null, signature: "", lastX: item.x_mm, lastY: 0, lastZ: item.z_mm, flipAngle: 0, supportTilt: 0 };
         this.vessels.set(item.instance_id, rt);
       }
 
@@ -622,7 +678,47 @@ export class LabStage {
           placeZ = target.z_mm;
         }
       }
-      rt.vessel.setTransform(placeX, baseY, placeZ, item.tilt_deg);
+      // 集气瓶倒扣入水 / 提出水面：位姿由动画演，store 只给最终位置。
+      // 直接跳到最终位姿会「瞬移 + 瞬间翻转」，观感上像换了一个瓶子。
+      const sub = item.submerged_in;
+      let drawX = placeX;
+      let drawY = baseY;
+      let drawZ = placeZ;
+      let flip = sub ? Math.PI : 0;
+      if (sub) {
+        drawY = TROUGH_CLEARANCE_MM + rt.vessel.shape.height_mm;
+        if (rt.submergedAt !== sub.at_ms) {
+          rt.submergedAt = sub.at_ms;
+          rt.flip = {
+            t0: sub.at_ms, dur: 640,
+            fromX: rt.lastX, fromY: rt.lastY, fromZ: rt.lastZ, fromRot: rt.flipAngle,
+            toX: placeX, toY: drawY, toZ: placeZ, toRot: Math.PI,
+          };
+        }
+      } else if (rt.submergedAt !== undefined) {
+        rt.submergedAt = undefined;
+        rt.flip = {
+          t0: performance.now(), dur: 720,
+          fromX: rt.lastX, fromY: rt.lastY, fromZ: rt.lastZ, fromRot: rt.flipAngle,
+          toX: placeX, toY: baseY, toZ: placeZ, toRot: 0,
+        };
+      }
+      if (rt.flip) {
+        const prog = Math.min(1, Math.max(0, (performance.now() - rt.flip.t0) / rt.flip.dur));
+        const e = 1 - Math.pow(1 - prog, 3);
+        drawX = rt.flip.fromX + (rt.flip.toX - rt.flip.fromX) * e;
+        drawY = rt.flip.fromY + (rt.flip.toY - rt.flip.fromY) * e;
+        drawZ = rt.flip.fromZ + (rt.flip.toZ - rt.flip.fromZ) * e;
+        flip = rt.flip.fromRot + (rt.flip.toRot - rt.flip.fromRot) * e;
+        if (prog >= 1) rt.flip = undefined;
+      }
+      rt.lastX = drawX;
+      rt.lastY = drawY;
+      rt.lastZ = drawZ;
+      rt.flipAngle = flip;
+      rt.vessel.setFlipAngle(flip);
+      // 压在碎玻璃上就歪着——倾角来自碎片实际高度，不是预设值
+      rt.vessel.setTransform(drawX, drawY, drawZ, item.tilt_deg + rt.supportTilt);
 
       const panel = state.panelByContainer[item.instance_id];
       const panelStamp = panel?.timestampMs ?? 0;
@@ -801,6 +897,8 @@ export class LabStage {
       const st = this.bubbleState[i]!;
       st.life -= dt / st.life0;
       if (st.life <= 0) { m.visible = false; return; }
+      // 水下气泡到水面就破：气泡越不出水，也飘不到空气里
+      if (st.topY !== undefined && m.position.y >= st.topY) { m.visible = false; return; }
       alive++;
       m.position.y += st.vy * dt;
       // 先鼓大（0.62→1.35 倍），最后 25% 生命期略微回缩并淡出（膜变薄、快破了）
@@ -810,6 +908,52 @@ export class LabStage {
     });
     this.bubbleLive = alive;
   }
+
+  /**
+   * 水下管口冒泡（011）：气从导管口顶开背压冒出来，升到水面破。
+   * 这是**唯一**能直接看见「气在往外走」的地方——封着的接缝里跑气看不见，
+   * 所以水封既是最古老的检漏法，也是这里最好的读数：不冒泡 = 要么没气，要么堵了。
+   */
+  private updateOutletBubbles(dt: number): void {
+    const nowMs = performance.now();
+    for (const [tubeId, o] of outletBubble) {
+      // 与检漏同一套 TTL：装置演化 4 Hz、渲染 60 Hz，靠时间戳判过期
+      if (nowMs - o.at > BUBBLE_RATE_TTL_MS) {
+        outletBubble.delete(tubeId);
+        this.outletAccum.delete(tubeId);
+        continue;
+      }
+      const rise = Math.max(6, o.top_mm - o.y_mm);
+      // 水里的小气泡上浮得快（~0.1 m/s 量级）：池子里的泡总数有限，
+      // 所以「气多」表现为**冒得密**，而不是一颗泡停留得更久。
+      const vy = 95 + this.rndBubble() * 70;
+      const acc = Math.min(4, (this.outletAccum.get(tubeId) ?? 0)
+        + Math.min(o.rate, 40) * dt);
+      let n = Math.floor(acc);
+      this.outletAccum.set(tubeId, acc - n);
+      while (n-- > 0) {
+        const bubble = this.bubblePool.find((m) => !m.visible);
+        if (!bubble) break;
+        const idx = this.bubblePool.indexOf(bubble);
+        // 气泡在管口 ±1.2 mm 的范围里挤出来（管口不是喷头，不会一条直线往上窜）
+        bubble.position.set(
+          o.x_mm + (this.rndBubble() - 0.5) * 2.4,
+          o.y_mm + this.rndBubble() * 1.2,
+          o.z_mm + (this.rndBubble() - 0.5) * 2.4,
+        );
+        bubble.visible = true;
+        // 水下气泡比肥皂泡大一圈：管口 5.6 mm，冒出来的泡 3–5 mm 直径才是真实现象
+        const size = 0.62 + this.rndBubble() * 0.42;
+        bubble.scale.setScalar(size * 0.66);
+        (bubble.material as MeshStandardMaterial).opacity = 0.8;
+        // 寿命按「浮到水面所需的行程」算，到顶正好破——不会在半水里凭空消失
+        this.bubbleState[idx] = {
+          life: 1, vy, life0: Math.max(0.12, rise / vy), size, topY: o.top_mm,
+        };
+      }
+    }
+  }
+
 
   /**
    * 顶飞的塞子：首帧按 store 给的初速建刚体，此后每帧读刚体位姿驱动网格；
@@ -1168,7 +1312,9 @@ export class LabStage {
       mesh.rotation.z = p.rot_rad;
     });
     this.updatePour(dt);
+    this.updateSupportTilt();
     this.updateParticles(dt);
+    this.updateOutletBubbles(dt);
     this.updateLeakBubbles(dt);
     this.updateCamera();
     this.updateDragFeedback();
@@ -1194,7 +1340,9 @@ export class LabStage {
     const dst = state.items.find((i) => i.instance_id === state.pourTargetId);
     const srcRt = this.vessels.get(state.pourSourceId);
     const dstRt = this.vessels.get(state.pourTargetId);
-    if (!src || !dst || !srcRt || !dstRt) return;
+    // 倒进漏斗时目标没有容器运行时（漏斗是工具）：落点按漏斗口算，
+    // 否则整条水流都不画，玩家看不到「正在往漏斗里倒」。
+    if (!src || !dst || !srcRt) return;
 
     state.pourTick(dt);
 
@@ -1205,7 +1353,9 @@ export class LabStage {
     const toward = dst.x_mm + Math.sign(src.x_mm - dst.x_mm) * 8;
     const to = new Vector3(
       toward,
-      supportYOf(dst, state.items) + dstRt.vessel.level + 1.2,
+      dstRt
+        ? supportYOf(dst, state.items) + dstRt.vessel.level + 1.2
+        : supportYOf(dst, state.items) + shapeOf(dst).height_mm * 0.78,
       dst.z_mm,
     );
     const color = srcRt.visual?.liquid;
@@ -1226,8 +1376,68 @@ export class LabStage {
   private readonly camUp = new Vector3();
   private readonly camCenter = new Vector3();
 
+  /** 碎片低于这个高度就当家「平躺着」：薄片到处都是，不该让每个容器都歪一点点。 */
+  private static readonly SUPPORT_MIN_MM = 3;
+
+  /**
+   * 碎片的世界最高点（mm）：质心高度 + 旋转后局部最大 y。
+   * 碎片是 XY 平面内的刚体（physics2d），绕观察者轴自转，所以顶点要真的转过。
+   */
+  private debrisTopMm(d: DebrisPiece, yMm: number, rotRad: number): number {
+    const c = Math.cos(rotRad);
+    const s = Math.sin(rotRad);
+    let top = -Infinity;
+    for (const p of d.points) top = Math.max(top, p.x * s + p.y * c);
+    return yMm + top;
+  }
+
+  /**
+   * 压在碎玻璃上的容器会歪（spec-011 §14 #24）。
+   *
+   * 倾角不是写死的：`tiltOnDebris` 取「瓶底半径范围内碎片的最高点」，
+   * 歪向由**高点在哪一侧**决定（左边垫着就往右倒）。碎片被抹布擦掉、或自己滑走，
+   * 倾角下一帧就回到 0——所以「打完瓶子随手抹一把，台面就又能放平了」是成立的。
+   * 平滑插值是为了碎片还在滑动时不抽搐。
+   */
+  private updateSupportTilt(): void {
+    const state = useLab.getState();
+    if (this.vessels.size === 0) return;
+    const tops: { x: number; z: number; top: number }[] = [];
+    if (state.debris.length) {
+      const byId = new Map(state.debris.map((d) => [d.debris_id, d] as const));
+      this.physics.eachPose((id, p) => {
+        const d = byId.get(id);
+        if (!d) return;
+        const top = this.debrisTopMm(d, p.y_mm, p.rot_rad);
+        if (top > LabStage.SUPPORT_MIN_MM) tops.push({ x: p.x_mm, z: d.z_mm, top });
+      });
+    }
+    for (const item of state.items) {
+      const rt = this.vessels.get(item.instance_id);
+      if (!rt) continue;
+      // 只在「真的坐在台面上」的容器上生效：挂着的（塞子/导管）、水里的集气瓶、
+      // 被顶飞尚未落地的件都不该被地面碎片影响。
+      const seated = !item.mounted_on && !item.submerged_in && !item.eject && !item.status?.startsWith("broken");
+      let deg = 0;
+      if (seated && tops.length) {
+        const radius = Math.max(8, shapeOf(item).width_mm / 2);
+        const near = tops.filter((t) => Math.abs(t.x - item.x_mm) <= radius + 6
+          && Math.abs(t.z - item.z_mm) <= 60);
+        if (near.length) {
+          const highest = near.reduce((a, b) => (b.top > a.top ? b : a));
+          // 高点在左 → 容器向右倒（tiltGroup.rotation.z = −tilt，正角 = 顺时针 = 向右）
+          const sign = highest.x <= item.x_mm ? 1 : -1;
+          deg = sign * tiltOnDebris(near.map((t) => t.top), radius);
+        }
+      }
+      const next = rt.supportTilt + (deg - rt.supportTilt) * 0.25;
+      rt.supportTilt = Math.abs(next) < 0.05 ? 0 : next;
+    }
+  }
+
   private updateParticles(dt: number): void {
     const state = useLab.getState();
+    const nowMs = performance.now();
     let count = 0;
     for (const item of state.items) {
       const rt = this.vessels.get(item.instance_id);
@@ -1235,7 +1445,13 @@ export class LabStage {
       const visual = rt.visual;
       const level = rt.vessel.level;
       const radius = rt.vessel.levelRadius();
-      const intensity = visual?.bubbles ?? 0;
+      // 反应冒泡（碳酸盐遇酸、活泼金属遇水）：气是**在液里长出来的**，
+      // 密度按「每秒多少个泡」映射到视觉强度——这是玩家判断「反应还在不在跑」的主要读数。
+      const rb = reactionBubble.get(item.instance_id);
+      const fresh = rb !== undefined
+        && nowMs - (reactionBubbleAt.get(item.instance_id) ?? 0) <= BUBBLE_RATE_TTL_MS;
+      const fizz = fresh ? Math.min(1, rb! / 45) : 0;
+      const intensity = Math.max(visual?.bubbles ?? 0, fizz);
       const boilRaw = visual?.boiling ?? 0;
       // 指令里的 intensity 是「蒸发速率」标度（300 W 煮沸 250 mL 水 ≈ 0.026），
       // 直接当 0..1 用只会出 3–5 个气泡。这里做饱和映射到视觉强度（表现层近似，

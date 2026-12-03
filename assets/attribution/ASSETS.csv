@@ -46,4 +46,6 @@ ocl_pneumatic_trough,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程�
 ocl_glass_plate_80mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/glass_plate_80mm
 ocl_soap_bottle,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/soap_bottle
 ocl_cleaning_cloth,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/cleaning_cloth
+ocl_glass_tube_delivery,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/glass_tube_delivery
+ocl_wooden_splint,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/wooden_splint
 ocl_flask_250ml,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/flask_250ml

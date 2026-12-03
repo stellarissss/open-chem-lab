@@ -180,6 +180,33 @@ export function levelForVolume(shape: VesselShape, volumeMl: number): number {
   return (lo + hi) / 2;
 }
 
+/**
+ * 体积 → 液面高度，**从瓶口往下量**（倒扣的集气瓶用）。
+ * 倒扣时水在瓶口这一侧、气在瓶底那一侧：按原来的「从底往上」算，
+ * 水面会跑到瓶子顶端，看着像瓶里只有一层水膜。
+ */
+export function levelForVolumeFromMouth(shape: VesselShape, volumeMl: number): number {
+  const cap = shape.capacity_mL;
+  if (volumeMl <= 0) return shape.height_mm;
+  const target = Math.min(volumeMl, cap);
+  const steps = 160;
+  let acc = 0;
+  const y0 = shape.baseThickness_mm;
+  const h = shape.height_mm;
+  const dy = (h - y0) / steps;
+  for (let i = 0; i < steps; i++) {
+    const y = h - (i + 0.5) * dy;   // 从瓶口向下扫
+    const dv = areaAt(shape, y) * dy;
+    if (acc + dv >= target * 1000) {
+      const need = target * 1000 - acc;
+      const frac = dv > 1e-9 ? need / dv : 0;
+      return h - (i + frac) * dy;   // 局部坐标（自瓶底）
+    }
+    acc += dv;
+  }
+  return y0;
+}
+
 /** 玻璃壳体几何：LatheGeometry 按剖面旋转，64 段足以在正视图看不出棱。 */
 export function latheShell(shape: LatheShape, segments = 72): BufferGeometry {
   const pts = shape.shell.map(([r, y]) => new Vector2(Math.max(0, r), y));
@@ -527,6 +554,14 @@ export function gasJar250(): BoxShape {
   };
 }
 
+/** 水槽（011 集气）：200×150×80 的方槽，内腔约 2.0 L；水位由体积积分。 */
+export function troughShape(): BoxShape {
+  return {
+    kind: "box", width_mm: 200, depth_mm: 150, height_mm: 80,
+    wall_mm: 4, baseThickness_mm: 4, bodyTop_mm: 76, mouthRadius_mm: 92, capacity_mL: 2000,
+  };
+}
+
 /** 试剂卡 → 形状（唯一入口；未知器材按容量回退到最接近的器型）。 */
 export function shapeFor(apparatusId: string, capacityMl?: number): VesselShape {
   switch (apparatusId) {
@@ -536,6 +571,7 @@ export function shapeFor(apparatusId: string, capacityMl?: number): VesselShape 
     case "reagent_jar": return reagentJar250();
     case "flask_250ml": return flask250();
     case "gas_jar_250ml": return gasJar250();
+    case "pneumatic_trough": return troughShape();
     default:
       if ((capacityMl ?? 0) >= 200) return beaker250();
       return reagentBottle250();

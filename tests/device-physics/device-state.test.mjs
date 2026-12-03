@@ -13,6 +13,9 @@ import {
   CRACK_WINDOW_S, LEAK_BUBBLE_COUNT_CAP, createDeviceState, createVesselDevice, drainEvents,
   joinPort, openPort, stepDevice, vesselLeakFlowM3S,
 } from "../../packages/web-ui/src/benchDevice.ts";
+import {
+  collectedGasPurity, carbonateYieldCapMol, gasPurity, hydrostaticBackPressurePa,
+} from "../../packages/web-ui/src/devicePhysics.ts";
 import { PHYS_DT_S } from "../../packages/web-ui/src/scene/physics2d.ts";
 
 let pass = 0;
@@ -378,6 +381,105 @@ check("塞子被顶飞 vs 漏到不建压：同一只塞子，密封质量决定
   const looseEv = simulate(loose.st, 5, ramp(loose.v, 338.15));
   assert.ok(!looseEv.some((e) => e.type === "stopper_eject"),
     "漏得厉害的瓶子永远建不起压，塞子不会飞——这正是「没塞紧反而炸不了」");
+});
+
+/* ==================== 集气 / 产气 / 水封（011 集气口） ==================== */
+
+check("排水法纯度只认累计账：先赶空气再收气，不会因为「冲得久」就变纯", () => {
+  const jarMl = 250;
+  // 第一步：瓶里本来是空气，被顶出 200 mL 几乎全空气的气（CO₂ 只占 2%）
+  const afterPurge = collectedGasPurity({ purity: 0, purged_mL: 0 }, 200 * 0.02, 200);
+  assert.ok(Math.abs(afterPurge - 0.02) < 1e-6, `赶空气阶段纯度应≈进气分数（实得 ${afterPurge.toFixed(3)}）`);
+  // 第二步：再收 200 mL 纯 CO₂
+  const afterCollect = collectedGasPurity(
+    { purity: afterPurge, purged_mL: 200 }, 200, 200,
+  );
+  assert.ok(Math.abs(afterCollect - (4 + 200) / 400) < 1e-6,
+    `累计 400 mL 里目标气体 204 mL，纯度应 = 0.51（实得 ${afterCollect.toFixed(3)}）`);
+  // 1−exp 会给 0.80，那是在算「敞口排空气」，不是排水法
+  const naive = gasPurity(400, jarMl);
+  assert.ok(afterCollect < naive - 0.2,
+    `排水法纯度不该用 1−exp（${afterCollect.toFixed(2)} 应显著低于 ${naive.toFixed(2)}）`);
+  // 分母变大而目标气体不变 → 纯度只会被拉低，永远逼近不了 1
+  const diluted = collectedGasPurity({ purity: afterCollect, purged_mL: 400 }, 0, 400);
+  assert.ok(diluted < afterCollect, "再进 400 mL 空气，纯度必须掉下来");
+});
+
+check("产气量由酸的当量封顶：酸不够，倒再多苏打也变不出气", () => {
+  // 60 mL 2 mol/L HCl = 0.12 mol H⁺ → 最多 0.06 mol CO₂（≈1.47 L，25 °C）
+  const cap = carbonateYieldCapMol(0.12);
+  assert.ok(Math.abs(cap - 0.06) < 1e-9, `CO₃²⁻ 消耗 2 个质子，0.12 mol H⁺ 只能给 0.06 mol CO₂（实得 ${cap}）`);
+  assert.ok(Math.abs(carbonateYieldCapMol(0.24) - 0.12) < 1e-9, "酸翻倍，产气上限跟着翻倍");
+  assert.equal(carbonateYieldCapMol(0), 0, "没有酸就没有气（水不跟碳酸钠反应）");
+  assert.equal(carbonateYieldCapMol(-1), 0, "负的质子数应夹到 0，不能变出负气量");
+});
+
+check("管口插得越深越难冒泡：背压 = ρgh，55 mm 约 0.54 kPa", () => {
+  assert.equal(hydrostaticBackPressurePa(0), 0, "贴着水面吹气没有背压");
+  assert.ok(Math.abs(hydrostaticBackPressurePa(55) - 539.55) < 0.01,
+    `55 mm 水柱 ≈ 539.6 Pa（实得 ${hydrostaticBackPressurePa(55).toFixed(1)}）`);
+  assert.ok(Math.abs(hydrostaticBackPressurePa(110) / hydrostaticBackPressurePa(55) - 2) < 1e-9,
+    "背压对深度是线性的");
+  assert.equal(hydrostaticBackPressurePa(-5), 0, "深度不能为负");
+});
+
+check("同一根管子双向：冷却把空气吸回来，负压有平衡点、不会一直挂着", () => {
+  // 接了导管的瓶子：气从管口走，管口在水面上（背压 0）
+  const st = createDeviceState();
+  const v = createVesselDevice({
+    instance_id: "v1", capacity_mL: 250, liquid_mL: 55, temperature_K: 298.15,
+    material: "borosilicate_3_3", empty_mass_g: 95, stopper_hold_kPa: 35, stopper_top_mm: 24,
+  });
+  st.vessels.v1 = v;
+  const perim = 54.98;
+  v.ports = [{
+    port_id: "neck", kind: "stopper_hole", joined_to: "tube", seal_quality: 0.97,
+    open_to_air: false, leak_area_mm2: perim * 0.25 * (1 - 0.97) ** 2, perimeter_mm: perim,
+    joint: "tube_in_stopper",
+  }];
+  v.outlet = { tubeDiaMm: 6, tubeLengthMm: 380, backPressurePa: 0, x_mm: 0, y_mm: 0, z_mm: 0 };
+
+  // 加热：气顶开管口的水走出去
+  const heatEv = simulate(st, 4, (t) => { v.temperature_K = 298.15 + Math.min(20, t * 8); });
+  const out = heatEv.filter((e) => e.type === "gas_out");
+  assert.ok(out.length > 0, "加热时应有气顺导管走出去");
+
+  // 骤冷：同一根管子把空气吸回来，表压回到 0 附近（而不是挂在 −30 kPa）
+  v.temperature_K = 298.15;
+  const coolEv = simulate(st, 8);
+  const back = coolEv.filter((e) => e.type === "gas_in");
+  assert.ok(back.length > 0, "冷却时应顺导管吸回空气（gas_in）");
+  assert.ok(Math.abs(v.gauge_kPa) < 1, `冷却后表压应回到常压附近（实得 ${v.gauge_kPa.toFixed(2)} kPa）`);
+});
+
+check("管口埋在水下：负压超过水柱就倒吸，而不是继续吸气", () => {
+  const st = createDeviceState();
+  const v = createVesselDevice({
+    instance_id: "v1", capacity_mL: 250, liquid_mL: 55, temperature_K: 348.15,
+    material: "borosilicate_3_3", empty_mass_g: 95, stopper_hold_kPa: 35, stopper_top_mm: 24,
+  });
+  st.vessels.v1 = v;
+  const perim = 54.98;
+  v.ports = [{
+    port_id: "neck", kind: "stopper_hole", joined_to: "tube", seal_quality: 0.97,
+    open_to_air: false, leak_area_mm2: perim * 0.25 * (1 - 0.97) ** 2, perimeter_mm: perim,
+    joint: "tube_in_stopper",
+  }];
+  // 管口在水下 55 mm：水柱能顶住 ~0.54 kPa，再多就被吸上来
+  v.outlet = {
+    tubeDiaMm: 6, tubeLengthMm: 380, backPressurePa: hydrostaticBackPressurePa(55),
+    x_mm: 0, y_mm: 0, z_mm: 0,
+  };
+  simulate(st, 0.6);
+  v.temperature_K = 293.15;     // 撤火骤冷 55 K
+  const ev = simulate(st, 6);
+  const suck = ev.filter((e) => e.type === "back_suck");
+  assert.ok(suck.length > 0, "热瓶骤冷 + 管口在水下 → 应倒吸");
+  assert.ok(suck.every((e) => e.seal_pa > 0), "倒吸事件应报出水柱能顶住的压差");
+  assert.ok(Math.abs(suck[0].seal_pa - (hydrostaticBackPressurePa(55) + 9810 * 0.38)) < 1,
+    "水封压 = 管口背压 + 整根管里的水柱（实得 " + suck[0].seal_pa.toFixed(0) + " Pa）");
+  assert.equal(ev.filter((e) => e.type === "gas_in").length, 0,
+    "管口在水下时不能把水当空气吸进来——那一步是 back_suck，不是 gas_in");
 });
 
 if (process.exitCode) {

@@ -1,0 +1,51 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "wooden_splint",
+  "names": {
+    "zh": "木条",
+    "en": "Wooden splint"
+  },
+  "type": "splint",
+  "asset": "assets/apparatus/wooden_splint.svg",
+  "physics": {
+    "empty_mass_g": 2,
+    "material": "other",
+    "notes": "验满用木条：在本生灯上点燃，靠近瓶口观察火焰（CO₂ 熄灭 / O₂ 复燃 / H₂ 爆鸣）。尺寸按常规木条规格，非化学数值。",
+    "port_kinds": []
+  },
+  "render": {
+    "height_mm": 6,
+    "width_mm": 160,
+    "baseline_frac": 0.5,
+    "mouth_frac": 0.5,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规木条规格（约 160 mm）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-03",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规木条规格（约 160 mm）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-03",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "常规实验耗材规格（长度/自重），非化学数值"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "spec-011 范围裁决",
+    "date": "2026-12-03",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1
+}

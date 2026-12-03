@@ -63,6 +63,7 @@
         "glass_plate",
         "soap_bottle",
         "cleaning_cloth",
+        "splint",
         "other"
       ],
       "description": "器材类别（010 扩：天平/药匙/温度计/pH 计/广口瓶/细颈瓶；011 扩：铁架台/十字夹/铁圈/三脚架/石棉网/漏斗/滤纸/胶塞/玻璃导管/橡胶管/集气瓶/水槽/毛玻璃片/肥皂水瓶/抹布）"
@@ -298,6 +299,14 @@
         "stopper_top_mm": {
           "type": "number",
           "description": "胶塞上径 mm（锥形塞的大头）；与 stopper_bottom_mm 一起定义锥面配合区间"
+        },
+        "tube_outlet_dx_mm": {
+          "type": "number",
+          "description": "导气管出口相对管座的 x 偏移 mm（下弯导气管的交互落点与几何共用，011）"
+        },
+        "tube_outlet_dy_mm": {
+          "type": "number",
+          "description": "导气管出口相对管座的 y 偏移 mm（负值为向下垂入水中，011）"
         }
       }
     },

@@ -10,7 +10,7 @@ import {
   dryWallStepC, damageStep, thermalShockCrack, innerWallTempC, effectiveDeltaTK,
   shardLayout, polygonArea, gasPurity, emberTest, ruthStep, kozenyCarmanAlpha,
   retentionFraction, tiltOnDebris, saturationVaporPressureKPa, waterDensityKgM3,
-  jointKindFor, hash32,
+  jointKindFor, hash32, carbonateYieldCapMol, hydrostaticBackPressurePa,
 } from "../../packages/web-ui/src/devicePhysics.ts";
 
 let passed = 0;
@@ -143,6 +143,17 @@ ok(gasPurity(500, 250) > gasPurity(250, 250), "置换体积越多纯度越高");
 ok(emberTest(0.9, "co2") === "extinguished", "纯度 ≥0.85 的 CO₂ 使木条熄灭");
 ok(emberTest(0.5, "co2") === "none", "纯度不足时木条无明显变化（不冒充结论）");
 
+/* ------------------- 7.5 产气与水下出口（011 集气的物理前提） ------------------- */
+// 0.1 mol 硫酸（二元）给出 0.2 mol 质子 → 最多 0.1 mol CO₂；
+// 同样 0.1 mol 盐酸只有 0.05 mol CO₂——酸当量封顶，不是碳酸盐说了算
+ok(Math.abs(carbonateYieldCapMol(0.2) - 0.1) < 1e-12, "0.2 mol 质子 → 0.1 mol CO₂（每 mol CO₂ 耗 2 质子）");
+ok(carbonateYieldCapMol(0.1) < carbonateYieldCapMol(0.2), "酸越多产气上限越高（单调）");
+ok(carbonateYieldCapMol(-1) === 0, "负质子量不产气（边界）");
+ok(Math.abs(hydrostaticBackPressurePa(100) - 981) < 1e-9, "水下 100 mm 的管口背压 ≈ 981 Pa（ρgh）");
+ok(hydrostaticBackPressurePa(0) === 0, "管口正好在水面 → 无背压");
+ok(hydrostaticBackPressurePa(-5) === 0, "管口高于水面 → 不产生负背压（否则会凭空吸气）");
+ok(hydrostaticBackPressurePa(200) === 2 * hydrostaticBackPressurePa(100), "背压与水深成正比");
+
 /* --------------------- 8. 过滤（验收 11） --------------------- */
 const alpha = kozenyCarmanAlpha(0.05);
 ok(alpha > 1e9, "Kozeny–Carman 比阻量级合理（>1e9 1/m²）");
@@ -168,6 +179,8 @@ ok(tiltOnDebris([], 39) === 0, "无碎片 → 倾角 0");
 ok(jointKindFor("stopper_body", "vessel_mouth") === "stopper_in_neck", "塞子 × 瓶口 → stopper_in_neck");
 ok(jointKindFor("tube_end", "stopper_hole") === "tube_in_stopper", "导管 × 塞孔 → tube_in_stopper");
 ok(jointKindFor("jar_mouth", "plate") === "plate_on_jar", "毛玻璃片 × 集气瓶 → plate_on_jar");
+ok(jointKindFor("funnel_spout", "vessel_mouth") === "funnel_in_mouth", "漏斗锥柄 × 瓶口 → funnel_in_mouth（常压过滤的摆法）");
+ok(jointKindFor("funnel_mouth", "paper") === "paper_in_funnel", "滤纸 × 漏斗口 → paper_in_funnel");
 ok(jointKindFor("vessel_mouth", "vessel_mouth") === null, "两个瓶口不能直接接合");
 
-console.log(`[device-physics] 通过 ${passed} 项断言：密封乘法串联/漏率两段/抽样分布/压强与塞飞/热震与干烧/碎片 Voronoi/集气/过滤/碎片倾斜/端口矩阵`);
+console.log(`[device-physics] 通过 ${passed} 项断言：密封乘法串联/漏率两段/抽样分布/压强与塞飞/热震与干烧/碎片 Voronoi/集气与产气封顶/水下出口背压/过滤/碎片倾斜/端口矩阵`);

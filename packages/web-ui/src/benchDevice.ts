@@ -16,7 +16,7 @@
 import {
   BOROSILICATE_3_3, P_ATM_PA, R_J_PER_MOL_K, SODA_LIME, absolutePressurePa, bubbleRatePerS,
   damageStep, dryWallStepC, effectiveDeltaTK, gapHeightMm, headspaceMl, innerWallTempC,
-  leakAreaMm2, leakFlowM3S, sampleJoint, saturationVaporPressureKPa, stopperEjection,
+  gasTransferStep, leakAreaMm2, leakFlowM3S, sampleJoint, saturationVaporPressureKPa, stopperEjection,
   thermalShockCrack,
   type GlassMaterial, type JointKind, type PortKind,
 } from "./devicePhysics";
@@ -75,10 +75,31 @@ export interface VesselDevice {
   stopper_mass_g: number;
   /** 器皿自重 g（干烧热容用；火焰只作用于底部受热区，见 dryWallStepC） */
   empty_mass_g: number;
+  /**
+   * 导气出口（011 集气/水封）：接了导管的容器不是密封容器，气从管口走。
+   * `backPressurePa` 是管口上方水柱的静压——插进水里就得先把水顶开才冒泡。
+   * 没有这个字段 = 没接导管 = 只能从接合缝漏。
+   */
+  outlet?: {
+    tubeDiaMm: number;
+    tubeLengthMm: number;
+    /** 管口以上的水柱压（Pa）：插在水里才有，越深越大 */
+    backPressurePa: number;
+    /** 管口的世界坐标（mm）：DEV 钩子与「气泡从这里冒」共用，不必各算一遍 */
+    x_mm: number;
+    y_mm: number;
+    z_mm: number;
+  };
 }
 
 export type DeviceEventType =
-  | "leak_bubble" | "stopper_eject" | "glass_crack" | "glass_burst" | "relief";
+  | "leak_bubble" | "stopper_eject" | "glass_crack" | "glass_burst" | "relief"
+  /** 气体经导管离开容器（集气/水封的「进气」来源） */
+  | "gas_out"
+  /** 冷却时顺导管把空气吸回来（同一根管子两个方向都通） */
+  | "gas_in"
+  /** 管口浸在水里、负压超过水柱能顶住的高度 → 水被吸上来（倒吸发生中） */
+  | "back_suck";
 
 export interface DeviceEvent {
   type: DeviceEventType;
@@ -94,6 +115,13 @@ export interface DeviceEvent {
   crack_at?: { x: number; y: number };
   /** 损伤值（裂纹/爆裂时给出，供视觉决定烈度） */
   severity?: number;
+  /** gas_out：本步离开的摩尔数、其中目标气体（CO₂/H₂）的摩尔分数、折算体积流率 mL/s */
+  mol?: number;
+  fraction?: number;
+  /** back_suck：水柱能顶住的负压上限（Pa），超过就被吸上来 */
+  seal_pa?: number;
+  /** 由气腔体积与温度算出的「当前气相组成」快照（供集气纯度累计，不重复反算） */
+  gas_mol?: { air: number; co2: number };
 }
 
 export interface DeviceState {
@@ -315,11 +343,72 @@ export function stepDevice(state: DeviceState, dtS: number): void {
     // 不这么做，往敞口瓶里倒 60 mL 水就把「250 mL 的空气」压进 190 mL 顶空，
     // 一塞上塞子凭空多出 30 kPa——玩家会以为「没加热自己就憋上气了」。
     if (channel.open) equilibrateOpenPort(v, head, hasLiquid);
-    const pAbs = absolutePressurePa({
+    let pAbs = absolutePressurePa({
       gas: v.gas, headspaceMl: head, temperatureK: v.temperature_K, hasLiquid,
     });
     // 敞口容器：与大气直通，表压恒为 0（不建压，也就谈不上塞飞/炸裂）
     v.gauge_kPa = channel.open ? 0 : (pAbs - 101325) / 1000;
+
+    /* 3a. 导气出口：接了导管就不是密封容器，气从管口走 */
+    // 这一步必须排在「泄漏」之前：开口的导管流导比一条缝大几个数量级，
+    // 先算漏再算管口，会让「明明插着管子」的瓶子先憋出一个虚假的表压。
+    if (v.outlet) {
+      const pOut = P_ATM_PA + Math.max(0, v.outlet.backPressurePa);
+      const total = v.gas.air + v.gas.co2 + v.gas.h2;
+      const vM3 = Math.max(1e-9, head / 1e6);
+      const dp = pAbs - pOut;
+      // 水封：管口浸在水里时，水柱能顶住的负压最多是 ρg·管长。
+      // 超过这个数，水就被吸到管子里去了（倒吸的物理前提）——这里只把它记成事件，
+      // 液柱上升到瓶里的表现留给下一步做，别用一个假压强糊过去。
+      const sealPa = v.outlet.backPressurePa > 0
+        ? v.outlet.backPressurePa + 9810 * (v.outlet.tubeLengthMm / 1000) : 0;
+      const canInflow = sealPa === 0 || -dp < sealPa;
+      if (Math.abs(dp) > 2 && total > 1e-14) {
+        const molRaw = gasTransferStep({
+          pAMPa: pAbs, pBMPa: pOut,
+          tubeDiaMm: v.outlet.tubeDiaMm, tubeLengthMm: v.outlet.tubeLengthMm, dtS,
+        });
+        // 搬运量受三重限制：Poiseuille 给出的流率、单步 40%（防止一步抽空，见下）、
+        // 以及**刚好抹平压差所需的摩尔数**（不设这一条，压差大时一步会把气抽到大气压以下，
+        // 出现「插着敞口导管却在负压」这种不可能的读数）。
+        const nToReach = (Math.abs(dp) * vM3) / (R_J_PER_MOL_K * v.temperature_K);
+        const mol = Math.max(0, Math.min(Math.abs(molRaw), total * 0.4, nToReach));
+        if (mol > 1e-12) {
+          if (dp > 0) {
+            const fraction = v.gas.co2 / total;
+            const k = (total - mol) / total;
+            v.gas.air *= k;
+            v.gas.co2 *= k;
+            v.gas.h2 *= k;
+            const flowM3S = (mol * R_J_PER_MOL_K * v.temperature_K) / ((pAbs + pOut) / 2) / dtS;
+            state.events.push({
+              type: "gas_out", instance_id: v.instance_id,
+              mol, fraction, flow_mL_s: flowM3S * 1e6,
+              gauge_kPa: v.gauge_kPa,
+            });
+          } else if (canInflow) {
+            // 冷却的瓶子会顺导管把空气吸回来——同一根管子，两个方向都通。
+            // 没有这一条，冷却的装置会一直挂在 −30 kPa 上，等谁来救它。
+            v.gas.air += mol;
+            state.events.push({
+              type: "gas_in", instance_id: v.instance_id, mol,
+              gauge_kPa: v.gauge_kPa,
+            });
+          } else {
+            // 管口在水下、压差又超过水柱能顶的高度：水被吸上来。
+            // 记事件、压强照实报负——这不是「错误数值」，这就是倒吸正在发生。
+            state.events.push({
+              type: "back_suck", instance_id: v.instance_id, mol,
+              gauge_kPa: v.gauge_kPa, seal_pa: sealPa,
+            });
+          }
+          pAbs = absolutePressurePa({
+            gas: v.gas, headspaceMl: head, temperatureK: v.temperature_K, hasLiquid,
+          });
+          v.gauge_kPa = (pAbs - P_ATM_PA) / 1000;
+        }
+      }
+    }
 
     /* 3. 泄漏 / 泄压 / 回吸 */
     // 漏孔是**双向**的：既漏出去，也会漏回来。只做「往外漏」会让密封瓶冷却后

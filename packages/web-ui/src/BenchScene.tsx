@@ -4,12 +4,12 @@
  * HUD 只承载信息与操作入口；一切场景内容在 WebGL 中渲染。
  * 场景内贴标仅选中容器显示，不遮挡器材主体（04 §八）；位置在 rAF 中直接改 DOM，避免逐帧重渲染。
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import ApparatusDrawer from "./ApparatusDrawer";
 import SpeciesPanel from "./SpeciesPanel";
 import SnapshotPanel from "./SnapshotPanel";
 import TemperatureAxis from "./TemperatureAxis";
-import { balanceReadingOf, shapeOf, solveContainer, useLab } from "./lab";
+import { balanceReadingOf, shapeOf, solveContainer, useLab, type NearbyAction } from "./lab";
 import { LabStage, type StageStats } from "./scene/stage";
 import type { ShelfReagent } from "./scene/bench";
 
@@ -38,6 +38,33 @@ const ICON_HEAT = (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M12 3c2.6 3.4 4 5.8 4 8a4 4 0 11-8 0c0-2.2 1.4-4.6 4-8z" />
     <path d="M10 21h4" />
+  </svg>
+);
+/** 倒扣入水：瓶口朝下 + 水面线（排水集气的起手式）。 */
+const ICON_SINK = (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M8 4h8v10H8z" />
+    <path d="M7 4h10" />
+    <path d="M2 17h20" strokeDasharray="2 2.2" />
+    <path d="M12 14v5M9.6 16.6L12 19.2l2.4-2.6" />
+  </svg>
+);
+/** 提出水面：瓶子 + 向上箭头。 */
+const ICON_LIFT = (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M8 10h8v10H8z" />
+    <path d="M7 10h10" />
+    <path d="M12 7V2M9.6 4.4L12 2l2.4 2.4" />
+    <path d="M2 20h20" strokeDasharray="2 2.2" />
+  </svg>
+);
+/** 验满：木条的火苗伸到瓶口。 */
+const ICON_EMBER = (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 19L13 8" />
+    <path d="M13 8c1.2-1.4 2.4-1.9 3.2-3 .8 1.2 1 2.4.6 3.6" />
+    <path d="M17.5 6.5c1 1.6 1.2 3 0 4.2" />
+    <path d="M14 14h7v6h-7z" />
   </svg>
 );
 
@@ -290,6 +317,14 @@ export default function BenchScene() {
     else if (st.nearby.kind === "connect") {
       // source = 插进去的那件，target = 被插的宿主
       st.connectJoints(st.nearby.targetId, st.nearby.sourceId, st.nearby.joint ?? "stopper_in_neck");
+    } else if (st.nearby.kind === "submerge") {
+      st.submergeJar(st.nearby.sourceId, st.nearby.targetId);
+    } else if (st.nearby.kind === "lift") {
+      st.liftJar(st.nearby.sourceId);
+    } else if (st.nearby.kind === "ignite") {
+      st.igniteSplint(st.nearby.sourceId, st.nearby.targetId);
+    } else if (st.nearby.kind === "ember") {
+      st.testEmber(st.nearby.sourceId, st.nearby.targetId);
     } else st.beginPour(st.nearby.sourceId, st.nearby.targetId);
   }, []);
 
@@ -302,6 +337,44 @@ export default function BenchScene() {
       case "plate_on_jar": return "盖上";
       case "paper_in_funnel": return "垫上";
       default: return "接上";
+    }
+  };
+
+  /**
+   * 浮标文案：动作名说人话，title 说清**这一下会发生什么**。
+   * 集气链（入水→提出→验满）的每一步都必须能被看懂——玩家看不懂就不会去做，
+   * 而这条链正是 011 想让人自己撞出来的东西。
+   */
+  const nearbySpec = (n: NearbyAction): { icon: ReactNode; label: string; title: string; cls: string } => {
+    switch (n.kind) {
+      case "heat":
+        return { icon: ICON_HEAT, label: "点火", title: "点火：持续加热，温度实时演化", cls: "nearby-action--heat" };
+      case "add_solid":
+        return { icon: ICON_ADD, label: "加入", title: "把这勺固体加进容器（未溶部分会沉底）", cls: "" };
+      case "connect":
+        return {
+          icon: ICON_CONNECT, label: connectVerb(n.joint), cls: "",
+          title: "接上：塞得正不正、深不深由这一次的手感决定（每接一次都是新的抽样）",
+        };
+      case "submerge":
+        return {
+          icon: ICON_SINK, label: "按入水", cls: "",
+          title: "倒扣着按进水里：瓶里灌满水，之后进来的每口气都把水顶出去（排水集气）",
+        };
+      case "lift":
+        return {
+          icon: ICON_LIFT, label: "提出", cls: "",
+          title: "提出水面：先在水下盖好毛玻璃片，气才留得住；没盖就提，气跑了、水流回去",
+        };
+      case "ignite":
+        return { icon: ICON_HEAT, label: "点燃", title: "把木条凑到火焰上点燃（火只能从有火的地方来）", cls: "nearby-action--heat" };
+      case "ember":
+        return {
+          icon: ICON_EMBER, label: "验满", cls: "nearby-action--heat",
+          title: "把燃着的木条伸到瓶口：熄灭=满了（CO₂）；爆鸣=氢气；烧得更旺=氧气；没变化=没集到",
+        };
+      default:
+        return { icon: ICON_POUR, label: "倾倒", title: "倾倒：进入倾角控制", cls: "" };
     }
   };
 
@@ -343,22 +416,18 @@ export default function BenchScene() {
         </div>
       )}
 
-      {nearby && mode === "idle" && (
-        <button type="button" ref={nearbyRef}
-          className={`nearby-action ${nearby.kind === "heat" ? "nearby-action--heat" : ""}`}
-          onClick={onNearby}
-          title={nearby.kind === "heat" ? "点火：持续加热，温度实时演化"
-            : nearby.kind === "add_solid" ? "把这勺固体加进容器（未溶部分会沉底）"
-              : nearby.kind === "connect" ? "接上：塞得正不正、深不深由这一次的手感决定（每接一次都是新的抽样）"
-                : "倾倒：进入倾角控制"}>
-          {nearby.kind === "heat" ? ICON_HEAT
-            : nearby.kind === "add_solid" ? ICON_ADD
-              : nearby.kind === "connect" ? ICON_CONNECT : ICON_POUR}
-          <span>{nearby.kind === "heat" ? "点火"
-            : nearby.kind === "add_solid" ? "加入"
-              : nearby.kind === "connect" ? connectVerb(nearby.joint) : "倾倒"}</span>
-        </button>
-      )}
+      {nearby && mode === "idle" && (() => {
+        const spec = nearbySpec(nearby);
+        return (
+          <button type="button" ref={nearbyRef}
+            className={`nearby-action ${spec.cls}`}
+            onClick={onNearby}
+            title={spec.title}>
+            {spec.icon}
+            <span>{spec.label}</span>
+          </button>
+        );
+      })()}
 
       <div className="hud-bottom">
         {notice && <div className="hud-hint hud-hint--warn">{notice.text}</div>}

@@ -9,8 +9,10 @@ import {
 } from "./benchSolids";
 import { alphaOver, cssRgba, transformVisual } from "./phenomenaVisual";
 import {
-  BOROSILICATE_3_3, SODA_LIME, damageStep, dryWallStepC, hash32, innerWallTempC,
-  bubbleRatePerS, jointKindFor, leakAreaMm2, sampleJoint, seededRandom, shardImpulse, shardLayout, stopperSizeFit,
+  BOROSILICATE_3_3, P_ATM_PA, R_J_PER_MOL_K, SODA_LIME, damageStep, dryWallStepC, emberTest,
+  hash32, innerWallTempC, bubbleRatePerS, jointKindFor, leakAreaMm2, sampleJoint, seededRandom,
+  shardImpulse, shardLayout, stopperSizeFit, carbonateYieldCapMol, hydrostaticBackPressurePa,
+  collectedGasPurity, kozenyCarmanAlpha, retentionFraction, ruthStep,
   type GlassMaterial, type JointKind, type Point2, type PortKind,
 } from "./devicePhysics";
 import {
@@ -124,6 +126,8 @@ export interface ApparatusOption {
     tube_length_mm?: number;
     tube_inner_mm?: number;
     tube_outer_mm?: number;
+    tube_outlet_dx_mm?: number;
+    tube_outlet_dy_mm?: number;
     filter_pore_um?: number;
     filter_area_mm2?: number;
     cloth_area_mm2?: number;
@@ -197,7 +201,28 @@ export interface BenchItem {
     x_mm: number; y_mm: number; z_mm: number;
     vx_mm_s: number; vy_mm_s: number; omega_rad_s: number;
   };
+  /**
+   * 浸在水槽里（011 集气）：集气瓶倒扣入水后由场景演倒扣/下沉动画，
+   * 逻辑上从这一帧起它就在水里——出水要先把气留住（盖毛玻璃片），否则气就没了。
+   */
+  submerged_in?: { trough_id: string; at_ms: number; inverted: boolean };
+  /** 排水法收集到的气体（体积 mL / 纯度 0..1 / 累计进气体积） */
+  collected_gas?: { kind: "co2" | "h2" | "o2"; volume_mL: number; purity: number; purged_mL: number };
+  /**
+   * 过滤（spec-011 §14 #27）。漏斗是**通道**不是容器：液体倒进去当拍就按 Ruth 方程
+   * 过掉，滤饼留在纸上。`cake_g` 越厚过液越慢，`d32_mm` 是滤饼的粒径（决定比阻）。
+   */
+  filter?: { cake_g: number; filtrate_mL: number; d32_mm: number };
+  /** 水槽里的水（只有水槽用，mL）。集气瓶灌满/气体排水都在这笔账上。 */
+  water_mL?: number;
+  /** 装配落点：port = 插在端口（缺省）；mouth = 贴在宿主瓶口（毛玻璃片） */
+  mount_point?: "port" | "mouth";
+  /** 木条验满的瞬时闪光（H₂ 爆鸣 / O₂ 复燃），场景层按这个时刻播一帧亮斑 */
+  flash_at_ms?: number;
 }
+
+/** 倒扣的集气瓶口离水槽底的高度 mm：留这点缝，水才能进出（真实用瓷板/瓶口垫起）。 */
+export const TROUGH_CLEARANCE_MM = 14;
 
 export type BenchMode = "idle" | "dragging" | "pouring" | "heating";
 
@@ -257,7 +282,7 @@ export interface JointRecord {
 export interface NearbyAction {
   sourceId: string;
   targetId: string;
-  kind: "pour" | "heat" | "add_solid" | "connect";
+  kind: "pour" | "heat" | "add_solid" | "connect" | "submerge" | "lift" | "ignite" | "ember";
   /** connect 时的接合类型（由端口矩阵决定；其余动作无此字段） */
   joint?: JointKind;
   /** 场景世界坐标（mm），HUD 浮标定位用。 */
@@ -334,6 +359,11 @@ export interface LabState {
   setPourTilt: (deg: number) => void;
   /** 倾倒帧积分：转移量由托里拆利流速 × 真实 dt 产生（操作产生体积，非预设）。 */
   pourTick: (dtS: number) => void;
+  /**
+   * 过滤演化一步（spec-011 §14 #27）：漏斗里排队的液体按 Ruth 方程往下漏。
+   * 倒完不用守着——滤饼越厚越慢，这是玩家能看出来的「越滤越难」。
+   */
+  filterTick: (dtS: number) => void;
   endPour: () => Promise<void>;
   /** 天平去皮：把当前载荷记为皮重（换容器时自动清零）。 */
   tareBalance: (balanceId: string) => void;
@@ -386,6 +416,19 @@ export interface LabState {
    */
   soapJoint: (jointId: string) => { bubbles: boolean; ratePerS: number };
 
+  /**
+   * 集气瓶倒扣入水（011）：把瓶子按进水里、翻转 180°、灌满水。
+   * 这是「排水法」的起手——瓶里没有水就集不到气（进气只会把空气推来推去）。
+   * 动画由场景层按 `submerged_in.at_ms` 演，store 只记最终位置与水的账。
+   */
+  submergeJar: (jarId: string, troughId: string) => boolean;
+  /** 把集气瓶提出水面：盖了毛玻璃片才留得住气，没盖就全跑光（真实后果）。 */
+  liftJar: (jarId: string) => void;
+  /** 用本生灯点燃木条（验满的第一步；不许凭空点燃）。 */
+  igniteSplint: (splintId: string, burnerId: string) => boolean;
+  /** 验满：燃着的木条靠近瓶口，结果只给现象；纯度不足时「无明显变化」。 */
+  testEmber: (splintId: string, jarId: string) => "extinguished" | "pop" | "rekindle" | "none";
+
   /** 留在台面上的玻璃碎片（永久损毁；抹布擦掉前一直在，容器会叠在上面倾斜） */
   debris: DebrisPiece[];
   /**
@@ -413,7 +456,7 @@ const JAR_FILL_FRACTION = 0.55;
 const ACID_IDS = new Set(["hcl", "hno3", "sulfuric_acid_conc", "acetic_acid"]);
 
 /** 工具类器材的 apparatus 卡 type（不装液体、无腔体，交互各自定义）。 */
-const TOOL_TYPES = new Set(["balance", "spatula", "stirrer", "thermometer", "ph_meter", "dropper"]);
+const TOOL_TYPES = new Set(["balance", "spatula", "stirrer", "thermometer", "ph_meter", "dropper", "splint"]);
 /**
  * 装置类（011）：没有液体、没有读数，但有接口与装配关系。它们在台面上按「工具」路径处理
  * （kind = "tool" → 用卡里的 render 尺寸判占地、按 toolBaseYOf 落位），
@@ -465,6 +508,113 @@ export const BUBBLE_RATE_TTL_MS = 700;
  * 拔出来重新塞一遍」——如果重塞永远回到同一个倒霉结果，玩家会以为游戏在整他。
  */
 const jointAttempts = new Map<string, number>();
+
+/** 容器内的反应冒泡（碳酸盐遇酸、活泼金属遇水）：与检漏共用气泡池，但来源是「气在液里生成」。 */
+export const reactionBubble = new Map<string, number>();
+export const reactionBubbleAt = new Map<string, number>();
+
+/**
+ * 水下排气口的冒泡：水封检漏与「还没接集气瓶」的排水集气共用。
+ * 存位置而不是只存速率——气泡要从**管口**冒出来，不是从容器口冒出来。
+ */
+export const outletBubble = new Map<string, {
+  rate: number; x_mm: number; y_mm: number; z_mm: number; top_mm: number; at: number;
+}>();
+
+/** 本次演化里，某容器的气经导管送到了哪（集气瓶 / 水槽 / 空气）。 */
+const outletRoutes = new Map<string, {
+  tubeId: string; jarId?: string; troughId?: string; x_mm: number; y_mm: number; z_mm: number;
+}>();
+
+/** 溶解过程中生成的 CO₂（mol），等下一拍装置演化把它并进顶空。 */
+const pendingGas = new Map<string, number>();
+
+/**
+ * 碳酸盐 + 酸的产气预算 mol。
+ * 产气随「碳酸盐真正溶解进溶液」的摩尔数走（溶解速率由 Noyes–Whitney 给），
+ * 但总产气量必须被**酸当量**封顶——酸不够时再多的碳酸钠也变不出 CO₂。
+ */
+const acidBudget = new Map<string, { mol: number }>();
+
+/** 碳酸盐/碳酸氢盐：按 compound_id 判定（事实层命名，不另立清单文件）。 */
+function isCarbonate(id: string): boolean {
+  return id.includes("carbonate") || id.includes("bicarbonate");
+}
+
+/** 酸的可用质子数：硫酸二元，其余一元（浓硫酸按 H₂SO₄ 计）。 */
+function acidProtons(id: string): number {
+  return id === "sulfuric_acid_conc" ? 2 : 1;
+}
+
+/**
+ * 这个组分是不是酸。
+ * **不能只看名字里有没有 "acid"**：hcl / hno3 的名字里没有这个词，
+ * 而它们恰恰是台面上最常用的两种酸——只查正则会得到「倒了半瓶盐酸也不产气」这种假世界。
+ */
+function isAcid(id: string): boolean {
+  return ACID_IDS.has(id) || /acid/.test(id);
+}
+
+/** 容器里现有酸还能放出多少 mol CO₂（每 mol CO₂ 消耗 2 mol H⁺）。 */
+function acidCapacityMol(item: BenchItem): number {
+  let h = 0;
+  for (const c of item.contents) {
+    if (c.compound_id === "water") continue;
+    if (isAcid(c.compound_id)) {
+      h += c.concentration_mol_L * c.volume_L * acidProtons(c.compound_id);
+    }
+  }
+  return carbonateYieldCapMol(h);
+}
+
+/** 水槽内腔（mm）与当前水面高度（mm，自槽底）。 */
+function troughGeometry(trough: BenchItem): { w: number; d: number; wall: number; level: number } {
+  const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === trough.apparatus_id);
+  const w = ap?.render?.width_mm ?? 200;
+  const h = ap?.render?.height_mm ?? 80;
+  const d = Math.round(w * 0.75);
+  const wall = 4;
+  const innerW = w - wall * 2;
+  const innerD = d - wall * 2;
+  const vol = trough.water_mL ?? 0;
+  const level = wall + Math.max(0, Math.min(h - wall - 1, (vol * 1000) / Math.max(1, innerW * innerD)));
+  return { w: innerW, d: innerD, wall, level };
+}
+
+/**
+ * 一个容器的气体出口（011 集气）：顺着接合链找到末端玻璃导管，
+ * 用卡上的 `tube_outlet_dx/dy` 算出口落点，再判断它是否浸在水槽里、是否被倒扣的集气瓶罩住。
+ *
+ * 有导管 = 有出口，哪怕没伸进水里：开口的导管本来就是通大气的，
+ * 不能因为「玩家没把它放进水槽」就让烧瓶继续憋压（那是上一轮才修掉的物理错误）。
+ */
+function outletOf(
+  vessel: BenchItem, items: BenchItem[], joints: JointRecord[],
+): { tubeId: string; tubeInnerMm: number; tubeLengthMm: number; x_mm: number; y_mm: number; z_mm: number } | null {
+  let cur = vessel.instance_id;
+  let last: BenchItem | null = null;
+  for (let hop = 0; hop < 4; hop++) {
+    const j = joints.find((jj) => jj.host_id === cur
+      && (jj.kind === "stopper_in_neck" || jj.kind === "tube_in_stopper" || jj.kind === "tubing_over_tube"));
+    if (!j) break;
+    const guest = items.find((i) => i.instance_id === j.guest_id);
+    if (!guest) break;
+    if (guest.apparatus_id.startsWith("glass_tube") || guest.apparatus_id === "rubber_tubing") last = guest;
+    cur = guest.instance_id;
+  }
+  if (!last || !last.apparatus_id.startsWith("glass_tube")) return null;
+  const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === last!.apparatus_id);
+  const dx = Number(ap?.physics?.tube_outlet_dx_mm ?? 0);
+  const dy = Number(ap?.physics?.tube_outlet_dy_mm ?? (ap?.physics?.tube_length_mm ?? 200));
+  return {
+    tubeId: last.instance_id,
+    tubeInnerMm: Number(ap?.physics?.tube_inner_mm ?? 5.6),
+    tubeLengthMm: Number(ap?.physics?.tube_length_mm ?? 200),
+    x_mm: last.x_mm + dx,
+    y_mm: toolBaseYOf(last, items) + dy,
+    z_mm: last.z_mm,
+  };
+}
 
 /**
  * 把 store 里的接合关系翻译成物理端口。
@@ -584,6 +734,19 @@ export function physicsGeometryOf(item: BenchItem): VesselGeometry {
     height_mm: shape.height_mm,
     capacity_mL: shape.capacity_mL,
   };
+}
+
+/** 容器的有效容量 mL：水槽按内腔体积算，其余按器型（容量是几何量，不是写死常数）。 */
+export function capacityOf(item: BenchItem): number {
+  if (item.apparatus_id === "pneumatic_trough") {
+    const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === item.apparatus_id);
+    const w = ap?.render?.width_mm ?? 200;
+    const h = ap?.render?.height_mm ?? 80;
+    const d = Math.round(w * 0.75);
+    const wall = 4;
+    return ((w - wall * 2) * (d - wall * 2) * (h - wall - 1)) / 1000; // mm³ → mL
+  }
+  return shapeOf(item).capacity_mL;
 }
 
 export function itemFill(item: BenchItem): number {
@@ -713,6 +876,23 @@ export function toolBaseYOf(item: BenchItem, items: BenchItem[]): number {
   if (item.mounted_on) {
     const host = items.find((i) => i.instance_id === item.mounted_on);
     if (host) {
+      // 毛玻璃片贴的是**瓶口**：倒扣在水里时瓶口在槽底（不是瓶子的顶端），
+      // 按顶端算会把玻片放到水面以上、瓶底的位置，看起来像贴在空气上。
+      if (item.mount_point === "mouth") {
+        return host.submerged_in
+          ? TROUGH_CLEARANCE_MM
+          : supportYOf(host, items) + shapeOf(host).height_mm;
+      }
+      // 宿主本身也是工具（滤纸垫在漏斗口上）：高度要按**卡上的 render.height_mm** 叠，
+      // 不能拿 `shapeOf`——`shapeFor` 给不出漏斗/滤纸的形状，会退化成 135 mm 的瓶子，
+      // 滤纸就飘到半空去了。
+      if (host.kind === "tool") {
+        const hostAp = useLab.getState().apparatus
+          .find((a) => a.apparatus_id === host.apparatus_id);
+        const hostH = hostAp?.render?.height_mm ?? 60;
+        return toolBaseYOf(host, items) + hostH
+          - Math.max(0, Math.min(item.mount_depth_mm ?? 4, hostH));
+      }
       return supportYOf(host, items) + shapeOf(host).height_mm
         - Math.max(0, Math.min(item.mount_depth_mm ?? 8, shapeOf(host).height_mm));
     }
@@ -788,8 +968,15 @@ const NOT_A_CONTAINER = /^(glass_tube|rubber_tubing|rubber_stopper|glass_plate|f
 export function detectNearby(a: BenchItem, b: BenchItem, threshold = 150): NearbyAction | null {
   if (a.instance_id === b.instance_id) return null;
   if (a.kind === "heater" || b.kind === "heater") return null;
-  // 工具不装东西：药匙/玻璃棒/探针有自己的交互，不进倾倒的源/靶
-  if (a.kind === "tool" || b.kind === "tool" || a.kind === "solid_jar" || b.kind === "solid_jar") return null;
+  const aTrough = a.apparatus_id === "pneumatic_trough";
+  const bTrough = b.apparatus_id === "pneumatic_trough";
+  // 漏斗是 tool，但它是**接液通道**：可以往里倒（这就是过滤的起手式），倒不出来
+  const aFunnel = a.apparatus_id === "funnel_60mm";
+  const bFunnel = b.apparatus_id === "funnel_60mm";
+  // 水槽是「装水的槽」：可以往里倒，但倒不出来（没有壶嘴，也不该被抬起来）。
+  // 其余工具不装东西：药匙/玻璃棒/探针有自己的交互，不进倾倒的源/靶。
+  if ((a.kind === "tool" && !aTrough && !aFunnel) || (b.kind === "tool" && !bTrough && !bFunnel)) return null;
+  if (a.kind === "solid_jar" || b.kind === "solid_jar") return null;
   // 管、塞、玻片、滤纸不是容器：没有自由液面，也没有壶嘴——既倒不出也倒不进。
   // （不排除的话，塞好导管的锥形瓶旁边放个集气瓶就会一直挂一个「倾倒」浮标压在管子上，
   //   既是假交互，又挡住装置本身。）
@@ -797,10 +984,26 @@ export function detectNearby(a: BenchItem, b: BenchItem, threshold = 150): Nearb
   const dx = a.x_mm - b.x_mm;
   const dz = a.z_mm - b.z_mm;
   if (Math.hypot(dx, dz) > threshold) return null;
+  if (aFunnel || bFunnel) {
+    const funnel = aFunnel ? a : b;
+    const other = aFunnel ? b : a;
+    if (other.volume_mL <= 0.2 || other.contents.length === 0) return null;
+    return {
+      sourceId: other.instance_id, targetId: funnel.instance_id, kind: "pour",
+      x_mm: (a.x_mm + b.x_mm) / 2,
+      y_mm: Math.max(shapeOf(a).height_mm, shapeOf(b).height_mm) + 44,
+      z_mm: (a.z_mm + b.z_mm) / 2,
+    };
+  }
   const aHas = a.volume_mL > 0.2 && a.contents.length > 0;
   const bHas = b.volume_mL > 0.2 && b.contents.length > 0;
   let source: BenchItem, target: BenchItem;
-  if (aHas && !bHas) { source = a; target = b; }
+  if (aTrough || bTrough) {
+    source = aTrough ? b : a;
+    target = aTrough ? a : b;
+    if (source.instance_id === target.instance_id) return null;
+    if (source.volume_mL <= 0.2) return null;
+  } else if (aHas && !bHas) { source = a; target = b; }
   else if (!aHas && bHas) { source = b; target = a; }
   else if (a.kind === "reagent_bottle") { source = a; target = b; }
   else if (b.kind === "reagent_bottle") { source = b; target = a; }
@@ -857,9 +1060,86 @@ export function detectHeatingNearby(items: BenchItem[], threshold = 130): Nearby
   return null;
 }
 
+/**
+ * 集气瓶入水（011）：瓶子空、没盖片、槽里水够 —— 才浮出「按进水里」。
+ * 这是**排水集气**的起手式：倒扣进水，瓶里灌满水，之后进来的每一口气都把水顶出去。
+ */
+export function detectSubmergeNearby(items: BenchItem[], threshold = 220): NearbyAction | null {
+  for (const jar of items) {
+    if (jar.apparatus_id !== "gas_jar_250ml" || jar.submerged_in) continue;
+    if (jar.volume_mL > 0.5) continue;
+    for (const trough of items) {
+      if (trough.apparatus_id !== "pneumatic_trough") continue;
+      if (Math.hypot(jar.x_mm - trough.x_mm, jar.z_mm - trough.z_mm) > threshold) continue;
+      if ((trough.water_mL ?? 0) < capacityOf(jar) * 0.98) continue;
+      return {
+        sourceId: jar.instance_id, targetId: trough.instance_id, kind: "submerge",
+        x_mm: trough.x_mm,
+        y_mm: troughGeometry(trough).level + shapeOf(jar).height_mm + 46,
+        z_mm: trough.z_mm,
+      };
+    }
+  }
+  return null;
+}
+
+/** 提出水面：倒扣在水里的集气瓶，随时可以提出来（盖没盖片决定气保不保得住）。 */
+export function detectLiftNearby(items: BenchItem[]): NearbyAction | null {
+  for (const jar of items) {
+    if (!jar.submerged_in) continue;
+    const trough = items.find((i) => i.instance_id === jar.submerged_in!.trough_id);
+    return {
+      sourceId: jar.instance_id, targetId: trough?.instance_id ?? jar.instance_id, kind: "lift",
+      x_mm: jar.x_mm,
+      y_mm: (trough ? troughGeometry(trough).level : 0) + shapeOf(jar).height_mm + 52,
+      z_mm: jar.z_mm,
+    };
+  }
+  return null;
+}
+
+/** 点燃木条：木条靠近已经点着的本生灯。火只能从有火的地方来。 */
+export function detectIgniteNearby(items: BenchItem[], threshold = 200): NearbyAction | null {
+  for (const splint of items) {
+    if (splint.apparatus_id !== "wooden_splint" || splint.lit) continue;
+    for (const heater of items) {
+      if (heater.kind !== "heater" || !heater.lit) continue;
+      if (Math.hypot(splint.x_mm - heater.x_mm, splint.z_mm - heater.z_mm) > threshold) continue;
+      return {
+        sourceId: splint.instance_id, targetId: heater.instance_id, kind: "ignite",
+        x_mm: (splint.x_mm + heater.x_mm) / 2,
+        y_mm: BURNER_GRID_Y + 96,
+        z_mm: (splint.z_mm + heater.z_mm) / 2,
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * 验满：把燃着的木条伸到集气瓶口。
+ * **不校验瓶里有没有气**——空瓶也是答案（火照常烧 → 没满/不是那种气），
+ * 假交互才是错的：真实实验室里你根本没法「先知道结果再决定要不要测」。
+ */
+export function detectEmberNearby(items: BenchItem[], threshold = 170): NearbyAction | null {
+  for (const splint of items) {
+    if (splint.apparatus_id !== "wooden_splint" || !splint.lit) continue;
+    for (const jar of items) {
+      if (jar.apparatus_id !== "gas_jar_250ml" || jar.submerged_in) continue;
+      if (Math.hypot(splint.x_mm - jar.x_mm, splint.z_mm - jar.z_mm) > threshold) continue;
+      return {
+        sourceId: splint.instance_id, targetId: jar.instance_id, kind: "ember",
+        x_mm: jar.x_mm,
+        y_mm: shapeOf(jar).height_mm + 52,
+        z_mm: jar.z_mm,
+      };
+    }
+  }
+  return null;
+}
+
 /** 一件器材能接的端口（卡上的 `port_kinds`；没有就是不能接）。 */
-function portsOf(item: BenchItem, apparatus: ApparatusOption[]): PortKind[] {
-  const ap = apparatus.find((a) => a.apparatus_id === item.apparatus_id);
+function portsOf(item: BenchItem, apparatus: ApparatusOption[]): PortKind[] {  const ap = apparatus.find((a) => a.apparatus_id === item.apparatus_id);
   return (ap?.physics?.port_kinds as PortKind[] | undefined) ?? [];
 }
 
@@ -997,6 +1277,8 @@ let rodLast = { x: 0, z: 0, t: 0 };
 
 /** 本次倾倒开始前目标容器的体积（mL）：用于记录**实际转移量**而非目标总量。 */
 let pourStartVolumeMl = 0;
+/** 倒进漏斗时，真正接液的是漏斗下面的瓶子（漏斗自己不存液体）。 */
+let pourFunnelBottleId: string | null = null;
 
 export const useLab = create<LabState>((set, get) => ({
   reagents: [], solids: [], apparatus: [], rulesetVersion: "—", catalogLoaded: false,
@@ -1086,6 +1368,14 @@ export const useLab = create<LabState>((set, get) => ({
         temperature_K: ENV_TEMPERATURE_K, contents: [], solids: [],
         power_W: isHeater ? (ap.heating?.power_W ?? DEFAULT_BURNER_POWER_W) : undefined,
         lit: isHeater ? false : undefined,
+        // 水槽是**常备盛水**的器材（像洗瓶/水槽，不是每次现装）：拖出来就有约 1.4 L 水。
+        // 集满一槽要倒 6 瓶蒸馏水，那不叫真实，那叫搬水。水位可被集气瓶带走，可再补水。
+        water_mL: ap.type === "pneumatic_trough"
+          ? Math.round((((ap.render?.width_mm ?? 200) - 8) * (Math.round((ap.render?.width_mm ?? 200) * 0.75) - 8)
+            * ((ap.render?.height_mm ?? 80) - 5)) / 1000 * 0.72)
+          : undefined,
+        // 漏斗自带一张「空账」：没垫滤纸时它就是个通到底的锥子（什么也挡不住）
+        filter: ap.type === "funnel" ? { cake_g: 0, filtrate_mL: 0, d32_mm: 0 } : undefined,
       };
     }
     set({ items: [...items, item], selectedId: item.instance_id, mode: "dragging",
@@ -1133,6 +1423,11 @@ export const useLab = create<LabState>((set, get) => ({
       // 被天平挡住——真实操作里这三者是上下叠放，不是抢同一块台面。
       const inserts = INSERTS_INTO_VESSEL.has(item.apparatus_id) || INSERTS_INTO_VESSEL.has(it.apparatus_id);
       if (inserts) return false;
+      // 集气瓶要能拖到水槽上（松手即倒扣入水）；毛玻璃片也要能盖到水下的瓶口上。
+      // 按 2D 占地判冲突会让这两步永远落不下去。
+      const overTrough = it.apparatus_id === "pneumatic_trough"
+        && (item.apparatus_id === "gas_jar_250ml" || item.apparatus_id === "glass_plate");
+      if (overTrough) return false;
       // 端口兼容的两件就该叠在一起（塞子进瓶口、导管进塞子孔）。
       // 不放行的话 dragTo 会判「落点被占」，位置停在 100 mm 外，接合浮标永远不出现。
       if (portsCompatible(moved, it, get().apparatus)) return false;
@@ -1173,7 +1468,8 @@ export const useLab = create<LabState>((set, get) => ({
   },
 
   endDrag: () => {
-    const stir = get().stirring;
+    const { stirring: stir, drag } = get();
+    const draggedId = drag?.instanceId;
     set({ mode: "idle", drag: null, stirring: null });
     // 搅拌是操作事实（转速驱动 Re），松棒时入账一条；没转就不记，避免刷空事件
     if (stir) {
@@ -1182,6 +1478,19 @@ export const useLab = create<LabState>((set, get) => ({
         payload: { stir_rate_rad_s: stir.rateRadS },
       });
     }
+    // 集气瓶拖到水槽上方松手 = 自动倒扣入水（一步操作，动画由场景层演）。
+    // 这是「排水集气」的起手式：瓶里灌满水，之后进气才能把水顶出去。
+    if (!draggedId) return;
+    const st = get();
+    const dropped = st.items.find((i) => i.instance_id === draggedId);
+    if (!dropped || dropped.apparatus_id !== "gas_jar_250ml" || dropped.submerged_in) return;
+    const trough = st.items.find((t) => {
+      if (t.apparatus_id !== "pneumatic_trough") return false;
+      const geo = troughGeometry(t);
+      return Math.abs(dropped.x_mm - t.x_mm) <= geo.w / 2
+        && Math.abs(dropped.z_mm - t.z_mm) <= geo.d / 2;
+    });
+    if (trough) get().submergeJar(dropped.instance_id, trough.instance_id);
   },
 
   select: (instanceId) => set((s) => ({
@@ -1204,10 +1513,14 @@ export const useLab = create<LabState>((set, get) => ({
       return;
     }
     if (mode === "idle" && !heating) {
+      // 集气/验满这条链的浮标排在最前：它们只在自己那一对器材到位时才出现，
+      // 不会吃掉「倾倒/接合」——但一旦出现，玩家要做的就是那件事，不该被别的浮标盖住。
+      next = detectLiftNearby(items) ?? detectSubmergeNearby(items)
+        ?? detectEmberNearby(items) ?? detectIgniteNearby(items);
       // 接合优先：对准了才接，接不上才谈倒。两套阈值重叠的区间里
       // 如果先报倾倒，玩家把塞子凑到瓶口只会看到「倾倒」——接合就永远学不会。
       const { apparatus, joints } = get();
-      next = detectConnectNearby(items, apparatus, joints);
+      if (!next) next = detectConnectNearby(items, apparatus, joints);
       if (!next) {
         outer: for (let i = 0; i < items.length; i++) {
           for (let j = i + 1; j < items.length; j++) {
@@ -1225,8 +1538,16 @@ export const useLab = create<LabState>((set, get) => ({
   },
 
   beginPour: (sourceId, targetId) => {
-    const target = get().items.find((i) => i.instance_id === targetId);
-    pourStartVolumeMl = target?.volume_mL ?? 0;
+    const { items } = get();
+    const target = items.find((i) => i.instance_id === targetId);
+    // 倒进漏斗：真正接液的是漏斗下面的瓶子，起点体积要记在瓶子上，
+    // 否则「滤过去了多少」永远记成 0（漏斗自己按设计不存液体）。
+    const bottle = target?.apparatus_id === "funnel_60mm" && target.mounted_on
+      ? items.find((i) => i.instance_id === target.mounted_on) : undefined;
+    pourFunnelBottleId = bottle?.instance_id ?? null;
+    pourStartVolumeMl = target?.apparatus_id === "pneumatic_trough"
+      ? (target.water_mL ?? 0)
+      : bottle ? bottle.volume_mL : (target?.volume_mL ?? 0);
     set({
       mode: "pouring", pourSourceId: sourceId, pourTargetId: targetId,
       nearby: null, selectedId: sourceId, error: null,
@@ -1245,8 +1566,60 @@ export const useLab = create<LabState>((set, get) => ({
     const src = items.find((i) => i.instance_id === pourSourceId);
     const dst = items.find((i) => i.instance_id === pourTargetId);
     if (!src || !dst || src.contents.length === 0 || src.volume_mL <= 0) return;
-    const dstCapacity = dst.kind === "heater" ? 0 : shapeOf(dst).capacity_mL;
-    const room = Math.max(0, dstCapacity - dst.volume_mL);
+
+    /* ---------- 过滤：漏斗是通道，不是容器 ---------- */
+    // 倒进漏斗的液体先落在锥斗里（容量就是卡上的 60 mL），然后由 `filterTick`
+    // 按 Ruth 方程一滴滴漏下去。倒得太猛会先把漏斗灌满——真实如此，不替玩家匀速。
+    if (dst.apparatus_id === "funnel_60mm") {
+      const pour = integratePour({ volume_mL: src.volume_mL, tilt_deg: src.tilt_deg }, physicsGeometryOf(src), dtS);
+      // 漏斗容量取卡上的 60 mL（`shapeFor` 给不出漏斗形状，会退化成 250 mL 的瓶子）
+      const funnelCapMl = get().apparatus.find((a) => a.apparatus_id === dst.apparatus_id)
+        ?.capacity_mL ?? 60;
+      const roomMl = Math.max(0, funnelCapMl - dst.volume_mL);
+      const moved = Math.min(pour.transferred_mL, src.volume_mL, roomMl);
+      if (moved <= 1e-4) {
+        if (roomMl <= 0.01 && get().error !== "漏斗满了") {
+          set({ error: "漏斗满了：等它漏下去再倒" });
+        }
+        return;
+      }
+      const ratio = moved / src.volume_mL;
+      const movedLiquid = src.contents.map((c) => ({ ...c, volume_L: c.volume_L * ratio }));
+      const leftLiquid = src.contents.map((c) => ({ ...c, volume_L: c.volume_L * (1 - ratio) }));
+      const movedSolids = src.solids
+        .map((s) => ({ ...s, mass_g: s.mass_g * ratio }))
+        .filter((s) => s.mass_g > 1e-9);
+      const leftSolids = src.solids
+        .map((s) => ({ ...s, mass_g: s.mass_g * (1 - ratio) }))
+        .filter((s) => s.mass_g > 1e-9);
+      const srcVolume = Math.max(0, src.volume_mL - moved);
+      set({
+        items: items.map((it) => {
+          if (it.instance_id === src.instance_id) {
+            return {
+              ...it, volume_mL: srcVolume, solids: leftSolids,
+              contents: srcVolume > 1e-3 ? leftLiquid : [],
+            };
+          }
+          if (it.instance_id === dst.instance_id) {
+            return {
+              ...it,
+              volume_mL: it.volume_mL + moved,
+              contents: mergeContents(it.contents, movedLiquid),
+              // 悬浮固体跟着液体一起落在纸上，等着被截留
+              solids: [...it.solids, ...movedSolids],
+            };
+          }
+          return it;
+        }),
+        error: null,
+      });
+      return;
+    }
+
+    const dstCapacity = dst.kind === "heater" ? 0 : capacityOf(dst);
+    const dstUsed = dst.apparatus_id === "pneumatic_trough" ? (dst.water_mL ?? 0) : dst.volume_mL;
+    const room = Math.max(0, dstCapacity - dstUsed);
     if (room <= 0.01) {
       if (get().error !== "目标容器已满") set({ error: "目标容器已满：无法继续倒入" });
       return;
@@ -1267,7 +1640,117 @@ export const useLab = create<LabState>((set, get) => ({
           return { ...it, volume_mL: srcVolume, contents: srcVolume > 1e-3 ? remaining : [] };
         }
         if (it.instance_id === dst.instance_id) {
+          if (it.apparatus_id === "pneumatic_trough") {
+            return { ...it, water_mL: (it.water_mL ?? 0) + transferred };
+          }
           return { ...it, volume_mL: it.volume_mL + transferred, contents: mergeContents(it.contents, moved) };
+        }
+        return it;
+      }),
+      error: null,
+    });
+  },
+
+  filterTick: (dtS) => {
+    if (!(dtS > 0)) return;
+    const { items, joints, apparatus } = get();
+    const paperAp = apparatus.find((a) => a.apparatus_id === "filter_paper_90mm");
+    const poreMm = (paperAp?.physics?.filter_pore_um ?? 2.5) / 1000;
+    const areaMm2 = (paperAp as { physics?: { filter_area_mm2?: number } } | undefined)
+      ?.physics?.filter_area_mm2 ?? 2124;
+    /** 每个漏斗这一拍漏下去多少、留下多少（先算完再一次性写，避免读到半更新的瓶子） */
+    const plan = new Map<string, {
+      pass: number; kept: SolidEntry[]; through: SolidEntry[]; liquid: BenchItem["contents"];
+      cake_g: number; d32_mm: number; bottleId: string;
+    }>();
+    for (const it of items) {
+      if (it.apparatus_id !== "funnel_60mm" || it.volume_mL <= 1e-3) continue;
+      const bottle = it.mounted_on
+        ? items.find((i) => i.instance_id === it.mounted_on) : undefined;
+      // 漏斗底下什么都没有：滤液流到台面上，直接损失（不弹窗、不阻止）
+      if (!bottle) {
+        plan.set(it.instance_id, {
+          pass: 0, kept: [], through: [], liquid: [], cake_g: it.filter?.cake_g ?? 0,
+          d32_mm: it.filter?.d32_mm ?? 0, bottleId: "",
+        });
+        continue;
+      }
+      const paper = joints.some((j) => j.host_id === it.instance_id && j.kind === "paper_in_funnel");
+      const f = it.filter ?? { cake_g: 0, filtrate_mL: 0, d32_mm: 0 };
+      const solidsG = it.solids.reduce((s, x) => s + x.mass_g, 0);
+      const cKgM3 = solidsG / Math.max(1e-9, it.volume_mL / 1000);
+      const alpha = paper && f.cake_g > 0.02 ? kozenyCarmanAlpha(Math.max(0.002, f.d32_mm)) : 0;
+      // 驱动力 = 漏斗里液柱的重力水头；没垫纸就是重力把液体灌下去（什么都挡不住）
+      const m3 = paper
+        ? ruthStep({
+          V_m3: f.filtrate_mL / 1e6,
+          A_m2: areaMm2 / 1e6,
+          deltaPPa: 9.81 * Math.max(12, it.volume_mL),
+          viscosityPaS: 1.002e-3,
+          alpha_m2: alpha,
+          cKgM3,
+          Rm_m1: 1e9,
+          dtS,
+        })
+        : it.volume_mL / 1e6;
+      const room = Math.max(0, capacityOf(bottle) - bottle.volume_mL);
+      const pass = Math.min(m3 * 1e6, it.volume_mL, room);
+      if (pass <= 1e-4) continue;
+      const ratio = pass / it.volume_mL;
+      const carried = it.solids
+        .map((s) => ({ ...s, mass_g: s.mass_g * ratio }))
+        .filter((s) => s.mass_g > 1e-9);
+      const kept: SolidEntry[] = [];
+      const through: SolidEntry[] = [];
+      for (const s of carried) {
+        const ret = paper ? retentionFraction(s.d32_mm, poreMm) : 0;
+        const keepG = s.mass_g * ret;
+        if (keepG > 1e-9) kept.push({ ...s, mass_g: keepG });
+        if (s.mass_g - keepG > 1e-9) through.push({ ...s, mass_g: s.mass_g - keepG });
+      }
+      const keptG = kept.reduce((s, x) => s + x.mass_g, 0);
+      plan.set(it.instance_id, {
+        pass, kept, through,
+        liquid: it.contents.map((c) => ({ ...c, volume_L: c.volume_L * ratio })),
+        cake_g: f.cake_g + keptG,
+        d32_mm: keptG > 0
+          ? kept.reduce((s, x) => s + x.mass_g * x.d32_mm, 0) / keptG
+          : f.d32_mm,
+        bottleId: bottle.instance_id,
+      });
+    }
+    if (plan.size === 0) return;
+    set({
+      items: items.map((it) => {
+        const p = plan.get(it.instance_id);
+        if (p) {
+          const left = Math.max(0, it.volume_mL - p.pass);
+          const restSolid = it.solids
+            .map((s) => ({ ...s, mass_g: s.mass_g * (1 - (p.pass / Math.max(1e-9, it.volume_mL))) }))
+            .filter((s) => s.mass_g > 1e-9);
+          return {
+            ...it,
+            volume_mL: p.pass > 0 ? left : 0,       // 底下没瓶子 → 全流光
+            contents: left > 1e-3 ? it.contents.map((c) => ({
+              ...c, volume_L: c.volume_L * (left / Math.max(1e-9, it.volume_mL)),
+            })) : [],
+            solids: p.pass > 0 ? restSolid : [],
+            filter: {
+              cake_g: p.cake_g,
+              filtrate_mL: (it.filter?.filtrate_mL ?? 0) + p.pass,
+              d32_mm: p.d32_mm,
+            },
+          };
+        }
+        const asBottle = [...plan.values()].find((v) => v.bottleId === it.instance_id);
+        if (asBottle) {
+          return {
+            ...it,
+            volume_mL: it.volume_mL + asBottle.pass,
+            contents: mergeContents(it.contents, asBottle.liquid),
+            // 穿过去的细颗粒随滤液进瓶——滤液不会「绝对清澈」，这是真的
+            solids: [...it.solids, ...asBottle.through],
+          };
         }
         return it;
       }),
@@ -1296,9 +1779,35 @@ export const useLab = create<LabState>((set, get) => ({
     });
     if (!pourSourceId || !pourTargetId) return;
     const target = get().items.find((i) => i.instance_id === pourTargetId);
-    if (!target || target.contents.length === 0) return;
-    const transferredMl = Math.max(0, target.volume_mL - pourStartVolumeMl);
-    await solveContainer(pourTargetId);
+    if (!target) return;
+    const isTrough = target.apparatus_id === "pneumatic_trough";
+    const isFunnel = target.apparatus_id === "funnel_60mm";
+    const funnelBottle = isFunnel && pourFunnelBottleId
+      ? get().items.find((i) => i.instance_id === pourFunnelBottleId) : undefined;
+    const transferredMl = isTrough
+      ? Math.max(0, (target.water_mL ?? 0) - pourStartVolumeMl)
+      : isFunnel
+        ? Math.max(0, (funnelBottle?.volume_mL ?? pourStartVolumeMl) - pourStartVolumeMl)
+        : Math.max(0, target.volume_mL - pourStartVolumeMl);
+    // 水槽没有化学组成，不进求解器；瓶装水也只是「装进槽里」。
+    // 过滤时求解的是**滤液所在的瓶子**——漏斗里没有溶液。
+    if (isFunnel) {
+      if (funnelBottle) await solveContainer(funnelBottle.instance_id);
+      await get().reportOp("pour", {
+        source_instance_id: pourSourceId, target_instance_id: pourTargetId,
+        payload: {
+          transferred_volume_L: transferredMl / 1000,
+          through_filter: true,
+          cake_g: target.filter?.cake_g ?? 0,
+          pore_um: get().apparatus.find((a) => a.apparatus_id === "filter_paper_90mm")
+            ?.physics?.filter_pore_um ?? null,
+        },
+      });
+      set({ selectedId: funnelBottle?.instance_id ?? pourTargetId });
+      pourFunnelBottleId = null;
+      return;
+    }
+    if (!isTrough && target.contents.length > 0) await solveContainer(pourTargetId);
     set({ selectedId: pourTargetId });
     await get().reportOp("pour", {
       source_instance_id: pourSourceId, target_instance_id: pourTargetId,
@@ -1387,6 +1896,8 @@ export const useLab = create<LabState>((set, get) => ({
     for (const s of solids) specs[s.compound_id] = s;
     let changed = false;
     const heat: Record<string, number> = {};
+    /** 本拍新生成的 CO₂：跟着「碳酸盐真正溶进溶液」的摩尔数走 */
+    const made = new Map<string, number>();
     const next = items.map((it) => {
       // 广口瓶里的干粉不溶（没有水）；加热器没有内容物
       if (it.solids.length === 0 || it.kind === "heater" || it.kind === "solid_jar") return it;
@@ -1395,6 +1906,30 @@ export const useLab = create<LabState>((set, get) => ({
       if (out.dissolved_g <= 0 && out.precipitated_g <= 0) return it;
       changed = true;
       if (Math.abs(out.heat_J) > 1e-9) heat[it.instance_id] = (get().pendingHeatJ[it.instance_id] ?? 0) + out.heat_J;
+      // 碳酸盐溶进酸里 → 立即按 1:1 放 CO₂（CO₃²⁻ + 2H⁺ → CO₂↑ + H₂O）。
+      // 速率由 Noyes–Whitney 的溶解速率给，不另造一个「产气速率常数」；
+      // 总量由酸当量封顶（酸不够时再多的碳酸钠也变不出气）。
+      if (out.dissolved_g > 0 && it.contents.some((c) => isAcid(c.compound_id))) {
+        let mol = 0;
+        for (const before of it.solids) {
+          if (!isCarbonate(before.compound_id)) continue;
+          const after = out.solids.find((x) => x.compound_id === before.compound_id);
+          const dm = before.mass_g - (after?.mass_g ?? 0);
+          if (dm <= 0) continue;
+          const spec = specs[before.compound_id];
+          if (spec?.molar_mass_g_mol) mol += dm / spec.molar_mass_g_mol;
+        }
+        if (mol > 0) {
+          let budget = acidBudget.get(it.instance_id);
+          if (!budget) {
+            budget = { mol: acidCapacityMol(it) };
+            acidBudget.set(it.instance_id, budget);
+          }
+          const dMol = Math.min(mol, budget.mol);
+          budget.mol -= dMol;
+          if (dMol > 0) made.set(it.instance_id, (made.get(it.instance_id) ?? 0) + dMol);
+        }
+      }
       return { ...it, contents: out.contents, solids: out.solids, volume_mL: out.volume_mL };
     });
     if (changed) {
@@ -1403,6 +1938,16 @@ export const useLab = create<LabState>((set, get) => ({
         // 溶解热交给求解器记账（它持有比热与水质量），前端只搬运焦耳数
         pendingHeatJ: { ...get().pendingHeatJ, ...heat },
       });
+    }
+    if (made.size) {
+      const now = performance.now();
+      for (const [id, mol] of made) {
+        pendingGas.set(id, (pendingGas.get(id) ?? 0) + mol);
+        // 液面上的气泡强度：体积流率 → 可数气泡频率（与检漏同一个换算式）
+        const flowMlS = (mol * 0.0245 * 1e6) / Math.max(0.05, dtS);
+        reactionBubble.set(id, Math.max(1, bubbleRatePerS(flowMlS / 1e6)));
+        reactionBubbleAt.set(id, now);
+      }
     }
   },
 
@@ -1738,6 +2283,12 @@ export const useLab = create<LabState>((set, get) => ({
     bubbleRate.clear();
     bubbleRateAt.clear();
     jointAttempts.clear();
+    reactionBubble.clear();
+    reactionBubbleAt.clear();
+    outletBubble.clear();
+    outletRoutes.clear();
+    acidBudget.clear();
+    pendingGas.clear();
     set({
       items: [], panelByContainer: {}, speciationById: {}, selectedPanel: null,
       temperatureHistory: {}, pendingHeatJ: {}, snapshot: null,
@@ -1774,10 +2325,11 @@ export const useLab = create<LabState>((set, get) => ({
     if (!host || !guest) return null;
     const hostAp = apparatus.find((a) => a.apparatus_id === host.apparatus_id);
     const guestAp = apparatus.find((a) => a.apparatus_id === guest.apparatus_id);
-    // 名义插入深度：塞子全塞只露 6 mm（真实胶塞就是这么用的），其余接合按 8 mm
+    // 名义插入深度：塞子全塞只露 6 mm（真实胶塞就是这么用的），其余接合按 8 mm；
+    // 漏斗的锥柄长 40 mm，插进瓶口要坐住——8 mm 会让整个锥斗悬在瓶口上方
     const nominal = kind === "stopper_in_neck"
       ? Math.max(6, (guestAp?.physics?.stopper_height_mm ?? 28) - 6)
-      : 8;
+      : kind === "funnel_in_mouth" ? 34 : kind === "paper_in_funnel" ? 30 : 8;
     // 型号贴合度：塞子下径与瓶颈内径的差。差得多就封不住——这是**几何事实**，
     // 不是抽样给的随机（24/29 的塞子塞 19/26 的瓶口，怎么抽都漏）。
     const sizeFit = kind === "stopper_in_neck"
@@ -1824,6 +2376,7 @@ export const useLab = create<LabState>((set, get) => ({
           x_mm: host.x_mm,
           z_mm: host.z_mm,
           mounted_on: host.instance_id,
+          mount_point: kind === "plate_on_jar" ? "mouth" : undefined,
           mount_depth_mm: sample.insert_depth_mm,
           mount_coax_mm: sample.coax_offset_mm,
         }
@@ -1894,10 +2447,166 @@ export const useLab = create<LabState>((set, get) => ({
     return { bubbles: rate > 0.2, ratePerS: rate };
   },
 
+  /* ------------------------- 集气与验满（011） ------------------------- */
+
+  submergeJar: (jarId, troughId) => {
+    const { items, joints } = get();
+    const jar = items.find((i) => i.instance_id === jarId);
+    const trough = items.find((i) => i.instance_id === troughId);
+    if (!jar || !trough || jar.apparatus_id !== "gas_jar_250ml") return false;
+    if (jar.submerged_in) return false;
+    if (joints.some((j) => j.host_id === jarId && j.kind === "plate_on_jar")) {
+      set({ error: "毛玻璃片还盖着，先揭开再入水" });
+      return false;
+    }
+    if (jar.volume_mL > 0.5) {
+      set({ error: "集气瓶里有液体，先倒空" });
+      return false;
+    }
+    const cap = capacityOf(jar);
+    const water = trough.water_mL ?? 0;
+    if (water < cap * 0.98) {
+      set({ error: "水槽里的水不够把集气瓶灌满（约需 250 mL）" });
+      return false;
+    }
+    const geo = troughGeometry(trough);
+    // 落点限制在槽内：倒扣的瓶子要真的在水里，不能半挂在槽壁上
+    const halfW = shapeOf(jar).width_mm / 2 + 2;
+    const halfD = shapeOf(jar).width_mm / 2 + 2;
+    const x = Math.max(trough.x_mm - geo.w / 2 + halfW,
+      Math.min(trough.x_mm + geo.w / 2 - halfW, jar.x_mm));
+    const z = Math.max(trough.z_mm - geo.d / 2 + halfD,
+      Math.min(trough.z_mm + geo.d / 2 - halfD, jar.z_mm));
+    // 水从槽里进了瓶：体积守恒，不能两边都记满
+    set({
+      items: items.map((it) => {
+        if (it.instance_id === troughId) return { ...it, water_mL: water - cap };
+        if (it.instance_id === jarId) {
+          return {
+            ...it, x_mm: x, z_mm: z, tilt_deg: 0,
+            volume_mL: cap,
+            contents: [{ compound_id: "water", concentration_mol_L: 1.0, volume_L: cap / 1000 }],
+            submerged_in: { trough_id: troughId, at_ms: performance.now(), inverted: true },
+            collected_gas: undefined,
+          };
+        }
+        return it;
+      }),
+      selectedId: jarId,
+      error: null,
+    });
+    void get().reportOp("submerge", {
+      target_instance_id: jarId,
+      payload: { trough_id: troughId, filled_mL: cap, inverted: true },
+    });
+    return true;
+  },
+
+  liftJar: (jarId) => {
+    const { items, joints } = get();
+    const jar = items.find((i) => i.instance_id === jarId);
+    if (!jar?.submerged_in) return;
+    const trough = items.find((i) => i.instance_id === jar.submerged_in!.trough_id);
+    const capped = joints.some((j) => j.host_id === jarId && j.kind === "plate_on_jar");
+    const shape = shapeOf(jar);
+    // 出水后落在槽的右侧；槽右壁外再让 40 mm，尽量不压别的器材
+    const free = findFreeSpot(
+      items.filter((i) => i.instance_id !== jarId),
+      shape.width_mm, shape.width_mm, trough?.z_mm ?? jar.z_mm,
+    );
+    const x = free?.x_mm ?? ((trough?.x_mm ?? jar.x_mm) + 150);
+    const z = free?.z_mm ?? jar.z_mm;
+    const waterMl = jar.volume_mL;
+    set({
+      items: items.map((it) => {
+        if (it.instance_id === jarId) {
+          return {
+            ...it, x_mm: x, z_mm: z, tilt_deg: 0,
+            // 没盖片：气跑了、水也流回去了——瓶里什么都不剩
+            volume_mL: capped ? it.volume_mL : 0,
+            contents: capped ? it.contents : [],
+            collected_gas: capped ? it.collected_gas : undefined,
+            submerged_in: undefined,
+          };
+        }
+        if (it.instance_id === trough?.instance_id && !capped) {
+          return { ...it, water_mL: (it.water_mL ?? 0) + waterMl };
+        }
+        return it;
+      }),
+      selectedId: jarId,
+      notice: capped ? undefined : { text: "没盖毛玻璃片就把瓶子提出来——气跑了，水也流回去了", at: Date.now() },
+      error: null,
+    });
+    void get().reportOp("lift_jar", {
+      target_instance_id: jarId,
+      payload: { capped, gas_lost: !capped, collected_mL: capped ? (jar.collected_gas?.volume_mL ?? 0) : 0 },
+    });
+  },
+
+  igniteSplint: (splintId, burnerId) => {
+    const { items } = get();
+    const splint = items.find((i) => i.instance_id === splintId);
+    const burner = items.find((i) => i.instance_id === burnerId);
+    if (!splint || splint.apparatus_id !== "wooden_splint" || !burner?.lit) return false;
+    set({ items: items.map((it) => (it.instance_id === splintId ? { ...it, lit: true } : it)) });
+    void get().reportOp("ignite", {
+      target_instance_id: splintId, payload: { source_instance_id: burnerId, splint: true },
+    });
+    return true;
+  },
+
+  testEmber: (splintId, jarId) => {
+    const { items, joints } = get();
+    const splint = items.find((i) => i.instance_id === splintId);
+    const jar = items.find((i) => i.instance_id === jarId);
+    if (!splint?.lit || !jar) return "none";
+    // 瓶还倒扣在水里：火伸进去只有一种结果——滋一声灭了。这不是「验满」，是操作失误。
+    if (jar.submerged_in) {
+      set({
+        items: items.map((it) => (it.instance_id === splintId
+          ? { ...it, lit: false, flash_at_ms: performance.now() } : it)),
+        notice: { text: "木条伸进水里，滋一声就灭了——瓶还倒扣在水槽里，先提出来", at: Date.now() },
+      });
+      void get().reportOp("ember_test", {
+        target_instance_id: jarId,
+        payload: { splint_id: splintId, result: "wet", purity: 0, gas: "air" },
+      });
+      return "none";
+    }
+    // 盖着毛玻璃片：木条伸不进去。真实实验室里这就是「盖着的东西没法验」。
+    if (joints.some((j) => j.host_id === jarId && j.kind === "plate_on_jar")) {
+      set({ error: "毛玻璃片盖着，木条伸不进去——先揭开" });
+      return "none";
+    }
+    // 没集过气的瓶子就是一瓶空气：照测，结果是「没变化」。不给提示、不拦着，
+    // 因为真实实验室里也没人拦你——空瓶本来就是一个有用的对照。
+    const g = jar.collected_gas ?? { kind: "co2" as const, volume_mL: 0, purity: 0, purged_mL: 0 };
+    const result = emberTest(g.purity, g.kind);
+    set({
+      items: items.map((it) => {
+        if (it.instance_id === splintId) {
+          // CO₂ 熄灭 / H₂ 爆鸣都会把火带走；O₂ 复燃（火更亮，仍着着）
+          return result === "rekindle"
+            ? { ...it, flash_at_ms: performance.now() }
+            : { ...it, lit: false, flash_at_ms: performance.now() };
+        }
+        return it;
+      }),
+    });
+    void get().reportOp("ember_test", {
+      target_instance_id: jarId,
+      payload: { splint_id: splintId, result, purity: g.purity, gas: g.kind },
+    });
+    return result;
+  },
+
   /* ------------------------- 装置演化与损毁 ------------------------- */
 
   deviceTick: (dtS) => {
     if (!(dtS > 0)) return;
+    // 过滤先走：漏斗里排队的液体按 Ruth 往下漏（与装置演化互不干扰，但要在取快照前落账）
+    get().filterTick(dtS);
     const st = get();
     const dev = ensureDeviceState();
     // 不做「每帧清空」：演化只有 4 Hz，渲染 60 Hz，清空会让气泡数少 15 倍。
@@ -1949,6 +2658,61 @@ export const useLab = create<LabState>((set, get) => ({
     }
     for (const id of Object.keys(dev.vessels)) if (!alive.has(id)) delete dev.vessels[id];
 
+    /* ---------- 1.5 导气出口：接了导管 → 气从管口走（集气/水封） ---------- */
+    outletRoutes.clear();
+    // 排气口气泡也有 TTL：装置演化 4 Hz，渲染 60 Hz，过期就停
+    for (const [id, o] of outletBubble) {
+      if (nowMs - o.at > BUBBLE_RATE_TTL_MS) outletBubble.delete(id);
+    }
+    for (const item of st.items) {
+      if (item.kind !== "vessel") continue;
+      const v = dev.vessels[item.instance_id];
+      if (!v) continue;
+      const o = outletOf(item, st.items, st.joints);
+      if (!o) { delete v.outlet; continue; }
+      // 出口在水槽里？水柱静压顶在管口上，得先顶开才冒泡
+      let trough: BenchItem | null = null;
+      let level = 0;
+      for (const t of st.items) {
+        if (t.apparatus_id !== "pneumatic_trough") continue;
+        const geo = troughGeometry(t);
+        if (o.x_mm < t.x_mm - geo.w / 2 || o.x_mm > t.x_mm + geo.w / 2) continue;
+        if (o.z_mm < t.z_mm - geo.d / 2 || o.z_mm > t.z_mm + geo.d / 2) continue;
+        trough = t; level = geo.level; break;
+      }
+      const submerged = Boolean(trough && o.y_mm < level - 1);
+      // 被倒扣的集气瓶罩住？瓶口半径内 + 管口低于水面
+      let jarId: string | undefined;
+      for (const j of st.items) {
+        if (!j.submerged_in || j.apparatus_id !== "gas_jar_250ml") continue;
+        if (trough && j.submerged_in.trough_id !== trough.instance_id) continue;
+        const r = shapeOf(j).mouthRadius_mm - 4;
+        if (Math.hypot(o.x_mm - j.x_mm, o.z_mm - j.z_mm) > r) continue;
+        if (!submerged) continue;
+        jarId = j.instance_id; break;
+      }
+      // 盖了毛玻璃片的瓶子是个密闭容器：管口等于被封住，气无路可走（会憋压 → 可能顶飞塞子）
+      const capped = jarId && st.joints.some((j) => j.host_id === jarId && j.kind === "plate_on_jar");
+      if (capped) { delete v.outlet; continue; }
+      v.outlet = {
+        tubeDiaMm: o.tubeInnerMm,
+        tubeLengthMm: o.tubeLengthMm,
+        backPressurePa: submerged ? hydrostaticBackPressurePa(level - o.y_mm) : 0,
+        x_mm: o.x_mm, y_mm: o.y_mm, z_mm: o.z_mm,
+      };
+      outletRoutes.set(item.instance_id, {
+        tubeId: o.tubeId, jarId, troughId: trough?.instance_id,
+        x_mm: o.x_mm, y_mm: o.y_mm, z_mm: o.z_mm,
+      });
+    }
+
+    // 把这一拍溶解产生的 CO₂ 并进顶空：压强上升 → 出口/泄漏把气排走
+    for (const [id, mol] of pendingGas) {
+      const v = dev.vessels[id];
+      if (v) v.gas.co2 += mol;
+    }
+    pendingGas.clear();
+
     /* ---------- 2. 演化一步 ---------- */
     stepDevice(dev, dtS);
 
@@ -1973,6 +2737,10 @@ export const useLab = create<LabState>((set, get) => ({
     const ejected: JointRecord[] = [];
     /** 每只被顶飞的塞子：起点 + 初速（轨迹交给场景层刚体，不在这里积分） */
     const ejectPlan = new Map<string, NonNullable<BenchItem["eject"]>>();
+    /** 本步进入集气瓶的气量（mL 与其中目标气体 mL），最后一次性写回状态 */
+    const gasToJar = new Map<string, { v: number; co2v: number; troughId?: string }>();
+    /** 本步被倒吸进容器的水（mL）与水从哪来——水不会凭空出现，槽里得少掉一截 */
+    const suckToVessel = new Map<string, { mL: number; troughId?: string }>();
     let seq = 0;
 
     for (const ev of events) {
@@ -2052,6 +2820,76 @@ export const useLab = create<LabState>((set, get) => ({
         continue;
       }
 
+      // 气体经导管离开容器：接在集气瓶里就记进瓶的账，没接就从管口冒到水里
+      if (ev.type === "gas_out" && ev.mol) {
+        const route = outletRoutes.get(ev.instance_id);
+        if (!route) continue;
+        // 摩尔 → 体积（管口附近就是环境温度/常压，别拿瓶内高温去折算，
+        // 那会把「冷下来以后还剩多少气」系统性高估）
+        const V = (ev.mol * R_J_PER_MOL_K * ENV_TEMPERATURE_K) / P_ATM_PA * 1e6;
+        const co2V = V * Math.max(0, Math.min(1, ev.fraction ?? 0));
+        if (route.jarId) {
+          const acc = gasToJar.get(route.jarId) ?? { v: 0, co2v: 0, troughId: route.troughId };
+          acc.v += V; acc.co2v += co2V;
+          gasToJar.set(route.jarId, acc);
+          // 气进了倒扣的瓶里，但**看得见的是气泡**：从管口冒出来、穿过瓶口、升到瓶里水面才破。
+          // 这是排水法最好看的那个瞬间，也是「正在集气」唯一的视觉证据（气本身是看不见的）。
+          const jar = st.items.find((i) => i.instance_id === route.jarId);
+          if (jar && ev.flow_mL_s) {
+            const rate = bubbleRatePerS(Math.max(0, ev.flow_mL_s) / 1e6);
+            if (rate > 0.5) {
+              const shape = shapeOf(jar);
+              // 瓶里的水面：倒扣时水从瓶口往上积，水位 = 瓶口高度 + 水占内腔的比例 × 瓶高
+              const frac = Math.max(0, Math.min(1, jar.volume_mL / Math.max(1, shape.capacity_mL)));
+              outletBubble.set(`jar:${route.jarId}`, {
+                rate, x_mm: route.x_mm, y_mm: route.y_mm, z_mm: route.z_mm,
+                top_mm: TROUGH_CLEARANCE_MM + shape.height_mm * frac,
+                at: performance.now(),
+              });
+            }
+          }
+        } else if (route.troughId && ev.flow_mL_s) {
+          const rate = bubbleRatePerS(Math.max(0, ev.flow_mL_s) / 1e6);
+          if (rate > 0.5) {
+            outletBubble.set(route.tubeId, {
+              rate, x_mm: route.x_mm, y_mm: route.y_mm, z_mm: route.z_mm,
+              // 水面高度：气泡升到这里就破（不是无限往上飘）
+              top_mm: route.troughId
+                ? troughGeometry(st.items.find((i) => i.instance_id === route.troughId)!).level
+                : route.y_mm + 30,
+              at: performance.now(),
+            });
+          }
+        }
+        continue;
+      }
+
+      // 倒吸：管口埋在水下、瓶里的负压超过水柱能顶住的压差 → 水顺着导管被压进瓶里。
+      // 这不是「吸水动画」，是一笔账：水占掉顶空体积 → 负压自己回升 → 自己停。
+      // 所以拔火后的热瓶会「咕嘟咕嘟」把水吸到刚好平衡，而不是无休止地吸下去。
+      if (ev.type === "back_suck") {
+        const route = outletRoutes.get(ev.instance_id);
+        const tube = v?.outlet;
+        const drive = Math.max(0, -(ev.gauge_kPa ?? 0) * 1000 - (ev.seal_pa ?? 0));
+        if (route && tube && drive > 0) {
+          // 锐边孔出流 v = Cd·√(2Δp/ρ)，Cd = 0.62（管里是水柱，不是气流，别拿 Poiseuille 硬套）
+          const vMmS = 0.62 * Math.sqrt((2 * drive) / 1000) * 1000;
+          const areaMm2 = Math.PI * (tube.tubeDiaMm / 2) ** 2;
+          const step = (areaMm2 * vMmS * dtS) / 1000;            // mm³ → mL
+          const room = Math.max(0, shapeOf(item).capacity_mL - item.volume_mL);
+          const mL = Math.min(step, room);
+          if (mL > 0) {
+            const acc = suckToVessel.get(ev.instance_id) ?? { mL: 0, troughId: route.troughId };
+            acc.mL += mL;
+            suckToVessel.set(ev.instance_id, acc);
+          }
+          // 冷的水碰到热玻璃 = 热震（这一步交给 damageStep/thermalShockCrack 判，
+          // 钠钙瓶 50 K 就炸：热瓶倒吸是会炸的，这不该被悄悄放过）
+          if (v) v.contact_c = ENV_TEMPERATURE_K - 273.15;
+        }
+        continue;
+      }
+
       // leak_bubble：只在「涂过肥皂水」时才有视觉；否则缝里漏的气看不见（真实如此）
       if (ev.type === "leak_bubble" && ev.rate_per_s) {
         const joint = st.joints.find((jj) => jj.host_id === ev.instance_id);
@@ -2070,8 +2908,52 @@ export const useLab = create<LabState>((set, get) => ({
     for (const j of ejected) {
       for (const k of st.joints) if (k.host_id === j.guest_id) dropIds.add(k.guest_id);
     }
+    // 集气瓶的水位随进气下降、槽里的水跟着涨：体积从瓶里搬到槽里，不凭空消失
+    const waterBack = new Map<string, number>();
+    for (const acc of gasToJar.values()) {
+      if (acc.troughId) waterBack.set(acc.troughId, (waterBack.get(acc.troughId) ?? 0) + acc.v);
+    }
+    // 倒吸的水从槽里来：水槽得少一截，否则「吸上来的水」是凭空造的
+    const waterLoss = new Map<string, number>();
+    for (const acc of suckToVessel.values()) {
+      if (acc.troughId) waterLoss.set(acc.troughId, (waterLoss.get(acc.troughId) ?? 0) + acc.mL);
+    }
     set((s0) => ({
       items: s0.items.map((it) => {
+        const suck = suckToVessel.get(it.instance_id);
+        if (suck && suck.mL > 0) {
+          const p = patches.get(it.instance_id) ?? {};
+          const contents = (it.contents ?? []).map((c) => ({ ...c }));
+          const w = contents.find((c) => c.compound_id === "water");
+          if (w) w.volume_L += suck.mL / 1000;
+          else contents.push({ compound_id: "water", concentration_mol_L: 0, volume_L: suck.mL / 1000 });
+          return { ...it, ...p, volume_mL: (it.volume_mL ?? 0) + suck.mL, contents };
+        }
+        const acc = gasToJar.get(it.instance_id);
+        if (acc) {
+          const cap = shapeOf(it).capacity_mL;
+          const prev = it.collected_gas ?? { kind: "co2" as const, volume_mL: 0, purity: 0, purged_mL: 0 };
+          const purged = prev.purged_mL + acc.v;
+          const volume = Math.min(cap, prev.volume_mL + acc.v);
+          const water = Math.max(0, cap - volume);
+          return {
+            ...it,
+            volume_mL: water,
+            contents: water > 0.5
+              ? [{ compound_id: "water", concentration_mol_L: 1.0, volume_L: water / 1000 }]
+              : [],
+            collected_gas: {
+              kind: prev.kind, volume_mL: volume,
+              // 排水法只进不出：纯度 = 累计账，不是 1−exp 那种「冲久了就纯」
+              purity: collectedGasPurity(prev, acc.co2v, acc.v),
+              purged_mL: purged,
+            },
+          };
+        }
+        const back = waterBack.get(it.instance_id);
+        if (back) return { ...it, water_mL: (it.water_mL ?? 0) + back };
+        const loss = waterLoss.get(it.instance_id);
+        if (loss) return { ...it, water_mL: Math.max(0, (it.water_mL ?? 0) - loss) };
         const p = patches.get(it.instance_id);
         if (dropIds.has(it.instance_id)) {
           return {

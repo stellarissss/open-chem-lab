@@ -200,6 +200,25 @@ def tube_bent(w: float, h: float) -> str:
     )
     return svg(w, h, body)
 
+def tube_delivery(w: float, h: float) -> str:
+    # ∩ 形下弯导气管：左腿插塞孔、拱顶跨过、右腿垂入水面以下
+    body = (
+        f'<path d="M{w*0.22} {h*0.96}V{h*0.36}a{w*0.20} {w*0.20} 0 0 1 {w*0.40} 0V{h*0.96}"/>'
+        f'<path d="M{w*0.30} {h*0.96}V{h*0.38}a{w*0.12} {w*0.12} 0 0 1 {w*0.24} 0V{h*0.96}"/>'
+    )
+    return svg(w, h, body)
+
+def splint(w: float, h: float) -> str:
+    # 横放的木条：双线为杆身，右端斜切为烧焦的尖端（6 mm 薄的画幅里也能读出来）
+    y0 = h * 0.32
+    y1 = h * 0.68
+    body = (
+        f'<path d="M{w*0.04} {y0:.2f}h{w*0.78}l{w*0.10} {h*0.06}l-{w*0.10} {h*0.26}H{w*0.04}Z"/>'
+        f'<path d="M{w*0.08} {y1:.2f}h{w*0.80}"/>'
+        f'<path d="M{w*0.82} {y0:.2f}l{w*0.10} {h*0.22}" fill="{STROKE}"/>'
+    )
+    return svg(w, h, body)
+
 def tubing(w: float, h: float) -> str:
     body = (
         f'<path d="M{w*0.06} {h*0.3}c{w*0.18} -{h*0.4} {w*0.3} {h*0.5} {w*0.44} {h*0.2}'
@@ -279,12 +298,14 @@ RENDER = {
     "rubber_stopper_19_26": stopper,
     "glass_tube_straight": tube_straight,
     "glass_tube_bent": tube_bent,
+    "glass_tube_delivery": tube_delivery,
     "rubber_tubing": tubing,
     "gas_jar_250ml": gasjar,
     "pneumatic_trough": trough,
     "glass_plate_80mm": plate,
     "soap_bottle": soap,
     "cleaning_cloth": cloth,
+    "wooden_splint": splint,
     "flask_250ml": flask,
 }
 

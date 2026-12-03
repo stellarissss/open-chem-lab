@@ -13,7 +13,7 @@ import {
 import type { VisualState } from "../phenomenaVisual";
 import {
   buildGlass, cavityGeometry, cylinderBase, innerRadiusAt, levelForVolume,
-  surfaceDisc, wallBand, type VesselShape,
+  levelForVolumeFromMouth, surfaceDisc, wallBand, type VesselShape,
 } from "./profiles";
 import {
   contactShadowTexture, glassMaterial, labelTexture, solutionMaterial, TOKEN,
@@ -67,6 +67,7 @@ export class VesselObject {
   private readonly clipPlane = new Plane(new Vector3(0, -1, 0), 0);
   private level_mm: number;
   private tilt_deg = 0;
+  private inverted = false;
   private visual: VisualState | null = null;
   private readonly halfWidth: number;
   private readonly lipRadius: number;
@@ -234,6 +235,29 @@ export class VesselObject {
     return g;
   }
 
+  /**
+   * 倒扣（集气瓶入水）：整个模型绕 z 转 180°，瓶口朝下。
+   * 液面高度必须改从瓶口量——否则水会被画到「瓶底」（视觉上的顶端）那一小段。
+   */
+  setInverted(on: boolean): void {
+    this.setFlipAngle(on ? Math.PI : 0);
+  }
+
+  /**
+   * 连续翻转角（rad）：倒扣入水/提出水面的过渡用。
+   * 液面从瓶口量还是从瓶底量，按「是否已翻过 90°」切换——
+   * 90° 附近本来就看不出水面方向，切换点选在这里最不容易露馅。
+   */
+  setFlipAngle(rad: number): void {
+    const inv = rad > Math.PI / 2;
+    this.inverted = inv;
+    this.root.rotation.z = rad;
+    this.root.updateWorldMatrix(true, false);
+    this.updateSurface();
+  }
+
+  isInverted(): boolean { return this.inverted; }
+
   /** 位置：底座中心在 (x, baseY, z)，倾角绕瓶口。 */
   setTransform(x: number, baseY: number, z: number, tiltDeg: number): void {
     const tiltChanged = Math.abs(this.tilt_deg - tiltDeg) > 1e-3;
@@ -286,7 +310,10 @@ export class VesselObject {
    */
   applyState(volumeMl: number, visual: VisualState | null, temperatureK: number): void {
     this.visual = visual;
-    this.level_mm = levelForVolume(this.shape, volumeMl);
+    // 倒扣时体积从瓶口往上算：水在低处（瓶口侧）、气在瓶底侧
+    this.level_mm = this.inverted
+      ? levelForVolumeFromMouth(this.shape, volumeMl)
+      : levelForVolume(this.shape, volumeMl);
 
     const hasLiquid = volumeMl > 0.05;
     this.liquid.visible = hasLiquid;

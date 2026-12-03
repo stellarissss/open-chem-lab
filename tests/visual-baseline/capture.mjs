@@ -374,54 +374,63 @@ if (burst.debris > 0) {
   console.log('  skip 12-burst：本次未产生碎片（status=' + burst.status + '）');
 }
 
-// ------------------------------------- 13 检漏：肥皂水在接口起泡（011）
+/**
+ * 装配辅助：接合要「塞得正」才封得住——重塞到 q≥0.85 为止（与 11 同一套口径）。
+ * 11/13/14/15 四枪共用，所以提到第一次用到之前定义。
+ */
+const connectBest = async (a, b, kind, minQ = 0.85) => lab(async ([h, gst, k, need]) => {
+  const g = () => window.__stLab.getState();
+  let last = null;
+  for (let i = 0; i < 20; i++) {
+    const t = g().connectJoints(h, gst, k);
+    if (!t) break;
+    last = t;
+    if (t.seal_quality >= need) break;
+    g().disconnectJoint(t.joint_id);
+  }
+  return last;
+}, [a, b, kind, minQ]);
+
+// --------------------------- 13 水封检漏：导管口在水里冒泡才叫「气密」（011）
+// 为什么不是肥皂水：接了导管的容器不是密闭容器，气顺着管子走了，接口上根本不建压差，
+// 肥皂水当然不冒泡。能看见「气在往外走」的地方只有一处——管口没进水里。
 await reset();
 const leak = await lab(() => {
   const g = window.__stLab.getState;
-  const flask = g().placeFromShelf('apparatus', 'flask_250ml', -140, 40); g().endDrag();
-  const stopper = g().placeFromShelf('apparatus', 'rubber_stopper_24_29', -420, 40); g().endDrag();
-  const tube = g().placeFromShelf('apparatus', 'glass_tube_bent', -560, 40); g().endDrag();
+  const trough = g().placeFromShelf('apparatus', 'pneumatic_trough', 0, 40); g().endDrag();
+  const flask = g().placeFromShelf('apparatus', 'flask_250ml', -160, 40); g().endDrag();
+  const stopper = g().placeFromShelf('apparatus', 'rubber_stopper_24_29', -460, 240); g().endDrag();
+  const tube = g().placeFromShelf('apparatus', 'glass_tube_delivery', -620, 240); g().endDrag();
+  const burner = g().placeFromShelf('apparatus', 'bunsen_burner', -160, -120); g().endDrag();
   window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === flask
-    ? { ...it, volume_mL: 55, temperature_K: 298.15,
-        contents: [{ compound_id: 'water', concentration_mol_L: 0, volume_L: 0.055 }] } : it) }));
-  // 塞子挑一个「微漏」的（q≈0.8）：建得起压、又确实在冒泡——这是检漏最有戏的一档
-  let j = null;
-  for (let i = 0; i < 20; i++) {
-    const t = window.__stLab.getState().connectJoints(flask, stopper, 'stopper_in_neck');
-    if (!t) break;
-    j = t;
-    if (t.seal_quality >= 0.75 && t.seal_quality <= 0.86) break;
-    if (i < 19) window.__stLab.getState().disconnectJoint(t.joint_id);
-  }
-  // 导管插严（不严的话塞孔敞着，一点压都留不住）
-  for (let i = 0; i < 20; i++) {
-    const t = window.__stLab.getState().connectJoints(stopper, tube, 'tube_in_stopper');
-    if (!t) break;
-    if (t.seal_quality >= 0.85) break;
-    window.__stLab.getState().disconnectJoint(t.joint_id);
-  }
-  return { flask, q: j?.seal_quality, jointId: j?.joint_id };
+    ? { ...it, volume_mL: 60, temperature_K: 298.15,
+        contents: [{ compound_id: 'water', concentration_mol_L: 0, volume_L: 0.06 }] } : it) }));
+  return { trough, flask, stopper, tube, burner };
 });
-console.log('  leak', JSON.stringify(leak));
-await drive(6);
-// 塞好之后再加热到 55 °C：压力是「温度升上去」造出来的，不是塞的时候就在
-await lab((flask) => window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === flask
-  ? { ...it, temperature_K: 328.15 } : it) })), leak.flask);
-await page.waitForTimeout(600);   // 装置演化是 250 ms 一拍，等两拍把表压建立起来
-await drive(10);
-const soap = await lab((jid) => window.__stLab.getState().soapJoint(jid), leak.jointId);
-const gauge = await lab((flask) => window.__stStage && window.__stDev().vessels[flask]?.gauge_kPa, leak.flask);
-console.log('  soap', JSON.stringify(soap), 'gauge_kPa', gauge);
-await drive(34);                  // 冒够 30 帧，气泡池铺满口沿
-const bLive = await lab(() => (window.__stBubbles ? window.__stBubbles().live : 0));
-console.log('  bubbles live =', bLive);
+const qS13 = await connectBest(leak.flask, leak.stopper, 'stopper_in_neck');
+const qT13 = await connectBest(leak.stopper, leak.tube, 'tube_in_stopper');
+await page.waitForTimeout(400);
+// 加热：气被温度顶出来，从管口冒到水里——冒泡 = 气在走；不冒 = 要么堵了，要么没建压
+await lab(([burner, flask]) => window.__stLab.getState().toggleHeat(burner, flask), [leak.burner, leak.flask]);
+await page.waitForTimeout(900);
+await drive(20);
+const sealInfo = await lab((flask) => {
+  const v = window.__stDev().vessels[flask];
+  return {
+    gauge_kPa: +(v.gauge_kPa * 1000).toFixed(0) / 1000,
+    back_pa: Math.round(v.outlet?.backPressurePa ?? 0),
+    outlet_y: Math.round(v.outlet?.y_mm ?? -1),
+  };
+}, leak.flask);
+console.log('  13-seal', JSON.stringify({ qStop: qS13?.seal_quality, qTube: qT13?.seal_quality, ...sealInfo }));
+await drive(30);                  // 冒够 30 帧：让气泡串从管口升到水面
+console.log('  bubbles live =', await lab(() => (window.__stBubbles ? window.__stBubbles().live : 0)));
 await lab(() => {
   const raw = window.__stStage._raw();
   window.__stStage.setFixedTime(raw.timeS);   // 定格：气泡不再上浮/破掉，画面可复现
   window.__stLab.getState().select(null);
 });
-await view(2.6, -140, 118);
-// 同上：把指针挪到空白处，等过一轮 nearby 轮询
+await view(2.4, -40, 74);
 await page.mouse.move(150, 160);
 await page.waitForTimeout(280);
 await lab(() => { window.__stLab.setState({ nearby: null, hoverId: null }); });
@@ -429,7 +438,293 @@ await drive(3);
 console.log('  bubbles@shot =', await lab(() => (window.__stBubbles ? window.__stBubbles().live : 0)));
 await shot('13-leak-test.png');
 await lab(() => window.__stStage.setFixedTime(null));
+
+/* ------------------------- 16/17 过滤与倒吸（011 收尾） ------------------------- */
+// ----------------------------------- 16 过滤：滤纸上留下滤饼，滤液滴进下面的瓶子
+await reset();
+const filt = await lab(async () => {
+  const g = window.__stLab.getState;
+  const flask = g().placeFromShelf('apparatus', 'flask_250ml', 40, 60); g().endDrag();
+  const funnel = g().placeFromShelf('apparatus', 'funnel_60mm', 40, 60); g().endDrag();
+  const paper = g().placeFromShelf('apparatus', 'filter_paper_90mm', -300, 40); g().endDrag();
+  const beaker = g().placeFromShelf('apparatus', 'beaker_250ml', -420, 60); g().endDrag();
+  // 浑浊液：150 mL 水 + 2.4 g 碳酸钙（不溶于水，正是要被滤掉的那部分）
+  window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === beaker
+    ? {
+      ...it, volume_mL: 90,
+      contents: [{ compound_id: 'water', concentration_mol_L: 0, volume_L: 0.09 }],
+      solids: [{ compound_id: 'calcium_carbonate', mass_g: 1.5, d32_mm: 0.05 }],
+    } : it) }));
+  // 漏斗插瓶口、滤纸垫漏斗：两件都是端口接合，接口对了才叠得上
+  const j1 = g().connectJoints(flask, funnel, 'funnel_in_mouth');
+  const j2 = g().connectJoints(funnel, paper, 'paper_in_funnel');
+  return { flask, funnel, paper, beaker, j1, j2 };
+});
+// 倒：液体先落进锥斗（60 mL 就满），再由 filterTick 按 Ruth 一滴滴漏下去
+const filtRun = await lab(async ([beaker, funnel]) => {
+  const g = () => window.__stLab.getState();
+  g().beginPour(beaker, funnel);
+  for (let i = 0; i < 90; i++) { g().setPourTilt(76); g().pourTick(0.05); }
+  await g().endPour();
+  // 倒完不用守着：漏斗里排队的液体继续漏（滤饼越厚越慢）。
+  // 80 s 模拟时间——常压过滤本来就慢，这个速度是算出来的，不是调出来的。
+  for (let i = 0; i < 1600; i++) g().deviceTick(0.05);
+  const f = g().items.find((i) => i.instance_id === funnel);
+  const b = g().items.find((i) => i.instance_id === beaker);
+  return {
+    cake_g: +(f.filter?.cake_g ?? 0).toFixed(3),
+    filtrate_mL: Math.round(f.filter?.filtrate_mL ?? 0),
+    hold_mL: +f.volume_mL.toFixed(1),
+    left_in_beaker_mL: +b.volume_mL.toFixed(1),
+    pore_um: 2.5,
+  };
+}, [filt.beaker, filt.funnel]);
+console.log('  16-filter', JSON.stringify({
+  join_mouth: filt.j1?.seal_quality === undefined ? 'n/a' : filt.j1?.joint_id ?? 'none',
+  paper: filt.j2 ? 'seated' : 'none',
+  ...filtRun,
+}));
+// 把烧杯挪开、滤纸角露出来：静帧要看清「漏斗里有纸、纸上有滤饼」
+await lab(([beaker, funnel]) => {
+  const g = () => window.__stLab.getState();
+  const f = g().items.find((i) => i.instance_id === funnel);
+  window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === beaker
+    ? { ...it, x_mm: f.x_mm - 240, z_mm: f.z_mm + 40 } : it) }));
+}, [filt.beaker, filt.funnel]);
+await drive(6);
+await lab(() => {
+  const raw = window.__stStage._raw();
+  window.__stStage.setFixedTime(raw.timeS);
+  window.__stLab.getState().select(null);
+});
+await view(2.2, 20, 130);
+await page.mouse.move(150, 160);
+await page.waitForTimeout(280);
+await lab(() => { window.__stLab.setState({ nearby: null, hoverId: null }); });
+await drive(3);
+await shot('16-filtration.png');
+
+
+
+await lab(() => window.__stStage.setFixedTime(null));
+// ------------------------------------------- 14 排水集气：气把瓶里的水顶出去
+await reset();
+const gasSetup = await lab(async () => {
+  const g = window.__stLab.getState;
+  // 水槽在右、锥形瓶在左：导气出口在锥形瓶右侧 100 mm（卡上的 tube_outlet_dx_mm），
+  // 瓶与水槽的最小间距由此决定——摆不下就没有水封，这是几何事实，不是提示。
+  const trough = g().placeFromShelf('apparatus', 'pneumatic_trough', 0, 40); g().endDrag();
+  const flask = g().placeFromShelf('apparatus', 'flask_250ml', -160, 40); g().endDrag();
+  const stopper = g().placeFromShelf('apparatus', 'rubber_stopper_24_29', -460, 240); g().endDrag();
+  const tube = g().placeFromShelf('apparatus', 'glass_tube_delivery', -620, 240); g().endDrag();
+  const soda = g().placeFromShelf('solid', 'sodium_carbonate', -560, 40);
+  window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === flask
+    ? { ...it, volume_mL: 60, temperature_K: 298.15,
+        contents: [{ compound_id: 'hcl', concentration_mol_L: 2, volume_L: 0.06 }] } : it) }));
+  return { trough, flask, stopper, tube, soda };
+});
+const qStop = await connectBest(gasSetup.flask, gasSetup.stopper, 'stopper_in_neck');
+const qTube = await connectBest(gasSetup.stopper, gasSetup.tube, 'tube_in_stopper');
+await page.waitForTimeout(400);
+// 一勺 0.19 g 碳酸钠 ≈ 44 mL CO₂。先加 8 勺、**先把装置里的空气赶走**（管口在水里冒掉），
+// 再把集气瓶倒扣上去——这是真实做法，也是「纯度」这个读数唯一的来路。
+const fed = await lab(async ([jarSoda, flask]) => {
+  const g = () => window.__stLab.getState();
+  const scoops = [];
+  // 24 勺 ≈ 4.6 g ≈ 43 mmol CO₂：酸当量允许 60 mmol，够把顶空从空气捯成 90% CO₂
+  for (let k = 0; k < 24; k++) {
+    scoops.push(await g().scoopSolid(jarSoda, 1.0));
+    await g().depositHeldSolid(flask);
+  }
+  return scoops;
+}, [gasSetup.soda, gasSetup.flask]);
+const flush = await lab(([flask]) => {
+  const g = () => window.__stLab.getState();
+  for (let i = 0; i < 48; i++) { g().dissolveTick(0.25); g().deviceTick(0.25); }
+  const dev = window.__stDev();
+  const v = dev.vessels[flask];
+  const frac = v.gas.co2 / Math.max(1e-12, v.gas.air + v.gas.co2 + v.gas.h2);
+  return { headspace_co2: +frac.toFixed(3), gauge_kPa: +v.gauge_kPa.toFixed(2) };
+}, [gasSetup.flask]);
+// 集气瓶拖到导管出口正上方，松手 → **自动倒扣入水**（翻转与水柱由场景层演 640 ms）
+const autoSub = await lab(([tube, tubeDx]) => {
+  const g = () => window.__stLab.getState();
+  const jar = g().placeFromShelf('apparatus', 'gas_jar_250ml', 220, 200); g().endDrag();
+  const tubeX = g().items.find((i) => i.instance_id === tube).x_mm;
+  g().startDrag(jar);
+  g().dragTo(tubeX + tubeDx, 40);
+  g().endDrag();
+  const ja = g().items.find((i) => i.instance_id === jar);
+  return { jar, submerged: Boolean(ja.submerged_in), x: ja.x_mm, z: ja.z_mm, water: ja.volume_mL };
+}, [gasSetup.tube, 100]);
+// 收气：气体从管口进入倒扣的瓶里，把水一毫升一毫升顶出去（进气体积 = 瓶里少掉的水）
+const collected = await lab(([flask, jar, trough]) => {
+  const g = () => window.__stLab.getState();
+  for (let i = 0; i < 90; i++) { g().dissolveTick(0.25); g().deviceTick(0.25); }
+  const ja = g().items.find((i) => i.instance_id === jar);
+  const tr = g().items.find((i) => i.instance_id === trough);
+  const dev = window.__stDev();
+  return {
+    gas_mL: +(ja.collected_gas?.volume_mL ?? 0).toFixed(1),
+    purity: +(ja.collected_gas?.purity ?? 0).toFixed(3),
+    jar_water_mL: +ja.volume_mL.toFixed(1),
+    trough_water_mL: Math.round(tr.water_mL),
+    gauge_kPa: +(dev.vessels[flask]?.gauge_kPa ?? 0).toFixed(2),
+    back_pa: Math.round(dev.vessels[flask]?.outlet?.backPressurePa ?? 0),
+  };
+}, [gasSetup.flask, autoSub.jar, gasSetup.trough]);
+console.log('  14-gas', JSON.stringify({
+  qStop: qStop?.seal_quality, qTube: qTube?.seal_quality,
+  scoops: fed.length, flush, autoSub, collected,
+}));
+await drive(8);
+await lab(() => {
+  const raw = window.__stStage._raw();
+  window.__stStage.setFixedTime(raw.timeS);   // 定格：水面不再走，画面可复现
+  window.__stLab.getState().select(null);
+});
+await view(2.6, -30, 88);
+await page.mouse.move(150, 160);
+await page.waitForTimeout(280);
+await lab(() => { window.__stLab.setState({ nearby: null, hoverId: null }); });
+await drive(3);
+await shot('14-gas-collection.png');
+
+// ---------------------------------------- 15 验满：木条的火是唯一的读数
+const ember = await lab(async ([jar]) => {
+  const g = () => window.__stLab.getState();
+  window.__stStage.setFixedTime(null);
+  // 1) 水下盖毛玻璃片（排水法的收尾动作，也是唯一能把气提出来的办法）
+  const plate = g().placeFromShelf('apparatus', 'glass_plate_80mm', 200, 240); g().endDrag();
+  const jp = g().connectJoints(jar, plate, 'plate_on_jar');
+  // 2) 提出水面 → 水回流，气留在瓶里
+  g().liftJar(jar);
+  const afterLift = g().items.find((i) => i.instance_id === jar);
+  // 3) 摆回台面（验满要在敞口处做）。这一枪用直接落点而不是拖拽：
+  //    拖拽落点会走「就近安置」，把摆好的构图推开，静帧要的是确定的构图。
+  window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === jar
+    ? { ...it, x_mm: 120, z_mm: 250, tilt_deg: 0 } : it) }));
+  // 4) 本生灯点着（顺手热一杯水），木条借火点着——火只能从有火的地方来
+  const beaker = g().placeFromShelf('apparatus', 'beaker_250ml', 320, 40); g().endDrag();
+  const burner = g().placeFromShelf('apparatus', 'bunsen_burner', 340, -70); g().endDrag();
+  window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === beaker
+    ? { ...it, volume_mL: 120, contents: [{ compound_id: 'water', concentration_mol_L: 0, volume_L: 0.12 }] } : it) }));
+  await g().toggleHeat(burner, beaker);
+  const splint = g().placeFromShelf('apparatus', 'wooden_splint', -320, 250); g().endDrag();
+  const lit = g().igniteSplint(splint, burner);
+  // 5) 揭片、把木条伸到瓶口
+  if (jp) g().disconnectJoint(jp.joint_id);
+  // 木条摆到瓶右侧 105 mm：杆身横着、尖端朝左指回瓶口（尖端就是火焰所在）
+  const ja = g().items.find((i) => i.instance_id === jar);
+  window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === splint
+    ? { ...it, x_mm: ja.x_mm + 66, z_mm: ja.z_mm - 8, tilt_deg: 0 } : it) }));
+  // 揭下来的毛玻璃片放到一边，别压在瓶口上
+  if (plate) window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === plate
+    ? { ...it, x_mm: ja.x_mm - 150, z_mm: ja.z_mm + 30 } : it) }));
+  return {
+    plate_q: jp?.seal_quality,
+    gas_mL: +(afterLift.collected_gas?.volume_mL ?? 0).toFixed(1),
+    jar_water_mL: +afterLift.volume_mL.toFixed(1),
+    splint_lit: lit,
+    splint_at: { x: ja.x_mm, z: ja.z_mm },
+  };
+}, [autoSub.jar]);
+console.log('  15-ember', JSON.stringify(ember));
+await drive(10);
+await lab(() => {
+  const raw = window.__stStage._raw();
+  window.__stStage.setFixedTime(raw.timeS);
+  window.__stLab.getState().select(null);
+});
+await view(3.1, 130, 92);
+await page.mouse.move(150, 160);
+await page.waitForTimeout(280);
+await lab(() => { window.__stLab.setState({ nearby: null, hoverId: null }); });
+await drive(3);
+await shot('15-ember-test.png');
+// 截图之后再落判据：这一枪是「满」还是「没满」，只由纯度与气体种类决定
+const emberResult = await lab((jarId) => {
+  const g = window.__stLab.getState;
+  const s = g().items.find((i) => i.apparatus_id === 'wooden_splint');
+  const j = g().items.find((i) => i.instance_id === jarId);
+  const r = g().testEmber(s.instance_id, jarId);
+  // 判据落下去之后重新读一次：CO₂ 会把火带走，O₂ 复燃后仍然着着
+  const after = g().items.find((i) => i.apparatus_id === 'wooden_splint');
+  return { result: r, purity: +(j.collected_gas?.purity ?? 0).toFixed(3), still_lit: Boolean(after.lit) };
+}, autoSub.jar);
+console.log('  15-result', JSON.stringify(emberResult));
+
+await lab(() => window.__stStage.setFixedTime(null));
 await lab(() => { if (window.__stRefresh) window.__stLab.setState({ refreshNearby: window.__stRefresh }); });
+
+// ----------------------------------- 17 倒吸：撤火后的热瓶把水从管口吸回来
+await reset();
+const suck = await lab(() => {
+  const g = window.__stLab.getState;
+  // 16 定格过（setFixedTime），这里必须解除，否则新场景不进帧
+  window.__stStage.setFixedTime(null);
+  // 瓶在左、槽在右、同一深度：管口（瓶右 100 mm）落进槽的左内侧，
+  // 两件沿 x 拉开 170 mm 不重叠——机位对准瓶子，槽就退到画面右侧当背景。
+  const trough = g().placeFromShelf('apparatus', 'pneumatic_trough', -90, 40); g().endDrag();
+  const flask = g().placeFromShelf('apparatus', 'flask_250ml', -260, 40); g().endDrag();
+  const stopper = g().placeFromShelf('apparatus', 'rubber_stopper_24_29', -520, 250); g().endDrag();
+  const tube = g().placeFromShelf('apparatus', 'glass_tube_delivery', -680, 250); g().endDrag();
+  const burner = g().placeFromShelf('apparatus', 'bunsen_burner', -260, -120); g().endDrag();
+  // 落点直接给（拖拽会走就近安置，把摆好的间距推开）
+  window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === flask
+    ? { ...it, x_mm: -260, z_mm: 40, volume_mL: 55, temperature_K: 298.15,
+        contents: [{ compound_id: 'water', concentration_mol_L: 0, volume_L: 0.055 }] } : it) }));
+  const at = g().items.map((i) => [i.apparatus_id, Math.round(i.x_mm), Math.round(i.z_mm)]);
+  console.log('  17-place', JSON.stringify({ trough, flask, stopper, tube, at, err: g().error }));
+  return { trough, flask, stopper, tube, burner };
+});
+const qS17 = await connectBest(suck.flask, suck.stopper, 'stopper_in_neck');
+const qT17 = await connectBest(suck.stopper, suck.tube, 'tube_in_stopper');
+await page.waitForTimeout(400);
+await lab(([burner, flask]) => window.__stLab.getState().toggleHeat(burner, flask), [suck.burner, suck.flask]);
+await page.waitForTimeout(600);
+// 热瓶：温度直接给到 80 °C。求解器烧 60 mL 水要一分多钟，静帧等不起；
+// 这里只借「已经烧热」这个事实，后面撤火降温的账仍走真实物理。
+const suckRun = await lab(([flask, trough, burner]) => {
+  const g = () => window.__stLab.getState();
+  window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === flask
+    ? { ...it, temperature_K: 353.15 } : it) }));
+  // 先把 80 °C 顶出来的气从管口排进水里（管口在水下 55 mm，背压 ~0.54 kPa）
+  for (let i = 0; i < 60; i++) g().deviceTick(0.05);
+  const before = g().items.find((i) => i.instance_id === flask);
+  const trBefore = g().items.find((i) => i.instance_id === trough);
+  const devBefore = window.__stDev();
+  const gaugeHot = +(devBefore.vessels[flask]?.gauge_kPa ?? 0).toFixed(2);
+  // 撤火 + 骤冷：瓶里负压，管口又埋在水下 —— 水只能被吸回来
+  window.__stLab.setState((s) => ({ items: s.items.map((it) => it.instance_id === flask
+    ? { ...it, temperature_K: 293.15 } : it) }));
+  for (let i = 0; i < 200; i++) g().deviceTick(0.05);
+  const after = g().items.find((i) => i.instance_id === flask);
+  const trAfter = g().items.find((i) => i.instance_id === trough);
+  const dev = window.__stDev();
+  return {
+    gauge_hot_kPa: gaugeHot,
+    water_before_mL: +before.volume_mL.toFixed(1),
+    water_after_mL: +after.volume_mL.toFixed(1),
+    trough_before_mL: Math.round(trBefore.water_mL),
+    trough_after_mL: Math.round(trAfter.water_mL),
+    gauge_kPa: +(dev.vessels[flask]?.gauge_kPa ?? 0).toFixed(2),
+    status: after.status ?? 'intact',
+  };
+}, [suck.flask, suck.trough, suck.burner]);
+console.log('  17-backsuck', JSON.stringify({ qStop: qS17?.seal_quality, qTube: qT17?.seal_quality, ...suckRun }));
+await drive(10);
+await lab(() => {
+  const raw = window.__stStage._raw();
+  window.__stStage.setFixedTime(raw.timeS);
+  window.__stLab.getState().select(null);
+});
+await view(2.4, -220, 84);
+await page.mouse.move(150, 160);
+await page.waitForTimeout(280);
+await lab(() => { window.__stLab.setState({ nearby: null, hoverId: null }); });
+await drive(3);
+await shot('17-back-suck.png');
 
 console.log('stats', JSON.stringify(await stats()));
 console.log('errors', errors.length ? errors.slice(0, 8).join(' | ') : 'none');

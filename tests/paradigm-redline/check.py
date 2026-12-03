@@ -69,6 +69,13 @@ FORBIDDEN = [
     (r"SOLUBILITY_TABLE|solubilityTable|溶解度表\s*[:=]|\bg_per_100g\s*:", "前端写死溶解度表"),
     # 010：禁写死单滴体积/勺量（必须由 Tate 定律/堆密度算出）
     (r"DROP_VOLUME_ML\s*=|dropVolumeMl\s*=\s*0\.0[0-9]|勺量\s*[:=]\s*0\.", "写死滴体积/勺量"),
+    # 011：禁「一键集气」——集气必须是「接管 → 插水 → 产气 → 顶水」的因果链，
+    #      给它一个按钮等于把实验变成播放动画。
+    (r"collectGas\s*\(|autoCollect|一键集气|开始集气|collect_gas\s*\(|startCollection", "一键集气按钮"),
+    # 011：禁写死气体纯度（纯度只能是累计进账的摩尔分数，不许出现常量 0.95/0.99）
+    (r"purity\s*[:=]\s*0\.[0-9]+|GAS_PURITY\s*=|PURITY_CONST", "写死气体纯度"),
+    # 011：禁「一键验满结论」——验满必须靠把燃着的木条伸进瓶口这一步操作
+    (r"verifyGas\s*\(|checkFull\s*\(|一键验满|验满按钮", "一键验满按钮"),
 ]
 
 # 新范式正向标识：至少各出现一处（防止空实现蒙混）。
@@ -86,6 +93,10 @@ REQUIRED = [
     (r"dissolveStep|dissolveTick", "溶解演化 Noyes–Whitney（010）"),
     (r"spoonMassG|bulk_density_g_ml", "药匙取粉 = 勺容×堆密度×填充率（010）"),
     (r"balanceReadingOf|tareBalance", "称量读数与去皮（010）"),
+    (r"collectedGasPurity", "集气纯度 = 累计摩尔分数（011 排水法口径）"),
+    (r"hydrostaticBackPressurePa|backPressurePa", "管口水封背压 ρgh（011）"),
+    (r"detectSubmergeNearby|nearby-action--submerge", "倒扣入水的临近交互（011）"),
+    (r"\"back_suck\"|'back_suck'", "倒吸判据（011 负压超过水柱）"),
 ]
 
 
