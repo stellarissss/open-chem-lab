@@ -47,7 +47,8 @@
   ],
   "endpoint": {
     "reactants_compounds": {
-      "potassium_metal": 2
+      "potassium_metal": 2,
+      "water": 2
     },
     "solvent_compound": "water",
     "products_compounds": {
@@ -89,5 +90,5 @@
     "reviewer": "spec-011 范围裁决",
     "date": "2026-12-02"
   },
-  "rule_revision": 1
+  "rule_revision": 2
 }

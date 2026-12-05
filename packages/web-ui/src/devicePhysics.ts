@@ -141,6 +141,7 @@ export interface JointSample {
 export function sampleJoint(
   seed: string, nominalDepthMm: number, sizeFit = 1.0, wetted = false, type: JointKind = "stopper_in_neck",
 ): JointSample {
+  void type;
   const rnd = seededRandom(hash32(seed));
   const r = rnd();
   let acc = 0;
@@ -150,12 +151,46 @@ export function sampleJoint(
     if (r <= acc) { tier = t; break; }
   }
   const pick = (range: [number, number]): number => range[0] + (range[1] - range[0]) * rnd();
-  const depth = nominalDepthMm * pick(tier.depth_ratio);
-  const coax = pick(tier.coax_mm);
-  const q = sealQuality({ insertDepthMm: depth, nominalDepthMm, coaxOffsetMm: coax, coaxialLimitMm: 1.6, sizeFit, wetted });
+  const coaxLimitMm = 1.6;
+
+  /**
+   * **q 是权威，几何从 q 反解**（011 复审 P0-1）。
+   *
+   * 旧写法抽完档位后又独立抽深度与轴偏，再乘出 q——乘法链把四档的 q 整体
+   * 下移（seated 均值 0.85，半数低于声明的 0.90）。玩家看到「塞得很正」却
+   * 永远在慢漏，于是「一次塞不准」从可学习的真实退化成不可学习的随机。
+   *
+   * 现在先在档位声明的 q 区间里抽 q，再取档位的深度，最后**解出**轴偏：
+   *   q = f_depth · f_coax · f_size · f_wet   ⇒   f_coax = q / (f_depth · f_size · f_wet)
+   * 这样 sealQuality(返回的几何) 恰好等于抽到的 q，声明与行为同源。
+   * 型号不合（sizeFit 低）时上限就是 sizeFit——这是几何事实，不装成手感。
+   */
+  const wetCap = wetted ? 1.08 : 1.0;
+  const qCeil = Math.max(1e-4, Math.min(1, Math.max(0, sizeFit) * wetCap));
+  const qLo = Math.min(tier.q[0], qCeil);
+  const qHi = Math.min(tier.q[1], qCeil);
+  const qTarget = qLo + (qHi - qLo) * rnd();
+
+  let depthRatio = pick(tier.depth_ratio);
+  let fDepth = Math.max(0, Math.min(1, depthRatio));
+  let denom = fDepth * Math.max(1e-4, sizeFit) * wetCap;
+  // 深度不够撑起这个 q 时，把塞子压得更深（seated 档尤其如此：q 高就是压得实）
+  if (denom < qTarget) {
+    fDepth = Math.min(1, qTarget / (Math.max(1e-4, sizeFit) * wetCap));
+    depthRatio = fDepth;
+    denom = fDepth * Math.max(1e-4, sizeFit) * wetCap;
+  }
+  const fCoax = Math.max(0, Math.min(1, qTarget / Math.max(1e-6, denom)));
+  const coax = (1 - fCoax) * coaxLimitMm;
+  const depth = nominalDepthMm * depthRatio;
+  const q = sealQuality({
+    insertDepthMm: depth, nominalDepthMm, coaxOffsetMm: coax,
+    coaxialLimitMm: coaxLimitMm, sizeFit, wetted,
+  });
   return {
     tier: tier.key,
-    seal_quality: Math.max(0, Math.min(1, q)),
+    // 浮点反解可能差 1e-9，仍以档位区间兜底（不把误差漏给下游）
+    seal_quality: Math.max(Math.min(q, qHi), qLo),
     insert_depth_mm: depth,
     coax_offset_mm: coax,
     size_fit: sizeFit,

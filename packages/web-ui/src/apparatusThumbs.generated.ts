@@ -18,6 +18,7 @@ export const APPARATUS_THUMB_IDS: readonly string[] = [
   "gas_jar_250ml",
   "glass_plate_80mm",
   "glass_tube_bent",
+  "glass_tube_delivery",
   "glass_tube_straight",
   "graduated_cylinder_100ml",
   "iron_ring",
@@ -33,7 +34,8 @@ export const APPARATUS_THUMB_IDS: readonly string[] = [
   "spatula",
   "stirring_rod",
   "tripod_stand",
-  "wire_gauze"
+  "wire_gauze",
+  "wooden_splint"
 ];
 
 const SET: ReadonlySet<string> = new Set(APPARATUS_THUMB_IDS);

@@ -108,6 +108,16 @@ export class VesselObject {
       base.userData.pickId = opts.id;
       this.model.add(base);
     }
+    // 集气瓶的卷边：倒扣后瓶口朝下，这圈口沿就是「哪头是开口」的唯一几何线索
+    if (opts.apparatusId === "gas_jar_250ml") {
+      const rim = new Mesh(
+        new TorusGeometry(opts.shape.mouthRadius_mm + 0.2, 0.9, 8, 64).rotateX(Math.PI / 2),
+        glassMaterial({ tint: "#eef7f5", thickness: 1.4 }),
+      );
+      rim.position.y = opts.shape.height_mm;
+      rim.userData.pickId = opts.id;
+      this.model.add(rim);
+    }
 
     // 液体：内腔整体（静态几何），世界水平面裁剪——体积变化只改裁剪面，不重建几何
     this.liquidMaterial = solutionMaterial(new Color("#e8eef0"), {});
@@ -217,6 +227,19 @@ export class VesselObject {
       // 两条竖边 + 上下两道横边，远看就是给瓶子套了个方框。layer 1 = 不描边。
       mesh.layers.set(1);
       g.add(mesh);
+
+      // 圆瓶的贴标：贴在柱面上的一段弧带（不是悬空的平面），随瓶身一起转
+      if (this.opts.showLabel && this.apparatusId === "reagent_bottle") {
+        const label = labelTexture(this.opts.label, this.opts.formula ?? "", this.opts.hazard ?? false);
+        const band = wallBand(shape, { offsetMm: 0.55, phiStart: -0.58, phiLength: 1.16, topMm: 44 });
+        band.translate(0, 22, 0);
+        const tag = new Mesh(band, new MeshBasicMaterial({
+          map: label, transparent: true, side: DoubleSide,
+        }));
+        tag.layers.set(1);
+        tag.renderOrder = 4;
+        g.add(tag);
+      }
     }
     if (this.opts.showLabel && shape.kind === "box") {
       const tex = labelTexture(this.opts.label, this.opts.formula ?? "", this.opts.hazard ?? false);
@@ -332,11 +355,16 @@ export class VesselObject {
     }
     this.liquidMaterial.color.copy(c).lerp(WHITE, 0.1);
     this.liquidMaterial.attenuationColor.copy(c);
-    // 体色浓度：染料越被摊薄，液体越淡（不透明度随体积占比下降）
+    // 体色浓度：染料越被摊薄，液体越淡——靠**吸收距离**表达，不靠不透明度。
+    // 清液几乎完全透光（能看见后面的器壁/刻度），浑浊体系才降低透光率。
     const fill = Math.min(1, volumeMl / this.shape.capacity_mL);
-    // 无色溶液（水）应近乎透明：过高的不透明度会变成「奶白塑料」；有色液体仍按染料强度加深
-    this.liquidMaterial.opacity = Math.max(0.12, Math.min(0.92, (color ? 0.44 + alpha * 0.5 : 0.22) * (0.74 + fill * 0.46)));
-    this.liquidMaterial.roughness = 0.1 + turbidity * 0.35;
+    const dye = color ? Math.min(1, alpha * (0.55 + fill * 0.45)) : 0;
+    this.liquidMaterial.transmission = turbidity > 0.35 ? 0.12 : 0.62 * (1 - turbidity);
+    this.liquidMaterial.opacity = turbidity > 0.35
+      ? Math.min(0.72, 0.42 + turbidity * 0.4) : 0.96;
+    this.liquidMaterial.attenuationDistance = 30 + (1 - dye) * 240;
+    this.liquidMaterial.thickness = 8;
+    this.liquidMaterial.roughness = 0.06 + turbidity * 0.4;
 
     this.capMaterial.color.copy(c).lerp(WHITE, 0.32);
     this.capMaterial.attenuationColor.copy(c);

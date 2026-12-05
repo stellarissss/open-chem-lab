@@ -230,6 +230,8 @@ export function dissolveStep(
   specs: Record<string, SolidSpec>,
   dtS: number,
   stirRateRadS = 0,
+  /** 容器标称容量 mL：溶解也要占体积，装满了就溶不进去（不是「读数可以超过刻度」） */
+  capacityMl = Number.POSITIVE_INFINITY,
 ): DissolveOutcome {
   const unchanged: DissolveOutcome = {
     contents: item.contents, solids: item.solids, volume_mL: item.volume_mL,
@@ -268,7 +270,7 @@ export function dissolveStep(
         temperature_K: item.temperature_K,
         density_g_ml: item.solution_density_g_ml ?? 1.0,
       });
-      const dm = dissolutionStepG({
+      const dmFull = dissolutionStepG({
         solid_mass_g: solid.mass_g,
         d32_mm: solid.d32_mm,
         crystal_density_g_ml: spec.crystal_density_g_ml,
@@ -277,6 +279,12 @@ export function dissolveStep(
         kc_m_s: mt.kc_m_s,
         dt_s: dtS,
       });
+      // 溶解出来的固体也要占体积：液面已经到口，剩下的就只能待在杯底。
+      // （011 复审 P1-12：曾出现 250 mL 烧杯读到 256.0 mL——读数超过了器皿能装的水。）
+      const roomMl = capacityMl - volume;
+      const dVFull = dmFull / spec.crystal_density_g_ml;
+      const dm = roomMl <= 1e-6 || dVFull <= 0
+        ? 0 : (dVFull > roomMl ? dmFull * (roomMl / dVFull) : dmFull);
       if (dm <= 1e-9) continue;
       const dVml = dm / spec.crystal_density_g_ml;
       solid.mass_g -= dm;
@@ -312,4 +320,164 @@ export function dissolveStep(
 /** 液面是否够得着未溶固体（有液才溶；干粉堆在空瓶里不会自己消失）。 */
 export function hasLiquid(item: SolidContainer): boolean {
   return item.volume_mL > 0.05;
+}
+
+/* ───────────────────────── 活泼金属 + 水：计量终态 ───────────────────────── */
+
+/**
+ * 计量终态规则（reaction_rules 卡的 endpoint 原样传入，前端只消费不改数）。
+ *
+ * 为什么单独一条通道而不走 `dissolveStep`：金属钠在水里**不溶解**，它反应。
+ * 溶解是「固 ⇌ 溶」的平衡（Noyes–Whitney + 溶解度曲线），反应是不可逆的计量终态，
+ * 硬塞进溶解模型只会逼我们编一个假的溶解度曲线。
+ *
+ * 口径（写进 01 §5.3）：
+ * - 计量由 `reactants_compounds` / `products_compounds` / `gas_product` 精确给出；
+ * - 限量试剂 = 金属与水各自算一遍，取小的那个（水不够时金属会剩在瓶底）；
+ * - 放热 = `heat_kJ_per_extent × extent`，交给求解器记温升（前端不算比热）；
+ * - **速率是定性的**：卡上写 `violent`，就按特征时间 τ≈2.5 s 一阶趋近终态。
+ *   这不是拟合出来的动力学常数，而是「现象级」的时间尺度，卡里已注明。
+ */
+export interface MetalEndpoint {
+  reactants_compounds: Record<string, number>;
+  solvent_compound: string;
+  products_compounds: Record<string, number>;
+  gas_product?: { compound_id: string; mol_per_extent: number };
+  heat_kJ_per_extent: number;
+  qualitative?: { rate?: string; flame?: string; note?: string };
+}
+
+export interface MetalStepOutcome {
+  contents: ContentsEntry[];
+  solids: SolidEntry[];
+  volume_mL: number;
+  /** 本步反应进度 mol（= 每单位反应式的「一锅」数） */
+  extent: number;
+  /** 本步消耗的金属摩尔数（HUD/报告用） */
+  metalMol: number;
+  /** 本步生成的气体摩尔数 */
+  gasMol: number;
+  /** 本步放热 J（负 = 放热，与 pendingHeatJ 的口径一致：正为吸热） */
+  heat_J: number;
+}
+
+/** 现象级时间常数：卡上的 rate 是定性词，映射到「多久反应完」的量级，不假装是 k。 */
+export function metalRateTauS(rate: string | undefined): number {
+  switch (rate) {
+    case "violent": return 2.5;
+    case "fast": return 8;
+    case "moderate": return 25;
+    case "slow": return 90;
+    default: return 10;
+  }
+}
+
+export interface MetalStepArgs {
+  contents: ContentsEntry[];
+  solids: SolidEntry[];
+  volume_mL: number;
+  endpoint: MetalEndpoint;
+  /** 摩尔质量 g/mol（来自 compound 卡；缺失返回 null → 无法计量，本步不动） */
+  molarMassOf: (compoundId: string) => number | null;
+  /** 已溶产物的表观密度 g/mL（晶体密度优先；缺失按 1.0，误差 ≤3%） */
+  apparentDensityOf: (compoundId: string) => number;
+  /** 瓶里的水质量 g（= 溶液体积 − 溶质表观体积，与溶解度口径同一来源） */
+  waterG: number;
+  dtS: number;
+  /** 特征时间 s；缺省按 endpoint.qualitative.rate 取 */
+  tauS?: number;
+}
+
+/**
+ * 活泼金属入水一步：按化学计量消耗金属与水、生成碱与氢气、放热。
+ *
+ * 返回 null 表示「瓶里没有可反应的金属」或「没有水」——调用方据此不改状态。
+ * 有金属但这一拍只反应了极小一截时也返回结果（extent 可能为 0），
+ * 便于调用方统一处理气泡/焰色的衰减。
+ */
+export function metalReactionStep(args: MetalStepArgs): MetalStepOutcome | null {
+  const { contents, solids, endpoint, dtS } = args;
+  if (!(dtS > 0) || solids.length === 0) return null;
+  if (!(args.volume_mL > 0.05)) return null;
+
+  const mWater = args.molarMassOf(endpoint.solvent_compound);
+  if (!mWater || !(mWater > 0)) return null;
+  // 水量由调用方按「总体积 − 溶质表观体积」给出（与溶解度/天平同一口径）。
+  // 没有显式 water 条目的稀酸也照样有水——「找不到 water 条目就不反应」是错的。
+  const nWater = Math.max(0, args.waterG) / mWater;
+  const nuWater = endpoint.reactants_compounds[endpoint.solvent_compound] ?? 0;
+
+  // 逐个反应物算「按它自己算能走多远」，取最小 —— 限量试剂
+  let extentMax = Number.POSITIVE_INFINITY;
+  const metalTerms: Array<{ id: string; nu: number; mass: number; M: number; idx: number }> = [];
+  for (const [id, nu] of Object.entries(endpoint.reactants_compounds)) {
+    if (!(nu > 0) || id === endpoint.solvent_compound) continue;
+    const idx = solids.findIndex((s) => s.compound_id === id && s.mass_g > 1e-9);
+    if (idx < 0) continue;
+    const M = args.molarMassOf(id);
+    if (!M || !(M > 0)) continue;
+    const mass = solids[idx]!.mass_g;
+    metalTerms.push({ id, nu, mass, M, idx });
+    extentMax = Math.min(extentMax, mass / (nu * M));
+  }
+  if (metalTerms.length === 0) return null;
+  if (nuWater > 0) extentMax = Math.min(extentMax, nWater / nuWater);
+  if (!Number.isFinite(extentMax) || extentMax <= 0) return null;
+
+  // 一阶趋近终态：τ 由「剧烈程度」定性给出；小步长下 dExtent ≈ extentMax·dt/τ，
+  // 反应物快耗尽时自然变慢（剩得越少、能走的越少）——不另设「反应速率常数」。
+  const tau = Math.max(0.2, args.tauS ?? metalRateTauS(endpoint.qualitative?.rate));
+  let extent = extentMax * (1 - Math.exp(-dtS / tau));
+  // 不可逆反应没有「残余平衡浓度」：这一拍过后金属剩不到 1 mg（天平分辨力以下）
+  // 就直接走到头。不这么做，指数尾巴会让瓶底永远剩几微克钠——真实里那块钠早就没了。
+  const leftAfter = metalTerms.reduce(
+    (m, t) => Math.min(m, t.mass - extent * t.nu * t.M), Number.POSITIVE_INFINITY,
+  );
+  if (leftAfter < 0.001) extent = extentMax;
+  if (!(extent > 0)) {
+    return {
+      contents, solids, volume_mL: args.volume_mL,
+      extent: 0, metalMol: 0, gasMol: 0, heat_J: 0,
+    };
+  }
+
+  const outSolids = solids.map((s) => ({ ...s }));
+  let metalMol = 0;
+  for (const t of metalTerms) {
+    const dm = extent * t.nu * t.M;
+    outSolids[t.idx]!.mass_g = Math.max(0, outSolids[t.idx]!.mass_g - dm);
+    metalMol += extent * t.nu;
+  }
+
+  let out = contents;
+  let volume = args.volume_mL;
+  // 水被消耗：体积按质量/密度扣（水 ρ=1.0 g/mL，即 1 g = 1 mL）
+  if (nuWater > 0) {
+    const dmWater = extent * nuWater * mWater;
+    out = addMoles(out, endpoint.solvent_compound, -extent * nuWater, -dmWater / 1000);
+    volume = Math.max(0, volume - dmWater);
+  }
+  // 产物溶进溶液：mol 进账 + 表观体积进账（NaOH 2.13 g/mL、KOH 2.04 g/mL）
+  for (const [id, nu] of Object.entries(endpoint.products_compounds)) {
+    if (!(nu > 0)) continue;
+    const M = args.molarMassOf(id);
+    if (!M || !(M > 0)) continue;
+    const dm = extent * nu * M;
+    const dVml = dm / Math.max(0.05, args.apparentDensityOf(id));
+    out = addMoles(out, id, extent * nu, dVml / 1000);
+    volume += dVml;
+  }
+
+  const gasMol = extent * Math.max(0, endpoint.gas_product?.mol_per_extent ?? 0);
+  const heat_J = endpoint.heat_kJ_per_extent * 1000 * extent;
+
+  return {
+    contents: out,
+    solids: outSolids.filter((s) => s.mass_g > 1e-9),
+    volume_mL: volume,
+    extent,
+    metalMol,
+    gasMol,
+    heat_J,
+  };
 }

@@ -17,13 +17,13 @@ import { buildBench, nearestBottle, type BenchBuild, type ShelfReagent } from ".
 import { VesselObject } from "./vessel";
 import { BurnerObject } from "./burner";
 import { OutlineComposite } from "./outline";
-import { BubbleField, SplashPool, SteamField } from "./particles";
+import { BubbleField, FlameJet, SplashPool, SteamField } from "./particles";
 import { PourStream } from "./pour";
 import { levelForVolume, shapeFor } from "./profiles";
 import { Physics2D } from "./physics2d";
 import {
-  BUBBLE_RATE_TTL_MS, bubbleRate, bubbleRateAt, outletBubble, reactionBubble, reactionBubbleAt,
-  TROUGH_CLEARANCE_MM,
+  BUBBLE_RATE_TTL_MS, bubbleRate, bubbleRateAt, metalFlame, outletBubble, reactionBubble,
+  reactionBubbleAt, TROUGH_CLEARANCE_MM,
 } from "../lab";
 import { ApparatusObject, isApparatusType } from "./apparatus";
 import {
@@ -83,6 +83,8 @@ interface VesselRuntime {
   vessel: VesselObject;
   bubbles: BubbleField;
   steam: SteamField;
+  /** 液面上方的金属焰（钠/钾入水）：没有反应时不显示 */
+  flame: FlameJet;
   visual: VisualState | null;
   signature: string;
   /** 裂纹折线（首次开裂时创建；碎片化后随容器一起隐藏） */
@@ -624,6 +626,13 @@ export class LabStage {
           if (item.apparatus_id === "pneumatic_trough") tool.setWater(item.water_mL ?? 0);
           // 漏斗里排队的液体（过滤）：看不见就只剩「漏斗满了」一行字
           if (item.apparatus_id === "funnel_60mm") tool.setWater(item.volume_mL ?? 0);
+          // 滤纸碰到液体就湿：半透明变化是「这张纸在工作」的唯一视觉证据
+          if (item.apparatus_id === "filter_paper_90mm") {
+            const host = item.mounted_on
+              ? state.items.find((i) => i.instance_id === item.mounted_on) : undefined;
+            tool.setWet(Boolean(host && (host.volume_mL > 0.2
+              || (host.filter?.filtrate_mL ?? 0) > 0)));
+          }
         }
         this.applyToolState(tool, item);
         tool.setSelected(state.selectedId === item.instance_id, state.hoverId === item.instance_id);
@@ -649,9 +658,11 @@ export class LabStage {
         this.scene.add(vessel.root);
         const bubbles = new BubbleField(90);
         const steam = new SteamField(36);
+        const flame = new FlameJet();
         vessel.model.add(bubbles.mesh);
         vessel.model.add(steam.points);
-        rt = { vessel, bubbles, steam, visual: null, signature: "", lastX: item.x_mm, lastY: 0, lastZ: item.z_mm, flipAngle: 0, supportTilt: 0 };
+        vessel.model.add(flame.group);
+        rt = { vessel, bubbles, steam, flame, visual: null, signature: "", lastX: item.x_mm, lastY: 0, lastZ: item.z_mm, flipAngle: 0, supportTilt: 0 };
         this.vessels.set(item.instance_id, rt);
       }
 
@@ -741,6 +752,7 @@ export class LabStage {
       rt.vessel.dispose();
       rt.bubbles.dispose();
       rt.steam.dispose();
+      rt.flame.dispose();
       this.vessels.delete(id);
     }
     for (const [id, b] of this.burners) {
@@ -1061,6 +1073,21 @@ export class LabStage {
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hit = new Vector3();
     return this.raycaster.ray.intersectPlane(this.benchPlane, hit) ? hit : null;
+  }
+
+  /**
+   * 屏幕坐标 → 台面落点（给抽屉拖拽用）。
+   * 与 pointerToBench 共用同一套射线，避免「点击落点」和「拖放落点」各算一套。
+   */
+  benchPointFromClient(clientX: number, clientY: number): { x_mm: number; z_mm: number } | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    this.pointer.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    const p = this.pointerToBench();
+    return p ? { x_mm: p.x, z_mm: p.z } : null;
   }
 
   /** 拾取：台面实例优先，其次货架陈列与试剂瓶。 */
@@ -1459,6 +1486,16 @@ export class LabStage {
       const boiling = boilRaw > 0 ? 1 - Math.exp(-boilRaw * 18) : 0;
       rt.bubbles.update(dt, intensity, boiling, radius, 1.5, Math.max(3, level - 1.5), this.timeS);
       rt.steam.update(dt, boiling, radius, level + 3, this.timeS);
+      // 金属焰：状态层只在「这张卡写了 flame 且真的在产气」时点亮它，
+      // 过期即熄（不留一团无缘无故的火在瓶口烧）。
+      const mf = metalFlame.get(item.instance_id);
+      const litFlame = mf && nowMs <= mf.until;
+      if (mf && !litFlame) metalFlame.delete(item.instance_id);
+      rt.flame.update(
+        dt, litFlame ? mf!.intensity : 0,
+        Math.max(10, Math.min(24, radius * 0.8)), level + 1.5,
+        litFlame ? mf!.color : "#ffb43a", this.timeS,
+      );
       count += rt.bubbles.mesh.count;
     }
     // 滴管液珠：落到目标液面即消失（没对准容器就落到台面基线）
@@ -1766,6 +1803,7 @@ export class LabStage {
       rt.vessel.dispose();
       rt.bubbles.dispose();
       rt.steam.dispose();
+      rt.flame.dispose();
     }
     for (const b of this.burners.values()) b.root.removeFromParent();
     for (const t of this.tools.values()) t.dispose();

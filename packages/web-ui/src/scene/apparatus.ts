@@ -9,9 +9,9 @@
  * 一切尺寸来自 apparatus 卡（`render` / `physics`），不写死像素。
  */
 import {
-  BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry,
-  Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
-  PlaneGeometry, Shape, TorusGeometry, TubeGeometry, Vector2, Vector3, CatmullRomCurve3,
+  BoxGeometry, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide,
+  Group, LatheGeometry, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
+  MeshStandardMaterial, PlaneGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3, CatmullRomCurve3,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { glassMaterial, metalMaterial } from "./materials";
@@ -173,14 +173,16 @@ function buildWireGauze(card: ApparatusCard): Group {
   return g;
 }
 
-/** 漏斗 60 mm：60° 锥角 + 颈 φ8×75，总高 110。 */
+/** 漏斗 60 mm：60° 锥角 + 颈 φ8×75，总高 = 75 + 30/tan30° ≈ 127。 */
 function buildFunnel(card: ApparatusCard): Group {
   const g = new Group();
-  const h = card.height_mm ?? 110;
   const mouthR = (card.width_mm ?? 60) / 2;
   const neckR = 4;
   const neckH = 75;
-  const coneH = h - neckH;
+  // 60° 全角 ⇒ 半角 30°：锥深由口半径反解，不能拿「总高 − 颈长」凑
+  // （旧算法 110−75=35 实际约 81°，斗部偏浅，口沿还多出一条平环高光）。
+  const coneH = mouthR / Math.tan(Math.PI / 6);
+  const h = neckH + coneH;
   const wall = card.wall_thickness_mm ?? 1.2;
   const glass = glassMaterial({ thickness: wall, transmission: false });
   const outer: Vector2[] = [
@@ -195,6 +197,11 @@ function buildFunnel(card: ApparatusCard): Group {
   const shell = new Mesh(new LatheGeometry(outer, 48), glass);
   shell.position.y = 0;
   g.add(shell);
+  // 口沿卷边：真实漏斗是圆唇，不是一条平的环形高光
+  const rim = new Mesh(new TorusGeometry(mouthR - wall / 2, 0.62, 8, 48), glass);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = h;
+  g.add(rim);
   // 颈口斜切：一小段斜置的环形收口
   const lip = new Mesh(new TorusGeometry(neckR + wall / 2, 0.7, 8, 20), glass);
   lip.rotation.x = Math.PI / 2;
@@ -202,32 +209,36 @@ function buildFunnel(card: ApparatusCard): Group {
   g.add(lip);
   g.userData.coneH = coneH;
   g.userData.mouthR = mouthR;
+  g.userData.neckH = neckH;
   return g;
 }
 
-/** 滤纸 φ90：四折扇形（画成带折痕的锥面，塞进漏斗里时形状一致）。 */
+/** 滤纸 φ90：四折成锥（锥高 35、口半径 28，正好贴 60 mm 漏斗内壁），折痕可见。 */
 function buildFilterPaper(card: ApparatusCard): Group {
   const g = new Group();
-  const r = (card.width_mm ?? 90) / 2;
+  void card;
+  // φ90 的纸四折后斜边 45 mm；但要让滤纸**贴着 60° 漏斗内壁**，锥面必须与漏斗同角，
+  // 纸边沿锥壁落在口沿下方（真实操作也是把纸按进锥斗、边缘贴壁）。
+  const rimR = 28;
+  const coneH = 50;
   const mat = new MeshPhysicalMaterial({
     color: new Color("#f6f4ec"), roughness: 0.92, metalness: 0, side: DoubleSide,
     transparent: true, opacity: 0.92, clearcoat: 0.05,
   });
-  // 折成 90° 的锥：两条直边 + 一条圆弧，绕顶点收拢
+  const cone = new Mesh(new LatheGeometry([
+    new Vector2(0.5, 0), new Vector2(rimR, coneH),
+  ], 64, 0, Math.PI * 2), mat);
+  cone.userData.paperMat = mat;
+  g.add(cone);
+  // 四条折痕（从锥顶到口沿）：滤纸的「折」必须看得见，否则又是一张斜搭的扁片
+  const creaseMat = new LineBasicMaterial({ color: new Color("#d8d2c2"), transparent: true, opacity: 0.9 });
   for (let i = 0; i < 4; i++) {
-    const a0 = (i / 4) * Math.PI * 2;
-    const shape = new Shape();
-    shape.moveTo(0, 0);
-    shape.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
-    shape.absarc(0, 0, r, a0, a0 + Math.PI / 2, false);
-    shape.lineTo(0, 0);
-    const geo = new ExtrudeGeometry(shape, { depth: 0.18, bevelEnabled: false, curveSegments: 10 });
-    const quad = new Mesh(geo, mat);
-    // 每片折起 70°，形成「四层扇形」的锥
-    quad.rotation.x = -Math.PI / 2 + 0.35 * (i % 2 === 0 ? 1 : -1);
-    quad.rotation.z = a0;
-    g.add(quad);
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const pts = [new Vector3(0.6, 0.6, 0), new Vector3(Math.cos(a) * rimR, coneH, Math.sin(a) * rimR)];
+    const line = new Line(new BufferGeometry().setFromPoints(pts), creaseMat);
+    g.add(line);
   }
+  g.userData.wetTargets = [mat];
   return g;
 }
 
@@ -487,6 +498,8 @@ export class ApparatusObject extends ToolBase {
   private funnelInner: { H: number; rT: number; rB: number } | null = null;
   /** 锥斗底面在漏斗局部坐标里的高度（原点在颈口） */
   private funnelBaseY = 0;
+  /** 滤纸被润湿后要变半透明的材质（0.92 → 0.75，湿纸透光） */
+  private readonly wetMats: MeshPhysicalMaterial[] = [];
 
   constructor(id: string, apparatusId: string, card: ApparatusCard) {
     super(id, apparatusId);
@@ -502,6 +515,7 @@ export class ApparatusObject extends ToolBase {
       this.registerPick(m);
       const mat = m.material as MeshStandardMaterial;
       if (mat && "emissive" in mat) (this as unknown as { bodyMaterials: MeshStandardMaterial[] }).bodyMaterials.push(mat);
+      if (m.userData.paperMat && mat instanceof MeshPhysicalMaterial) this.wetMats.push(mat);
     });
     if (apparatusId.startsWith("rubber_stopper")) this.stopperBaseY = 0;
     if (card.type === "pneumatic_trough") this.buildTroughWater();
@@ -688,6 +702,15 @@ export class ApparatusObject extends ToolBase {
    */
   setMountTilt(deg: number): void {
     this.root.rotation.z = (deg * Math.PI) / 180;
+  }
+
+  /** 滤纸润湿：湿纸更透光（0.92 → 0.75），颜色也略沉。没垫纸/没液体时不调用。 */
+  setWet(on: boolean): void {
+    for (const m of this.wetMats) {
+      m.opacity = on ? 0.75 : 0.92;
+      m.color.set(on ? "#e9e5d8" : "#f6f4ec");
+      m.roughness = on ? 0.86 : 0.92;
+    }
   }
 
   /** 倾斜/偏移只影响表现，不影响任何化学量（数值在装配层）。 */

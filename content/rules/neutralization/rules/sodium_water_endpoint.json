@@ -47,7 +47,8 @@
   ],
   "endpoint": {
     "reactants_compounds": {
-      "sodium_metal": 2
+      "sodium_metal": 2,
+      "water": 2
     },
     "solvent_compound": "water",
     "products_compounds": {
@@ -60,8 +61,8 @@
     "heat_kJ_per_extent": -368.0,
     "qualitative": {
       "rate": "violent",
-      "flame": "lilac",
-      "note": "钠熔成银白色小球在水面游动并嘶嘶作响；放热可点燃氢气，焰色淡紫（定性）"
+      "flame": "golden_yellow",
+      "note": "钠熔成银白色小球在水面游动并嘶嘶作响；放热常点燃氢气，焰色金黄（钠的 589 nm 特征线，定性）"
     },
     "gas_solubility": "negligible"
   },
@@ -89,5 +90,5 @@
     "reviewer": "spec-011 范围裁决",
     "date": "2026-12-02"
   },
-  "rule_revision": 1
+  "rule_revision": 2
 }

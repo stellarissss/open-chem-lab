@@ -26,11 +26,11 @@
 
 ## 当前焦点
 
-- 当前进行中：**011 装置固定与危险后果**（M2 第四片，进行中）。规格 `specs/spec-011-装置固定与危险后果.md`（任务清单带 ✅/◐/○ 进度标记，**以那里为准**）。
-  - 已过门禁的：`device_graph.v1` 契约与类型生成（`01` §5.1 已从规划移入现行）；18 件装置卡 + 5 种物质 + 2 条计量终态规则（`schema-validate` 56 文件、`asset-attribution` 41 SVG 全绿）；装置物理纯函数层（`device-physics` 61 断言）；二维刚体世界 `scene/physics2d.ts`（13 断言）；装置状态机（18 断言，含检漏双向性/并联/气泡上限）；**器材柜抽屉**（分类/检索/翻页，见 `ApparatusDrawer.tsx`）；**接合玩法**（端口矩阵 → 浮标 → 四档抽样 → 吸附/下沉/倾斜 → 拔下重塞）；**压强链路**（`stepDevice` 驱动顶空分压 → 漏气失压 → 塞飞）；**抹肥皂水检漏**（全链：只给现象 / 无压差不冒 / 气泡贴缝外沿 / 漏得越猛破得越快；`bubbleRate` 带 TTL、可数上限 200/s、确定性 LCG）；**漏气口径修正**（双向漏、敞口换气、多口并联相加、一步限幅不过冲）；`CO2(g)` 真平衡经 `POST /api/v1/bench/gas`；黄金截图 `11-assembly`/`12-burst`/`13-leak-test` 入库。
-  - 尚未接 UI 的核心玩法（下一段工作的起点）：集气与验满、水封法检漏、过滤 Ruth 积分接线、残骸上容器倾斜、塞飞抛体动画。
+- 当前进行中：**无**（011 已收尾）。下一片 **014 沉淀与固液分离** 的粗稿已入库：`specs/spec-014-沉淀与固液分离.md`（目标/范围/验收/技术要点齐备，细节留白，状态「粗稿」）。
+- 011 已完成（装置固定与危险后果，M2 第四片）：规格 `specs/spec-011-装置固定与危险后果.md`（27 条操作与验收标准以那里为准）。已过门禁的：`device_graph.v1` 契约与类型生成；18 件装置卡 + 计量终态规则；装置物理纯函数层（`device-physics` 81 断言）、二维刚体世界（13）、装置状态机（24）；**器材柜抽屉**（分类/检索/翻页 + **固体试剂栏**）；接合玩法；压强链路（分压 → 漏气失压 → 塞飞）；检漏（肥皂水/水封）；集气与验满（CO₂/H₂ 分种记账）；过滤（Ruth + 截留）；倒吸；干烧/热震开裂与碎片。黄金截图 18 张（`11`–`18`）。
   - **改物理/后果前先跑 `pnpm validate:physics`**（四套断言串跑），它守的是「规则可学习」的四条因果，不是几个数字。
   - 器材缩略图由 `node tools/sync-apparatus-thumbs.mjs` 同步到 `packages/web-ui/public/apparatus/` 并生成清单；新增器材卡后要重跑，否则抽屉里是首字方章。
+  - 黄金截图：`ST_URL=http://localhost:5174/ xvfb-run -a node tests/visual-baseline/capture.mjs`（gateway/solver/vite 三个服务先起；脚本自带 `setFixedTime` 定格与复位）。
 - 010 已完成（称量配液与精细操作）：电子天平（0.01 g 量化 / EEEE 超量程 / 去皮绑容器）、4 种固体试剂与溶解度曲线、药匙「按住蓄积」取粉 + Beverloo 颗粒流、未溶固体休止角堆 + Noyes–Whitney 溶解动力学、玻璃棒搅拌（手势圆周速度 → Re → k_c）、逐滴（Tate 定律 + 挤压排量 → 滴数，两步先吸后滴）、数显温度计/pH 计、溶解热经 `extra_heat_J` 进热演化能量账、`bench_snapshot` 替代旧报告。规格 `specs/spec-010-称量配液与精细操作.md`；黄金截图 `08-weighing`/`09-dissolving`/`10-dosing` 见 `tests/visual-baseline/`。
 - 013 已完成（2.5D 渲染地基）：Three.js 正交 2.5D 表现层、程序化器材按 `apparatus` 卡生成、倒液全链、液体基础现象、贴标与抽屉 HUD；视觉基线见 `docs/04-Visual-Spec.md` 与 `tests/visual-baseline/REPORT.md`。
 - 012 已完成（场景骨架）：正立面实验台骨架、场景内柜架取用、`apparatus` 卡 `render` 尺寸、连续混色链路、`boiling` 类型修正；表现层视觉品质与全组现象由 013 重做。

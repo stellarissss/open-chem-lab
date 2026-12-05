@@ -5,9 +5,9 @@
  * 无状态源时不生成（诚实计算红线）。
  */
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, InstancedMesh,
-  Matrix4, MeshStandardMaterial, Points, PointsMaterial, Quaternion, SphereGeometry,
-  SRGBColorSpace, Vector3,
+  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute,
+  Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  PointLight, Points, PointsMaterial, Quaternion, SphereGeometry, SRGBColorSpace, Vector2, Vector3,
 } from "three";
 
 const dummy = new Matrix4();
@@ -168,8 +168,134 @@ export class SteamField {
   }
 }
 
-/** 溅落粒子池：水流落点处飞溅（splash / 倾倒），受重力、短生命周期。 */
-export class SplashPool {
+
+/**
+ * 金属焰（钠/钾入水）：一簇在液面上跳动的火苗。
+ *
+ * 为什么单独做：焰色是**定性现象**（卡上 qualitative.flame），不是温度场的一部分。
+ * 火焰的存在与颜色由状态层给（谁在反应、卡上写的什么颜色），这里只负责「看起来在烧」。
+ *
+ * 造型与配色上的三个决定（都被截图验收打回过）：
+ * 1. **不用加法混合**：这套画风的背景是米白墙面，加法混合在亮底上等于没加（250+50 仍是 255），
+ *    火焰会彻底消失。焰在白墙上之所以可见，是因为它**比周围更饱和**，不是因为更亮。
+ * 2. **不用圆锥**：圆锥是个「帽子」，一眼假。用旋成的水滴（底部圆钝、腰最宽、尖端收细），
+ *    顶点色由下往上从橙红过渡到亮黄，才像火。
+ * 3. 焰根**压在液面上**（-1 mm），不是悬在半空；再叠一层更小更亮的内焰当芯。
+ */
+function flameProfile(): Vector2[] {
+  // x = 半径、y = 高度（都归一化到 1，用时按毫米缩放）
+  return [
+    new Vector2(0.00, 0.00),
+    new Vector2(0.30, 0.02),
+    new Vector2(0.58, 0.09),
+    new Vector2(0.84, 0.22),
+    new Vector2(0.96, 0.36),
+    new Vector2(0.86, 0.54),
+    new Vector2(0.62, 0.72),
+    new Vector2(0.36, 0.86),
+    new Vector2(0.16, 0.94),
+    new Vector2(0.05, 0.985),
+    new Vector2(0.00, 1.00),
+  ];
+}
+
+function flameGeometry(segments = 18): BufferGeometry {
+  const geo = new LatheGeometry(flameProfile(), segments);
+  // 顶点色：底部橙红 → 中段金 → 尖端亮黄白（按高度插值，不依赖贴图）
+  const pos = geo.getAttribute("position");
+  const colors = new Float32Array(pos.count * 3);
+  const stops = [
+    { y: 0.00, c: new Color("#ff4d00") },
+    { y: 0.35, c: new Color("#ff8c12") },
+    { y: 0.70, c: new Color("#ffc247") },
+    { y: 1.00, c: new Color("#fff0b8") },
+  ];
+  const tmp = new Color();
+  for (let i = 0; i < pos.count; i++) {
+    const y = Math.max(0, Math.min(1, pos.getY(i)));
+    let k = 0;
+    while (k < stops.length - 2 && y > stops[k + 1]!.y) k++;
+    const a = stops[k]!, b = stops[k + 1]!;
+    const f = b.y > a.y ? (y - a.y) / (b.y - a.y) : 0;
+    tmp.copy(a.c).lerp(b.c, f);
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+  geo.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  return geo;
+}
+
+export class FlameJet {
+  readonly group = new Group();
+  private readonly outer: Mesh;
+  private readonly inner: Mesh;
+  private readonly light: PointLight;
+  private readonly outerMat: MeshBasicMaterial;
+  private readonly innerMat: MeshBasicMaterial;
+  private intensity = 0;
+
+  constructor() {
+    this.outerMat = new MeshBasicMaterial({
+      vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: 2,
+    });
+    this.innerMat = new MeshBasicMaterial({
+      color: new Color("#fff6cf"), transparent: true, opacity: 0, depthWrite: false, side: 2,
+    });
+    this.outer = new Mesh(flameGeometry(18), this.outerMat);
+    this.inner = new Mesh(flameGeometry(14), this.innerMat);
+    // 内焰必须画在外焰之后：同是半透明，按距离排序会把芯盖掉
+    this.outer.renderOrder = 1;
+    this.inner.renderOrder = 2;
+    this.outer.position.y = 0;
+    this.inner.position.y = 0;
+    this.light = new PointLight(new Color("#ffb43a"), 0, 140, 2);
+    this.light.position.y = 8;
+    this.group.add(this.outer, this.inner, this.light);
+    this.group.visible = false;
+    // 焰是发光体，不该被描成黑边 → 走 layer 1（主场景可见、边缘 pass 不可见）
+    this.group.traverse((o) => o.layers.set(1));
+  }
+
+  /**
+   * @param dt 秒；@param intensity 0..1（产气强度）；@param scaleMm 焰的基准高度 mm
+   * @param yMm 焰根位置（液面）；@param color 卡上焰色的十六进制
+   */
+  update(dt: number, intensity: number, scaleMm: number, yMm: number, color: string, timeS: number): void {
+    // 起焰/收焰都不许瞬移：0.12 s 的时间常数，像真的点着和熄灭
+    const k = 1 - Math.exp(-dt / 0.12);
+    this.intensity += (Math.max(0, Math.min(1, intensity)) - this.intensity) * k;
+    const on = this.intensity > 0.03;
+    this.group.visible = on;
+    if (!on) return;
+    // 火苗抖动：两个不同频率的正弦叠加，避免机械的周期感
+    const flick = 0.80 + 0.14 * Math.sin(timeS * 17.3) + 0.06 * Math.sin(timeS * 41.7 + 1.3);
+    const h = scaleMm * (0.85 + 0.55 * this.intensity) * flick;
+    const w = scaleMm * 0.42 * (0.75 + 0.35 * this.intensity);
+    this.outer.scale.set(w, h, w);
+    this.inner.scale.set(w * 0.58, h * 0.68, w * 0.58);
+    // 焰根压在液面上 1 mm：火是从液面长出来的，不是浮在上面
+    this.group.position.set(Math.sin(timeS * 3.1) * 0.8, yMm - 1, 0);
+    const c = new Color(color);
+    // 外焰的颜色**完全来自顶点色**（橙红→亮黄）；材质色保持白，否则顶点色会被乘暗成一片橙。
+    // 只有紫色系（钾）的焰才整体偏色——卡上写 lilac 时它就该是淡紫的。
+    this.outerMat.color.set("#ffffff");
+    this.innerMat.color.copy(c).lerp(new Color("#ffffff"), 0.78);
+    this.outerMat.opacity = 0.95 * this.intensity;
+    this.innerMat.opacity = 0.92 * this.intensity;
+    this.light.color.copy(c);
+    this.light.intensity = 30 * this.intensity;
+  }
+
+  dispose(): void {
+    this.outer.geometry.dispose();
+    this.inner.geometry.dispose();
+    this.outerMat.dispose();
+    this.innerMat.dispose();
+  }
+}
+
+/** 溅落粒子池：水流落点处飞溅（splash / 倾倒），受重力、短生命周期。 */export class SplashPool {
   readonly mesh: InstancedMesh;
   private readonly p: Float32Array;
   private readonly v: Float32Array;

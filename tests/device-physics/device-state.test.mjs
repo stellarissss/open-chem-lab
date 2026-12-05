@@ -482,6 +482,42 @@ check("管口埋在水下：负压超过水柱就倒吸，而不是继续吸气"
     "管口在水下时不能把水当空气吸进来——那一步是 back_suck，不是 gas_in");
 });
 
+check("钠入水：1 g 钠在密闭瓶里放出的 H₂ 一秒内顶飞塞子（常规玩法可达）", () => {
+  // 011 复审 P1-27：靠「300 W 烧到 100 °C」要四分钟，玩家几乎撞不到塞飞。
+  // 但真实实验室里最容易被顶飞的恰恰是**产气反应**：1 g Na 生成 0.0217 mol H₂，
+  // 150 mL 顶空里瞬间就是 +250 kPa。这条路径既诚实又几秒可达——它才是主线。
+  const s = createDeviceState();
+  const v = createVesselDevice({
+    instance_id: "flask-h2", capacity_mL: 250, liquid_mL: 100, temperature_K: 298.15,
+    ports: [{
+      port_id: "neck", kind: "stopper_body", joined_to: null, seal_quality: 0.93,
+      open_to_air: false, leak_area_mm2: 91 * 0.25 * (1 - 0.93) ** 2,
+      perimeter_mm: 91, joint: "stopper_neck",
+    }],
+    stopper_hold_kPa: 35, stopper_top_mm: 24, stopper_mass_g: 12,
+  });
+  s.vessels[v.instance_id] = v;
+  v.gas.h2 += 1 / 22.98977 / 2;   // 1 g 钠的产氢量（2Na + 2H2O = 2NaOH + H2）
+  const ev = simulate(s, 1.0);
+  const ejects = ev.filter((e) => e.type === "stopper_eject");
+  assert.ok(ejects.length > 0, "产气反应应顶飞塞子");
+  assert.ok((ejects[0].eject_mm_s ?? 0) > 50, "塞飞应有向上的初速");
+
+  // 负向：同样的产氢量，瓶口敞着 → 气从口走，永远不建压（A 的产气版）
+  const s2 = createDeviceState();
+  const v2 = createVesselDevice({
+    instance_id: "flask-h2-open", capacity_mL: 250, liquid_mL: 100, temperature_K: 298.15,
+    ports: [openPort("neck", "stopper_body", 29)],
+    stopper_hold_kPa: 35, stopper_top_mm: 24, stopper_mass_g: 12,
+  });
+  s2.vessels[v2.instance_id] = v2;
+  v2.gas.h2 += 1 / 22.98977 / 2;
+  const ev2 = simulate(s2, 1.0);
+  assert.equal(ev2.filter((e) => e.type === "stopper_eject").length, 0,
+    "敞口不建压：同一股气不该顶飞任何东西");
+  assert.ok(Math.abs(v2.gauge_kPa) < 0.5, `敞口表压应≈0（实得 ${v2.gauge_kPa.toFixed(1)} kPa）`);
+});
+
 if (process.exitCode) {
   console.error(`\nbenchDevice — 有断言失败（通过 ${pass} 项）`);
 } else {

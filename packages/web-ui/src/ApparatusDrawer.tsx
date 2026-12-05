@@ -10,7 +10,7 @@
  * 点一下卡片 = 取出并交给台面（`placeFromShelf`），随后跟手拖动落位。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLab, type ApparatusOption } from "./lab";
+import { useLab, type ApparatusOption, type SolidSpec } from "./lab";
 
 /**
  * 缩略图复用 `assets/apparatus/*.svg`——这些线稿本来就按器材卡的毫米尺寸程序化生成
@@ -37,9 +37,17 @@ const GROUPS: Group[] = [
   { key: "heat", label: "加热", types: ["burner", "hot_plate"] },
   { key: "measure", label: "测量读数", types: ["balance", "thermometer", "ph_meter"] },
   { key: "tool", label: "工具耗材", types: ["spatula", "stirrer", "dropper", "filter_paper", "soap_bottle", "cleaning_cloth"] },
+  // 固体试剂按「柜子里的一罐药」摆，不混进玻璃器皿：玩家拿的是**装药的瓶子**，
+  // 不是「硫酸铜」这个化学式。没有这一栏，药匙永远舀不到东西（011 复审 P1-14）。
+  { key: "solid", label: "固体试剂", types: ["solid_reagent"] },
 ];
 
 const OTHER: Group = { key: "other", label: "其他", types: [] };
+
+/** 抽屉里的一格：器材（玻璃/支架/…）或一罐固体试剂。 */
+type Entry =
+  | { kind: "apparatus"; key: string; type: string; name: string; spec: string; hazard: boolean; ap: ApparatusOption }
+  | { kind: "solid"; key: string; type: "solid_reagent"; name: string; spec: string; hazard: boolean; solid: SolidSpec };
   /** 每页 24 件：1600 px 宽下一行 12 格、两行铺满抽屉的可见高度（一页 12 件会让下半截空着） */
 const PAGE_SIZE = 24;
 
@@ -59,11 +67,11 @@ function specOf(ap: ApparatusOption): string {
   return ap.names.en;
 }
 
-/** 检索：中文名 / 英文名 / id / 分类名，任一命中即可（大小写与空格不敏感）。 */
-function matches(ap: ApparatusOption, q: string, groupKey: string): boolean {
-  if (groupKey !== "all" && groupOf(ap.type) !== groupKey) return false;
+/** 检索：中文名 / 英文名 / id / 分类名 / 化学式，任一命中即可（大小写与空格不敏感）。 */
+function matches(e: Entry, q: string, groupKey: string): boolean {
+  if (groupKey !== "all" && groupOf(e.type) !== groupKey) return false;
   if (!q) return true;
-  const hay = `${ap.names.zh} ${ap.names.en} ${ap.apparatus_id} ${ap.type} ${specOf(ap)}`.toLowerCase();
+  const hay = `${e.name} ${e.key} ${e.type} ${e.spec}`.toLowerCase();
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => hay.includes(t));
 }
 
@@ -74,6 +82,7 @@ interface Props {
 
 export default function ApparatusDrawer({ open, onOpenChange }: Props) {
   const apparatus = useLab((s) => s.apparatus);
+  const solids = useLab((s) => s.solids);
   const [q, setQ] = useState("");
   const [group, setGroup] = useState("all");
   const [page, setPage] = useState(0);
@@ -85,16 +94,31 @@ export default function ApparatusDrawer({ open, onOpenChange }: Props) {
     [apparatus],
   );
 
-  const list = useMemo(() => {
-    const filtered = pool.filter((a) => matches(a, q, group));
+  const entries = useMemo<Entry[]>(() => {
+    const ap: Entry[] = pool.map((a) => ({
+      kind: "apparatus", key: a.apparatus_id, type: a.type,
+      name: a.names.zh, spec: specOf(a),
+      hazard: a.physics?.thermal_shock_limit_K != null && a.physics.thermal_shock_limit_K < 80,
+      ap: a,
+    }));
+    const so: Entry[] = solids.map((s) => ({
+      kind: "solid", key: s.compound_id, type: "solid_reagent",
+      name: s.label, spec: `${s.formula} · 瓶装`, hazard: s.hazard, solid: s,
+    }));
+    const all = [...ap, ...so];
     // 排序：先按分组顺序，再按中文名（稳定、可预期——翻页时不会跳来跳去）
     const order = new Map(GROUPS.map((g, i) => [g.key, i]));
-    return filtered.sort((a, b) => {
+    return all.sort((a, b) => {
       const ga = order.get(groupOf(a.type)) ?? 99;
       const gb = order.get(groupOf(b.type)) ?? 99;
-      return ga !== gb ? ga - gb : a.names.zh.localeCompare(b.names.zh, "zh");
+      return ga !== gb ? ga - gb : a.name.localeCompare(b.name, "zh");
     });
-  }, [pool, q, group]);
+  }, [pool, solids]);
+
+  const list = useMemo(
+    () => entries.filter((e) => matches(e, q, group)),
+    [entries, q, group],
+  );
 
   const pageCount = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
@@ -127,13 +151,13 @@ export default function ApparatusDrawer({ open, onOpenChange }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, q, pageCount, onOpenChange]);
 
-  const pick = (ap: ApparatusOption) => {
-    // 先收起抽屉再落件：抽屉盖着台面下沿，不收的话玩家看不见东西被放到哪
+  const pick = (e: Entry) => {
+    // 点一下 = 取出并落到台面（抽屉展开时落到靠后的一排，别贴着抽屉上沿）。
+    // 想自己选位置就直接把卡片拖到台面上——两条路都通（011 复审 P1-15/P1-18）。
     onOpenChange(false);
     const st = useLab.getState();
-    // 落台面中央（占用则就近找空位）——从柜里取件是「放到台面上」，
-    // 不是「跟着鼠标走」：抽屉点击没有 pointerdown 手势，进 dragging 会卡住不动。
-    st.placeFromShelf("apparatus", ap.apparatus_id, 0, 40);
+    if (e.kind === "solid") st.placeFromShelf("solid", e.key, 0, -120);
+    else st.placeFromShelf("apparatus", e.key, 0, -120);
     st.endDrag();
   };
 
@@ -148,7 +172,7 @@ export default function ApparatusDrawer({ open, onOpenChange }: Props) {
       >
         <span className="cab__grip" aria-hidden="true" />
         <span className="cab__label">器材柜</span>
-        <span className="cab__count mono">{pool.length} 件</span>
+        <span className="cab__count mono">{entries.length} 件</span>
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
           strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
           className="cab__chev">
@@ -164,7 +188,7 @@ export default function ApparatusDrawer({ open, onOpenChange }: Props) {
               全部
             </button>
             {GROUPS.map((g) => {
-              const n = pool.filter((a) => groupOf(a.type) === g.key).length;
+              const n = entries.filter((e) => groupOf(e.type) === g.key).length;
               if (n === 0) return null;
               return (
                 <button key={g.key} type="button" role="tab" aria-selected={group === g.key}
@@ -200,25 +224,37 @@ export default function ApparatusDrawer({ open, onOpenChange }: Props) {
               <button type="button" onClick={() => { setQ(""); setGroup("all"); }}>清空筛选</button>
             </p>
           )}
-          {slice.map((ap) => {
-            const src = apparatusThumbOf(ap.apparatus_id);
-            const hazards = ap.physics?.thermal_shock_limit_K != null && ap.physics.thermal_shock_limit_K < 80;
+          {slice.map((e) => {
+            const src = e.kind === "apparatus" ? apparatusThumbOf(e.key) : null;
             return (
               <button
-                key={ap.apparatus_id}
+                key={`${e.kind}:${e.key}`}
                 type="button"
                 role="listitem"
-                className={`cab__item ${hazards ? "is-fragile" : ""}`}
-                onClick={() => pick(ap)}
-                title={`${ap.names.zh} · ${ap.names.en}\n${specOf(ap)}${hazards ? "\n注意：钠钙玻璃，热震易裂" : ""}`}
+                className={`cab__item ${e.hazard ? "is-fragile" : ""}`}
+                onClick={() => pick(e)}
+                draggable
+                onDragStart={(ev) => {
+                  // 拖到台面：落点由画布算，点一下则是「自动找空位」——两种取件方式都成立
+                  ev.dataTransfer.setData(
+                    e.kind === "solid" ? "application/x-st-solid" : "application/x-st-apparatus", e.key,
+                  );
+                  ev.dataTransfer.effectAllowed = "copy";
+                }}
+                aria-label={e.name}
+                title={`${e.name}\n${e.spec}${e.hazard ? "\n危险品：按 GHS 标识操作" : ""}`}
               >
                 <span className="cab__thumb">
                   {src
                     ? <img src={src} alt="" draggable={false} />
-                    : <span className="cab__glyph" aria-hidden="true">{ap.names.zh.slice(0, 1)}</span>}
+                    : <span
+                        className="cab__glyph"
+                        aria-hidden="true"
+                        style={e.kind === "solid" ? { color: e.solid.color } : undefined}
+                      >{e.kind === "solid" ? e.solid.formula.slice(0, 2) : e.name.slice(0, 1)}</span>}
                 </span>
-                <span className="cab__name">{ap.names.zh}</span>
-                <span className="cab__spec mono">{specOf(ap)}</span>
+                <span className="cab__name">{e.name}</span>
+                <span className="cab__spec mono">{e.spec}</span>
               </button>
             );
           })}
@@ -231,7 +267,7 @@ export default function ApparatusDrawer({ open, onOpenChange }: Props) {
           <button type="button" className="cab__pg" disabled={safePage >= pageCount - 1}
             onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))} aria-label="下一页">›</button>
           <span className="cab__foot-hint">
-            {list.length} 件 · 点一下取出，拖到台面落位 · ←/→ 翻页
+            {list.length} 件 · 点一下取出，或直接拖到台面落位 · ←/→ 翻页
           </span>
         </div>
       </div>

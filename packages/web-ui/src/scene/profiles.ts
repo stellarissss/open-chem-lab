@@ -152,8 +152,7 @@ export function areaAt(shape: VesselShape, y: number): number {
 }
 
 /** 液面高度 → 体积（mL）。数值积分，无写死比例。 */
-export function volumeAtLevel(shape: VesselShape, levelMm: number): number {
-  const steps = 160;
+export function volumeAtLevel(shape: VesselShape, levelMm: number): number {  const steps = 160;
   const y0 = shape.baseThickness_mm;
   const y1 = Math.min(levelMm, shape.height_mm);
   if (y1 <= y0) return 0;
@@ -166,9 +165,17 @@ export function volumeAtLevel(shape: VesselShape, levelMm: number): number {
   return v / 1000; // mL = cm³
 }
 
+/**
+ * 瓶口几何容量（brim，mL）：真正能装到瓶口的水量。
+ * 标称容量是刻度口径（250 mL 瓶能装 300+ mL 水），倒扣集气必须按 brim 灌满，
+ * 否则「灌满水」只灌到半瓶，倒扣后瓶里还留着一大截空气。
+ */
+export function brimVolumeMl(shape: VesselShape): number {
+  return Math.max(0, volumeAtLevel(shape, shape.height_mm - 0.6));
+}
+
 /** 体积 → 液面高度（mm）：二分求解，来自器型截面积积分。 */
-export function levelForVolume(shape: VesselShape, volumeMl: number): number {
-  const cap = shape.capacity_mL;
+export function levelForVolume(shape: VesselShape, volumeMl: number): number {  const cap = shape.capacity_mL;
   if (volumeMl <= 0) return shape.baseThickness_mm;
   const target = Math.min(volumeMl, cap);
   let lo = shape.baseThickness_mm;
@@ -464,18 +471,37 @@ export function cylinder100(): LatheShape {
   return { kind: "lathe", shell, cavity, height_mm: H, width_mm: R * 2, mouthRadius_mm: R - wall, capacity_mL: 100, baseThickness_mm: base + 1.4 };
 }
 
-/** 试剂瓶 250 mL：60 × 110，方肩瓶身 + 细颈 + 磨口塞。 */
-export function reagentBottle250(): BoxShape {
+/** 试剂瓶 250 mL：φ60 × 110，圆肩 + 细颈 + 磨口塞（真实试剂瓶是旋转体，不是方柱）。 */
+export function reagentBottle250(): LatheShape {
+  const R = 30, H = 110, base = 2.6, wall = 2.0;
+  const shoulderY = 100, neckR = 11;
+  const shell: Array<[number, number]> = [
+    [0, base],
+    [R - wall - 4, base],
+    [R - wall, base + 3],
+    [R - wall, shoulderY],
+    [neckR + 0.8, H - 8],
+    [neckR + 0.8, H - 2],
+    [neckR + 1.6, H],
+    [R + 0.4, H],
+    [R + 0.2, H - 4],
+    [neckR + 0.2, H - 9],
+    [R, shoulderY],
+    [R, 4],
+    [R - 3, 0.8],
+    [0, 0],
+  ];
+  const cavity: Array<[number, number]> = [
+    [0, base],
+    [R - wall - 4, base],
+    [R - wall, base + 3],
+    [R - wall, shoulderY],
+    [neckR - 1.2, H - 8],
+    [neckR - 1.2, H],
+  ];
   return {
-    kind: "box",
-    width_mm: 60,
-    depth_mm: 60,
-    height_mm: 110,
-    wall_mm: 2.6,
-    baseThickness_mm: 3,
-    bodyTop_mm: 86,
-    mouthRadius_mm: 11,
-    capacity_mL: 250,
+    kind: "lathe", shell, cavity, height_mm: H, width_mm: R * 2,
+    mouthRadius_mm: neckR - 1.2, capacity_mL: 250, baseThickness_mm: base,
   };
 }
 
@@ -546,11 +572,40 @@ export function flask250(): LatheShape {
   return { kind: "lathe", shell, cavity, height_mm: H, width_mm: R * 2, mouthRadius_mm: neckR - wall, capacity_mL: 250, baseThickness_mm: base };
 }
 
-/** 集气瓶 250 mL：75 × 135，广口 + 卷边（011 排水/排空气集气）。 */
-export function gasJar250(): BoxShape {
+/**
+ * 集气瓶 250 mL：φ65 × 120，直筒广口 + 卷边（011 排水/排空气集气）。
+ *
+ * 曾经是方柱：倒扣时从上方看进去是「开口朝上的玻璃罩」，与水槽里的水融成一片，
+ * 「瓶里还剩多少水」这个唯一读数在画面上消失。真实集气瓶是旋转体，改成 lathe。
+ * 标称 250 mL 是刻度口径；瓶口几何容量（brim）由截面积分给出，倒扣入水要灌满到瓶口。
+ */
+export function gasJar250(): LatheShape {
+  const R = 32.5, H = 120, base = 3.0, wall = 2.2;
+  const innerR = R - wall;
+  const mouthY = H - 4;
+  const shell: Array<[number, number]> = [
+    [0, base],
+    [innerR - 4, base],
+    [innerR, base + 3.4],
+    [innerR, mouthY],
+    [innerR + 0.8, H - 1.5],
+    [R + 0.7, H],
+    [R + 0.9, H - 3],
+    [R, mouthY - 1],
+    [R, 4],
+    [R - 3, 0.8],
+    [0, 0],
+  ];
+  const cavity: Array<[number, number]> = [
+    [0, base],
+    [innerR - 4, base],
+    [innerR, base + 3.4],
+    [innerR, mouthY],
+    [innerR + 0.6, H],
+  ];
   return {
-    kind: "box", width_mm: 75, depth_mm: 75, height_mm: 135,
-    wall_mm: 2.6, baseThickness_mm: 3.2, bodyTop_mm: 128, mouthRadius_mm: 33, capacity_mL: 250,
+    kind: "lathe", shell, cavity, height_mm: H, width_mm: R * 2,
+    mouthRadius_mm: innerR, capacity_mL: 250, baseThickness_mm: base,
   };
 }
 

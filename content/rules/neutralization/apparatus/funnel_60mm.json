@@ -20,7 +20,7 @@
     ]
   },
   "render": {
-    "height_mm": 110,
+    "height_mm": 127,
     "width_mm": 60,
     "baseline_frac": 0.98,
     "mouth_frac": 0.02,

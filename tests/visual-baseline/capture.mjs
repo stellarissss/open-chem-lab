@@ -28,8 +28,10 @@ const reset = async () => {
     const s = window.__stLab.getState();
     if (s.mode === 'pouring') s.endPour();
     s.clearBench();
+    // 上一场可能定格过（setFixedTime）：不定格就不进帧，新场景的粒子/焰永远停在初始态
+    window.__stStage?.setFixedTime?.(null);
     // 抽屉只留给 07：它挡住右侧 1/3 画面，会让后续构图偏
-    const tab = document.querySelector('.drawer__tab');
+    const tab = document.querySelector('.cab__handle');
     if (tab?.getAttribute('aria-expanded') === 'true') tab.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
   await page.waitForTimeout(400);
@@ -177,7 +179,8 @@ await lab(() => {
 });
 await page.waitForTimeout(400);
 await view(1.15, -20, 130);
-await page.evaluate(() => document.querySelector('.drawer__tab')?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+// 抽屉的开关是 .cab__handle（旧的 .drawer__tab 早已不存在，选择器失效会让这张图变成「关着的柜子」）
+await page.evaluate(() => document.querySelector('.cab__handle')?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
 await page.waitForTimeout(900);
 await shot('07-drawer-open.png');
 
@@ -725,6 +728,46 @@ await page.waitForTimeout(280);
 await lab(() => { window.__stLab.setState({ nearby: null, hoverId: null }); });
 await drive(3);
 await shot('17-back-suck.png');
+
+// ------------------------------------------- 18 钠入水（011 复审 P1-14）
+// 金属钠在水里不是「溶解」：计量终态吃掉金属、放出 H₂、把水烧热，
+// 液面剧烈冒泡 + 金黄焰色（焰色取自卡上的 qualitative.flame）。
+await reset();
+const naRun = await lab(async () => {
+  const s = window.__stLab.getState();
+  const beaker = s.placeFromShelf('apparatus', 'beaker_250ml', -80, 40);
+  const jar = s.placeFromShelf('solid', 'sodium_metal', 230, 40);
+  const water = s.placeFromShelf('reagent', 'water', 60, -130);
+  await new Promise((r) => setTimeout(r, 300));
+  const st = window.__stLab.getState();
+  st.beginPour(water, beaker); st.setPourTilt(95);
+  for (let i = 0; i < 3; i++) window.__stLab.getState().pourTick(0.3);
+  await window.__stLab.getState().endPour();
+  // 钠很轻（堆密度 0.9 g/mL），一勺不到 0.2 g：取三勺才是一块「豌豆大」的钠
+  for (let k = 0; k < 3; k++) {
+    await window.__stLab.getState().scoopSolid(jar, 1.0);
+    await window.__stLab.getState().depositHeldSolid(beaker);
+  }
+  window.__stLab.getState().select(beaker);
+  return { beaker, jar };
+});
+await page.waitForTimeout(450);
+const naStats = await lab(() => {
+  const st = window.__stLab.getState();
+  const b = st.items.find((i) => i.apparatus_id === "beaker_250ml" && i.solids !== undefined);
+  const naoh = b?.contents.find((c) => c.compound_id === "naoh");
+  const dev = window.__stDev();
+  return {
+    beaker_T_K: +(b?.temperature_K ?? 0).toFixed(2),
+    naoh_mol: +((naoh?.concentration_mol_L ?? 0) * (naoh?.volume_L ?? 0)).toFixed(4),
+    h2_in_headspace: +(dev.vessels[b.instance_id]?.gas.h2 ?? 0).toFixed(4),
+    solids_left_g: +(b?.solids.reduce((a, x) => a + x.mass_g, 0) ?? 0).toFixed(3),
+  };
+});
+console.log('  18-sodium', JSON.stringify({ ...naStats, beaker: naRun.beaker }));
+await drive(6);
+await view(2.6, -80, 100);
+await shot('18-sodium-water.png');
 
 console.log('stats', JSON.stringify(await stats()));
 console.log('errors', errors.length ? errors.slice(0, 8).join(' | ') : 'none');

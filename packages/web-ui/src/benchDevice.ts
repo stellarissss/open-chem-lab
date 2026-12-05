@@ -63,6 +63,8 @@ export interface VesselDevice {
   gauge_kPa: number;
   /** 是否正在被加热 */
   heating: boolean;
+  /** 正在作用的加热功率 W（来自热源卡；干烧器壁升温必须用它，不能写死 300 W） */
+  power_W: number;
   /** 正在接触的冷表面温度 °C（热震判据的冷侧；撤灯后骤冷/冷水淋洗） */
   contact_c: number;
   /** 裂纹已存在的时长 s（0.15 s 后贯穿 → broken） */
@@ -115,9 +117,11 @@ export interface DeviceEvent {
   crack_at?: { x: number; y: number };
   /** 损伤值（裂纹/爆裂时给出，供视觉决定烈度） */
   severity?: number;
-  /** gas_out：本步离开的摩尔数、其中目标气体（CO₂/H₂）的摩尔分数、折算体积流率 mL/s */
+  /** gas_out：本步离开的摩尔数、其中 CO₂ 的摩尔分数、折算体积流率 mL/s */
   mol?: number;
   fraction?: number;
+  /** gas_out：H₂ 的摩尔分数（与 fraction 同一把尺子，两者互不挤占） */
+  h2_fraction?: number;
   /** back_suck：水柱能顶住的负压上限（Pa），超过就被吸上来 */
   seal_pa?: number;
   /** 由气腔体积与温度算出的「当前气相组成」快照（供集气纯度累计，不重复反算） */
@@ -164,6 +168,8 @@ export function createVesselDevice(params: {
   stopper_mass_g?: number;
   /** 器皿自重 g（缺省按 95 g / 250 mL 硼硅烧杯） */
   empty_mass_g?: number;
+  /** 加热功率 W（缺省 0；干烧时由热源卡给） */
+  power_W?: number;
 }): VesselDevice {
   const head = headspaceMl(params.capacity_mL, params.liquid_mL, params.temperature_K);
   // n = pV/RT，用 101.325 kPa、298.15 K 的空气
@@ -181,6 +187,7 @@ export function createVesselDevice(params: {
     gas: { air: nAir, vapor: 0, co2: 0, h2: 0 },
     gauge_kPa: 0,
     heating: false,
+    power_W: params.power_W ?? 0,
     contact_c: 25,
     crack_age_s: 0,
     stopper_hold_kPa: params.stopper_hold_kPa ?? Number.POSITIVE_INFINITY,
@@ -318,7 +325,8 @@ export function stepDevice(state: DeviceState, dtS: number): void {
       if (!hasLiquid) {
         v.dry_wall_c = dryWallStepC({
           tempC: v.dry_wall_c,
-          powerW: 300,
+          // 功率来自器材卡（本生灯/电热板各不相同），换热源或调火力就该变
+          powerW: v.power_W > 0 ? v.power_W : 300,
           emptyMassG: v.empty_mass_g,
           material: GLASS[v.material],
           ambientC: 25,
@@ -375,7 +383,11 @@ export function stepDevice(state: DeviceState, dtS: number): void {
         const mol = Math.max(0, Math.min(Math.abs(molRaw), total * 0.4, nToReach));
         if (mol > 1e-12) {
           if (dp > 0) {
+            // 出口气流里有什么，取决于顶空里有什么：CO₂ 与 H₂ 各算各的摩尔分数。
+            // 只报 co2/total 的话，一瓶纯氢气会被记成「0% CO₂」，集气瓶读到的
+            // 就永远是「空气」，爆鸣实验直接失去意义。
             const fraction = v.gas.co2 / total;
+            const h2_fraction = v.gas.h2 / total;
             const k = (total - mol) / total;
             v.gas.air *= k;
             v.gas.co2 *= k;
@@ -383,7 +395,7 @@ export function stepDevice(state: DeviceState, dtS: number): void {
             const flowM3S = (mol * R_J_PER_MOL_K * v.temperature_K) / ((pAbs + pOut) / 2) / dtS;
             state.events.push({
               type: "gas_out", instance_id: v.instance_id,
-              mol, fraction, flow_mL_s: flowM3S * 1e6,
+              mol, fraction, h2_fraction, flow_mL_s: flowM3S * 1e6,
               gauge_kPa: v.gauge_kPa,
             });
           } else if (canInflow) {

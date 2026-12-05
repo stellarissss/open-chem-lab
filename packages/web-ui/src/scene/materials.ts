@@ -61,20 +61,32 @@ export function glassMaterial(opts: { tint?: string; thickness?: number; transmi
  * 出现"液体被玻璃遮住/整杯染色"的排序失真。溶液改用带 alpha 的体色后，
  * 颜色可读性、刻度透视与集成显卡帧率都更好，也符合 04 §十一.5「液体裁剪到器型」。
  */
+/**
+ * 溶液（04 §4.1）：**透光**体色 + 高光，不用不透明涂层。
+ *
+ * 旧实现把有色液体的 opacity 一路钳到 0.92，看起来是「果冻/颜料柱」，
+ * 既看不见器壁也没有玻璃透光感（011 复审 P1-11）。真实溶液是透明的：
+ * 颜色来自**吸收**（attenuation），不是表面遮盖。浑浊体系才走低透光。
+ */
 export function solutionMaterial(color: Color, opts: { attenuationDistance?: number; turbidity?: number; alpha?: number } = {}): MeshPhysicalMaterial {
   const turbid = Math.max(0, Math.min(1, opts.turbidity ?? 0));
   const alpha = Math.max(0.28, Math.min(0.92, opts.alpha ?? 0.62 + turbid * 0.3));
+  const transmission = Math.max(0.06, (1 - turbid) * 0.72);
   return new MeshPhysicalMaterial({
     color: color.clone().lerp(new Color("#ffffff"), 0.1),
-    transmission: 0,
+    transmission,
     ior: 1.333,
-    roughness: 0.1 + turbid * 0.35,
+    thickness: 7,
+    attenuationColor: color.clone(),
+    attenuationDistance: opts.attenuationDistance ?? (34 + (1 - alpha) * 180),
+    roughness: 0.07 + turbid * 0.4,
     metalness: 0,
     transparent: true,
-    opacity: alpha,
+    // 浑浊（胶体/悬浊）才靠不透明度遮挡；清液几乎完全透光
+    opacity: Math.max(0.45, Math.min(1, 0.68 + turbid * 0.32)),
     depthWrite: false,
     // 必须双面：内腔旋转体的法线朝内，FrontSide 会剔掉近侧壁、只剩远侧壁，
-    // 水直接「消失」（只剩液面光圈）。奶白问题靠压低不透明度解决，不靠剔除面。
+    // 水直接「消失」（只剩液面光圈）。
     side: DoubleSide,
     envMapIntensity: 0.9,
     clearcoat: 0.7,

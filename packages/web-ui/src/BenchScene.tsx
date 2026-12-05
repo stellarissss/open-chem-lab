@@ -106,6 +106,22 @@ export default function BenchScene() {
   /** 抹肥皂水后的观察结果（只是现象：冒泡 / 不动，不给「漏/不漏」的结论） */
   const [soap, setSoap] = useState<{ jointId: string; bubbles: boolean } | null>(null);
 
+  // 移除器材：Delete/Backspace 删掉当前选中件（输入框里不抢键）。
+  // 以前 store 有 closeItem/clearBench 但 UI 零入口，台面摆满后玩家只能刷新页面。
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.key !== "Delete" && e.key !== "Backspace") return;
+      const st = useLab.getState();
+      if (!st.selectedId || st.mode === "pouring") return;
+      e.preventDefault();
+      st.closeItem(st.selectedId);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   useEffect(() => { void loadCatalog(); return connectWs(); }, [loadCatalog, connectWs]);
 
   // 后果提示自动消失：3.6 s 够读完一句话，又不至于一直挂在台面上
@@ -153,6 +169,7 @@ export default function BenchScene() {
       (window as unknown as { __stStage?: unknown }).__stStage = {
         measure: (id: string) => stage.measure(id),
         screenOf: (x: number, y: number, z: number) => stage.screenOf(x, y, z),
+        benchPoint: (x: number, y: number) => stage.benchPointFromClient(x, y),
         setFixedTime: (t: number | null) => stage.setFixedTime(t),
         getZoom: () => stage.getZoom(),
         debugInstances: () => stage.debugInstances(),
@@ -183,7 +200,7 @@ export default function BenchScene() {
     let last = performance.now();
     const id = window.setInterval(async () => {
       const st = useLab.getState();
-      if (st.mode !== "heating" || !st.heating) { last = performance.now(); return; }
+      if (st.heatings.length === 0) { last = performance.now(); return; }
       if (inflight) return;
       const now = performance.now();
       const dt = Math.max(0.2, Math.min(3, (now - last) / 1000));
@@ -219,7 +236,7 @@ export default function BenchScene() {
       const nowHeat = performance.now();
       for (const [vid, q] of Object.entries(useLab.getState().pendingHeatJ)) {
         if (Math.abs(q) < 0.5) continue;
-        if (useLab.getState().heating?.vesselId === vid) continue; // 加热中的杯子随 thermal tick 一起结算
+        if (useLab.getState().heatings.some((p) => p.vesselId === vid)) continue; // 加热中的杯子随 thermal tick 一起结算
         const t = lastHeat.get(vid) ?? 0;
         if (nowHeat - t < 1500) continue;
         lastHeat.set(vid, nowHeat);
@@ -379,7 +396,23 @@ export default function BenchScene() {
   };
 
   return (
-    <div className="scene-root" ref={rootRef} aria-label="正立面实验台主视图">
+    <div className="scene-root" ref={rootRef} aria-label="正立面实验台主视图"
+      onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }}
+      onDrop={(e) => {
+        // 从器材柜拖到台面（与「点一下取出」并存）：落点就是指针下的台面点，
+        // 不是固定中央——玩家拖到哪儿就放在哪儿（011 复审 P1-15）。
+        const id = e.dataTransfer.getData("application/x-st-apparatus");
+        const solidId = e.dataTransfer.getData("application/x-st-solid");
+        if (!id && !solidId) return;
+        e.preventDefault();
+        const p = stageRef.current?.benchPointFromClient(e.clientX, e.clientY);
+        const st = useLab.getState();
+        const made = solidId
+          ? st.placeFromShelf("solid", solidId, p?.x_mm, p?.z_mm)
+          : st.placeFromShelf("apparatus", id, p?.x_mm, p?.z_mm);
+        if (!made) return;
+        st.endDrag();
+      }}>
       <header className="hud-top">
         <div className="hud-brand">
           <span className="hud-brand__mark" aria-hidden="true">ST</span>
@@ -397,6 +430,17 @@ export default function BenchScene() {
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6">
               <path d="M4 8h3l1.5-2h7L17 8h3v11H4V8z" />
               <circle cx="12" cy="13" r="3.2" />
+            </svg>
+          </button>
+          <button type="button" className="hud-icon" title="清空台面：移走全部器材、碎片与接合"
+            aria-label="清空台面"
+            onClick={() => {
+              if (useLab.getState().items.length === 0) return;
+              if (!window.confirm("清空台面？台面上的器材、碎片与接合都会消失。")) return;
+              useLab.getState().clearBench();
+            }}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6">
+              <path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6" />
             </svg>
           </button>
           <button type="button" className="hud-icon" onClick={() => setDrawerOpen((v) => !v)}
@@ -439,11 +483,15 @@ export default function BenchScene() {
         )}
         {mode === "heating" && (
           <div className="hud-hint hud-hint--heat">
-            <span>加热中 · 温度实时演化，达沸点后沸腾蒸发</span>
+            <span>
+              {useLab.getState().heatings.length > 1
+                ? `${useLab.getState().heatings.length} 套装置在加热 · 每盏灯各自演化`
+                : "加热中 · 温度实时演化，达沸点后沸腾蒸发"}
+            </span>
             <button type="button" onClick={() => {
-              const h = useLab.getState().heating;
-              if (h) void useLab.getState().toggleHeat(h.heaterId, h.vesselId);
-            }}>熄火</button>
+              const all = [...useLab.getState().heatings];
+              for (const h of all) void useLab.getState().toggleHeat(h.heaterId, h.vesselId);
+            }}>{useLab.getState().heatings.length > 1 ? "全部熄火" : "熄火"}</button>
           </div>
         )}
         {scoopHold && (
@@ -506,10 +554,22 @@ export default function BenchScene() {
             <button type="button" onClick={() => useLab.getState().tareBalance(selectedId)}>去皮</button>
           </div>
         )}
+        {mode === "idle" && selectedId && (() => {
+          const sel = useLab.getState().items.find((i) => i.instance_id === selectedId);
+          if (!sel) return null;
+          return (
+            <div className="hud-hint">
+              <span>已选中 · {sel.label}</span>
+              <button type="button" onClick={() => useLab.getState().closeItem(selectedId)}>
+                移除（Delete）
+              </button>
+            </div>
+          );
+        })()}
         {mode === "idle" && (
           <div className="hud-tip">
-            从架上拖出器材与试剂 · 拖到台面空位 · 容器靠近后点「倾倒」·
-            广口瓶按住舀粉 · 滴管拖到杯口后按住＝吸（空管）/滴（有液）· 滚轮缩放 / 拖动空白平移
+            点器材柜卡片取件（也可直接拖到台面）· 容器靠近后点「倾倒」·
+            广口瓶按住舀粉 · 滴管拖到杯口后按住＝吸（空管）/滴（有液）· 选中器材可按 Delete 移除 · 滚轮缩放 / 拖动空白平移
           </div>
         )}
         {error && <div className="hud-error">{error}</div>}

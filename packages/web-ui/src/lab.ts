@@ -5,8 +5,10 @@ import {
   integratePour, spoonMassG, SURFACE_TENSION_WATER_N_M, tateDropVolumeMl, type VesselGeometry,
 } from "./benchPhysics";
 import {
-  dissolveStep, payloadMassG, splitAliquot, WATER_DENSITY_G_ML, type SolidEntry, type SolidSpec,
+  dissolveStep, metalReactionStep, payloadMassG, splitAliquot, WATER_DENSITY_G_ML, waterMassG,
+  type SolidEntry, type SolidSpec,
 } from "./benchSolids";
+export type { SolidSpec } from "./benchSolids";
 import { alphaOver, cssRgba, transformVisual } from "./phenomenaVisual";
 import {
   BOROSILICATE_3_3, P_ATM_PA, R_J_PER_MOL_K, SODA_LIME, damageStep, dryWallStepC, emberTest,
@@ -19,7 +21,7 @@ import {
   createDeviceState, createVesselDevice, drainEvents, stepDevice, vesselLeakFlowM3S,
   type DeviceState, type PortSeal,
 } from "./benchDevice";
-import { shapeFor, type VesselShape } from "./scene/profiles";
+import { brimVolumeMl, shapeFor, type VesselShape } from "./scene/profiles";
 import { BURNER_GRID_Y } from "./scene/burner";
 import { PLACE } from "./scene/world";
 
@@ -299,10 +301,34 @@ export interface DragState {
   valid: boolean;
 }
 
+/** 计量终态规则（活泼金属 + 水）：计量精确、现象定性，来源在卡上。 */
+export interface EndpointRule {
+  rule_id: string;
+  system: string;
+  reaction?: { equation?: string };
+  endpoint: {
+    reactants_compounds: Record<string, number>;
+    solvent_compound: string;
+    products_compounds: Record<string, number>;
+    gas_product?: { compound_id: string; mol_per_extent: number };
+    heat_kJ_per_extent: number;
+    qualitative?: { rate?: string; flame?: string; note?: string };
+    gas_solubility?: string;
+  };
+  thermo?: { delta_h_kj_mol?: number };
+  effects?: string[];
+  source?: { ref?: string };
+  confidence?: { level?: string; note?: string };
+}
+
 export interface LabState {
   reagents: ReagentOption[];
   /** 固体试剂（事实层 phase=solid 的可玩物质，含堆密度/粒径/溶解度曲线） */
   solids: SolidSpec[];
+  /** 活泼金属等计量终态规则（来自 reaction_rules，前端只消费不改数） */
+  endpoints: EndpointRule[];
+  /** 化合物物性小表（摩尔质量/密度/相态）：计量反应把 mol 折算成体积与质量用 */
+  compoundPhysics: Record<string, { molar_mass_g_mol?: number; density_g_ml?: number | null; crystal_density_g_ml?: number | null; phase?: string | null }>;
   apparatus: ApparatusOption[];
   rulesetVersion: string;
   catalogLoaded: boolean;
@@ -317,7 +343,13 @@ export interface LabState {
   pourTargetId: string | null;
   drag: DragState | null;
   /** 加热态：热源实例 → 被加热容器实例 */
+  /** 主加热对（HUD 的「熄火」指向它；真正的加热集合见 heatings） */
   heating: { heaterId: string; vesselId: string } | null;
+  /**
+   * 全部在加热的「热源-容器」对。台面允许多盏灯同时点着——真实实验室就是这样，
+   * 而且画面上两团火都在烧时，两套都必须真的在演化（011 复审 P1-20）。
+   */
+  heatings: { heaterId: string; vesselId: string }[];
   /** 药匙里正握着的固体（舀起→转移之间的过渡态，不落台面也不进容器） */
   heldSolid: SolidEntry | null;
   /** 舀取蓄积态（按住时长 → 勺内填充率，HUD 进度条用） */
@@ -526,8 +558,45 @@ const outletRoutes = new Map<string, {
   tubeId: string; jarId?: string; troughId?: string; x_mm: number; y_mm: number; z_mm: number;
 }>();
 
-/** 溶解过程中生成的 CO₂（mol），等下一拍装置演化把它并进顶空。 */
-const pendingGas = new Map<string, number>();
+/**
+ * 本拍生成的「气」（mol），等下一拍装置演化把它并进顶空。
+ * 分种记账：碳酸盐产 CO₂、活泼金属产 H₂——顶空里两种气都在，抽真空/排水集气
+ * 拿到的纯度是**按种算**的，不能把 H₂ 记成 CO₂（那会把爆鸣验成「余烬熄灭」）。
+ */
+const pendingGas = new Map<string, { co2: number; h2: number }>();
+
+function addPendingGas(id: string, gas: Partial<{ co2: number; h2: number }>): void {
+  const cur = pendingGas.get(id) ?? { co2: 0, h2: 0 };
+  cur.co2 += Math.max(0, gas.co2 ?? 0);
+  cur.h2 += Math.max(0, gas.h2 ?? 0);
+  pendingGas.set(id, cur);
+}
+
+/**
+ * 金属入水的焰色（定性现象，来自卡上的 qualitative.flame）。
+ * 键是卡里的词（golden_yellow / lilac / violet），不是化合物——换一张卡就换一种颜色，
+ * 前端不维护「钠=黄、钾=紫」的本地事实表。
+ */
+export function flameColorOf(name: string | undefined): string | null {
+  switch (name) {
+    case "golden_yellow": return "#ffb43a";
+    case "yellow": return "#ffc85a";
+    case "lilac":
+    case "violet":
+    case "purple": return "#b98cff";
+    case "brick_red":
+    case "red": return "#ff6a4d";
+    case "green": return "#7ce08a";
+    case "blue": return "#7fb2ff";
+    default: return null;
+  }
+}
+
+/**
+ * 正在烧的金属焰（容器实例 → 颜色 + 强度 + 截止时刻）。
+ * 只做「表现」：强度由本拍产气/放热速率给，没有反应就没有焰（诚实计算红线）。
+ */
+export const metalFlame = new Map<string, { color: string; intensity: number; until: number }>();
 
 /**
  * 碳酸盐 + 酸的产气预算 mol。
@@ -737,6 +806,14 @@ export function physicsGeometryOf(item: BenchItem): VesselGeometry {
 }
 
 /** 容器的有效容量 mL：水槽按内腔体积算，其余按器型（容量是几何量，不是写死常数）。 */
+/**
+ * 已炸裂的容器只剩「逻辑空壳」：视觉与装置层都已销毁，它不能再接液、接合、加热。
+ * 交互层必须在**每一个入口**都认这条，否则水会倒进一个画面里不存在的瓶子。
+ */
+export function isBroken(item: BenchItem | undefined | null): boolean {
+  return Boolean(item?.status?.startsWith("broken"));
+}
+
 export function capacityOf(item: BenchItem): number {
   if (item.apparatus_id === "pneumatic_trough") {
     const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === item.apparatus_id);
@@ -749,8 +826,16 @@ export function capacityOf(item: BenchItem): number {
   return shapeOf(item).capacity_mL;
 }
 
-export function itemFill(item: BenchItem): number {
-  return fillRatio({ volume_mL: item.volume_mL, tilt_deg: item.tilt_deg }, physicsGeometryOf(item));
+/**
+ * 集气瓶能装到瓶口的水量（brim，mL）。倒扣入水必须灌满到瓶口——
+ * 标称 250 mL 是刻度，不是「瓶子的全部容积」；按标称灌，瓶里会留一截空气。
+ */
+export function gasJarBrimOf(item: BenchItem): number {
+  if (item.apparatus_id !== "gas_jar_250ml") return capacityOf(item);
+  return Math.max(1, Math.round(brimVolumeMl(shapeOf(item))));
+}
+
+export function itemFill(item: BenchItem): number {  return fillRatio({ volume_mL: item.volume_mL, tilt_deg: item.tilt_deg }, physicsGeometryOf(item));
 }
 
 /** 广口瓶内腔截面积 × 装填高度 → 初始装粉质量 g（由瓶的 mm 尺寸与堆密度算，无写死克数）。 */
@@ -886,6 +971,14 @@ export function toolBaseYOf(item: BenchItem, items: BenchItem[]): number {
       // 宿主本身也是工具（滤纸垫在漏斗口上）：高度要按**卡上的 render.height_mm** 叠，
       // 不能拿 `shapeOf`——`shapeFor` 给不出漏斗/滤纸的形状，会退化成 135 mm 的瓶子，
       // 滤纸就飘到半空去了。
+      // 滤纸垫在漏斗里：锥顶坐在锥斗底（颈口），而不是按「宿主高度 − 插入深度」浮在半空。
+      // 锥深由 60° 全角与口半径反解，和漏斗几何同源。
+      if (item.apparatus_id === "filter_paper_90mm" && host.apparatus_id === "funnel_60mm") {
+        const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === host.apparatus_id);
+        const mouthR = (ap?.render?.width_mm ?? 60) / 2;
+        const coneH = mouthR / Math.tan(Math.PI / 6);
+        return toolBaseYOf(host, items) + (ap?.render?.height_mm ?? 127) - coneH - 1.5;
+      }
       if (host.kind === "tool") {
         const hostAp = useLab.getState().apparatus
           .find((a) => a.apparatus_id === host.apparatus_id);
@@ -950,12 +1043,28 @@ function findFreeSpot(items: BenchItem[], widthMm: number, depthMm: number, z: n
   const stepX = widthMm + 12;
   const stepZ = depthMm + 14;
   const zRows: number[] = [];
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < 8; k++) {
     const zz = z + (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * stepZ;
     if (zz >= PLACE.zMin + halfD && zz <= PLACE.zMax - halfD) zRows.push(zz);
   }
+  // 从左往右扫会把连续取件全堆在台面左端（011 复审 P1-7）：
+  // 改成**从台面中心向两侧交替**，先占中间、再向两边铺开，构图自然、右侧不再空着。
+  const xs: number[] = [];
+  const xMin = PLACE.xMin + halfW;
+  const xMax = PLACE.xMax - halfW;
+  if (xMin <= xMax) {
+    const mid = Math.max(xMin, Math.min(xMax, 0));
+    xs.push(mid);
+    for (let n = 1; n <= 40; n++) {
+      const r = mid + n * stepX;
+      const l = mid - n * stepX;
+      if (r <= xMax) xs.push(r);
+      if (l >= xMin) xs.push(l);
+      if (r > xMax && l < xMin) break;
+    }
+  }
   for (const zz of zRows) {
-    for (let x = PLACE.xMin + halfW; x <= PLACE.xMax - halfW; x += stepX) {
+    for (const x of xs) {
       if (!hitsExisting(x, zz, halfW, halfD, items)) return { x_mm: x, z_mm: zz };
     }
   }
@@ -965,9 +1074,11 @@ function findFreeSpot(items: BenchItem[], widthMm: number, depthMm: number, z: n
 /** 只能当「配件」用的器材：管、塞、玻片、滤纸。见 detectNearby。 */
 const NOT_A_CONTAINER = /^(glass_tube|rubber_tubing|rubber_stopper|glass_plate|filter_paper)/;
 
-export function detectNearby(a: BenchItem, b: BenchItem, threshold = 150): NearbyAction | null {
+export function detectNearby(a: BenchItem, b: BenchItem, threshold = 190): NearbyAction | null {
   if (a.instance_id === b.instance_id) return null;
   if (a.kind === "heater" || b.kind === "heater") return null;
+  // 碎掉的容器没有口、没有壶嘴：不能当倾倒的源，也不能当靶
+  if (isBroken(a) || isBroken(b)) return null;
   const aTrough = a.apparatus_id === "pneumatic_trough";
   const bTrough = b.apparatus_id === "pneumatic_trough";
   // 漏斗是 tool，但它是**接液通道**：可以往里倒（这就是过滤的起手式），倒不出来
@@ -1027,6 +1138,7 @@ export function detectSolidNearby(items: BenchItem[], jarId: string, threshold =
   let best: { target: BenchItem; d: number } | null = null;
   for (const it of items) {
     if (it.instance_id === jarId || it.kind === "heater" || it.kind === "tool" || it.kind === "solid_jar") continue;
+    if (isBroken(it)) continue;
     const d = Math.hypot(it.x_mm - jar.x_mm, it.z_mm - jar.z_mm);
     if (d > threshold) continue;
     if (!best || d < best.d) best = { target: it, d };
@@ -1048,6 +1160,7 @@ export function detectHeatingNearby(items: BenchItem[], threshold = 130): Nearby
       const heater = a.kind === "heater" ? a : b.kind === "heater" ? b : null;
       const vessel = a.kind !== "heater" ? a : b.kind !== "heater" ? b : null;
       if (!heater || !vessel) continue;
+      if (isBroken(vessel)) continue;
       if (Math.hypot(heater.x_mm - vessel.x_mm, heater.z_mm - vessel.z_mm) > threshold) continue;
       return {
         sourceId: heater.instance_id, targetId: vessel.instance_id, kind: "heat",
@@ -1071,7 +1184,8 @@ export function detectSubmergeNearby(items: BenchItem[], threshold = 220): Nearb
     for (const trough of items) {
       if (trough.apparatus_id !== "pneumatic_trough") continue;
       if (Math.hypot(jar.x_mm - trough.x_mm, jar.z_mm - trough.z_mm) > threshold) continue;
-      if ((trough.water_mL ?? 0) < capacityOf(jar) * 0.98) continue;
+      const brim = gasJarBrimOf(jar);
+      if ((trough.water_mL ?? 0) < brim * 0.98) continue;
       return {
         sourceId: jar.instance_id, targetId: trough.instance_id, kind: "submerge",
         x_mm: trough.x_mm,
@@ -1169,7 +1283,7 @@ function portsCompatible(a: BenchItem, b: BenchItem, apparatus: ApparatusOption[
 /**
  * 接合临近检测（011 §2）：两件端口兼容且靠得够近 → 浮出「连接」。
  *
- * 阈值比倾倒小得多（80 vs 150）：接合是「对准了才接」，倾倒只要够得着。
+ * 阈值比倾倒小得多（80 vs 190）：接合是「对准了才接」，倾倒只要够得着。
  * 两个阈值重叠的区间里接合优先——先看能不能接上，接不上再谈倒。
  */
 export function detectConnectNearby(
@@ -1179,6 +1293,7 @@ export function detectConnectNearby(
     for (let j = i + 1; j < items.length; j++) {
       const a = items[i]!, b = items[j]!;
       if (a.mounted_on || b.mounted_on) continue; // 已经装好了，不再提供接合
+      if (isBroken(a) || isBroken(b)) continue;
       const pa = portsOf(a, apparatus);
       const pb = portsOf(b, apparatus);
       if (pa.length === 0 || pb.length === 0) continue;
@@ -1289,9 +1404,11 @@ export const useLab = create<LabState>((set, get) => ({
       if (!res.ok) throw new Error(`catalog HTTP ${res.status}`);
       const data = await res.json() as {
         ruleset_version: string; reagents: ReagentOption[]; solids?: SolidSpec[];
-        apparatus: ApparatusOption[];
+        apparatus: ApparatusOption[]; endpoints?: EndpointRule[];
+        compound_physics?: LabState["compoundPhysics"];
       };
       set({ reagents: data.reagents, solids: data.solids ?? [], apparatus: data.apparatus,
+        endpoints: data.endpoints ?? [], compoundPhysics: data.compound_physics ?? {},
         rulesetVersion: data.ruleset_version, catalogLoaded: true });
     } catch (err) {
       set({ error: err instanceof Error ? err.message : "目录读取失败" });
@@ -1299,7 +1416,9 @@ export const useLab = create<LabState>((set, get) => ({
   },
 
   items: [], selectedId: null, hoverId: null, mode: "idle", nearby: null,
-  pourSourceId: null, pourTargetId: null, drag: null, heating: null,
+  endpoints: [],
+  compoundPhysics: {},
+  pourSourceId: null, pourTargetId: null, drag: null, heating: null, heatings: [],
   heldSolid: null, scoopHold: null, stirring: null, dropperHold: null,
   snapshot: null, snapshotBusy: false,
   panelByContainer: {}, speciationById: {}, selectedPanel: null, temperatureHistory: {}, pendingHeatJ: {},
@@ -1395,6 +1514,9 @@ export const useLab = create<LabState>((set, get) => ({
   dragTo: (xMm, zMm) => {
     const { drag, items } = get();
     if (!drag) return;
+    // 非法坐标不许进状态：NaN 穿过 Math.min/max 仍是 NaN，写进 x_mm/z_mm 后
+    // 器材会被摆到世界之外（序列化成 null），整个渲染层读到非法位置（011 复审 P1-25）。
+    if (!Number.isFinite(xMm) || !Number.isFinite(zMm)) return;
     const item = items.find((i) => i.instance_id === drag.instanceId);
     if (!item) return;
     const halfW = item.kind === "heater" ? 48 : shapeOf(item).width_mm / 2;
@@ -1540,6 +1662,11 @@ export const useLab = create<LabState>((set, get) => ({
   beginPour: (sourceId, targetId) => {
     const { items } = get();
     const target = items.find((i) => i.instance_id === targetId);
+    const source = items.find((i) => i.instance_id === sourceId);
+    if (isBroken(source) || isBroken(target)) {
+      set({ error: "容器已经碎了：倒不进一个不存在的东西里" });
+      return;
+    }
     // 倒进漏斗：真正接液的是漏斗下面的瓶子，起点体积要记在瓶子上，
     // 否则「滤过去了多少」永远记成 0（漏斗自己按设计不存液体）。
     const bottle = target?.apparatus_id === "funnel_60mm" && target.mounted_on
@@ -1557,15 +1684,21 @@ export const useLab = create<LabState>((set, get) => ({
   setPourTilt: (deg) => {
     const { pourSourceId, items } = get();
     if (!pourSourceId) return;
-    set({ items: items.map((it) => it.instance_id === pourSourceId ? { ...it, tilt_deg: deg } : it) });
+    // 倾角是操作量，不是任意数：NaN/Infinity 会让流量积分进未定义区间，
+    // 写进状态后序列化成 null，源瓶也在画面里转到奇怪的角度（011 复审 P1-23）。
+    if (!Number.isFinite(deg)) return;
+    const tilt = Math.max(-180, Math.min(180, deg));
+    set({ items: items.map((it) => it.instance_id === pourSourceId ? { ...it, tilt_deg: tilt } : it) });
   },
 
   pourTick: (dtS) => {
+    if (!Number.isFinite(dtS) || dtS <= 0) return;
     const { pourSourceId, pourTargetId, items } = get();
     if (!pourSourceId || !pourTargetId) return;
     const src = items.find((i) => i.instance_id === pourSourceId);
     const dst = items.find((i) => i.instance_id === pourTargetId);
     if (!src || !dst || src.contents.length === 0 || src.volume_mL <= 0) return;
+    if (isBroken(src) || isBroken(dst)) return;
 
     /* ---------- 过滤：漏斗是通道，不是容器 ---------- */
     // 倒进漏斗的液体先落在锥斗里（容量就是卡上的 60 mL），然后由 `filterTick`
@@ -1842,6 +1975,9 @@ export const useLab = create<LabState>((set, get) => ({
 
   scoopSolid: async (jarId, fillRatio) => {
     const { items, apparatus } = get();
+    // 非法填充率不许参与质量计算：NaN 会一路穿过 clamp，`Math.min(NaN, jarMass)`
+    // 仍是 NaN，罐内质量被写成 0——一个坏入参凭空蒸发整罐固体（011 复审 P1-24）。
+    if (!Number.isFinite(fillRatio)) return 0;
     const jar = items.find((i) => i.instance_id === jarId);
     const entry = jar?.solids.find((s) => s.mass_g > 1e-9);
     if (!jar || !entry) return 0;
@@ -1894,24 +2030,78 @@ export const useLab = create<LabState>((set, get) => ({
     if (dtS <= 0) return;
     const specs: Record<string, SolidSpec> = {};
     for (const s of solids) specs[s.compound_id] = s;
+    const { endpoints, compoundPhysics } = get();
+    // 物性一律从卡上取：摩尔质量决定「多少克 = 多少 mol」，密度决定产物占多少体积。
+    // 固体试剂缺卡时退回 solids 里的同名字段；两者都没有就不反应（不猜数字）。
+    const molarMassOf = (id: string): number | null => {
+      const p = compoundPhysics[id];
+      if (p?.molar_mass_g_mol && p.molar_mass_g_mol > 0) return p.molar_mass_g_mol;
+      return specs[id]?.molar_mass_g_mol ?? null;
+    };
+    const apparentDensityOf = (id: string): number => {
+      const p = compoundPhysics[id];
+      return p?.crystal_density_g_ml ?? p?.density_g_ml ?? specs[id]?.crystal_density_g_ml ?? 1;
+    };
     let changed = false;
     const heat: Record<string, number> = {};
     /** 本拍新生成的 CO₂：跟着「碳酸盐真正溶进溶液」的摩尔数走 */
     const made = new Map<string, number>();
+    /** 本拍新生成的 H₂（活泼金属 + 水）：计量终态直接给，不经过溶解模型 */
+    const madeH2 = new Map<string, number>();
+    const nowMs = performance.now();
     const next = items.map((it) => {
-      // 广口瓶里的干粉不溶（没有水）；加热器没有内容物
+      // 广口瓶里的干粉不溶（没有水）；加热器没有内容物；破瓶不参与任何化学
       if (it.solids.length === 0 || it.kind === "heater" || it.kind === "solid_jar") return it;
+      if (isBroken(it)) return it;
+
+      // ── 活泼金属 + 水：计量终态 ──────────────────────────────────────────
+      // 钠/钾在水里不是「溶解」，是不可逆反应：金属被吃掉、碱进溶液、氢气冒出来、
+      // 放热把水温顶上去。这一支走 endpoint（卡上精确计量 + 定性现象），
+      // 与下面的「固 ⇌ 溶」平衡模型并列，谁也不冒充谁。
+      let cur = it;
+      for (const rule of endpoints) {
+        if (cur.solids.length === 0) break;
+        const res = metalReactionStep({
+          contents: cur.contents, solids: cur.solids, volume_mL: cur.volume_mL,
+          endpoint: rule.endpoint, molarMassOf, apparentDensityOf,
+          waterG: waterMassG(cur.contents, specs), dtS,
+        });
+        if (!res || !(res.extent > 0)) continue;
+        changed = true;
+        cur = { ...cur, contents: res.contents, solids: res.solids, volume_mL: res.volume_mL };
+        if (res.gasMol > 0) {
+          madeH2.set(it.instance_id, (madeH2.get(it.instance_id) ?? 0) + res.gasMol);
+          // 焰色只在这张卡上写了 flame 时才点：钠金黄、钾淡紫，颜色本身来自卡上的词
+          const color = flameColorOf(rule.endpoint.qualitative?.flame);
+          if (color) {
+            const flowMlS = (res.gasMol * 0.0245 * 1e6) / Math.max(0.02, dtS);
+            // 产气越快，焰越旺；封顶 1。反应一停（没有新气）焰在 1.2 s 内收掉。
+            metalFlame.set(it.instance_id, {
+              color, intensity: Math.max(0.15, Math.min(1, flowMlS / 120)), until: nowMs + 1200,
+            });
+          }
+        }
+        if (Math.abs(res.heat_J) > 1e-9) {
+          heat[it.instance_id] = (heat[it.instance_id] ?? 0) + res.heat_J;
+        }
+      }
+      if (cur.solids.length === 0) {
+        return cur === it ? it : cur;
+      }
+
       const rate = stirring?.vesselId === it.instance_id ? stirring.rateRadS : 0;
-      const out = dissolveStep(it, specs, dtS, rate);
-      if (out.dissolved_g <= 0 && out.precipitated_g <= 0) return it;
+      const out = dissolveStep(cur, specs, dtS, rate, capacityOf(it));
+      if (out.dissolved_g <= 0 && out.precipitated_g <= 0) {
+        return cur === it ? it : cur;
+      }
       changed = true;
-      if (Math.abs(out.heat_J) > 1e-9) heat[it.instance_id] = (get().pendingHeatJ[it.instance_id] ?? 0) + out.heat_J;
+      if (Math.abs(out.heat_J) > 1e-9) heat[it.instance_id] = (heat[it.instance_id] ?? 0) + out.heat_J;
       // 碳酸盐溶进酸里 → 立即按 1:1 放 CO₂（CO₃²⁻ + 2H⁺ → CO₂↑ + H₂O）。
       // 速率由 Noyes–Whitney 的溶解速率给，不另造一个「产气速率常数」；
       // 总量由酸当量封顶（酸不够时再多的碳酸钠也变不出气）。
-      if (out.dissolved_g > 0 && it.contents.some((c) => isAcid(c.compound_id))) {
+      if (out.dissolved_g > 0 && cur.contents.some((c) => isAcid(c.compound_id))) {
         let mol = 0;
-        for (const before of it.solids) {
+        for (const before of cur.solids) {
           if (!isCarbonate(before.compound_id)) continue;
           const after = out.solids.find((x) => x.compound_id === before.compound_id);
           const dm = before.mass_g - (after?.mass_g ?? 0);
@@ -1930,7 +2120,7 @@ export const useLab = create<LabState>((set, get) => ({
           if (dMol > 0) made.set(it.instance_id, (made.get(it.instance_id) ?? 0) + dMol);
         }
       }
-      return { ...it, contents: out.contents, solids: out.solids, volume_mL: out.volume_mL };
+      return { ...cur, contents: out.contents, solids: out.solids, volume_mL: out.volume_mL };
     });
     if (changed) {
       set({
@@ -1939,14 +2129,15 @@ export const useLab = create<LabState>((set, get) => ({
         pendingHeatJ: { ...get().pendingHeatJ, ...heat },
       });
     }
-    if (made.size) {
-      const now = performance.now();
-      for (const [id, mol] of made) {
-        pendingGas.set(id, (pendingGas.get(id) ?? 0) + mol);
+    if (made.size || madeH2.size) {
+      for (const id of new Set([...made.keys(), ...madeH2.keys()])) {
+        const co2 = made.get(id) ?? 0;
+        const h2 = madeH2.get(id) ?? 0;
+        addPendingGas(id, { co2, h2 });
         // 液面上的气泡强度：体积流率 → 可数气泡频率（与检漏同一个换算式）
-        const flowMlS = (mol * 0.0245 * 1e6) / Math.max(0.05, dtS);
+        const flowMlS = ((co2 + h2) * 0.0245 * 1e6) / Math.max(0.05, dtS);
         reactionBubble.set(id, Math.max(1, bubbleRatePerS(flowMlS / 1e6)));
-        reactionBubbleAt.set(id, now);
+        reactionBubbleAt.set(id, nowMs);
       }
     }
   },
@@ -2160,17 +2351,24 @@ export const useLab = create<LabState>((set, get) => ({
   },
 
   toggleHeat: async (heaterId, vesselId) => {
-    const cur = get().heating;
-    if (cur && cur.heaterId === heaterId && cur.vesselId === vesselId) {
+    const cur = get().heatings.find((p) => p.heaterId === heaterId && p.vesselId === vesselId);
+    if (cur) {
+      // 熄这一对；若还有别的火在烧，界面仍保持「加热中」
+      const next = get().heatings.filter((p) => !(p.heaterId === heaterId && p.vesselId === vesselId));
       set((s) => ({
-        heating: null, mode: "idle",
+        heatings: next, heating: next[0] ?? null,
+        mode: next.length > 0 ? "heating" : "idle",
         items: s.items.map((it) => it.instance_id === heaterId ? { ...it, lit: false } : it),
       }));
       await get().reportOp("extinguish", { source_instance_id: heaterId, target_instance_id: vesselId });
       return;
     }
+    const vessel = get().items.find((i) => i.instance_id === vesselId);
+    if (isBroken(vessel)) { set({ error: "容器已经碎了：碎玻璃上加热没有意义" }); return; }
+    // 第二盏灯不再把第一盏「偷偷留在画面上」：每一对都进 heatings，各自演化。
+    const added = [...get().heatings.filter((p) => p.vesselId !== vesselId), { heaterId, vesselId }];
     set((s) => ({
-      heating: { heaterId, vesselId }, mode: "heating", nearby: null, selectedId: vesselId,
+      heatings: added, heating: { heaterId, vesselId }, mode: "heating", nearby: null, selectedId: vesselId,
       items: s.items.map((it) => it.instance_id === heaterId ? { ...it, lit: true } : it),
     }));
     await get().reportFocus(vesselId, true);
@@ -2181,12 +2379,17 @@ export const useLab = create<LabState>((set, get) => ({
   },
 
   tickHeat: async (dtS) => {
-    const h = get().heating;
-    if (!h || dtS <= 0) return;
-    const heater = get().items.find((i) => i.instance_id === h.heaterId);
-    const vessel = get().items.find((i) => i.instance_id === h.vesselId);
-    if (!heater?.lit || !vessel || vessel.contents.length === 0) return;
-    try {
+    // NaN 能穿过 `dtS <= 0`（比较恒为 false），再序列化成 null 发给网关 →
+    // 502 → 弹一条假错误。非法步长直接当作「这一拍没有推进」（011 复审 P1-26）。
+    if (!Number.isFinite(dtS) || dtS <= 0) return;
+    const pairs = get().heatings;
+    if (pairs.length === 0) return;
+    // 多盏灯：逐对推进。响应里各自的温度/体积/物种只写回自己的容器。
+    for (const h of pairs) {
+      const heater = get().items.find((i) => i.instance_id === h.heaterId);
+      const vessel = get().items.find((i) => i.instance_id === h.vesselId);
+      if (!heater?.lit || !vessel || vessel.contents.length === 0 || isBroken(vessel)) continue;
+      try {
       // 受热面积由容器几何派生（底面积 ∩ 加热网面积），不写死：
       // 烧杯 78 mm 外径 ≈ 4071 mm²；早期硬编码 0.01 m² 使升温速率虚高一倍以上。
       const shape = shapeOf(vessel);
@@ -2241,6 +2444,7 @@ export const useLab = create<LabState>((set, get) => ({
     } catch (err) {
       set({ error: err instanceof Error ? err.message : "热演化求解失败" });
     }
+    }
   },
 
   reportFocus: async (containerId, focused) => {
@@ -2256,6 +2460,7 @@ export const useLab = create<LabState>((set, get) => ({
     const { [instanceId]: _panel, ...panelByContainer } = s.panelByContainer;
     const { [instanceId]: _hist, ...temperatureHistory } = s.temperatureHistory;
     const { [instanceId]: _heat, ...pendingHeatJ } = s.pendingHeatJ;
+    const heatings = s.heatings.filter((p) => p.heaterId !== instanceId && p.vesselId !== instanceId);
     return {
       items: s.items.filter((i) => i.instance_id !== instanceId),
       nearby: null,
@@ -2264,11 +2469,13 @@ export const useLab = create<LabState>((set, get) => ({
         Object.entries(s.speciationById).filter(([k]) => k !== instanceId)),
       temperatureHistory,
       pendingHeatJ,
+      joints: s.joints.filter((j) => j.host_id !== instanceId && j.guest_id !== instanceId),
       selectedId: s.selectedId === instanceId ? null : s.selectedId,
       selectedPanel: s.selectedId === instanceId ? null : s.selectedPanel,
-      heating: s.heating?.heaterId === instanceId || s.heating?.vesselId === instanceId ? null : s.heating,
+      heatings,
+      heating: heatings[0] ?? null,
       stirring: s.stirring?.rodId === instanceId || s.stirring?.vesselId === instanceId ? null : s.stirring,
-      mode: s.heating?.heaterId === instanceId || s.heating?.vesselId === instanceId ? "idle" : s.mode,
+      mode: heatings.length > 0 ? "heating" : "idle",
       pourSourceId: s.pourSourceId === instanceId ? null : s.pourSourceId,
       pourTargetId: s.pourTargetId === instanceId ? null : s.pourTargetId,
     };
@@ -2292,7 +2499,7 @@ export const useLab = create<LabState>((set, get) => ({
     set({
       items: [], panelByContainer: {}, speciationById: {}, selectedPanel: null,
       temperatureHistory: {}, pendingHeatJ: {}, snapshot: null,
-      nearby: null, error: null, heating: null, stirring: null, heldSolid: null, scoopHold: null,
+      nearby: null, error: null, heating: null, heatings: [], stirring: null, heldSolid: null, scoopHold: null,
       dropperHold: null,
       mode: "idle", drag: null,
       pourSourceId: null, pourTargetId: null, selectedId: null,
@@ -2323,6 +2530,18 @@ export const useLab = create<LabState>((set, get) => ({
     const host = items.find((i) => i.instance_id === hostId);
     const guest = items.find((i) => i.instance_id === guestId);
     if (!host || !guest) return null;
+    if (hostId === guestId) return null;
+    // 破瓶没有口：塞不进去，也接不上任何东西（011 复审 P1-21）
+    if (isBroken(host) || isBroken(guest)) {
+      set({ error: "容器已经碎了：碎玻璃上没有能接的口，先用抹布清理干净" });
+      return null;
+    }
+    // 同一件器材只能在一个位置：先把它与别处/同口的旧接合拆掉，再落这一条。
+    // 连点接合曾经会堆出 10 条 joint，密封取最差值（minQ）——一条 0.39 把整瓶拖成漏的。
+    // 现在连点＝「拔出来重塞」：旧接合被替换，attempt 递增，抽到新的手感（011 复审 P1-22）。
+    const keptJoints = joints.filter((j) =>
+      j.guest_id !== guestId
+      && !(j.host_id === hostId && j.kind === kind));
     const hostAp = apparatus.find((a) => a.apparatus_id === host.apparatus_id);
     const guestAp = apparatus.find((a) => a.apparatus_id === guest.apparatus_id);
     // 名义插入深度：塞子全塞只露 6 mm（真实胶塞就是这么用的），其余接合按 8 mm；
@@ -2369,7 +2588,7 @@ export const useLab = create<LabState>((set, get) => ({
       tier: sample.tier,
     };
     set({
-      joints: [...joints, joint],
+      joints: [...keptJoints, joint],
       items: items.map((it) => it.instance_id === guest.instance_id
         ? {
           ...it,
@@ -2463,10 +2682,10 @@ export const useLab = create<LabState>((set, get) => ({
       set({ error: "集气瓶里有液体，先倒空" });
       return false;
     }
-    const cap = capacityOf(jar);
+    const cap = gasJarBrimOf(jar);
     const water = trough.water_mL ?? 0;
     if (water < cap * 0.98) {
-      set({ error: "水槽里的水不够把集气瓶灌满（约需 250 mL）" });
+      set({ error: `水槽里的水不够把集气瓶灌满（约需 ${Math.round(cap)} mL）` });
       return false;
     }
     const geo = troughGeometry(trough);
@@ -2615,10 +2834,6 @@ export const useLab = create<LabState>((set, get) => ({
     for (const [id, at] of bubbleRateAt) {
       if (nowMs - at > BUBBLE_RATE_TTL_MS) { bubbleRateAt.delete(id); bubbleRate.delete(id); }
     }
-    const heaterId = st.heating?.heaterId;
-    const heaterLit = heaterId
-      ? Boolean(st.items.find((i) => i.instance_id === heaterId)?.lit) : false;
-
     /* ---------- 1. 同步：容器、液体、端口 ---------- */
     const alive = new Set<string>();
     for (const item of st.items) {
@@ -2645,7 +2860,13 @@ export const useLab = create<LabState>((set, get) => ({
       }
       v.liquid_mL = item.volume_mL;
       v.temperature_K = item.temperature_K;
-      v.heating = heaterLit && st.heating?.vesselId === item.instance_id;
+      // 每一对「灯-瓶」各自判热：画面里亮着几团火，就有几个 v.heating 为真
+      const heatPair = st.heatings.find((p) => p.vesselId === item.instance_id);
+      const heatSrc = heatPair
+        ? st.items.find((i) => i.instance_id === heatPair.heaterId) : undefined;
+      v.heating = Boolean(heatSrc?.lit);
+      // 干烧功率必须跟着这盏灯走（卡上的 power_W），不能写死 300 W
+      v.power_W = heatSrc?.power_W ?? 0;
       v.ports = portsForVessel(item, st.items, st.joints, st.apparatus);
       // 塞子的耐压阈值来自**塞子卡**（24/29 是 35 kPa、19/26 是 28 kPa），
       // 不是写死的常数：换一只塞子，顶飞的门槛就该跟着变。
@@ -2706,10 +2927,14 @@ export const useLab = create<LabState>((set, get) => ({
       });
     }
 
-    // 把这一拍溶解产生的 CO₂ 并进顶空：压强上升 → 出口/泄漏把气排走
-    for (const [id, mol] of pendingGas) {
+    // 把这一拍生成的气并进顶空：压强上升 → 出口/泄漏把气排走。
+    // CO₂ 与 H₂ 分开记账：把 H₂ 记成 CO₂ 会让「爆鸣」验成「余烬熄灭」，
+    // 也会让集气瓶的纯度变成一个假的 100%。
+    for (const [id, gas] of pendingGas) {
       const v = dev.vessels[id];
-      if (v) v.gas.co2 += mol;
+      if (!v) continue;
+      v.gas.co2 += gas.co2;
+      v.gas.h2 += gas.h2;
     }
     pendingGas.clear();
 
@@ -2738,7 +2963,7 @@ export const useLab = create<LabState>((set, get) => ({
     /** 每只被顶飞的塞子：起点 + 初速（轨迹交给场景层刚体，不在这里积分） */
     const ejectPlan = new Map<string, NonNullable<BenchItem["eject"]>>();
     /** 本步进入集气瓶的气量（mL 与其中目标气体 mL），最后一次性写回状态 */
-    const gasToJar = new Map<string, { v: number; co2v: number; troughId?: string }>();
+    const gasToJar = new Map<string, { v: number; co2v: number; h2v: number; troughId?: string }>();
     /** 本步被倒吸进容器的水（mL）与水从哪来——水不会凭空出现，槽里得少掉一截 */
     const suckToVessel = new Map<string, { mL: number; troughId?: string }>();
     let seq = 0;
@@ -2828,9 +3053,10 @@ export const useLab = create<LabState>((set, get) => ({
         // 那会把「冷下来以后还剩多少气」系统性高估）
         const V = (ev.mol * R_J_PER_MOL_K * ENV_TEMPERATURE_K) / P_ATM_PA * 1e6;
         const co2V = V * Math.max(0, Math.min(1, ev.fraction ?? 0));
+        const h2V = V * Math.max(0, Math.min(1, ev.h2_fraction ?? 0));
         if (route.jarId) {
-          const acc = gasToJar.get(route.jarId) ?? { v: 0, co2v: 0, troughId: route.troughId };
-          acc.v += V; acc.co2v += co2V;
+          const acc = gasToJar.get(route.jarId) ?? { v: 0, co2v: 0, h2v: 0, troughId: route.troughId };
+          acc.v += V; acc.co2v += co2V; acc.h2v += h2V;
           gasToJar.set(route.jarId, acc);
           // 气进了倒扣的瓶里，但**看得见的是气泡**：从管口冒出来、穿过瓶口、升到瓶里水面才破。
           // 这是排水法最好看的那个瞬间，也是「正在集气」唯一的视觉证据（气本身是看不见的）。
@@ -2931,8 +3157,15 @@ export const useLab = create<LabState>((set, get) => ({
         }
         const acc = gasToJar.get(it.instance_id);
         if (acc) {
-          const cap = shapeOf(it).capacity_mL;
+          // 气占据的是瓶口几何容积（brim），不是标称刻度 250 mL
+          const cap = gasJarBrimOf(it);
           const prev = it.collected_gas ?? { kind: "co2" as const, volume_mL: 0, purity: 0, purged_mL: 0 };
+          // 第一次进气时定「这瓶收的是什么」：进场的气以哪种为主就记哪种。
+          // 定下来就不再改口——纯度是累计账，中途改 kind 等于把历史丢掉。
+          const kind: "co2" | "h2" | "o2" = prev.purged_mL > 0
+            ? prev.kind
+            : (acc.h2v > acc.co2v ? "h2" : "co2");
+          const targetMl = kind === "h2" ? acc.h2v : acc.co2v;
           const purged = prev.purged_mL + acc.v;
           const volume = Math.min(cap, prev.volume_mL + acc.v);
           const water = Math.max(0, cap - volume);
@@ -2943,9 +3176,9 @@ export const useLab = create<LabState>((set, get) => ({
               ? [{ compound_id: "water", concentration_mol_L: 1.0, volume_L: water / 1000 }]
               : [],
             collected_gas: {
-              kind: prev.kind, volume_mL: volume,
+              kind, volume_mL: volume,
               // 排水法只进不出：纯度 = 累计账，不是 1−exp 那种「冲久了就纯」
-              purity: collectedGasPurity(prev, acc.co2v, acc.v),
+              purity: collectedGasPurity(prev, targetMl, acc.v),
               purged_mL: purged,
             },
           };
@@ -3010,7 +3243,13 @@ export const useLab = create<LabState>((set, get) => ({
       stateWsRefs = Math.max(0, stateWsRefs - 1);
       if (stateWsRefs === 0) {
         window.clearTimeout(reconnectTimer);
-        if (stateWs) { stateWs.close(); stateWs = null; }
+        // CONNECTING 时不要 close：浏览器会报 “WebSocket is closed before the connection
+        // is established”（React 严格模式会挂载→卸载→再挂载）。让它连上；下一次挂载
+        // 直接复用同一条连接，`openStateSocket` 的 stateWs 守卫会拦住重复建连。
+        if (stateWs?.readyState === WebSocket.OPEN) {
+          stateWs.close();
+          stateWs = null;
+        }
       }
     };
   },

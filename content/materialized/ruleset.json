@@ -1892,7 +1892,7 @@
         ]
       },
       "render": {
-        "height_mm": 110,
+        "height_mm": 127,
         "width_mm": 60,
         "baseline_frac": 0.98,
         "mouth_frac": 0.02,
@@ -1944,15 +1944,15 @@
         "notes": "尺寸与自重按常规产品规格；物理近似标注在 011 技术要点",
         "thermal_shock_limit_K": 50,
         "strain_point_K": 743,
-        "neck_inner_mm": 68,
+        "neck_inner_mm": 60.6,
         "wall_thickness_mm": 2.6,
         "port_kinds": [
           "jar_mouth"
         ]
       },
       "render": {
-        "height_mm": 135,
-        "width_mm": 75,
+        "height_mm": 120,
+        "width_mm": 65,
         "baseline_frac": 0.98,
         "mouth_frac": 0.02,
         "source": {
@@ -3385,7 +3385,8 @@
       ],
       "endpoint": {
         "reactants_compounds": {
-          "potassium_metal": 2
+          "potassium_metal": 2,
+          "water": 2
         },
         "solvent_compound": "water",
         "products_compounds": {
@@ -3427,7 +3428,7 @@
         "reviewer": "spec-011 范围裁决",
         "date": "2026-12-02"
       },
-      "rule_revision": 1
+      "rule_revision": 2
     },
     {
       "schema_version": "st.reaction_rule.v1",
@@ -3478,7 +3479,8 @@
       ],
       "endpoint": {
         "reactants_compounds": {
-          "sodium_metal": 2
+          "sodium_metal": 2,
+          "water": 2
         },
         "solvent_compound": "water",
         "products_compounds": {
@@ -3491,8 +3493,8 @@
         "heat_kJ_per_extent": -368.0,
         "qualitative": {
           "rate": "violent",
-          "flame": "lilac",
-          "note": "钠熔成银白色小球在水面游动并嘶嘶作响；放热可点燃氢气，焰色淡紫（定性）"
+          "flame": "golden_yellow",
+          "note": "钠熔成银白色小球在水面游动并嘶嘶作响；放热常点燃氢气，焰色金黄（钠的 589 nm 特征线，定性）"
         },
         "gas_solubility": "negligible"
       },
@@ -3520,7 +3522,7 @@
         "reviewer": "spec-011 范围裁决",
         "date": "2026-12-02"
       },
-      "rule_revision": 1
+      "rule_revision": 2
     },
     {
       "schema_version": "st.reaction_rule.v1",
@@ -3732,5 +3734,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "4e20b328a98ed564091568c527a14eb3fa3ebbd5fbec4fcb6044aed602a888d7"
+  "ruleset_sha256": "7b1fa0ff62b321d06910b59f80435969ec71fa6019979582b31f25e39675235d"
 }

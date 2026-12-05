@@ -4,6 +4,9 @@
  */
 import assert from "node:assert/strict";
 import {
+  metalReactionStep, metalRateTauS,
+} from "../../packages/web-ui/src/benchSolids.ts";
+import {
   BOROSILICATE_3_3, SODA_LIME, P_ATM_PA,
   sealQuality, sampleJoint, stopperSizeFit, gapHeightMm, leakFlowM3S, leakAreaMm2,
   bubbleRatePerS, absolutePressurePa, ventStep, stopperEjection,
@@ -183,4 +186,69 @@ ok(jointKindFor("funnel_spout", "vessel_mouth") === "funnel_in_mouth", "漏斗�
 ok(jointKindFor("funnel_mouth", "paper") === "paper_in_funnel", "滤纸 × 漏斗口 → paper_in_funnel");
 ok(jointKindFor("vessel_mouth", "vessel_mouth") === null, "两个瓶口不能直接接合");
 
-console.log(`[device-physics] 通过 ${passed} 项断言：密封乘法串联/漏率两段/抽样分布/压强与塞飞/热震与干烧/碎片 Voronoi/集气与产气封顶/水下出口背压/过滤/碎片倾斜/端口矩阵`);
+
+/* ------------- 11. 活泼金属 + 水：计量终态（011 P1-14） ------------- */
+// 卡上的数：2Na + 2H2O = 2NaOH + H2，ΔH = −368 kJ/反应式（= −184 kJ/mol Na，CRC）
+const NA_ENDPOINT = {
+  reactants_compounds: { sodium_metal: 2, water: 2 },
+  solvent_compound: "water",
+  products_compounds: { naoh: 2 },
+  gas_product: { compound_id: "h2", mol_per_extent: 1 },
+  heat_kJ_per_extent: -368.0,
+  qualitative: { rate: "violent", flame: "golden_yellow" },
+};
+const M = { sodium_metal: 22.98977, potassium_metal: 39.0983, water: 18.015, naoh: 40.0, koh: 56.11 };
+const molarMassOf = (id) => M[id] ?? null;
+const densityOf = () => 1.0;
+const mkMetal = (massG, waterMl) => ({
+  contents: [{ compound_id: "water", concentration_mol_L: 1, volume_L: waterMl / 1000 }],
+  solids: [{ compound_id: "sodium_metal", mass_g: massG, d32_mm: 3 }],
+  volume_mL: waterMl,
+});
+const runMetal = (item, seconds, dt = 1 / 60) => {
+  let cur = item;
+  let totalGas = 0, totalHeat = 0;
+  for (let i = 0; i < Math.round(seconds / dt); i++) {
+    const r = metalReactionStep({
+      contents: cur.contents, solids: cur.solids, volume_mL: cur.volume_mL,
+      endpoint: NA_ENDPOINT, molarMassOf, apparentDensityOf: densityOf,
+      waterG: cur.contents.filter((c) => c.compound_id === "water")
+        .reduce((a, c) => a + c.volume_L, 0) * 1000,
+      dtS: dt,
+    });
+    if (!r) break;
+    cur = { contents: r.contents, solids: r.solids, volume_mL: r.volume_mL };
+    totalGas += r.gasMol;
+    totalHeat += r.heat_J;
+  }
+  return { ...cur, gas: totalGas, heat: totalHeat };
+};
+{
+  const oneG = runMetal(mkMetal(1, 250), 20);
+  const extent = 1 / M.sodium_metal / 2;
+  ok(Math.abs(oneG.gas - extent) < extent * 0.01, `1 g 钠完全反应 → H₂ ≈ ${extent.toFixed(5)} mol（实际 ${oneG.gas.toFixed(5)}）`);
+  ok(Math.abs(oneG.heat - (-368000 * extent)) < 500, "放热 = heat_kJ_per_extent × extent（不另设常数）");
+  const naoh = oneG.contents.find((c) => c.compound_id === "naoh");
+  ok(Math.abs(naoh.concentration_mol_L * naoh.volume_L - 2 * extent) < 2 * extent * 0.02,
+    "NaOH 摩尔 = 2 × extent（计量守恒）");
+  ok(oneG.solids.length === 0, "金属被吃干净，瓶底不留固块");
+  ok(Math.abs(oneG.volume_mL - (250 - 2 * extent * M.water + 2 * extent * 40 / densityOf())) < 0.5,
+    `体积账：+产物 − 反应掉的水（实际 ${oneG.volume_mL.toFixed(2)} mL）`);
+  ok(Math.abs(oneG.contents.reduce((a, c) => a + c.volume_L, 0) - oneG.volume_mL / 1000) < 2e-3,
+    "Σ 组分体积 = 溶液体积（求解器按它归一，不能翻倍）");
+
+  // 速率是定性的，但必须「先猛后停」，且 2.5 s 量级里基本走完
+  const t1 = runMetal(mkMetal(1, 250), 0.5);
+  const t2 = runMetal(mkMetal(1, 250), 5);
+  ok(t1.gas > 0.1 * extent && t1.gas < 0.6 * extent, "violent 档：0.5 s 内已放出可观气量（不是慢慢泡）");
+  ok(t2.gas > 0.8 * extent, "5 s 内反应基本完成（τ≈2.5 s）");
+
+  // 水不够时金属必须剩下——限量试剂是水
+  const dry = runMetal(mkMetal(1, 0.5), 20);
+  // 0.5 mL 水 = 0.0278 mol → 最多吃掉 0.0278 mol 钠（0.64 g），剩下 0.36 g 留在瓶底
+  ok(dry.solids.length === 1 && dry.solids[0].mass_g > 0.3, "水只有 0.5 mL → 钠剩在瓶底（水是限量试剂）");
+  ok(dry.gas <= 0.0278 / 2 * 1.02, "水不够 → 产气被水封顶，不会凭空造氢");
+  ok(metalRateTauS("violent") < metalRateTauS("moderate"), "剧烈程度 → 时间常数单调");
+}
+
+console.log(`[device-physics] 通过 ${passed} 项断言：密封乘法串联/漏率两段/抽样分布/压强与塞飞/热震与干烧/碎片 Voronoi/集气与产气封顶/水下出口背压/过滤/碎片倾斜/端口矩阵/金属计量终态`);

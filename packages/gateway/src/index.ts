@@ -39,6 +39,10 @@ interface BenchCatalog {
   reagents: unknown[];
   solids: unknown[];
   apparatus: unknown[];
+  /** 活泼金属等「计量终态」规则：前端据此消费金属、放热、产气并触发定性现象 */
+  endpoints: unknown[];
+  /** 全化合物摩尔质量/密度（产物换算体积份额用） */
+  compound_physics: Record<string, unknown>;
 }
 let benchCatalogCache: BenchCatalog | null = null;
 
@@ -55,6 +59,7 @@ function loadBenchCatalog(): BenchCatalog {
     ruleset_version?: string;
     compounds?: Array<Record<string, unknown>>;
     apparatus?: unknown[];
+    reaction_rules?: Array<Record<string, unknown>>;
   };
   const compounds = ruleset.compounds ?? [];
   const reagents = compounds
@@ -98,11 +103,47 @@ function loadBenchCatalog(): BenchCatalog {
       };
     });
 
+  /**
+   * 计量终态规则（011）：活泼金属与水这类「不可逆快速反应」没有平衡可解，
+   * 由 endpoint 规则给精确计量 + 定性现象。前端只消费，不改数：
+   * 金属消耗、产物摩尔、放热与气体全部来自卡上的 endpoint / thermo。
+   */
+  const endpoints = (ruleset.reaction_rules ?? [])
+    .filter((r) => r.system === "active_metal" && r.endpoint)
+    .map((r) => ({
+      rule_id: r.rule_id,
+      system: r.system,
+      reaction: r.reaction,
+      endpoint: r.endpoint,
+      thermo: r.thermo,
+      effects: r.effects,
+      source: r.source,
+      confidence: r.confidence,
+    }));
+
+  /**
+   * 物质物性小表：活度终态反应要把「产物摩尔」换算成体积份额/放热，
+   * 需要所有化合物（不止固体试剂）的摩尔质量与密度。前端不另存一份。
+   */
+  const compound_physics: Record<string, unknown> = {};
+  for (const c of compounds) {
+    const p = (c.properties ?? {}) as Record<string, unknown>;
+    if (p.molar_mass_g_mol == null) continue;
+    compound_physics[String(c.compound_id)] = {
+      molar_mass_g_mol: p.molar_mass_g_mol,
+      density_g_ml: p.density_g_ml ?? null,
+      crystal_density_g_ml: p.crystal_density_g_ml ?? null,
+      phase: p.phase ?? null,
+    };
+  }
+
   benchCatalogCache = {
     ruleset_version: String(ruleset.ruleset_version ?? "unknown"),
     reagents,
     solids,
     apparatus: ruleset.apparatus ?? [],
+    endpoints,
+    compound_physics,
   };
   return benchCatalogCache;
 }
