@@ -38,6 +38,7 @@
 - 技术栈锁定（第四节）：TypeScript 5.x / Rust / Python 3.11 + lockfile；网关 Fastify；PostgreSQL；前端 React + Vite + Zustand。
 - 部署（第六节）：单机自托管、前后端常驻；reaktoro-service 经本机 UDS/回环通讯；运行期无需外网但本地服务器在线（不提供断网可玩）。
 - 红线（第七节）：LGPL-3.0 三文件 + `NOTICE` 显著声明；Reaktoro LGPL-2.1 §6 义务（动态链接、运行时可替换）；AGPL/GPLv2-only 隔离；CC-BY-SA 数据独立仓 submodule。
+- **求解数据库的分层加载口（为 014 起的 overlay 机制预留，骨架期不建任何化学内容）**：数值真理源是权威 `.dat` 快照，**只读、sha256 锚定**；缺失物种由 `content/db/overlay/` 增量补齐、构建期按 PHREEQC 段边界合并为运行库（机制见 `01` §4）。骨架期只需保证一件事：`solver-worker` 的库加载**经参数指定库名与目录**（`make_phreeq(database, database_dir)`），不得把库名写死在引擎默认值上——否则日后接 overlay 要改引擎调用点，而调用点是全仓唯一能被缓存键、签名与证据共同锚定的地方。
 
 **复用优先**：Compose / Fastify / Vite / pnpm 全部用成熟模板与官方文档，不自造脚手架；动手前先核对官方文档与许可证。
 

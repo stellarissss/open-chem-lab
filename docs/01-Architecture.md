@@ -133,6 +133,20 @@ flowchart TB
 
 **求解职责二分**：phreeqpython 承担一般水溶液/电解质体系（绝大多数反应）；reaktoro-service 承担多相/固相/气相、高温高压、复杂体系平衡终态；燃烧/爆炸的**瞬态动力学**由 Cantera 负责。**主链是唯一事实源入口**，两服务不并行重复求解同一体系。数值步长由 SciPy LSODA/BDF 的局部误差 + `rtol`/`atol` 决定、内置刚性检测自动切 BDF↔Adams，**无硬编码时间阈值**（CVODES 为可选加速）。
 
+**数据库基线与扩展层（Overlay，014 起为硬机制）**：热力学数据库按「**只读基线 + 增量扩展**」两层组织，缺失物种/固相一律靠扩展层补齐，不换库、不搁置。
+
+| 层 | 载体 | 规则 |
+|---|---|---|
+| 基线 | `content/ai-crosscheck/neutralization/{minteq,wateq4f}.dat.snapshot`（当前主库 minteq）与引擎自带的 `phreeqc.dat`，各自独立成一份基线 | **只读、sha256 锚定**；既有黄金用例锚定主库，任何扩展都不得改变它的结果 |
+| 扩展层 | `content/db/overlay/*.dat`（人写增量，按 PHREEQC 段组织） | 只写**新增**条目（`SOLUTION_MASTER_SPECIES` / `SOLUTION_SPECIES` / `PHASES`）；每条带 log K、ΔH、来源与签核，进 §5.1 精校层 |
+| 运行库 | `content/db/materialized/<baseline>.st-<overlay_version>.dat` + `manifest.json` | 构建期由 `tools/build-database.py` 按段合并生成；`manifest` 记 baseline/overlay 的 sha256、条目清单与冲突结论 |
+
+- **只增不改**：构建期对「基线条目集合 ∩ 扩展条目集合」求交，非空即失败；确需重定义时只能在 overlay 里显式标 `# override: <理由与来源>` 并单独签核。由此保证一条可机器核验的性质——**同一体系在「基线库」与「基线+扩展库」下的解必须逐位相同**（`tests/db-overlay` 断言，实测 BaSO₄ 体系 pH 与相量完全一致）。
+- **基线不限于一份**：`minteq.dat.snapshot`（项目主库）与引擎自带的 `phreeqc.dat` 各自是独立基线，overlay 按基线分别合并、互不干扰；某条缺失定义只补到需要它的那份基线上，不搞「一份万能库」。判定「缺不缺」也必须在**实际使用的那份基线**上验。
+- **不换库**：缺定义解决的是「这张卡没有条目」，不是「这个模型不适用」。换 `pitzer.dat`/整库会牵动全部既有黄金用例与活度模型口径，属 L1 变更；活度域越界仍走 `degraded` 出口，不用 overlay 假装解决。
+- **合并必须在 `END` 之前、按段边界插入**：PHREEQC 数据库文件以 `END` 终止解析，实测把新段追加到文件末尾会被**静默忽略**（输入里报 `Phase not found in database`）。故构建器按段关键字（`SOLUTION_MASTER_SPECIES` / `SOLUTION_SPECIES` / `PHASES` / `END` / …白名单）定位段尾插入，不按「顶格大写」猜边界——库里 `NH4VO3`、`V2O5` 这类相名同样顶格大写。
+- **版本进缓存键与出口**：求解出口的 `solver_version` 之外增 `database {baseline, overlay_version, sha256}`；内容寻址键改为 `sha256(canonical(system) + canonical(conditions) + solver_ver + ruleset_ver + db_ver)`。缺这一项，改了 overlay 仍会命中旧缓存，表现为「卡改了、结果不变」。
+
 **自适应调度（009 落地于 `packages/gateway/src/scheduler.ts`，独立模块、依赖注入可替换）**：事件唤醒（操作/加热 tick/焦点切换入队，**非轮询**）→ 关注度评分 = `视野内 + 刚被操作 + 有可见现象 + 用户聚焦` → 按 16.7ms 帧预算动态配额出队批量求解（高分高频、低分降频/冻结）→ 稳态内容寻址键命中缓存即免算、状态变化即失效 → 经 `container_state` 按 `container_id` 定向推送。表现层消息入口只入队、按自身 rAF 节奏插值渲染（消息到达与渲染解耦，避免高频推送压垮主线程）。**同步 HTTP 路径（`/bench/container-state`、`/bench/thermal`）按内容键精确复用**：只认与本次请求同键的缓存，未命中就地求解（同键并发合并），**不得按容器取「最近一条」**——同一容器的热演化载荷与操作结算载荷结构不同（前者含 `temperature_K`/`volume_mL`，后者不含），按容器取最近会把热演化 tick 顶成上一次倾倒的结算，表现为温度原地不动 + 前端缺字段抛错。排队与帧预算只约束后台推送路径。内容键必须**递归 canonical**（嵌套 `substances` 参与寻址），不能用 `JSON.stringify` 的 replacer 数组——它会把嵌套对象过滤成 `[{}]`，不同溶质算出同一键。验收：焦点内诚实求解（不虚构不硬编码）、帧率恒 ≥ 60fps、焦点外算力随关注度单调下降、新增体系无需改调度代码。
 
 **热演化与相变物理（009，与化学事实层分列的物理层，全部来源锚定）**：
@@ -197,6 +211,7 @@ flowchart TB
 | 数据域 | 具体源 | 准入 |
 |---|---|---|
 | 水溶液 logK（主源） | USGS PHREEQC `wateq4f.dat` / `minteq.dat`（稀区，Davies/延展 Debye–Hückel，本期）/ `pitzer.dat`（浓区与高离子强度，长线启用）（公共领域） | 物化层主源；按离子强度选用对应活度模型。本期中和体系以 `minteq.dat.snapshot` 为求解主库（含乙酸解离，`wateq4f.dat.snapshot` 并存签核），二者均为 `.dat` 权威源离线快照 |
+| 数据库扩展层（overlay，014） | 本仓 `content/db/overlay/*.dat`（人写增量）→ `content/db/materialized/`（构建产物 + manifest） | 只增不改、基线只读；缺失物种的定义本身仍须回指权威源（NIST/PHREEQC 各库值），标 `source` 与签核，不凭记忆 |
 | 金属络合稳定常数 | NIST SRD46 SQL.zip（官方标 known errors、已停更） | 待签核候选，禁直通 |
 | 燃烧/高温热化学 | NIST–JANAF SRD13 | 候选（替代红线库 Burcat） |
 | 动力学 Arrhenius | NIST Kinetics SRD17 / Solution SRD40 | 候选 → Cantera |
@@ -207,9 +222,11 @@ flowchart TB
 
 **数值真理源与派生**：权威源 `.dat` 快照是热力学数值（logK/ΔH）的唯一数值真理源；`compound`/`reaction_rule` 的 JSON 卡是从快照派生的精校层（携带适用条件、来源、置信度与表现层参数），由 `tools/materialize-rules.py` 构建期物化为运行时 ruleset。二者以 `source.sha256` 与 `ruleset_version` 对齐，避免双真理源。签核粒度为**体系级**：某体系的黄金用例集全绿且数值回指权威源快照，即该体系签核通过；新增数值沿用同一机制，无需逐数值人工重复裁决。
 
+**扩展层不是第二真理源**：overlay 只解决「基线库没有这条定义」，条目本身仍是权威源数值的转录（`PHASES` 的 log K、`SOLUTION_SPECIES` 的 log K/`-gamma`/`-dw` 逐项标来源）。它**不改变**既有条目、不替代活度模型、不承载任何前端口径；运行库由「基线 sha256 + overlay sha256」唯一确定，任何一方变动都换 `db_ver`，缓存与证据自动失效。
+
 **准入判据**：①宽松许可可进 LGPL 主链 ②可自托管、可机读批量 ③带版本/快照日/可溯源 ④不引入商业数据库/不引入精度分级；官方声明 AS IS 的须对拍签核。每条快照记录 `endpoint / license / snapshot_date / sha256`。
 
-**缓存**：物化层构建期 O(1) 查表（免计算）；求解缓存用内容寻址键 `sha256(canonical(system) + canonical(conditions) + solver_ver + ruleset_ver)`，失效由数据快照/求解器/ruleset 三版本驱动，复用 `solve_cache`、**零新中间件**。缓存价值在免计算与可复现，不在提速。
+**缓存**：物化层构建期 O(1) 查表（免计算）；求解缓存用内容寻址键 `sha256(canonical(system) + canonical(conditions) + solver_ver + ruleset_ver + db_ver)`，失效由数据快照/求解器/ruleset/数据库版本驱动，复用 `solve_cache`、**零新中间件**。缓存价值在免计算与可复现，不在提速。
 
 ### 5.3 求解口径与状态派生（已裁决的实现决策）
 
@@ -238,6 +255,8 @@ flowchart TB
 - **倒吸是笔账，不是一段动画（011 裁决）**：`back_suck` 的驱动力 = `|负压| − 水柱上限`，流率用锐边孔出流 `v = 0.62·√(2Δp/ρ)`（管里是**水柱**，不是气流，套 Poiseuille 会算出 2 L/s 这种离谱值）。水从**水槽**搬进**容器**，两边同时记账：容器 `volume_mL` 涨、水槽 `water_mL` 减。水占掉顶空体积 → 负压自己回升 → 倒吸自己停，所以「热瓶撤火后咕嘟几口就停」是算出来的平衡点，不是定时器。附带一条真实后果：倒吸进来的是冷水，`contact_c` 置为水温，**热玻璃遇冷另算一次热震**（钠钙瓶会二次炸裂）。
 - **过滤里漏斗是通道不是容器（011 裁决）**：漏斗的 `volume_mL` 只是**锥斗里的排队量**（容量 60 mL，倒太猛会满），液体由 `filterTick` 按 Ruth 方程 `dV/dt = A²Δp /(μ(α·c·V + Rm·A))` 一滴滴漏到下方瓶子。三条硬约束：① 锥柄插瓶口 = `funnel_in_mouth` 接合（不必非上铁架台铁圈，常压过滤最常见的摆法就是插在锥形瓶上）；② 滤纸没垫 = 什么都挡不住，固体照样下去（不偷偷帮玩家过滤）；③ 底下没瓶子 = 滤液流到台面、直接损失。截留按 `retentionFraction(d32, 孔径)`，穿过去的细颗粒随滤液进瓶——**滤液不会绝对清澈**，这是真的。常压过滤本来就慢（60 mL 悬浊液约 1 分钟量级），速度是算出来的、不是调的。
 - **残骸上的容器倾角不写死（011）**：倾角 = `atan(该容器底半径内碎片最高点 / 底半径)`，上限 35°；歪向由**高点在哪一侧**决定（左侧垫着就往右倒）。碎片最高点要按刚体真实位姿算——`y = 质心高度 + max(x·sinθ + y·cosθ)`，因为碎片会绕观察者轴自转，平躺时的长边在立起来时就变成最高点。碎片擦掉或滑走，下一帧倾角回到 0：**抹布擦完台面就又能放平了**。
+- **缺定义补 overlay，不换库也不搁置（014 裁决）**：任何物质只要进了路线，就不能以「权威库没有这个物种/相」为由移出范围。正确做法是三层递进——①先证实「真的缺」：在**项目主库**（`minteq.dat.snapshot`）上实测，而不是在引擎自带的 `phreeqc.dat` 上试一次就下结论（实测教训：`phreeqc.dat` 无 Ag，但主库自带 `Cerargyrite` 相，AgCl 9.9993/10 mmol 正常析出）；②确实缺，就写进 `content/db/overlay/` 并标来源（如无定形 `Fe(OH)3(a)`，主库只有晶态 `Fe(OH)3`，新鲜沉淀本就该用无定形）；③补齐后必须证明**既有体系不受牵动**——同一体系在基线库与「基线+扩展」库下解逐位相同，进 `tests/db-overlay` 门禁。搁置的代价是永久缺口，扩展的代价是一次构建期合并，两者不对称。
+- **「沉淀析出」与「易溶盐饱和」是两条判据，不是两套真理（014 辨析）**：010 的「溶解度上限走数据表」针对**易溶盐**（NaCl、CuSO₄ 等，溶解度以 g/100 g 水计、随温度强变化、饱和时 I 常 > 0.5，活度模型与两份库的 logK 都不可靠）；014 的沉淀是**难溶相**（AgCl 10⁻¹⁰、BaSO₄ 10⁻¹⁰ 量级），析出后体系仍在稀区（I < 0.5），相平衡由 `EQUILIBRIUM_PHASES` 的 log K 直接给出，浓度低到不必担心活度模型。**边界**：某物质若在饱和区（I > 0.5）析出，仍走 `C_s(T)` 表或 `degraded`，不用相平衡硬算；**前端一律不手算 Ksp**——Ksp/log K 只是卡上的相常数与验收判据，析出量只由求解器给。
 
 
 以下决策已由切片 003 落地并经用户裁决，是现行口径，开发须遵循：
@@ -270,7 +289,8 @@ open-chem-lab/
 ├── content/            # 人工精校真实反应库(核心自研资产)
 │   ├── rules/          # 按体系分目录的 YAML 参数
 │   ├── golden-cases/   # 黄金用例（数值正确性对拍回归）
-│   └── ai-crosscheck/  # AI 独立对拍记录
+│   ├── ai-crosscheck/  # AI 独立对拍记录 + 权威 .dat 只读快照（基线库）
+│   └── db/             # overlay/ 人写增量段 → materialized/ 构建产物与 manifest（014 起）
 ├── packages/           # [已存在] = 当前在库；[规划] = 目标态、未建，勿 import
 │   ├── protocol/       # [已存在] TS：现象/台面/操作/容器状态契约与类型(最底层，不依赖任何包)
 │   ├── solver-worker/  # [已存在] Python 3.11 动态定量求解（常驻 worker 进程）
@@ -282,6 +302,7 @@ open-chem-lab/
 │   └── save/  data-pipeline/  shared/  (teaching/ 长线)  # [规划] save 机制已废，勿按旧范式重建
 ├── tools/asset-pipeline/   # 美术资产转换
 ├── tools/materialize-rules.py      # 构建期物化 content/rules → content/materialized
+├── tools/build-database.py         # 构建期合并 基线.dat + overlay → content/db/materialized（014 起）
 ├── tools/doc-hygiene-check.py      # 文档纯净门禁（单一状态 + 无过程痕迹 + 正向规格）
 ├── assets/                 # 资产产物 + attribution/
 ├── deploy/                 # docker-compose / Dockerfile / .env.example / README-windows.md
@@ -312,7 +333,7 @@ open-chem-lab/
 ### 7.2 验证原则（敏捷轻量）
 
 - **任务内按需验证、产品级门禁由 CI 统一守门**：单个任务收尾只跑与该任务相关的最小充分证据，不要求每个任务跑全套；质量由「诚实计算红线 + CI 强制门禁 + 用户随时可打断」保障，验证结果由测试产物与 git log 承载。
-- **已接入 CI 的强制门禁**：构建（`build`/`typecheck`）、内容 schema 与护栏（`schema-validate`）、美术资产署名与存在性（`asset-attribution`：逐 SVG 署名、许可白名单、纯 path、器材卡 asset 路径闭合）、试剂架-事实层一致性（`content-consistency`：瓶装试剂有浓度>0、来源锚定、全部可玩）、**范式红线**（`paradigm-redline`：禁预设配比/按钮/时间轴/报告/硬编码药品架复活、禁写死升温/预计算温度轴）、**操作物理单测**（`bench-physics`：倾角倾倒临界角/托里拆利/液面水平/体积守恒 + 热演化牛顿冷却收敛/沸点-气压/蒸发守恒/温度入求解）、**调度单测**（`scheduler`：关注度单调/帧预算/稳态缓存命中与失效/事件唤醒）、物化幂等、`golden-cases`（**工程质量对拍**：黄金用例继续承担数值正确性回归，数值错误按常规 bug 修复，不再作为阻塞玩法的绝对红线）、证据自证（`evidence-check`）、台面快照（`bench-snapshot`：schema 合规、数值零加工、逐条来源回指、内容寻址幂等、三态如实）、文档纯净（`doc-hygiene-check`）、依赖许可证（`license-scan`）、文档结构与合规红线、部署可达（`e2e`：008 新范式全链路 + WS 定向不串扰）、**视觉基线**（`visual-baseline`：黄金截图 + `04-Visual-Spec.md` §10.2 检查清单 + 帧时间预算；视觉切片无截图不得合并）。随切片继续接入：`lgpl-link-check`、`rule-lint`、`dual-platform`。
+- **已接入 CI 的强制门禁**：构建（`build`/`typecheck`）、内容 schema 与护栏（`schema-validate`）、美术资产署名与存在性（`asset-attribution`：逐 SVG 署名、许可白名单、纯 path、器材卡 asset 路径闭合）、试剂架-事实层一致性（`content-consistency`：瓶装试剂有浓度>0、来源锚定、全部可玩）、**范式红线**（`paradigm-redline`：禁预设配比/按钮/时间轴/报告/硬编码药品架复活、禁写死升温/预计算温度轴）、**操作物理单测**（`bench-physics`：倾角倾倒临界角/托里拆利/液面水平/体积守恒 + 热演化牛顿冷却收敛/沸点-气压/蒸发守恒/温度入求解）、**调度单测**（`scheduler`：关注度单调/帧预算/稳态缓存命中与失效/事件唤醒）、物化幂等、`golden-cases`（**工程质量对拍**：黄金用例继续承担数值正确性回归，数值错误按常规 bug 修复，不再作为阻塞玩法的绝对红线）、证据自证（`evidence-check`）、台面快照（`bench-snapshot`：schema 合规、数值零加工、逐条来源回指、内容寻址幂等、三态如实）、**数据库扩展层**（`db-overlay`：条目不与基线冲突、合并库可加载、基线体系解逐位不变、每条带来源）、文档纯净（`doc-hygiene-check`）、依赖许可证（`license-scan`）、文档结构与合规红线、部署可达（`e2e`：008 新范式全链路 + WS 定向不串扰）、**视觉基线**（`visual-baseline`：黄金截图 + `04-Visual-Spec.md` §10.2 检查清单 + 帧时间预算；视觉切片无截图不得合并）。随切片继续接入：`lgpl-link-check`、`rule-lint`、`dual-platform`。
 - **证据自证**：凡验收声称用某工具独立对拍，须在代码中真实调用、运行时打印版本与调用指纹、CI 校验一致；黄金用例期望标注来源（独立对拍/权威源快照/解析式）并锚定权威源哈希；关键量纲不变量（体积无关性、浓度十倍 pH 降一）固化为断言（流程见 `03-DocDD-Process.md` 第四节）。
 - **doc-hygiene 门禁能力边界**：该门禁只做**字面/结构级**检查（过程痕迹词、spec 状态单一、「状态：X」四态词、§5.1 现行实体 ↔ `schemas/` 对应）；**语义级矛盾**（目标冒充现状、跨文档状态语气不一致、承诺与实现脱节）不在其能力内，门禁绿 ≠ 文档语义自洽——后者靠 `03-DocDD-Process.md` 2.3 回写前查漏与人工审查守门。
 
@@ -329,3 +350,4 @@ open-chem-lab/
 ### 7.4 已知限制（当前形态可接受、条件变化时须修）
 
 - **旧 phenomenon 频道仍为全局广播（兼容保留）**：008 已上线 `st.container_state.v1` 按 `container_id` 定向推送（前端只订阅此频道，多容器现象不串扰，e2e 负向验证订阅 A 收不到 B）；旧 `phenomenon` 全局广播频道仅为向后兼容保留，自由实验台不再使用。进入多用户/多实验台形态前须移除该兼容频道，避免遗留订阅者串扰。
+- **数据库扩展层只管「缺条目」，不管「模型不适用」（014 起）**：overlay 能补元素/物种/相的定义，不能补 Pitzer 交互系数、表面络合模型或动力学参数；浓区（I > 0.5）仍由 `pitzer.dat` 承担，活度域越界仍走 `degraded`。把模型缺陷记成「缺数据、加个 overlay 就好」是错误归因。
