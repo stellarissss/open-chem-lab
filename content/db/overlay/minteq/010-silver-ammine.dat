@@ -1,0 +1,17 @@
+# ST overlay · 基线 minteq.dat.snapshot
+# baseline: minteq.dat.snapshot
+# overlay_version: 2026-12-05.1
+# 目的：补入银–氨络合物（014 再溶解链）。主库 SOLUTION_SPECIES 中不存在任何 Ag–NH3 物种，
+#       实测 AgCl 沉淀在 1 mol/L 氨水中「不溶」（Ag 溶解 0.018 / 10 mmol）——那是模型缺条目，
+#       不是化学结论。补入后同一体系 Ag 全部溶解（10.0 / 10 mmol）。
+# entry: SOLUTION_SPECIES Ag+ + NH3 = Ag(NH3)+
+# entry: SOLUTION_SPECIES Ag+ + 2 NH3 = Ag(NH3)2+
+# source: NIST SRD46（Smith & Martell, Critical Stability Constants）Ag+–NH3 累积稳定常数，
+#         I = 0 / 25 °C：log β1 = 3.32，log β2 = 7.23（PHREEQC SOLUTION_SPECIES 的 log_k 口径即 log β）。
+# signed_off: 014 事实层，2026-12-05（体系级签核：AgCl + NH3 全溶、AgCl/BaSO4 在 HCl 中不溶两条用例同时成立）
+# assumption: ΔH 未签核，省略即温度无关；本片工作温度 25 °C，温度外推须另签 ΔH。
+SOLUTION_SPECIES
+Ag+ + NH3 = Ag(NH3)+
+        log_k 3.32
+Ag+ + 2 NH3 = Ag(NH3)2+
+        log_k 7.23

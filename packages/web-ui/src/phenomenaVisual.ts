@@ -16,8 +16,8 @@ export interface VisualState {
   liquid: RGBA | null;
   /** 体色叠加层（第二指示剂等），用于多指示剂叠加。 */
   overlays: RGBA[];
-  /** 沉淀：不透明，强度 0..1，颜色来自指令 physics.color。 */
-  precipitate: { amount: number; color: RGBA } | null;
+  /** 沉淀：不透明，强度 0..1，颜色来自指令 physics.color（固相卡色）。 */
+  precipitate: { amount: number; color: RGBA; stokes_mm_s: number } | null;
   /** 胶体：半透明丁达尔乳光。 */
   colloid: { amount: number; color: RGBA } | null;
   /** 气泡上升破裂强度。 */
@@ -50,7 +50,23 @@ const num = (v: unknown, d = 0.5): number =>
 
 /** 命名色 → RGBA（表现层色表，标注来源为常见化学表现约定，不进化学事实层）。 */
 export function namedColor(name: string): RGBA {
-  switch (name.trim().toLowerCase()) {
+  const raw = name.trim().toLowerCase();
+  // 固相卡给的是 hex（#f5f6f3），命名色表只兜底常见词——两种都要认，
+  // 否则沉淀指令的颜色会全部落到 default 的「无色」，杯底永远不显色。
+  if (raw.startsWith("#")) {
+    const hex = raw.slice(1);
+    if (hex.length === 6) {
+      const v = Number.parseInt(hex, 16);
+      if (Number.isFinite(v)) return [(v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff, 1];
+    }
+    if (hex.length === 3) {
+      const v = Number.parseInt(hex, 16);
+      if (Number.isFinite(v)) {
+        return [((v >> 8) & 0xf) * 17, ((v >> 4) & 0xf) * 17, (v & 0xf) * 17, 1];
+      }
+    }
+  }
+  switch (raw) {
     case "red": case "红": return [220, 60, 60, 1];
     case "pink": case "粉": return [240, 150, 185, 1];
     case "yellow": case "黄": return [235, 205, 90, 1];
@@ -113,7 +129,16 @@ export function transformVisual(directives: PhenomenonDirective[]): VisualState 
       }
       case "precipitate": {
         const color = namedColor(String(p.color ?? "white"));
-        out.precipitate = { amount: intensity, color };
+        out.precipitate = {
+          amount: intensity,
+          color,
+          stokes_mm_s: Math.max(0, num(p.stokes_mm_s, 0)),
+        };
+        // 固相悬浮 = 浑浊：溶液体色要被固相色「散射」掉一部分（不是整杯变成固相色）。
+        // 浑浊度与沉淀强度同一来源（mass_g_per_l 归一），所以二者天然同步。
+        if (intensity > (out.colloid?.amount ?? 0)) {
+          out.colloid = { amount: intensity, color };
+        }
         break;
       }
       case "crystallization": {

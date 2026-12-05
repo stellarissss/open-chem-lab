@@ -164,6 +164,41 @@ export interface CompoundProperties {
    * 不溶/难溶的依据说明（为什么没有溶解度曲线）
    */
   solubility_note?: string;
+  /**
+   * 该物质完全解离后贡献的 PHREEQC 元素计量（元素名 → 每分子系数，如 AgNO3 → {Ag:1,N(5):1}）。求解器只从此字段读计量，不在代码里维护物质→元素表（014）。
+   */
+  element_composition?: {
+    [k: string]: number;
+  };
+  /**
+   * 是否为「沉淀产物」相卡（014）：true 时该卡只作为求解产物/物种面板条目存在，不进器材柜固体试剂栏；必须同时给 phase_name 与 phase_composition。
+   */
+  precipitate?: boolean;
+  /**
+   * PHREEQC 热力学相名（如 Cerargyrite / Barite / Calcite / Ferrihydrite）。求解器据此组装 EQUILIBRIUM_PHASES 并把相量映射回物质卡；代码不写死矿物名（014）。
+   */
+  phase_name?: string;
+  /**
+   * 相组成（PHREEQC 元素名 → 每摩尔相的元素摩尔数，取自 PHASES 段反应式）。用于从元素总量中扣除已沉淀部分并换算相量。
+   */
+  phase_composition?: {
+    [k: string]: number;
+  };
+  /**
+   * 相溶解反应的 log K（PHASES 段 `log_k` 原值，来源锚定）。仅作卡片记录与验收判据，不参与前端计算。
+   */
+  log_k?: number;
+  /**
+   * 沉淀颗粒中位粒径 mm（014）：Stokes 沉降速度与过滤截留的输入。与易溶盐的 d32_mm（比表面积口径）分开，避免两个口径互相冒充。
+   */
+  d50_mm?: number;
+  /**
+   * 固相溶解时释放的气体（014，如 CaCO3 + 2H+ → Ca2+ + CO2 + H2O）。求解器按卡计量把溶解摩尔换算为碳计量与气相摩尔。
+   */
+  dissolution_gas?: {
+    compound_id: string;
+    mol_per_mol: number;
+  };
 }
 /**
  * 溶解度曲线的来源（Lange's/CRC/NTP-HSDB 直接测量值；与 logK 快照分列，避免双真理源）

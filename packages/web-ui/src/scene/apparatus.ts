@@ -500,6 +500,8 @@ export class ApparatusObject extends ToolBase {
   private funnelBaseY = 0;
   /** 滤纸被润湿后要变半透明的材质（0.92 → 0.75，湿纸透光） */
   private readonly wetMats: MeshPhysicalMaterial[] = [];
+  /** 滤饼（011 过滤 / 014 沉淀截留）：贴在锥斗内壁的一层固相 */
+  private cake: Mesh | null = null;
 
   constructor(id: string, apparatusId: string, card: ApparatusCard) {
     super(id, apparatusId);
@@ -711,6 +713,40 @@ export class ApparatusObject extends ToolBase {
       m.color.set(on ? "#e9e5d8" : "#f6f4ec");
       m.roughness = on ? 0.86 : 0.92;
     }
+  }
+
+  /**
+   * 滤饼（011 过滤 / 014 沉淀截留）。
+   *
+   * 颜色 = 各相按截留质量加权的混色（`filter.cake_color`，由 store 算好），
+   * 厚度随滤饼质量单调：0.6 mm/g、下限 0.25 mm、上限 1.8 mm。真实 1 g 滤饼在 φ60 滤纸上
+   * 只有 0.1 mm 级，纯按几何画永远看不见——这里给的是**看得见的下限**（04 §五 表现层近似），
+   * 「有没有、什么颜色」严格由求解与截留结果决定。
+   */
+  setFilterCake(massG: number, color: string | null): void {
+    const inner = this.funnelInner;
+    if (!inner) return;
+    const on = massG > 0.005 && Boolean(color);
+    if (!on) {
+      if (this.cake) this.cake.visible = false;
+      return;
+    }
+    if (!this.cake) {
+      const rimR = Math.max(3, inner.rT - 1.6);
+      const coneH = Math.max(4, inner.H - 2.4);
+      const mesh = new Mesh(
+        new LatheGeometry([new Vector2(0.5, 0), new Vector2(rimR, coneH)], 48, 0, Math.PI * 2),
+        new MeshStandardMaterial({ color: new Color("#f2f1ea"), roughness: 0.95, metalness: 0 }),
+      );
+      mesh.position.y = this.funnelBaseY;
+      mesh.renderOrder = 3;
+      this.root.add(mesh);
+      this.cake = mesh;
+    }
+    const lift = Math.min(1.8, Math.max(0.25, massG * 0.6));
+    this.cake.visible = true;
+    this.cake.position.y = this.funnelBaseY + lift;
+    (this.cake.material as MeshStandardMaterial).color.set(color!);
   }
 
   /** 倾斜/偏移只影响表现，不影响任何化学量（数值在装配层）。 */

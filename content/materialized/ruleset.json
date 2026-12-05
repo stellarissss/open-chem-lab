@@ -22,7 +22,10 @@
         "molar_mass_g_mol": 60.05,
         "reference_temp_K": 298.15,
         "pka_source": "minteq.dat: Acetate- + H+ = HAcetate log_k 4.760",
-        "phase": "liquid"
+        "phase": "liquid",
+        "element_composition": {
+          "Acetate": 1
+        }
       },
       "safety": {
         "ghs_codes": [
@@ -88,7 +91,10 @@
         "molar_mass_g_mol": 35.05,
         "reference_temp_K": 298.15,
         "pkb_source": "NH4+ = NH3 + H+ log_k -9.252 (三源一致); pKb=14-9.252=4.748",
-        "phase": "liquid"
+        "phase": "liquid",
+        "element_composition": {
+          "N(-3)": 1
+        }
       },
       "safety": {
         "ghs_codes": [
@@ -140,84 +146,240 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "barium_chloride",
+      "names": {
+        "zh": "氯化钡",
+        "en": "barium chloride"
+      },
+      "formula": "BaCl2",
+      "cas_number": "10361-37-2",
+      "data_class": "fact",
+      "properties": {
+        "strong_electrolyte": true,
+        "molar_mass_g_mol": 208.23,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Ba": 1,
+          "Cl": 2
+        }
+      },
+      "safety": {
+        "ghs_codes": [
+          "H301",
+          "H332"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "可溶钡盐有毒（误服致命）；操作后洗手，废液按含钡重金属废液收集"
+      },
+      "presentation": {
+        "appearance": "氯化钡水溶液（0.1 mol/L）",
+        "solution_color": "无色"
+      },
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "USGS PHREEQC minteq.dat.snapshot（Ba 主物种）+ CRC Handbook（物性）",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "2016/2024",
+        "snapshot_date": "2026-12-05",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "浓度为用户签核的操作初始条件（非求解结果）；元素计量取自化学式"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-05",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "barium_sulfate",
+      "names": {
+        "zh": "硫酸钡",
+        "en": "barium sulfate"
+      },
+      "formula": "BaSO4",
+      "cas_number": "7727-43-7",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 233.39,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "precipitate": true,
+        "phase_name": "Barite",
+        "phase_composition": {
+          "Ba": 1,
+          "S(6)": 1
+        },
+        "log_k": -9.976,
+        "crystal_density_g_ml": 4.49,
+        "d50_mm": 0.005,
+        "insoluble": true,
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+        "element_composition": {
+          "Ba": 1,
+          "S(6)": 1
+        }
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "沉淀产物；按实验室固废处置，不构成急性吸入风险"
+      },
+      "presentation": {
+        "appearance": "白色细晶沉淀（陈化后易过滤）",
+        "solid_color": "#f7f7f4"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Barite / BaSO4 = Ba+2 + SO4-2 / log_k -9.976",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "2016/2024",
+        "snapshot_date": "2026-12-05",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；d50 为沉淀聚集体典型粒径（过滤与沉降输入，表现层参数）；BaSO4 陈化聚集体约 3–8 µm"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-05",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "calcium_carbonate",
       "names": {
         "zh": "碳酸钙",
-        "en": "calcium carbonate",
-        "common": "石灰石/大理石粉"
+        "en": "calcium carbonate"
       },
       "formula": "CaCO3",
       "cas_number": "471-34-1",
       "data_class": "fact",
       "properties": {
-        "molar_mass_g_mol": 100.0869,
-        "density_g_ml": 2.71,
+        "molar_mass_g_mol": 100.09,
         "reference_temp_K": 298.15,
         "phase": "solid",
-        "crystal_density_g_ml": 2.71,
-        "bulk_density_g_ml": 1.0,
-        "d32_mm": 0.08,
-        "angle_of_repose_deg": 35,
-        "solubility": "白色粉末（方解石）；25 °C 溶解度约 0.0013 g/100 g 水，遇酸放出 CO₂",
-        "solubility_curve": [
-          {
-            "temperature_K": 273.15,
-            "g_per_100g_water": 0.0019
-          },
-          {
-            "temperature_K": 298.15,
-            "g_per_100g_water": 0.0013
-          },
-          {
-            "temperature_K": 323.15,
-            "g_per_100g_water": 0.001
-          },
-          {
-            "temperature_K": 373.15,
-            "g_per_100g_water": 0.0006
-          }
-        ],
-        "solubility_source": {
-          "kind": "authoritative_db",
-          "ref": "CRC Handbook of Chemistry and Physics 90th（密度/摩尔质量）；PubChem（GHS 分类）",
-          "endpoint": null,
-          "license": "reference values",
-          "version": "CRC 90th / PubChem 2026",
-          "snapshot_date": "2026-12-02",
-          "sha256": null
+        "precipitate": true,
+        "phase_name": "Calcite",
+        "phase_composition": {
+          "Ca": 1,
+          "C(4)": 1
         },
-        "diffusivity_m2_s": 5e-10,
-        "diffusivity_note": "固相溶解速率用；金属/惰性固体不参与溶解传质"
+        "log_k": -8.475,
+        "crystal_density_g_ml": 2.71,
+        "d50_mm": 0.008,
+        "insoluble": true,
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+        "element_composition": {
+          "Ca": 1,
+          "C(4)": 1
+        },
+        "dissolution_gas": {
+          "compound_id": "co2",
+          "mol_per_mol": 1
+        }
       },
       "safety": {
-        "ghs_codes": [
-          "H315",
-          "H319"
-        ],
-        "signal_word": "danger",
-        "hazard_notes": "粉末刺激皮肤与眼睛（H315/H319）；不燃。"
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "沉淀产物；按实验室固废处置，不构成急性吸入风险"
       },
       "presentation": {
-        "appearance": "白色粉末（方解石）；25 °C 溶解度约 0.0013 g/100 g 水，遇酸放出 CO₂",
-        "solid_color": "#f7f7f2"
+        "appearance": "白色晶粒沉淀（遇酸溶解并放出 CO₂）",
+        "solid_color": "#f3f2ec"
       },
       "source": {
         "kind": "authoritative_db",
-        "ref": "CRC Handbook of Chemistry and Physics 90th（密度/摩尔质量）；PubChem（GHS 分类）",
+        "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Calcite / CaCO3 = Ca+2 + CO3-2 / log_k -8.475",
         "endpoint": null,
-        "license": "reference values",
-        "version": "CRC 90th / PubChem 2026",
-        "snapshot_date": "2026-12-02",
+        "license": "public domain",
+        "version": "2016/2024",
+        "snapshot_date": "2026-12-05",
         "sha256": null
       },
       "confidence": {
         "level": "verified",
-        "note": "密度/摩尔质量为 CRC 参考值；GHS 取自 PubChem；反应热见对应 reaction_rule"
+        "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；d50 为沉淀聚集体典型粒径（过滤与沉降输入，表现层参数）；方解石晶粒 5–15 µm；开放体系遇酸按 1:1 释放 CO2"
       },
       "review": {
         "status": "signed_off",
-        "reviewer": "spec-011 范围裁决",
-        "date": "2026-12-02",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-05",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "calcium_chloride",
+      "names": {
+        "zh": "氯化钙",
+        "en": "calcium chloride"
+      },
+      "formula": "CaCl2",
+      "cas_number": "10043-52-4",
+      "data_class": "fact",
+      "properties": {
+        "strong_electrolyte": true,
+        "molar_mass_g_mol": 110.98,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Ca": 1,
+          "Cl": 2
+        }
+      },
+      "safety": {
+        "ghs_codes": [
+          "H319"
+        ],
+        "signal_word": "warning",
+        "hazard_notes": "溶解强放热（无水物）；对眼睛有刺激"
+      },
+      "presentation": {
+        "appearance": "氯化钙水溶液（0.1 mol/L）",
+        "solution_color": "无色"
+      },
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "USGS PHREEQC minteq.dat.snapshot（Ca 主物种）+ CRC Handbook（物性）",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "2016/2024",
+        "snapshot_date": "2026-12-05",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "浓度为用户签核的操作初始条件（非求解结果）；元素计量取自化学式"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-05",
         "ai_crosscheck": null
       },
       "rule_revision": 1,
@@ -272,7 +434,11 @@
           "sha256": null
         },
         "diffusivity_m2_s": 1e-09,
-        "diffusivity_note": "石膏粉细度较高（Sauter 粒径约 0.15 mm）"
+        "diffusivity_note": "石膏粉细度较高（Sauter 粒径约 0.15 mm）",
+        "element_composition": {
+          "Ca": 1,
+          "S(6)": 1
+        }
       },
       "safety": {
         "ghs_codes": [],
@@ -304,6 +470,65 @@
         "ai_crosscheck": "content/ai-crosscheck/solubility/calcium_sulfate_dihydrate.json"
       },
       "rule_revision": 2,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "copper_hydroxide",
+      "names": {
+        "zh": "氢氧化铜",
+        "en": "copper(II) hydroxide"
+      },
+      "formula": "Cu(OH)2",
+      "cas_number": "20427-59-2",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 97.56,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "precipitate": true,
+        "phase_name": "Cu(OH)2",
+        "phase_composition": {
+          "Cu": 1
+        },
+        "log_k": 8.64,
+        "crystal_density_g_ml": 3.37,
+        "d50_mm": 0.004,
+        "insoluble": true,
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+        "element_composition": {
+          "Cu": 1
+        }
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "沉淀产物；按实验室固废处置，不构成急性吸入风险"
+      },
+      "presentation": {
+        "appearance": "浅蓝色胶状沉淀（絮体，易穿滤）",
+        "solid_color": "#9ec9dd"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Cu(OH)2 / Cu(OH)2 + 2 H+ = Cu+2 + 2 H2O / log_k 8.64",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "2016/2024",
+        "snapshot_date": "2026-12-05",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；d50 为沉淀聚集体典型粒径（过滤与沉降输入，表现层参数）；胶状絮体 1–5 µm，过滤时部分穿透"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-05",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
       "playable": true
     },
     {
@@ -375,7 +600,11 @@
           "sha256": null
         },
         "diffusivity_m2_s": 7.2e-10,
-        "diffusivity_note": "试剂级五水硫酸铜为较大晶体（Sauter 粒径约 0.25 mm）"
+        "diffusivity_note": "试剂级五水硫酸铜为较大晶体（Sauter 粒径约 0.25 mm）",
+        "element_composition": {
+          "Cu": 1,
+          "S(6)": 1
+        }
       },
       "safety": {
         "ghs_codes": [
@@ -417,6 +646,66 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "ferric_chloride",
+      "names": {
+        "zh": "氯化铁",
+        "en": "ferric chloride"
+      },
+      "formula": "FeCl3",
+      "cas_number": "7705-08-0",
+      "data_class": "fact",
+      "properties": {
+        "strong_electrolyte": true,
+        "molar_mass_g_mol": 162.2,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Fe(3)": 1,
+          "Cl": 3
+        }
+      },
+      "safety": {
+        "ghs_codes": [
+          "H290",
+          "H302",
+          "H315",
+          "H318"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "强酸性、腐蚀性；溶液呈黄棕色，水解生成氢氧化铁胶体"
+      },
+      "presentation": {
+        "appearance": "氯化铁水溶液（0.1 mol/L）",
+        "solution_color": "#b06a2c"
+      },
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "USGS PHREEQC minteq.dat.snapshot（Fe(3) 主物种）+ CRC Handbook（物性）",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "2016/2024",
+        "snapshot_date": "2026-12-05",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "浓度为用户签核的操作初始条件（非求解结果）；元素计量取自化学式"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-05",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "hcl",
       "names": {
         "zh": "盐酸",
@@ -430,7 +719,10 @@
         "pka_note": "强酸完全解离，不设有限 pKa",
         "molar_mass_g_mol": 36.46,
         "reference_temp_K": 298.15,
-        "phase": "liquid"
+        "phase": "liquid",
+        "element_composition": {
+          "Cl": 1
+        }
       },
       "safety": {
         "ghs_codes": [
@@ -495,7 +787,10 @@
         "pka_note": "强酸完全解离，不设有限 pKa",
         "molar_mass_g_mol": 63.01,
         "reference_temp_K": 298.15,
-        "phase": "liquid"
+        "phase": "liquid",
+        "element_composition": {
+          "N(5)": 1
+        }
       },
       "safety": {
         "ghs_codes": [
@@ -547,6 +842,65 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "iron_hydroxide",
+      "names": {
+        "zh": "氢氧化铁（无定形）",
+        "en": "iron(III) hydroxide (amorphous)"
+      },
+      "formula": "Fe(OH)3",
+      "cas_number": "20344-49-4",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 106.87,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "precipitate": true,
+        "phase_name": "Ferrihydrite",
+        "phase_composition": {
+          "Fe(3)": 1
+        },
+        "log_k": 4.891,
+        "crystal_density_g_ml": 3.8,
+        "d50_mm": 0.003,
+        "insoluble": true,
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+        "element_composition": {
+          "Fe(3)": 1
+        }
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "沉淀产物；按实验室固废处置，不构成急性吸入风险"
+      },
+      "presentation": {
+        "appearance": "红棕色絮状沉淀（水铁矿，新鲜沉淀即为无定形）",
+        "solid_color": "#8b3a1a"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Ferrihydrite / Fe(OH)3 + 3 H+ = Fe+3 + 3 H2O / log_k 4.891",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "2016/2024",
+        "snapshot_date": "2026-12-05",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；d50 为沉淀聚集体典型粒径（过滤与沉降输入，表现层参数）；Ferrihydrite 即无定形 Fe(OH)3，log K 与 phreeqc.dat 的 Fe(OH)3(a) 同值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-05",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "koh",
       "names": {
         "zh": "氢氧化钾",
@@ -560,7 +914,10 @@
         "pka_note": "强碱完全解离，不设有限 pKb",
         "molar_mass_g_mol": 56.11,
         "reference_temp_K": 298.15,
-        "phase": "liquid"
+        "phase": "liquid",
+        "element_composition": {
+          "K": 1
+        }
       },
       "safety": {
         "ghs_codes": [
@@ -739,7 +1096,10 @@
         "pka_note": "强碱完全解离，不设有限 pKb",
         "molar_mass_g_mol": 40.0,
         "reference_temp_K": 298.15,
-        "phase": "liquid"
+        "phase": "liquid",
+        "element_composition": {
+          "Na": 1
+        }
       },
       "safety": {
         "ghs_codes": [
@@ -964,6 +1324,126 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "silver_chloride",
+      "names": {
+        "zh": "氯化银",
+        "en": "silver chloride"
+      },
+      "formula": "AgCl",
+      "cas_number": "7783-90-6",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 143.32,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "precipitate": true,
+        "phase_name": "Cerargyrite",
+        "phase_composition": {
+          "Ag": 1,
+          "Cl": 1
+        },
+        "log_k": -9.75,
+        "crystal_density_g_ml": 5.56,
+        "d50_mm": 0.006,
+        "insoluble": true,
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+        "element_composition": {
+          "Ag": 1,
+          "Cl": 1
+        }
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "沉淀产物；按实验室固废处置，不构成急性吸入风险"
+      },
+      "presentation": {
+        "appearance": "白色凝乳状沉淀（见光渐变为灰紫）",
+        "solid_color": "#f5f6f3"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Cerargyrite / AgCl = Ag+ + Cl- / log_k -9.75",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "2016/2024",
+        "snapshot_date": "2026-12-05",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；d50 为沉淀聚集体典型粒径（过滤与沉降输入，表现层参数）；AgCl 凝乳聚集体约 2–10 µm"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-05",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "silver_nitrate",
+      "names": {
+        "zh": "硝酸银",
+        "en": "silver nitrate"
+      },
+      "formula": "AgNO3",
+      "cas_number": "7761-88-8",
+      "data_class": "fact",
+      "properties": {
+        "strong_electrolyte": true,
+        "molar_mass_g_mol": 169.87,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Ag": 1,
+          "N(5)": 1
+        }
+      },
+      "safety": {
+        "ghs_codes": [
+          "H272",
+          "H314",
+          "H410"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "强氧化性、强腐蚀性；见光分解，须棕色瓶避光保存；接触皮肤留黑斑"
+      },
+      "presentation": {
+        "appearance": "硝酸银水溶液（0.1 mol/L）",
+        "solution_color": "无色"
+      },
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "USGS PHREEQC minteq.dat.snapshot（Ag 主物种）+ CRC Handbook（物性）",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "2016/2024",
+        "snapshot_date": "2026-12-05",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "浓度为用户签核的操作初始条件（非求解结果）；元素计量取自化学式"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-05",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "sodium_carbonate",
       "names": {
         "zh": "碳酸钠",
@@ -1031,7 +1511,11 @@
           "sha256": null
         },
         "diffusivity_m2_s": 1.19e-09,
-        "diffusivity_note": "轻质纯碱为细粉（Sauter 粒径约 0.12 mm）"
+        "diffusivity_note": "轻质纯碱为细粉（Sauter 粒径约 0.12 mm）",
+        "element_composition": {
+          "Na": 2,
+          "C(4)": 1
+        }
       },
       "safety": {
         "ghs_codes": [
@@ -1137,7 +1621,11 @@
           "sha256": null
         },
         "diffusivity_m2_s": 1.61e-09,
-        "diffusivity_note": "试剂级 NaCl 常规筛分 80–100 目（Sauter 粒径约 0.18 mm）"
+        "diffusivity_note": "试剂级 NaCl 常规筛分 80–100 目（Sauter 粒径约 0.18 mm）",
+        "element_composition": {
+          "Na": 1,
+          "Cl": 1
+        }
       },
       "safety": {
         "ghs_codes": [],
@@ -1226,6 +1714,61 @@
         "status": "signed_off",
         "reviewer": "spec-011 范围裁决",
         "date": "2026-12-02",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "sodium_sulfate",
+      "names": {
+        "zh": "硫酸钠",
+        "en": "sodium sulfate"
+      },
+      "formula": "Na2SO4",
+      "cas_number": "7757-82-6",
+      "data_class": "fact",
+      "properties": {
+        "strong_electrolyte": true,
+        "molar_mass_g_mol": 142.04,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Na": 2,
+          "S(6)": 1
+        }
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "无 GHS 危害分类；大量摄入可致腹泻（非实验台场景）"
+      },
+      "presentation": {
+        "appearance": "硫酸钠水溶液（0.1 mol/L）",
+        "solution_color": "无色"
+      },
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "USGS PHREEQC minteq.dat.snapshot（S(6) 主物种）+ CRC Handbook（物性）",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "2016/2024",
+        "snapshot_date": "2026-12-05",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "浓度为用户签核的操作初始条件（非求解结果）；元素计量取自化学式"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-05",
         "ai_crosscheck": null
       },
       "rule_revision": 1,
@@ -3734,5 +4277,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "7b1fa0ff62b321d06910b59f80435969ec71fa6019979582b31f25e39675235d"
+  "ruleset_sha256": "59cebd48e61ba1b6f80afc2b6734cca993377b0bb940c5e7f18bc2e502288386"
 }

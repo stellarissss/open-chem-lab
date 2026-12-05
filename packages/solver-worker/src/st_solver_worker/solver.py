@@ -16,6 +16,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import threading
 from pathlib import Path
 from typing import Any
@@ -27,27 +28,23 @@ import phreeqpython as _phreeqpython_pkg
 _MMOL_PER_MOL_L = 1000.0
 # 活度模型适用域上限（01 §5.3：稀区 Davies，浓区 pitzer）
 _ACTIVITY_I_LIMIT = 0.5
-# 物质 → 求解输入元素计量（仅已签核物质）。
-# 值可以是多元素：Na2CO3 给 Na 2 + C(4) 1，CuSO4 给 Cu 1 + S(6) 1。
-_ELEMENTS_OF: dict[str, dict[str, float]] = {
-    "hcl": {"Cl": 1},
-    "hno3": {"N(5)": 1},
-    "naoh": {"Na": 1},
-    "koh": {"K": 1},
-    "acetic_acid": {"Acetate": 1},
-    "ammonia": {"N(-3)": 1},
-    "sodium_chloride": {"Na": 1, "Cl": 1},
-    "sodium_carbonate": {"Na": 2, "C(4)": 1},
-    "copper_sulfate_pentahydrate": {"Cu": 1, "S(6)": 1},
-    "calcium_sulfate_dihydrate": {"Ca": 1, "S(6)": 1},
-    "calcium_carbonate": {"Ca": 1, "C(4)": 1},
-}
+# 相名进 PHREEQC 输入前的白名单校验：相名来自事实层卡（不是用户输入），
+# 但仍不允许换行/引号等能改变输入结构的字符——把「数据」当「代码」注入是另一类错误。
+_PHASE_NAME_RE = re.compile(r"^[A-Za-z0-9()_:+\-. ]{1,60}$")
+
+# 元素计量不再在代码里维护（014）：每个 compound 卡带 properties.element_composition，
+# 求解器只从物化 ruleset 读取。曾经的 `_ELEMENTS_OF` 硬编码表是「化学事实埋进代码」，
+# 与 01 §5.2「计量从事实层读取」相悖，也让新物质必须改代码才能进求解。
 # 关注物种（面板与现象派生只需要这些；其余留在求解内核里，不铺满推送体）。
 # 电荷守恒断言只统计以 + / - 结尾的单价物种，多价物种（Ca+2）不计入，故不破坏既有断言。
 _KEEP_SPECIES = {
     "H+", "OH-", "Na+", "K+", "Cl-", "NO3-", "NH4+", "NH3", "Acetate", "HAc",
     "Ca+2", "Cu+2", "CuOH+", "SO4-2", "HSO4-", "HCO3-", "CO3-2", "NaHCO3", "CaSO4", "CaCO3",
     "H2CO3", "CO2",
+    # 014 沉淀体系：银、钡、铁的水合/络合物种（面板要看得到「银去哪了」）
+    "Ag+", "AgCl", "AgCl2-", "AgCl3-2", "AgCl4-3", "Ag(NH3)+", "Ag(NH3)2+", "AgOH",
+    "Ba+2", "BaSO4", "BaOH+",
+    "Fe+3", "FeOH+2", "Fe(OH)2+", "Fe(OH)3", "Fe(OH)4-", "Fe2(OH)2+4", "Fe3(OH)4+5",
 }
 # 强酸/强碱的「净质子计量」：一分子该物质在完全解离时净给出的 H+ / OH- 数。
 # 不用元素反推（否则 NaCl 会同时命中 Na 与 Cl，被误判成强酸强碱对而凭空放热）。
@@ -77,14 +74,62 @@ def load_ruleset(root: Path | None = None) -> dict[str, Any]:
 
 
 def _database_dir(root: Path | None = None) -> Path:
-    """权威源 .dat 快照目录（ai-crosscheck neeutralization）。"""
+    """权威源 .dat 快照目录（ai-crosscheck neutralization）。"""
     root = root or _repo_root()
     return (root / "content" / "ai-crosscheck" / "neutralization").resolve()
 
 
+_BASELINE_NAME = "minteq.dat.snapshot"
+_DB_INFO_CACHE: dict[str, dict[str, Any]] = {}
+
+
+def database_info(root: Path | None = None) -> dict[str, Any]:
+    """本次求解实际使用的热力学库（014：基线 + 扩展层合并产物）。
+
+    优先级：`content/db/materialized/manifest.json` 指向的合并库（存在时）→ 只读基线。
+    返回的 `db_ver` 进求解缓存键：改了 overlay 却没换 db_ver，会命中旧缓存，
+    表现为「卡改了、结果不变」——那是比报错更难查的静默错误。
+    """
+    root = root or _repo_root()
+    key = str(root)
+    cached = _DB_INFO_CACHE.get(key)
+    if cached:
+        return cached
+    baseline_dir = _database_dir(root)
+    info: dict[str, Any] = {
+        "name": _BASELINE_NAME,
+        "directory": baseline_dir,
+        "baseline": _BASELINE_NAME,
+        "overlay_version": None,
+        "db_ver": "baseline",
+        "sha256": None,
+    }
+    manifest_path = root / "content" / "db" / "materialized" / "manifest.json"
+    if manifest_path.exists():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            rec = (manifest.get("databases") or {}).get(_BASELINE_NAME)
+            if rec:
+                out_path = root / rec["output"]
+                if out_path.exists():
+                    info = {
+                        "name": out_path.name,
+                        "directory": out_path.parent,
+                        "baseline": _BASELINE_NAME,
+                        "overlay_version": rec.get("overlay_version"),
+                        "db_ver": rec.get("db_ver") or "baseline",
+                        "sha256": rec.get("output_sha256"),
+                    }
+        except (OSError, ValueError, KeyError):
+            # manifest 坏了不等于「没有扩展」——退回基线是诚实降级，但要能被看见（出口 sha 为 null）
+            pass
+    _DB_INFO_CACHE[key] = info
+    return info
+
+
 def _database_name() -> str:
-    """minteq.dat 覆盖乙酸解离（wateq4f 缺乙酸定义），为中和体系权威源主库。"""
-    return "minteq.dat.snapshot"
+    """兼容旧调用点：当前运行库名（合并库或基线）。"""
+    return str(database_info()["name"])
 
 
 def _pitzer_dir() -> Path:
@@ -104,8 +149,12 @@ _ENGINE_LOCK = threading.RLock()
 
 def make_phreeq(root: Path | None = None, database: str | None = None,
                 database_dir: Path | None = None) -> PhreeqPython:
-    name = database or _database_name()
-    directory = database_dir or _database_dir(root)
+    if database is None and database_dir is None:
+        info = database_info(root)
+        name, directory = str(info["name"]), Path(info["directory"])
+    else:
+        name = database or _database_name()
+        directory = database_dir or _database_dir(root)
     key = (name, str(directory))
     with _ENGINE_LOCK:
         pp = _ENGINES.get(key)
@@ -159,13 +208,17 @@ def _snapshot(solution: Any) -> SolutionSnapshot:
         ph=float(solution.pH),
         ionic=float(solution.I),
         species=names,
+        # molality 默认单位是 mmol/kgw（下游按此换算成 mol/L）；
+        # activity 是**无量纲**量，phreeqpython 默认会乘 1000 当成「mmol」返回，
+        # 直接把 0.0133 当活度会让 Ksp 校验差三个数量级——必须显式取原值。
         molality={sp: float(solution.molality(sp)) for sp in names},
-        activity={sp: float(solution.activity(sp)) for sp in names},
+        activity={sp: float(solution.activity(sp, units="mol")) for sp in names},
         density=float(solution.density),
     )
 
 
-def _phreeqc_input(totals: dict[str, float], temp_C: float) -> str:
+def _phreeqc_input(totals: dict[str, float], temp_C: float,
+                   phases: list[tuple[str, float]] | None = None) -> str:
     """一组元素总量 → PHREEQC 输入。
 
     写法取 SOLUTION 而非 REACTION（phreeqpython 的 add_solution_simple 走 REACTION）：
@@ -174,9 +227,25 @@ def _phreeqc_input(totals: dict[str, float], temp_C: float) -> str:
     否则总硫/总碳要由 pe 在 S(-2)…S(6) 之间分配，等于替玩家猜一个氧化态。
     `pH 7 charge` = 初值 7、由电中性条件反解 pH：元素总量不含 H+/OH-，
     酸碱强弱因此全部交给平衡算，不由输入预设。
+
+    phases（014）：[(相名, 初始相量 mol/kgw)]。相量 0 = 只析出不回溶；>0 = 已有固相可回溶。
+    相量用 `SELECTED_OUTPUT`/`USER_PUNCH` 的 `EQUI("相名")` 读回——这是 PHREEQC 官方
+    读取平衡相量的方式，比「用元素总量差反推」在多相共存时可靠。
     """
     lines = ["SOLUTION 1", f"-temp {temp_C}", "units mmol/kgw", "pH 7 charge"]
     lines += [f"{element} {mmol}" for element, mmol in totals.items()]
+    valid = [(n, amt) for n, amt in (phases or []) if _PHASE_NAME_RE.match(n)]
+    if valid:
+        lines.append("EQUILIBRIUM_PHASES 1")
+        lines += [f"{name} 0 {amount:.12g}" for name, amount in valid]
+        lines.append("SELECTED_OUTPUT 1")
+        lines.append("-reset false")
+        lines.append("USER_PUNCH 1")
+        lines.append("-headings " + " ".join(f"p{i}" for i in range(len(valid))))
+        lines.append("-start")
+        for i, (name, _amount) in enumerate(valid):
+            lines.append(f"{10 + i * 10} PUNCH EQUI(\"{name}\")")
+        lines.append("-end")
     lines += ["SAVE SOLUTION 1", "END"]
     return "\n".join(lines) + "\n"
 
@@ -216,17 +285,23 @@ def _empty_outcome(container_id: str, ruleset_version: str, outcome: str,
     return result
 
 
-def _run_engine(totals: dict[str, float], temp_C: float, root: Path | None,
-                solute_mass_per_L: float, database: str | None = None,
-                database_dir: Path | None = None) -> SolutionSnapshot:
-    """一次平衡求解的读数快照（锁内取完、只带出纯标量）。
+def _run_engine_full(totals: dict[str, float], temp_C: float, root: Path | None,
+                     solute_mass_per_L: float, database: str | None = None,
+                     database_dir: Path | None = None,
+                     phases: list[tuple[str, float]] | None = None
+                     ) -> tuple[SolutionSnapshot, dict[str, float], dict[str, float], list[str]]:
+    """一次平衡求解：返回（读数快照, 平衡相量 mol/kgw, SI, 本溶液相关相列表）。
 
     totals 为空即纯水（无元素线），温度依赖由 PHREEQC 原生水解离给出。
+    相量只对传入的候选相读取；未传相时两个字典为空（不产生任何额外输入行）。
+    `related` 是 PHREEQC 判定的「该溶液实际相关相」（只含体系中出现的元素），
+    用于挑选候选相——不把全库塞进 EQUILIBRIUM_PHASES。
     """
+    valid = [(n, amt) for n, amt in (phases or []) if _PHASE_NAME_RE.match(n)]
     with _ENGINE_LOCK:
         pp = make_phreeq(root, database=database, database_dir=database_dir)
         _reset_engine(pp)
-        pp.ip.run_string(_phreeqc_input(totals, temp_C))
+        pp.ip.run_string(_phreeqc_input(totals, temp_C, valid))
         # run_string 不抛异常，解析/收敛错误只落在错误串里；不查就会把上一次的溶液
         # 当成这次的结果返回（NaN 与「静默沿用旧值」都比报错更难查）。
         err = pp.ip.get_error_string()
@@ -235,7 +310,33 @@ def _run_engine(totals: dict[str, float], temp_C: float, root: Path | None,
         # 不能假设 SAVE SOLUTION 1 一定拿到编号 1：复用实例时编号单调递增，旧编号
         # 的溶液仍在缓存里。取「本次运行后列表里的最后一个」才是刚算出来的那支。
         lst = list(pp.ip.get_solution_list())
-        return _snapshot(pp.get_solution(lst[-1] if lst else 1))
+        number = lst[-1] if lst else 1
+        snap = _snapshot(pp.get_solution(number))
+        phase_mol: dict[str, float] = {}
+        phase_si: dict[str, float] = {}
+        if valid:
+            arr = pp.ip.get_selected_output_array()
+            row = arr[-1] if arr and len(arr) > 1 else []
+            for i, (name, _amount) in enumerate(valid):
+                try:
+                    phase_mol[name] = float(row[i]) if i < len(row) else 0.0
+                except (TypeError, ValueError):
+                    phase_mol[name] = 0.0
+                try:
+                    phase_si[name] = float(pp.ip.get_si(number, name))
+                except Exception:
+                    phase_si[name] = 0.0
+        related = list(pp.ip.get_phases(number)) if number else []
+        return snap, phase_mol, phase_si, related
+
+
+def _run_engine(totals: dict[str, float], temp_C: float, root: Path | None,
+                solute_mass_per_L: float, database: str | None = None,
+                database_dir: Path | None = None) -> SolutionSnapshot:
+    """兼容入口：只要读数快照（纯水/常规求解）。"""
+    snap, _mol, _si, _related = _run_engine_full(
+        totals, temp_C, root, solute_mass_per_L, database, database_dir)
+    return snap
 
 
 def _species_rows(snap: SolutionSnapshot, solute_mass_per_L: float) -> list[dict[str, Any]]:
@@ -258,16 +359,29 @@ def _species_rows(snap: SolutionSnapshot, solute_mass_per_L: float) -> list[dict
     ]
 
 
+def element_compositions(ruleset: dict[str, Any]) -> dict[str, dict[str, float]]:
+    """物质 → PHREEQC 元素计量（014：唯一来源是 compound 卡的 properties.element_composition）。"""
+    out: dict[str, dict[str, float]] = {}
+    for c in ruleset.get("compounds", []):
+        props = c.get("properties") or {}
+        comp = props.get("element_composition")
+        if isinstance(comp, dict) and comp:
+            out[str(c["compound_id"])] = {str(k): float(v) for k, v in comp.items()}
+    return out
+
+
 def _totals_for(substances: list[dict[str, Any]], ruleset: dict[str, Any]
                 ) -> tuple[dict[str, float], float, float]:
     """物质列表 → (元素总量 mmol/L, 总体积 L, 溶质质量 g/L)。
 
     浓度按各自体积折成摩尔数后除以总体积归一（pH 是强度量，与绝对体积无关）；
     溶剂只贡献体积；指示剂是痕量探针，不参与元素统计。
+    计量来自事实层卡（element_composition），代码里不再有物质→元素表。
     """
     reactive = [s for s in substances if s["compound_id"] not in _INDICATOR_IDS]
     total_volume_L = sum(float(s.get("volume_L", 1.0)) for s in reactive)
     totals: dict[str, float] = {}
+    element_map = element_compositions(ruleset)
     molar_mass = {
         c["compound_id"]: float((c.get("properties") or {}).get("molar_mass_g_mol") or 0.0)
         for c in ruleset.get("compounds", [])
@@ -282,15 +396,44 @@ def _totals_for(substances: list[dict[str, Any]], ruleset: dict[str, Any]
         conc = float(sub.get("concentration_mol_L", 0.1))
         vol = float(sub.get("volume_L", 1.0))
         n_mol = conc * vol
-        for element, coeff in _ELEMENTS_OF.get(cid, {}).items():
+        for element, coeff in element_map.get(cid, {}).items():
             totals[element] = totals.get(element, 0.0) + n_mol * coeff * _MMOL_PER_MOL_L / total_volume_L
         solute_mass_g += n_mol * molar_mass.get(cid, 0.0)
     return totals, total_volume_L, solute_mass_g / total_volume_L
 
 
+def precipitate_cards(ruleset: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """固相卡索引：PHREEQC 相名 → 卡（相名映射来自事实层，代码不写死矿物名）。
+
+    只收 `properties.precipitate === true` 且带 `phase_name` / `phase_composition` 的卡。
+    漏给组成是硬错误：从元素总量里扣已沉淀部分时会算错，宁可让该卡不参与，也不猜。
+    """
+    out: dict[str, dict[str, Any]] = {}
+    for c in ruleset.get("compounds", []):
+        props = c.get("properties") or {}
+        if props.get("precipitate") is not True:
+            continue
+        name = props.get("phase_name")
+        comp = props.get("phase_composition")
+        if not isinstance(name, str) or not name or not isinstance(comp, dict) or not comp:
+            continue
+        out[name] = {
+            "compound_id": str(c["compound_id"]),
+            "formula": c.get("formula"),
+            "phase_composition": {str(k): float(v) for k, v in comp.items()},
+            "molar_mass_g_mol": float(props.get("molar_mass_g_mol") or 0.0),
+            "density_g_ml": float(props.get("crystal_density_g_ml") or 0.0),
+            "d50_mm": float(props.get("d50_mm") or 0.0),
+            "color": str((c.get("presentation") or {}).get("solid_color") or "#f2f2f2"),
+            "log_k": props.get("log_k"),
+            "dissolution_gas": props.get("dissolution_gas"),
+        }
+    return out
+
+
 def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
           root: Path | None = None) -> dict[str, Any]:
-    """对一组物质求解中和体系。
+    """对一组物质求解（014 起含固相析出与回溶）。
 
     system 形状（内部 JSON 契约）：
         {
@@ -298,7 +441,8 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
           "substances": [
             {"compound_id": "hcl", "concentration_mol_L": 0.1, "volume_L": 1.0}
           ],
-          "temperature_K": 298.15
+          "temperature_K": 298.15,
+          "present_phases": [{"phase_name": "Cerargyrite", "mol": 0.001}]   # 可选
         }
     体积用于混合稀释：各物质 mmol = concentration * volume_L * 1000，
     phreeqpython 默认溶剂 1 kg 水，故总摩尔按实际 volume 缩放后除以总体积归一。
@@ -315,10 +459,11 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
 
     # 仅接受已签核可玩物质；未知物质按"覆盖外"诚实出口。
     # 指示剂虽无平衡元素，但属已签核可玩探针，允许通过（只进 indicators）。
+    element_map = element_compositions(ruleset)
     playable = {c["compound_id"] for c in ruleset.get("compounds", []) if c.get("playable")}
     for sub in substances:
         cid = sub.get("compound_id")
-        allowed = cid in _ELEMENTS_OF or cid in _INDICATOR_IDS or cid in _SOLVENT_IDS
+        allowed = cid in element_map or cid in _INDICATOR_IDS or cid in _SOLVENT_IDS
         if cid not in playable or not allowed:
             return _empty_outcome(container_id, ruleset_version, "no_significant_change",
                                   reason=f"out-of-coverage: {cid}")
@@ -338,22 +483,101 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         return _empty_outcome(container_id, ruleset_version, "degraded",
                               confidence=0.2, reason="non-positive reactive volume")
 
+    # ---- 014 固相：容器里已有的沉淀 + 候选相 ----
+    cards = precipitate_cards(ruleset)
+    present: dict[str, float] = {}
+    for p in system.get("present_phases") or []:
+        name = str(p.get("phase_name") or "")
+        try:
+            mol = float(p.get("mol") or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if name in cards and mol > 1e-12 and _PHASE_NAME_RE.match(name):
+            present[name] = present.get(name, 0.0) + mol
+    # 已沉淀的元素不在溶液里：从元素总量中扣除（投料 = 溶液 + 固相）。
+    # 不扣会让求解器把同一批离子既算在液相、又算在相量里，析出量翻倍。
+    for name, mol in present.items():
+        for element, coeff in cards[name]["phase_composition"].items():
+            per_L = mol / total_volume_L * coeff * _MMOL_PER_MOL_L
+            totals[element] = max(0.0, totals.get(element, 0.0) - per_L)
+
     temp_C = temp_K - 273.15
     try:
-        snap = _run_engine(totals, temp_C, root, solute_mass_per_L)
+        # 第一遍：不带沉淀相，拿到「该溶液实际相关的相」——只把卡上有的相当候选，
+        # 不把全库塞进 EQUILIBRIUM_PHASES（也不必为此付两次求解的代价：
+        # 基线体系相关相与卡无交集时直接采用这一遍的解）。
+        snap, _m0, _si0, related = _run_engine_full(totals, temp_C, root, solute_mass_per_L)
     except Exception as exc:  # 数值不收敛 → 诚实降级
         return _empty_outcome(container_id, ruleset_version, "degraded",
                               confidence=0.3, reason=f"non-convergence: {exc}")
+
+    candidates = [n for n in related if n in cards]
+    for n in present:
+        if n not in candidates:
+            candidates.append(n)
+    precipitates: list[dict[str, Any]] = []
+    gas_release: list[dict[str, Any]] = []
+    phase_mol: dict[str, float] = {}
+    phase_si: dict[str, float] = {}
+    if candidates:
+        phases = [(n, present.get(n, 0.0) / total_volume_L) for n in candidates]
+        try:
+            snap, phase_mol, phase_si, _related2 = _run_engine_full(
+                totals, temp_C, root, solute_mass_per_L, phases=phases)
+        except Exception as exc:
+            return _empty_outcome(container_id, ruleset_version, "degraded",
+                                  confidence=0.3,
+                                  reason=f"phase equilibrium failed: {exc}")
+        for name in list(phase_mol.keys()) + [n for n in present if n not in phase_mol]:
+            mol = phase_mol.get(name, 0.0) * total_volume_L
+            prev = present.get(name, 0.0)
+            # 相量归零但之前有沉淀：也要输出（mol=0, delta<0），否则前端不知道「它溶完了」，
+            # 杯底会永远留着一层看不见的固相。这正是再溶解链最容易静默失败的一处。
+            if mol <= 1e-12 and prev <= 1e-12:
+                continue
+            card = cards[name]
+            volume_ml = mol * card["molar_mass_g_mol"] / max(1e-9, card["density_g_ml"])
+            solution_ml = total_volume_L * 1000.0
+            precipitates.append({
+                "phase_name": name,
+                "compound_id": card["compound_id"],
+                "mol": mol,
+                "delta_mol": mol - prev,
+                "si": phase_si.get(name, 0.0),
+                "d50_mm": card["d50_mm"] or 0.001,
+                "density_g_ml": card["density_g_ml"] or 2.7,
+                "color": card["color"],
+                "molar_mass_g_mol": card["molar_mass_g_mol"] or 1.0,
+                "volume_fraction": min(1.0, volume_ml / max(1e-9, solution_ml)),
+                "mass_g_per_l": (mol * (card["molar_mass_g_mol"] or 1.0)) / max(1e-9, total_volume_L),
+            })
+            # 溶解产气：只对「本次减少」且卡上声明了气体的相记账。
+            # 口径（卡上注明）：开放烧杯、CO₂ 全部逸出的**上界**——速率与传质未建模，
+            # 属 01 §7.1 允许的「终态半定量 + 定性现象」诚实出口；碳计量恒等于溶解摩尔，
+            # 由黄金用例断言（不能用亨利平衡代替：宏观平衡下 0.025 M CO₂ 未达饱和，
+            # 但真实实验里局部过饱和 + 成核照样冒泡，此处取可学习的因果，不假装精确）。
+            gas = card.get("dissolution_gas")
+            if gas and (mol - prev) < -1e-12:
+                dissolved = prev - mol
+                carbon = dissolved * float(gas["mol_per_mol"])
+                gas_release.append({
+                    "compound_id": str(gas["compound_id"]),
+                    "mol": carbon,
+                    "carbon_mol": carbon,
+                })
 
     activity_model = "davies"
     if snap.I >= _ACTIVITY_I_LIMIT and totals:
         # Davies(minteq) 超出适用域（I ≥ 0.5）：切 Pitzer 离子互作用模型继续求解，
         # 而不是把「模型换库能算」说成「算不出来」（01 §5.3 裁决）。
         # pitzer.dat 随 phreeqpython 分发，零新增依赖。
+        # 浓区不走相平衡（01 §5.3 边界）：沉淀结论作废，避免用稀区活度模型硬算高离子强度固相。
         try:
             snap = _run_engine(totals, temp_C, root, solute_mass_per_L,
                                database="pitzer.dat", database_dir=_pitzer_dir())
             activity_model = "pitzer"
+            precipitates = []
+            gas_release = []
         except Exception as exc:
             return _empty_outcome(
                 container_id, ruleset_version, "degraded", confidence=0.4,
@@ -367,6 +591,7 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     heat = neutralization_heat(substances, ruleset)
     final_temp_K = heat["final_temperature_K"] if heat["outcome"] == "solved" else temp_K
 
+    db = database_info(root)
     result: dict[str, Any] = {
         "schema_version": "st.solution_speciation.v1",
         "speciation_id": hashlib.sha256(
@@ -384,11 +609,19 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
                        if r.get("system") == "neutralization"],
         "hidden_reactions": ["water_dissociation"],
         "indicators": indicators,
+        "precipitates": precipitates,
+        "gas_release": gas_release,
+        "database": {
+            "baseline": str(db["baseline"]),
+            "overlay_version": db["overlay_version"],
+            "db_ver": "pitzer" if activity_model == "pitzer" else str(db["db_ver"]),
+            "sha256": None if activity_model == "pitzer" else db["sha256"],
+        },
         "ruleset_version": ruleset_version,
         "source": {
             "kind": "solver",
             "ref": ("phreeqpython/pitzer.dat" if activity_model == "pitzer"
-                    else "phreeqpython/minteq.dat.snapshot"),
+                    else f"phreeqpython/{db['name']}"),
             "version": "pitzer-2024" if activity_model == "pitzer" else "minteq-2024",
             "snapshot_date": "2026-11-22",
         },

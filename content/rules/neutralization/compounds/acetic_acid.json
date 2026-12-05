@@ -14,7 +14,10 @@
     "molar_mass_g_mol": 60.05,
     "reference_temp_K": 298.15,
     "pka_source": "minteq.dat: Acetate- + H+ = HAcetate log_k 4.760",
-    "phase": "liquid"
+    "phase": "liquid",
+    "element_composition": {
+      "Acetate": 1
+    }
   },
   "safety": {
     "ghs_codes": [

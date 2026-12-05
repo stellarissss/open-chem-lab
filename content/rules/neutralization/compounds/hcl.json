@@ -13,7 +13,10 @@
     "pka_note": "强酸完全解离，不设有限 pKa",
     "molar_mass_g_mol": 36.46,
     "reference_temp_K": 298.15,
-    "phase": "liquid"
+    "phase": "liquid",
+    "element_composition": {
+      "Cl": 1
+    }
   },
   "safety": {
     "ghs_codes": [

@@ -88,6 +88,28 @@ def main() -> int:
         fail("事实层无任何 phase=solid 的可玩固体（010 称量链路无输入）")
     for cid, c in sorted(solids.items()):
         props = c["properties"]
+
+        # 沉淀产物（014）：只作为析出结果与物种面板条目存在，从不进药匙、从不称量。
+        # 它需要的是「相」的物理量（相名/计量/log K/晶密度/沉降粒径），不是取样量
+        # （堆密度/休止角是为 Beverloo 颗粒流准备的，对 5 µm 絮体没有意义）。
+        if props.get("precipitate") is True:
+            for key in ("molar_mass_g_mol", "crystal_density_g_ml", "d50_mm"):
+                if not isinstance(props.get(key), (int, float)) or props[key] <= 0:
+                    fail(f"固相「{cid}」缺合法 {key}（沉降与体积换算的物理输入）")
+            for key in ("phase_name", "phase_composition", "element_composition"):
+                if not props.get(key):
+                    fail(f"固相「{cid}」缺 {key}（相名/计量必须来自事实层，代码不写死矿物名）")
+            if not isinstance(props.get("log_k"), (int, float)):
+                fail(f"固相「{cid}」缺 log_k（相平衡的唯一数值来源）")
+            if not str(props.get("solubility_note") or "").strip():
+                fail(f"固相「{cid}」缺 solubility_note（难溶相的双判据依据）")
+            if not c.get("playable"):
+                fail(f"固相「{cid}」playable=false（物种面板条目会取不到）")
+            cake = props.get("dissolution_gas")
+            if cake is not None and not isinstance(cake, dict):
+                fail(f"固相「{cid}」dissolution_gas 非对象")
+            continue
+
         for key in ("molar_mass_g_mol", "crystal_density_g_ml", "bulk_density_g_ml", "d32_mm", "angle_of_repose_deg"):
             if not isinstance(props.get(key), (int, float)) or props[key] <= 0:
                 fail(f"固体「{cid}」缺合法 {key}（堆密度/晶密度/粒径/休止角是取样的物理输入）")
@@ -149,8 +171,12 @@ def main() -> int:
         print(f"[content-consistency] 失败 {len(errors)} 项", file=sys.stderr)
         return 1
     print(f"[content-consistency] 通过：试剂架 {len(reagents)} 种瓶装试剂全部可玩+浓度>0+来源锚定：{sorted(reagents)}")
-    if solids:
-        print(f"[content-consistency] 通过：{len(solids)} 种固体试剂密度/粒径/休止角/溶解度曲线自洽且与交叉快照一致：{sorted(solids)}")
+    precipitates = {cid for cid, c in solids.items() if c["properties"].get("precipitate") is True}
+    scoopable = sorted(set(solids) - precipitates)
+    if scoopable:
+        print(f"[content-consistency] 通过：{len(scoopable)} 种可取样固体密度/粒径/休止角/溶解度曲线自洽且与交叉快照一致：{scoopable}")
+    if precipitates:
+        print(f"[content-consistency] 通过：{len(precipitates)} 种沉淀产物相名/计量/log K/晶密度/粒径齐备（不进药匙、不称量）：{sorted(precipitates)}")
     if notes:
         print(f"[content-consistency] NOTE 事实层可玩但非瓶装上架（可经求解）：{notes}")
     return 0

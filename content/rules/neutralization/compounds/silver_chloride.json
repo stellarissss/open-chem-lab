@@ -1,0 +1,61 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "silver_chloride",
+  "names": {
+    "zh": "氯化银",
+    "en": "silver chloride"
+  },
+  "formula": "AgCl",
+  "cas_number": "7783-90-6",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 143.32,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "precipitate": true,
+    "phase_name": "Cerargyrite",
+    "phase_composition": {
+      "Ag": 1,
+      "Cl": 1
+    },
+    "log_k": -9.75,
+    "crystal_density_g_ml": 5.56,
+    "d50_mm": 0.006,
+    "insoluble": true,
+    "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+    "element_composition": {
+      "Ag": 1,
+      "Cl": 1
+    }
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "沉淀产物；按实验室固废处置，不构成急性吸入风险"
+  },
+  "presentation": {
+    "appearance": "白色凝乳状沉淀（见光渐变为灰紫）",
+    "solid_color": "#f5f6f3"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Cerargyrite / AgCl = Ag+ + Cl- / log_k -9.75",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "2016/2024",
+    "snapshot_date": "2026-12-05",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；d50 为沉淀聚集体典型粒径（过滤与沉降输入，表现层参数）；AgCl 凝乳聚集体约 2–10 µm"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-05",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

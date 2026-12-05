@@ -67,7 +67,11 @@
       "sha256": null
     },
     "diffusivity_m2_s": 1.19e-09,
-    "diffusivity_note": "轻质纯碱为细粉（Sauter 粒径约 0.12 mm）"
+    "diffusivity_note": "轻质纯碱为细粉（Sauter 粒径约 0.12 mm）",
+    "element_composition": {
+      "Na": 2,
+      "C(4)": 1
+    }
   },
   "safety": {
     "ghs_codes": [

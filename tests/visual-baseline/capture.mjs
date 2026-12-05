@@ -769,6 +769,62 @@ await drive(6);
 await view(2.6, -80, 100);
 await shot('18-sodium-water.png');
 
+/* -------------------- 19/20 沉淀（014）：先浑浊，再沉降出清液 -------------------- */
+// 19 反沉淀瞬间：AgNO3 + NaCl → 乳白 AgCl 悬浮液，整杯浑浊、杯底还没有层
+await reset();
+const precRun = await lab(async () => {
+  const g = () => window.__stLab.getState();
+  const beaker = g().placeFromShelf('apparatus', 'beaker_250ml', -40, 40);
+  const ag = g().placeFromShelf('reagent', 'silver_nitrate', 140, -70);
+  const nacl = g().placeFromShelf('reagent', 'sodium_chloride', 210, 40);
+  await new Promise((r) => setTimeout(r, 350));
+  for (const src of [ag, nacl]) {
+    const s = () => window.__stLab.getState();
+    s().beginPour(src, beaker); s().setPourTilt(93);
+    for (let i = 0; i < 12; i++) s().pourTick(0.4);
+    await s().endPour();
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  await new Promise((r) => setTimeout(r, 900));
+  const b = window.__stLab.getState().items.find((i) => i.instance_id === beaker);
+  return {
+    beaker,
+    volume_mL: +(b?.volume_mL ?? 0).toFixed(1),
+    precipitates: (b?.precipitates ?? []).map(
+      (p) => `${p.phase_name} ${(p.mol * 1000).toFixed(3)} mmol ${p.color}`),
+    visual: window.__stLab.getState().panelByContainer[beaker]?.phenomena
+      ?.map((d) => d.type) ?? [],
+  };
+});
+console.log('  19-precipitate', JSON.stringify(precRun));
+await drive(8);
+await view(2.35, -40, 100);
+await shot('19-precipitate-cloudy.png');
+
+// 20 静置 90 s：固相沉到杯底形成沉降层（颜色 = 固相卡色），上清液透光率回升。
+// 覆盖率是时间的解析函数 cov = 1−e^{−Δ/τ}，所以把舞台时钟推到 90 s 后即可复现，
+// 不需要真的等一分半——τ 本身仍由 Stokes 速度与液柱高算（不是假装「几秒沉完」）。
+await lab(() => window.__stStage.setFixedTime(performance.now() + 90_000));
+await drive(6);
+const settleStats = await lab((id) => {
+  const st = window.__stLab.getState();
+  const b = st.items.find((i) => i.instance_id === id);
+  const dev = window.__stDev?.();
+  return {
+    volume_mL: +(b?.volume_mL ?? 0).toFixed(1),
+    precip_mmol: +((b?.precipitates ?? []).reduce((s, p) => s + p.mol, 0) * 1000).toFixed(3),
+    colloid: +(dev?.vessels?.[id]?.visual?.colloid?.amount ?? 0).toFixed(3),
+  };
+}, precRun.beaker);
+console.log('  20-settled', JSON.stringify(settleStats));
+await lab(() => { window.__stLab.getState().select(null); });
+await page.mouse.move(150, 160);
+await page.waitForTimeout(200);
+await lab(() => window.__stLab.setState({ nearby: null, hoverId: null }));
+await drive(3);
+await shot('20-precipitate-settled.png');
+await lab(() => window.__stStage.setFixedTime(null));
+
 console.log('stats', JSON.stringify(await stats()));
 console.log('errors', errors.length ? errors.slice(0, 8).join(' | ') : 'none');
 await browser.close();

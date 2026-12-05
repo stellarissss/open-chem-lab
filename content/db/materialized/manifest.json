@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "generated_by": "tools/build-database.py",
+  "databases": {
+    "minteq.dat.snapshot": {
+      "baseline": "content/ai-crosscheck/neutralization/minteq.dat.snapshot",
+      "baseline_sha256": "0858232d8126f95cda1c8edbb2e50fa4c06055a1bcbb1aed154cc89cf61d168d",
+      "overlay_version": "2026-12-05.1",
+      "overlays": [
+        {
+          "path": "content/db/overlay/minteq/010-silver-ammine.dat",
+          "sha256": "e6458b14d2c3254545a26e11238605129ae0bfb81fc3f0080aea9c5315b0f56b",
+          "entries": {
+            "SOLUTION_SPECIES": [
+              {
+                "entry": "Ag+ + NH3 = Ag(NH3)+",
+                "from": "010-silver-ammine.dat"
+              },
+              {
+                "entry": "Ag+ + 2 NH3 = Ag(NH3)2+",
+                "from": "010-silver-ammine.dat"
+              }
+            ]
+          }
+        }
+      ],
+      "output": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat",
+      "output_sha256": "15b5d2b7b89924143f41d2500cefd1e90085a9f1299c7aa87eecaad28699bba9",
+      "db_ver": "e548e8d1ad35c745"
+    }
+  }
+}

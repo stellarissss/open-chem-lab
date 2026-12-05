@@ -119,6 +119,75 @@ def chempy_reference(case_id: str, setup: dict) -> float:
     raise ValueError(f"chempy 无独立对拍模型: {case_id}（走快照签核）")
 
 
+def run_precipitation_cases(ruleset: dict) -> int:
+    """沉淀体系（spec-014）：声明式期望，锁「析出量 / SI / 酸碱行为 / 无源不画」。
+
+    与 tests/precipitation/test.py 的分工：那边做 Ksp 活度积的独立重算与深水区断言，
+    这里守内容层口径——每条用例的期望值写在 content/golden-cases/ 里，改化学结论就得改内容。
+    """
+    path = REPO / "content" / "golden-cases" / "precipitation" / "cases.json"
+    if not path.exists():
+        return 0
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rel_default = float(data.get("mol_tolerance_rel", 0.03))
+    si_tol = float(data.get("si_tolerance", 0.05))
+    passed = 0
+    print(f"[golden] 沉淀体系 {len(data['cases'])} 条（数据库 {data.get('database')}"
+          f" + overlay {Path(data.get('database_overlay', '')).name}）")
+    for case in data["cases"]:
+        cid = case["case_id"]
+        res = solver.solve({"container_id": f"gcd-{cid}", **case["solve_input"]}, ruleset, REPO)
+        if res.get("outcome") != "solved":
+            fail(f"{cid}: outcome={res.get('outcome')} ({res.get('reason')})")
+            continue
+        exp = case["expect"]
+        got = {p["phase_name"]: p for p in res.get("precipitates", [])}
+        ok = True
+        for want in exp.get("precipitates", []):
+            p = got.get(want["phase_name"])
+            mol = float(p["mol"]) if p else 0.0
+            if "mol" in want:
+                target = float(want["mol"])
+                tol = max(1e-9, abs(target) * rel_default)
+                if abs(mol - target) > tol:
+                    fail(f"{cid}: {want['phase_name']} {mol*1000:.4f} mmol ≠ 期望 {target*1000:.4f} mmol")
+                    ok = False
+            if "max_mol" in want and mol > float(want["max_mol"]):
+                fail(f"{cid}: {want['phase_name']} 剩 {mol*1000:.4f} mmol > 上限 "
+                     f"{float(want['max_mol'])*1000:.4f} mmol（应溶解）")
+                ok = False
+            if exp.get("si_tolerance") is not None or "si_tolerance" in case:
+                if not p:
+                    fail(f"{cid}: 缺少相 {want['phase_name']}，无法断言 SI")
+                    ok = False
+                elif abs(float(p["si"])) > si_tol:
+                    fail(f"{cid}: {want['phase_name']} SI={p['si']:.4f} 未落在 0±{si_tol}")
+                    ok = False
+        for name in exp.get("absent_phases", []):
+            p = got.get(name)
+            if p and float(p["mol"]) > 1e-9:
+                fail(f"{cid}: {name} 应为 0/缺席，实际 {float(p['mol'])*1000:.4f} mmol")
+                ok = False
+        for want in exp.get("gas_release", []):
+            g = next((x for x in res.get("gas_release", [])
+                      if x["compound_id"] == want["compound_id"]), None)
+            if not g:
+                fail(f"{cid}: 未产出 {want['compound_id']} gas_release")
+                ok = False
+            elif "carbon_mol" in want:
+                target = float(want["carbon_mol"])
+                if abs(float(g["carbon_mol"]) - target) > max(1e-9, target * rel_default):
+                    fail(f"{cid}: 碳计量 {float(g['carbon_mol'])*1000:.4f} mmol ≠ "
+                         f"期望 {target*1000:.4f} mmol")
+                    ok = False
+        if ok:
+            passed += 1
+            brief = ", ".join(f"{p['phase_name']} {float(p['mol'])*1000:.3f} mmol"
+                              for p in res.get("precipitates", []) if float(p["mol"]) > 1e-12)
+            print(f"[golden] PASS {cid}: {brief or '无固相'}")
+    return passed
+
+
 def main() -> int:
     data = json.loads((REPO / "content" / "golden-cases" / "neutralization" / "cases.json").read_text(encoding="utf-8"))
     ruleset = solver.load_ruleset(REPO)
@@ -272,10 +341,14 @@ def main() -> int:
     sla_path.write_text(json.dumps(sla_record, ensure_ascii=False, indent=2) + "\n")
     print(f"[golden] SLA 实测已写入 {sla_path.relative_to(REPO)}")
 
+    # 沉淀体系（spec-014）：同一 runner 的第二套内容用例
+    n_precip = run_precipitation_cases(ruleset)
+
     if errors:
         print(f"[golden] 失败 {len(errors)} 项", file=sys.stderr)
         return 1
-    print(f"[golden] 通过：{n}/{n} 条黄金用例数值零错（活度口径，回指权威源快照）")
+    print(f"[golden] 通过：中和 {n}/{n} 条 + 沉淀 {n_precip} 条黄金用例"
+          f"（活度口径，回指权威源快照）")
     return 0
 
 

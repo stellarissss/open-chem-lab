@@ -47,7 +47,11 @@
       "sha256": null
     },
     "diffusivity_m2_s": 1e-09,
-    "diffusivity_note": "石膏粉细度较高（Sauter 粒径约 0.15 mm）"
+    "diffusivity_note": "石膏粉细度较高（Sauter 粒径约 0.15 mm）",
+    "element_composition": {
+      "Ca": 1,
+      "S(6)": 1
+    }
   },
   "safety": {
     "ghs_codes": [],

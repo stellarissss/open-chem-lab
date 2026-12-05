@@ -1,0 +1,57 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "calcium_chloride",
+  "names": {
+    "zh": "氯化钙",
+    "en": "calcium chloride"
+  },
+  "formula": "CaCl2",
+  "cas_number": "10043-52-4",
+  "data_class": "fact",
+  "properties": {
+    "strong_electrolyte": true,
+    "molar_mass_g_mol": 110.98,
+    "reference_temp_K": 298.15,
+    "phase": "liquid",
+    "element_composition": {
+      "Ca": 1,
+      "Cl": 2
+    }
+  },
+  "safety": {
+    "ghs_codes": [
+      "H319"
+    ],
+    "signal_word": "warning",
+    "hazard_notes": "溶解强放热（无水物）；对眼睛有刺激"
+  },
+  "presentation": {
+    "appearance": "氯化钙水溶液（0.1 mol/L）",
+    "solution_color": "无色"
+  },
+  "reagent_solution": {
+    "concentration_mol_L": 0.1,
+    "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "USGS PHREEQC minteq.dat.snapshot（Ca 主物种）+ CRC Handbook（物性）",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "2016/2024",
+    "snapshot_date": "2026-12-05",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "浓度为用户签核的操作初始条件（非求解结果）；元素计量取自化学式"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-05",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

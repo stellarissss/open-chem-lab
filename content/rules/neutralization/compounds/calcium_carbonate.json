@@ -3,81 +3,61 @@
   "compound_id": "calcium_carbonate",
   "names": {
     "zh": "碳酸钙",
-    "en": "calcium carbonate",
-    "common": "石灰石/大理石粉"
+    "en": "calcium carbonate"
   },
   "formula": "CaCO3",
   "cas_number": "471-34-1",
   "data_class": "fact",
   "properties": {
-    "molar_mass_g_mol": 100.0869,
-    "density_g_ml": 2.71,
+    "molar_mass_g_mol": 100.09,
     "reference_temp_K": 298.15,
     "phase": "solid",
-    "crystal_density_g_ml": 2.71,
-    "bulk_density_g_ml": 1.0,
-    "d32_mm": 0.08,
-    "angle_of_repose_deg": 35,
-    "solubility": "白色粉末（方解石）；25 °C 溶解度约 0.0013 g/100 g 水，遇酸放出 CO₂",
-    "solubility_curve": [
-      {
-        "temperature_K": 273.15,
-        "g_per_100g_water": 0.0019
-      },
-      {
-        "temperature_K": 298.15,
-        "g_per_100g_water": 0.0013
-      },
-      {
-        "temperature_K": 323.15,
-        "g_per_100g_water": 0.001
-      },
-      {
-        "temperature_K": 373.15,
-        "g_per_100g_water": 0.0006
-      }
-    ],
-    "solubility_source": {
-      "kind": "authoritative_db",
-      "ref": "CRC Handbook of Chemistry and Physics 90th（密度/摩尔质量）；PubChem（GHS 分类）",
-      "endpoint": null,
-      "license": "reference values",
-      "version": "CRC 90th / PubChem 2026",
-      "snapshot_date": "2026-12-02",
-      "sha256": null
+    "precipitate": true,
+    "phase_name": "Calcite",
+    "phase_composition": {
+      "Ca": 1,
+      "C(4)": 1
     },
-    "diffusivity_m2_s": 5e-10,
-    "diffusivity_note": "固相溶解速率用；金属/惰性固体不参与溶解传质"
+    "log_k": -8.475,
+    "crystal_density_g_ml": 2.71,
+    "d50_mm": 0.008,
+    "insoluble": true,
+    "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+    "element_composition": {
+      "Ca": 1,
+      "C(4)": 1
+    },
+    "dissolution_gas": {
+      "compound_id": "co2",
+      "mol_per_mol": 1
+    }
   },
   "safety": {
-    "ghs_codes": [
-      "H315",
-      "H319"
-    ],
-    "signal_word": "danger",
-    "hazard_notes": "粉末刺激皮肤与眼睛（H315/H319）；不燃。"
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "沉淀产物；按实验室固废处置，不构成急性吸入风险"
   },
   "presentation": {
-    "appearance": "白色粉末（方解石）；25 °C 溶解度约 0.0013 g/100 g 水，遇酸放出 CO₂",
-    "solid_color": "#f7f7f2"
+    "appearance": "白色晶粒沉淀（遇酸溶解并放出 CO₂）",
+    "solid_color": "#f3f2ec"
   },
   "source": {
     "kind": "authoritative_db",
-    "ref": "CRC Handbook of Chemistry and Physics 90th（密度/摩尔质量）；PubChem（GHS 分类）",
+    "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Calcite / CaCO3 = Ca+2 + CO3-2 / log_k -8.475",
     "endpoint": null,
-    "license": "reference values",
-    "version": "CRC 90th / PubChem 2026",
-    "snapshot_date": "2026-12-02",
+    "license": "public domain",
+    "version": "2016/2024",
+    "snapshot_date": "2026-12-05",
     "sha256": null
   },
   "confidence": {
     "level": "verified",
-    "note": "密度/摩尔质量为 CRC 参考值；GHS 取自 PubChem；反应热见对应 reaction_rule"
+    "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；d50 为沉淀聚集体典型粒径（过滤与沉降输入，表现层参数）；方解石晶粒 5–15 µm；开放体系遇酸按 1:1 释放 CO2"
   },
   "review": {
     "status": "signed_off",
-    "reviewer": "spec-011 范围裁决",
-    "date": "2026-12-02",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-05",
     "ai_crosscheck": null
   },
   "rule_revision": 1,

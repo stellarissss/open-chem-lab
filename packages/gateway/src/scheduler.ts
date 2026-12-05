@@ -45,6 +45,11 @@ export interface SchedulerDeps {
   pushFn: (containerId: string, payload: unknown) => void;
   /** 当前时间（注入，便于单测确定性） */
   nowFn?: () => number;
+  /**
+   * 热力学库版本（014）：进内容寻址键。基线/overlay 任一变动都换 db_ver，
+   * 缓存与证据自动失效——缺这一项，改了 overlay 仍会命中旧解。
+   */
+  dbVerFn?: () => Promise<string> | string;
 }
 
 /** 关注度权重（视野内 + 刚被操作 + 有可见现象 + 用户聚焦）。 */
@@ -73,10 +78,13 @@ export function stableStringify(value: unknown): string {
   return `{${body.join(",")}}`;
 }
 
-/** 稳态内容寻址键：容器 + 输入 canonical + 求解状态。相同键命中缓存即免算。 */
-export function contentAddressKey(containerId: string, payload: unknown): string {
+/**
+ * 稳态内容寻址键：容器 + 输入 canonical + 热力学库版本。
+ * `dbVer` 参与哈希（014）：换库即换键，不会拿旧库的解冒充新库的结果。
+ */
+export function contentAddressKey(containerId: string, payload: unknown, dbVer = ""): string {
   const canonical = stableStringify(payload);
-  return createHash("sha256").update(`${containerId}|${canonical}`).digest("hex").slice(0, 24);
+  return createHash("sha256").update(`${containerId}|${canonical}|db:${dbVer}`).digest("hex").slice(0, 24);
 }
 
 interface CacheEntry {
@@ -92,6 +100,8 @@ export class Scheduler {
   private lastSolved = new Map<string, string>(); // containerId → 上次求解的键（状态变化即失效）
   private readonly inflight = new Map<string, Promise<SolveResult>>(); // 同键并发去重
   private solving = false;
+  /** 最近一次探到的库版本（同步 isSteady 用；resolve/tick 开头刷新） */
+  private dbVer = "";
   private readonly deps: SchedulerDeps;
   private readonly now: () => number;
 
@@ -134,8 +144,9 @@ export class Scheduler {
   async resolve(event: ScheduleEvent): Promise<SolveResult> {
     this.noteAttention(event);
     this.stats.submitted += 1;
+    await this.refreshDbVer();
 
-    const key = contentAddressKey(event.containerId, event.payload);
+    const key = contentAddressKey(event.containerId, event.payload, this.dbVer);
     const cached = this.cache.get(key);
     if (cached) {
       this.stats.cacheHits += 1;
@@ -172,9 +183,19 @@ export class Scheduler {
     this.attention.set(containerId, cur);
   }
 
+  /** 刷新热力学库版本（注入缺失时为空，等价于旧行为）。 */
+  private async refreshDbVer(): Promise<void> {
+    if (!this.deps.dbVerFn) return;
+    try {
+      this.dbVer = String(await this.deps.dbVerFn());
+    } catch {
+      // 探不到就沿用旧值：求解会先暴露 solver 不可达，不让缓存键掩盖第一现场
+    }
+  }
+
   /** 稳态缓存命中判定：输入键与上次求解键相同即免算。 */
   isSteady(containerId: string, payload: unknown): boolean {
-    return this.lastSolved.get(containerId) === contentAddressKey(containerId, payload);
+    return this.lastSolved.get(containerId) === contentAddressKey(containerId, payload, this.dbVer);
   }
 
   /** 缓存修剪：每容器只留最近若干条，避免加热 tick（每帧一个新键）无限膨胀。 */
@@ -201,6 +222,7 @@ export class Scheduler {
   async tick(frameBudgetMs = 16.7): Promise<number> {
     if (this.solving || this.queue.length === 0) return 0;
     this.solving = true;
+    await this.refreshDbVer();
     const started = this.now();
     let solved = 0;
 
@@ -218,7 +240,7 @@ export class Scheduler {
           this.queue.push(e);
           continue;
         }
-        const key = contentAddressKey(e.containerId, e.payload);
+        const key = contentAddressKey(e.containerId, e.payload, this.dbVer);
         // 稳态命中：输入未变且已求解 → 免算（缓存复用实证）
         if (this.isSteady(e.containerId, e.payload) && this.cache.has(key)) {
           const hit = this.cache.get(key)!;

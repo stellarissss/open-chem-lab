@@ -44,7 +44,19 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/health":
-            self._send(200, {"status": "ok", "service": "solver-worker", "version": SERVICE_VERSION})
+            db = solver.database_info()
+            self._send(200, {
+                "status": "ok",
+                "service": "solver-worker",
+                "version": SERVICE_VERSION,
+                # 014：热力学库指纹。gateway 把它拼进求解缓存键——
+                # 改了 overlay 却没换 db_ver，会命中旧缓存（表现为「卡改了、结果不变」）。
+                "database": {
+                    "baseline": db["baseline"],
+                    "overlay_version": db["overlay_version"],
+                    "db_ver": db["db_ver"],
+                },
+            })
         else:
             self._send(404, {"error": "not found"})
 

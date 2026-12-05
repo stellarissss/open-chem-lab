@@ -6,7 +6,7 @@
  * 体积→液面高度由器型截面积积分，禁用固定百分比（04 §5.1）。
  */
 import {
-  CircleGeometry, Color, ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
+  CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
   MeshPhysicalMaterial, MeshStandardMaterial, Plane, PlaneGeometry, RingGeometry, SRGBColorSpace,
   TorusGeometry, Vector3,
 } from "three";
@@ -61,6 +61,8 @@ export class VesselObject {
   readonly selectionRing: Mesh;
   /** 未溶固体堆（休止角锥）：在杯底按真实堆积形态显示，不是平铺一层。 */
   private readonly heap: Mesh;
+  /** 沉降层（014）：沉淀沉到杯底的饼状薄层，厚度由「固相体积 / 截面积」给。 */
+  private readonly sediment: Mesh;
   private readonly liquidMaterial: MeshPhysicalMaterial;
   private readonly capMaterial: MeshPhysicalMaterial;
   // 法线朝下：three 保留 dot(n, p) + constant >= 0 的一侧，故 n=(0,-1,0) + constant=level 即「保留液面以下」
@@ -76,6 +78,7 @@ export class VesselObject {
   /** 复用点，避免 updateSurface 每帧分配。 */
   private readonly axisPoint = new Vector3();
   private readonly tmpColor = new Color();
+  private readonly tmpColloidColor = new Color();
 
   constructor(private readonly opts: VesselOptions) {
     this.id = opts.id;
@@ -186,6 +189,21 @@ export class VesselObject {
     this.heap.userData.pickId = opts.id;
     this.model.add(this.heap);
 
+    // 沉降层：底面贴在杯底，向上长高；与「未溶固体堆」形状不同（沉淀是平的饼，不是休止角锥）
+    this.sediment = new Mesh(
+      new CylinderGeometry(1, 1, 1, 44, 1, false).translate(0, 0.5, 0),
+      new MeshStandardMaterial({ color: new Color("#f2f1ea"), roughness: 0.96 }),
+    );
+    this.sediment.visible = false;
+    this.sediment.receiveShadow = true;
+    this.sediment.castShadow = false;
+    // 层在液体里面：液体是不透明体（transmission 近似），开后绘制+关深度测试，
+    // 否则「看得见的沉降层」会被液体前表面整片遮住，只剩一句「已沉降」的读数。
+    this.sediment.renderOrder = 4;
+    (this.sediment.material as MeshStandardMaterial).depthTest = false;
+    this.sediment.userData.pickId = opts.id;
+    this.model.add(this.sediment);
+
     this.level_mm = opts.shape.baseThickness_mm;
   }
 
@@ -200,6 +218,33 @@ export class VesselObject {
     this.heap.scale.set(r, h, r);
     this.heap.position.set(0, this.shape.baseThickness_mm + h / 2, 0);
     (this.heap.material as MeshStandardMaterial).color.set(color);
+  }
+
+  /**
+   * 沉降层：半径 mm + 厚度 mm + 固相色 + 覆盖率。
+   *
+   * 覆盖率 = 已沉降比例；不到 1 时这层「铺不满杯底」，用透明度表达，而不是假装已经很厚。
+   * 最小厚度 1.5 mm：0.5 mmol AgCl 摊在 60 mm 直径上只有 0.005 mm——物理上确实那么薄，
+   * 但完全按几何画就永远看不见（镜头约 0.4 mm/px）。视觉上给一个薄层下限（表现层近似，04 允许），
+   * 颜色与「有没有」仍严格由求解结果决定。
+   */
+  setSediment(radiusMm: number, thicknessMm: number, color: string, coverage: number): void {
+    const on = radiusMm > 0.5 && thicknessMm > 0.002 && coverage > 0.002;
+    this.sediment.visible = on;
+    if (!on) return;
+    const baseR = Math.max(2, this.shape.width_mm / 2 - 2.5);
+    // 半径由调用方给（层随沉降量从中心向外铺开，√coverage 铺展）；这里只做杯底边界裁剪
+    const r = Math.min(radiusMm, baseR);
+    // 视觉下限 1.5 mm：0.5 mmol AgCl 的真厚度只有 0.005 mm、6.5 mmol BaSO₄ 约 0.12 mm，
+    // 屏幕上不到一个像素。给一个薄层下限（04 §五 允许的表现层近似），
+    // 「有没有、多厚（相对）、什么颜色」仍由固相体积与固相卡决定。
+    const h = Math.max(1.5, Math.min(this.heightMm * 0.6, thicknessMm));
+    this.sediment.scale.set(r, h, r);
+    this.sediment.position.set(0, this.shape.baseThickness_mm + 0.05, 0);
+    const mat = this.sediment.material as MeshStandardMaterial;
+    mat.color.set(color).multiplyScalar(0.78);
+    mat.opacity = Math.min(1, 0.55 + coverage * 0.45);
+    mat.transparent = mat.opacity < 0.999;
   }
 
   private buildDecor(): Group {
@@ -352,6 +397,14 @@ export class VesselObject {
       c.setRGB(color[0] / 255, color[1] / 255, color[2] / 255, SRGBColorSpace);
     } else {
       c.setRGB(0.74, 0.87, 0.91, SRGBColorSpace); // 无色溶液：极淡青（真实水在玻璃杯中微青，但不应发黄或发白）
+    }
+    // 浑浊：固相把入射光散射回来，液体的「体色」向固相色靠拢（不是整杯变白/变固相色）。
+    // 蓝色溶液里漂蓝絮、白色 AgCl 让溶液发乳白——颜色分离靠这一步，糊成一块就全错了。
+    const colloidColor = visual?.colloid?.color ?? null;
+    if (colloidColor && turbidity > 0.02) {
+      const cc = this.tmpColloidColor.setRGB(
+        colloidColor[0] / 255, colloidColor[1] / 255, colloidColor[2] / 255, SRGBColorSpace);
+      c.lerp(cc, Math.min(0.92, turbidity * 1.25));
     }
     this.liquidMaterial.color.copy(c).lerp(WHITE, 0.1);
     this.liquidMaterial.attenuationColor.copy(c);

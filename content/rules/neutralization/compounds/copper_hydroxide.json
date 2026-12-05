@@ -1,0 +1,59 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "copper_hydroxide",
+  "names": {
+    "zh": "氢氧化铜",
+    "en": "copper(II) hydroxide"
+  },
+  "formula": "Cu(OH)2",
+  "cas_number": "20427-59-2",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 97.56,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "precipitate": true,
+    "phase_name": "Cu(OH)2",
+    "phase_composition": {
+      "Cu": 1
+    },
+    "log_k": 8.64,
+    "crystal_density_g_ml": 3.37,
+    "d50_mm": 0.004,
+    "insoluble": true,
+    "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+    "element_composition": {
+      "Cu": 1
+    }
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "沉淀产物；按实验室固废处置，不构成急性吸入风险"
+  },
+  "presentation": {
+    "appearance": "浅蓝色胶状沉淀（絮体，易穿滤）",
+    "solid_color": "#9ec9dd"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Cu(OH)2 / Cu(OH)2 + 2 H+ = Cu+2 + 2 H2O / log_k 8.64",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "2016/2024",
+    "snapshot_date": "2026-12-05",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；d50 为沉淀聚集体典型粒径（过滤与沉降输入，表现层参数）；胶状絮体 1–5 µm，过滤时部分穿透"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-05",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

@@ -322,6 +322,152 @@ export function hasLiquid(item: SolidContainer): boolean {
   return item.volume_mL > 0.05;
 }
 
+/* ───────────────────── 沉淀（014）：相平衡产物，独立于未溶固体 ───────────────────── */
+
+/**
+ * 容器里的一层固相（来自求解器 precipitates）。
+ *
+ * 为什么不塞进 `solids`：solids 是「投料后没溶掉的试剂」，走 Noyes–Whitney + 溶解度曲线；
+ * 沉淀是**相平衡解出来的产物**，溶解度由 log K 给，不能走溶解度曲线（那会变成第二条真理源）。
+ * 两栏分开，过滤时并列参与截留，但再溶解只认求解器。
+ */
+export interface PrecipitateEntry {
+  compound_id: string;
+  phase_name: string;
+  /** 容器内该相的总摩尔数（求解器给，前端不重算） */
+  mol: number;
+  color: string;
+  d50_mm: number;
+  density_g_ml: number;
+  molar_mass_g_mol: number;
+  /** 饱和指数（面板显示；平衡时应≈0） */
+  si?: number;
+}
+
+/** 求解出口的一相（结构对齐 schemas/solution_speciation.v1）。 */
+export interface SolvedPrecipitate {
+  compound_id: string;
+  phase_name: string;
+  mol: number;
+  delta_mol?: number;
+  color?: string;
+  d50_mm?: number;
+  density_g_ml?: number;
+  molar_mass_g_mol?: number;
+  si?: number;
+}
+
+/**
+ * 把一次求解的固相结果落到容器上：更新固相列表，并按体积守恒调整溶液体积。
+ *
+ * 析出 Δn 摩尔 → 溶液少 Δn·M/ρ 毫升；回溶反之。这是「投料 = 溶液 + 固相」唯一会动
+ * 溶液体积的地方之一（另一个是溶解/倾倒）；漏掉它，杯子里的液面会凭空涨/跌。
+ */
+export function applyPrecipitates(
+  volume_mL: number,
+  incoming: readonly SolvedPrecipitate[],
+): { volume_mL: number; precipitates: PrecipitateEntry[] } {
+  let volume = volume_mL;
+  const list: PrecipitateEntry[] = [];
+  for (const p of incoming) {
+    const M = p.molar_mass_g_mol ?? 0;
+    const rho = p.density_g_ml ?? 0;
+    const delta = p.delta_mol ?? 0;
+    if (M > 0 && rho > 0 && Math.abs(delta) > 1e-12) {
+      volume -= (delta * M) / rho; // mL：delta_mol>0 = 析出（溶液减），<0 = 回溶（溶液还回来）
+    }
+    if (p.mol > 1e-12) {
+      list.push({
+        compound_id: p.compound_id,
+        phase_name: p.phase_name,
+        mol: p.mol,
+        color: p.color ?? "#f2f2f2",
+        d50_mm: p.d50_mm ?? 0.001,
+        density_g_ml: rho > 0 ? rho : 2.7,
+        molar_mass_g_mol: M > 0 ? M : 1,
+        si: p.si,
+      });
+    }
+  }
+  return { volume_mL: Math.max(0, volume), precipitates: list };
+}
+
+/** 沉淀总质量 g（过滤截留、天平载荷用）。 */
+export function precipitateMassG(precipitates: readonly PrecipitateEntry[] | undefined): number {
+  if (!precipitates) return 0;
+  return precipitates.reduce((m, p) => m + p.mol * p.molar_mass_g_mol, 0);
+}
+
+/**
+ * 由固相体积与容器截面积算沉积层厚度 mm。
+ *
+ * 沉降层不是「按质量画一层颜色」——厚度得由体积除面积得到，否则 0.5 mmol 和 50 mmol
+ * 看起来一样厚。`porosity` 是堆积空隙率（0.4 是球形颗粒随机堆积的常见值），
+ * 沉淀絮体更松，默认 0.5。
+ */
+export function sedimentThicknessMm(
+  precipitates: readonly PrecipitateEntry[] | undefined,
+  areaMm2: number,
+  settledFraction: number,
+): number {
+  if (!precipitates || areaMm2 <= 0 || settledFraction <= 0) return 0;
+  let volumeMm3 = 0;
+  for (const p of precipitates) {
+    const mass = p.mol * p.molar_mass_g_mol;
+    volumeMm3 += (mass / Math.max(1e-6, p.density_g_ml)) * 1000; // g / (g/mL) = mL = 1000 mm³
+  }
+  const porosity = 0.5;
+  return (volumeMm3 * (1 + porosity) * Math.min(1, settledFraction)) / areaMm2;
+}
+
+/**
+ * Stokes 终端沉降速度 mm/s（稀悬浮液、Re≪1）。
+ *
+ * 与求解器 `phenomena.py::stokes_settling_mm_s` **同一公式、同一常数**
+ * （g = 9.81 m/s²，25 °C 水 μ = 0.890 mPa·s）。权威值在现象指令 `physics.stokes_mm_s` 里，
+ * 这里只在指令尚未到达（首帧）时兜底——它只决定动画时间尺度，不产生任何化学结论。
+ */
+export function stokesSettlingMmS(d50_mm: number, solidDensityG_ml: number, fluidDensityG_ml = 1.0): number {
+  const dM = Math.max(0, d50_mm) / 1000;
+  const dRho = Math.max(0, solidDensityG_ml - fluidDensityG_ml) * 1000;
+  return (9.81 * dM * dM * dRho) / (18 * 0.890e-3) * 1000;
+}
+
+/**
+ * Stokes 沉降的特征时间常数 s（用于「上清液变清」的一阶演化）。
+ *
+ * τ = 液柱高 / 终端速度；速度由 d50 与固液密度差给（`phenomena.py` 同一公式），
+ * 不写死「几秒沉完」。液柱高取容器当前液面高度。
+ */
+export function settleTauS(
+  stokes_mm_s: number,
+  level_mm: number,
+): number {
+  if (!(stokes_mm_s > 0) || !(level_mm > 0)) return Number.POSITIVE_INFINITY;
+  return level_mm / stokes_mm_s;
+}
+
+/** 按质量加权混合若干固相颜色（滤饼颜色 = 各相颜色按截留质量的加权平均）。 */
+export function blendSolidColors(
+  parts: ReadonlyArray<{ color: string; mass_g: number }>,
+): string | null {
+  let r = 0, g = 0, b = 0, total = 0;
+  for (const p of parts) {
+    if (!(p.mass_g > 0)) continue;
+    const hex = p.color.replace("#", "");
+    if (hex.length !== 6) continue;
+    const v = Number.parseInt(hex, 16);
+    if (!Number.isFinite(v)) continue;
+    r += ((v >> 16) & 0xff) * p.mass_g;
+    g += ((v >> 8) & 0xff) * p.mass_g;
+    b += (v & 0xff) * p.mass_g;
+    total += p.mass_g;
+  }
+  if (total <= 0) return null;
+  const to = (x: number) => Math.round(x / total).toString(16).padStart(2, "0");
+  return `#${to(r)}${to(g)}${to(b)}`;
+}
+
 /* ───────────────────────── 活泼金属 + 水：计量终态 ───────────────────────── */
 
 /**

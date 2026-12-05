@@ -1,0 +1,61 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "barium_sulfate",
+  "names": {
+    "zh": "硫酸钡",
+    "en": "barium sulfate"
+  },
+  "formula": "BaSO4",
+  "cas_number": "7727-43-7",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 233.39,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "precipitate": true,
+    "phase_name": "Barite",
+    "phase_composition": {
+      "Ba": 1,
+      "S(6)": 1
+    },
+    "log_k": -9.976,
+    "crystal_density_g_ml": 4.49,
+    "d50_mm": 0.005,
+    "insoluble": true,
+    "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+    "element_composition": {
+      "Ba": 1,
+      "S(6)": 1
+    }
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "沉淀产物；按实验室固废处置，不构成急性吸入风险"
+  },
+  "presentation": {
+    "appearance": "白色细晶沉淀（陈化后易过滤）",
+    "solid_color": "#f7f7f4"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Barite / BaSO4 = Ba+2 + SO4-2 / log_k -9.976",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "2016/2024",
+    "snapshot_date": "2026-12-05",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；d50 为沉淀聚集体典型粒径（过滤与沉降输入，表现层参数）；BaSO4 陈化聚集体约 3–8 µm"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-05",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

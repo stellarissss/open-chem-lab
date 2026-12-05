@@ -5,17 +5,40 @@
   "description": "每容器隐藏化学态：不可见反应也真实发生。物种分布 + pH + 离子强度 + 平衡 + 隐藏反应。由求解层（spec-003+）产出，本切片只定义契约。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "speciation_id", "container_id", "species", "ph", "ionic_strength", "ruleset_version"],
+  "required": [
+    "schema_version",
+    "speciation_id",
+    "container_id",
+    "species",
+    "ph",
+    "ionic_strength",
+    "ruleset_version"
+  ],
   "properties": {
-    "schema_version": { "const": "st.solution_speciation.v1" },
-    "speciation_id": { "type": "string", "minLength": 1, "description": "快照唯一 ID，供幂等与回放" },
-    "container_id": { "type": "string", "minLength": 1, "description": "对应实验台容器摆位 ID" },
+    "schema_version": {
+      "const": "st.solution_speciation.v1"
+    },
+    "speciation_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "快照唯一 ID，供幂等与回放"
+    },
+    "container_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "对应实验台容器摆位 ID"
+    },
     "species": {
       "type": "array",
       "description": "物种分布（浓度/活度/摩尔分数）",
-      "items": { "$ref": "#/$defs/SpeciesConcentration" }
+      "items": {
+        "$ref": "#/$defs/SpeciesConcentration"
+      }
     },
-    "ph": { "type": "number", "description": "pH 值（求解结果）" },
+    "ph": {
+      "type": "number",
+      "description": "pH 值（求解结果）"
+    },
     "outcome": {
       "$ref": "#/$defs/SolveOutcome",
       "default": "solved",
@@ -31,64 +54,289 @@
       "type": "string",
       "description": "非 solved 出口的诚实原因（如覆盖外物质、活度越界、数值不收敛）；solved 时不给出。兑现 spec-003 降级附原因的承诺"
     },
-    "ionic_strength": { "type": "number", "minimum": 0, "description": "离子强度 mol/L" },
-    "density_g_ml": { "type": "number", "exclusiveMinimum": 0, "description": "溶液密度 g/mL（求解出口原值，供天平质量读数与体积核算；010，禁止写死 1.0）" },
+    "ionic_strength": {
+      "type": "number",
+      "minimum": 0,
+      "description": "离子强度 mol/L"
+    },
+    "density_g_ml": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "溶液密度 g/mL（求解出口原值，供天平质量读数与体积核算；010，禁止写死 1.0）"
+    },
     "activity_model": {
       "type": "string",
-      "enum": ["davies", "pitzer"],
+      "enum": [
+        "davies",
+        "pitzer"
+      ],
       "description": "本次求解所用活度模型（01 §5.3）：I≤0.5 用 Davies(minteq)，I>0.5 切 Pitzer(pitzer.dat)"
     },
-    "pe": { "type": "number", "description": "氧化还原电位 pe（可选）" },
-    "temperature_K": { "type": "number", "exclusiveMinimum": 0, "default": 298.15 },
+    "pe": {
+      "type": "number",
+      "description": "氧化还原电位 pe（可选）"
+    },
+    "temperature_K": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "default": 298.15
+    },
     "equilibria": {
       "type": "array",
       "description": "生效平衡引用（指向 reaction_rule ID）",
-      "items": { "type": "string", "minLength": 1 }
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "hidden_reactions": {
       "type": "array",
       "description": "隐藏反应（不可见但真实发生，引用 reaction_rule ID）",
-      "items": { "type": "string", "minLength": 1 }
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "indicators": {
       "type": "array",
       "description": "本体系实际加入的指示剂 compound_id 列表；仅对这些指示剂派生变色现象（倒什么看什么）",
-      "items": { "type": "string", "minLength": 1 }
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "precipitates": {
+      "type": "array",
+      "description": "析出/在场的固相（014）：由 EQUILIBRIUM_PHASES 相平衡给出，代码不手算 Ksp。纯加法字段，既有 solved 出口不变。",
+      "items": {
+        "$ref": "#/$defs/Precipitate"
+      }
+    },
+    "gas_release": {
+      "type": "array",
+      "description": "固相溶解时按卡计量释放的气体（014，如碳酸钙遇酸放 CO₂）。mol 为本次求解的气相摩尔；碳/元素总计量由 carbon_mol 单列。",
+      "items": {
+        "$ref": "#/$defs/GasRelease"
+      }
+    },
+    "database": {
+      "$ref": "#/$defs/Database",
+      "description": "本次求解所用热力学库（014）：基线 + 扩展层版本与哈希。任一变动都换 db_ver，缓存与证据自动失效。"
     },
     "physics_note": {
       "type": "string",
       "description": "错误操作后果的物理提示（如放热飞溅），供表现层与面板显示"
     },
-    "ruleset_version": { "type": "string", "minLength": 1, "description": "求解所用规则集版本，保证可复现" },
-    "timestamp_ms": { "type": "integer", "minimum": 0, "description": "相对仿真起点毫秒（时间轴对齐）" },
-    "source": { "$ref": "#/$defs/Source" }
+    "ruleset_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "求解所用规则集版本，保证可复现"
+    },
+    "timestamp_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "相对仿真起点毫秒（时间轴对齐）"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    }
   },
   "$defs": {
     "SolveOutcome": {
       "type": "string",
       "description": "求解出口三态：solved=正常求解；no_significant_change=条件在覆盖范围外、当前条件下无明显变化（合法结论）；degraded=数值不收敛或活度模型超适用域，诚实降级并给置信度",
-      "enum": ["solved", "no_significant_change", "degraded"]
+      "enum": [
+        "solved",
+        "no_significant_change",
+        "degraded"
+      ]
     },
     "SpeciesConcentration": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["species_id", "concentration_mol_L"],
+      "required": [
+        "species_id",
+        "concentration_mol_L"
+      ],
       "properties": {
-        "species_id": { "type": "string", "minLength": 1, "description": "物种 ID（如 H+ / OH- / CH3COO-）" },
-        "concentration_mol_L": { "type": "number", "minimum": 0, "description": "摩尔浓度 mol/L" },
-        "activity": { "type": "number", "description": "活度（可选，求解器给出）" },
-        "mole_fraction": { "type": "number", "minimum": 0, "maximum": 1, "description": "摩尔分数（可选）" }
+        "species_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "物种 ID（如 H+ / OH- / CH3COO-）"
+        },
+        "concentration_mol_L": {
+          "type": "number",
+          "minimum": 0,
+          "description": "摩尔浓度 mol/L"
+        },
+        "activity": {
+          "type": "number",
+          "description": "活度（可选，求解器给出）"
+        },
+        "mole_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "摩尔分数（可选）"
+        }
       }
     },
     "Source": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "ref"],
+      "required": [
+        "kind",
+        "ref"
+      ],
       "properties": {
-        "kind": { "type": "string", "enum": ["solver", "authoritative_db", "computed"] },
-        "ref": { "type": "string", "minLength": 1, "description": "求解器/数据源标识" },
-        "version": { "type": ["string", "null"] },
-        "snapshot_date": { "type": ["string", "null"] }
+        "kind": {
+          "type": "string",
+          "enum": [
+            "solver",
+            "authoritative_db",
+            "computed"
+          ]
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "求解器/数据源标识"
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "snapshot_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "Precipitate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "phase_name",
+        "compound_id",
+        "mol",
+        "si"
+      ],
+      "properties": {
+        "phase_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "PHREEQC 相名（Cerargyrite/Barite/…），来自固相卡 properties.phase_name"
+        },
+        "compound_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "对应事实层固相卡 id（映射来自卡，不硬编码）"
+        },
+        "mol": {
+          "type": "number",
+          "minimum": 0,
+          "description": "平衡后容器内该相的总摩尔数（不是浓度）"
+        },
+        "delta_mol": {
+          "type": "number",
+          "description": "本次求解相对请求中 present_phases 的变化：正=新析出，负=回溶（014 再溶解链）"
+        },
+        "si": {
+          "type": "number",
+          "description": "饱和指数 SI（平衡后应≈0；未达平衡或相量耗尽时可为负）"
+        },
+        "d50_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "固相卡 d50（沉降/截留输入，原样透传）"
+        },
+        "density_g_ml": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "固相晶体密度（体积换算输入）"
+        },
+        "color": {
+          "type": "string",
+          "description": "固相外观色（表现层，来自卡 presentation.solid_color）"
+        },
+        "molar_mass_g_mol": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "摩尔质量（质量换算）"
+        },
+        "volume_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "固相体积分数 = mol·M/ρ / 溶液体积（浑浊度与沉降层厚度的输入）"
+        },
+        "mass_g_per_l": {
+          "type": "number",
+          "minimum": 0,
+          "description": "固相质量浓度 g/L（浑浊强度归一化的输入，比体积分数更贴近散射观感）"
+        }
+      }
+    },
+    "GasRelease": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "compound_id",
+        "mol"
+      ],
+      "properties": {
+        "compound_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mol": {
+          "type": "number",
+          "minimum": 0,
+          "description": "本次逸出到气相的摩尔数（亨利定律：液相过饱和部分）"
+        },
+        "carbon_mol": {
+          "type": "number",
+          "minimum": 0,
+          "description": "本次释放的元素碳总量（气相 + 液相溶解碳），用于 1:1 计量验收"
+        }
+      }
+    },
+    "Database": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "baseline",
+        "db_ver"
+      ],
+      "properties": {
+        "baseline": {
+          "type": "string",
+          "minLength": 1,
+          "description": "只读基线文件名（如 minteq.dat.snapshot）"
+        },
+        "overlay_version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "扩展层版本（无 overlay 时为 null）"
+        },
+        "db_ver": {
+          "type": "string",
+          "minLength": 1,
+          "description": "基线+扩展的合并库指纹，进求解缓存键"
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "运行库文件 sha256"
+        }
       }
     }
   }

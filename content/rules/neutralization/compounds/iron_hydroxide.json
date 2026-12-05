@@ -1,0 +1,59 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "iron_hydroxide",
+  "names": {
+    "zh": "氢氧化铁（无定形）",
+    "en": "iron(III) hydroxide (amorphous)"
+  },
+  "formula": "Fe(OH)3",
+  "cas_number": "20344-49-4",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 106.87,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "precipitate": true,
+    "phase_name": "Ferrihydrite",
+    "phase_composition": {
+      "Fe(3)": 1
+    },
+    "log_k": 4.891,
+    "crystal_density_g_ml": 3.8,
+    "d50_mm": 0.003,
+    "insoluble": true,
+    "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+    "element_composition": {
+      "Fe(3)": 1
+    }
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "沉淀产物；按实验室固废处置，不构成急性吸入风险"
+  },
+  "presentation": {
+    "appearance": "红棕色絮状沉淀（水铁矿，新鲜沉淀即为无定形）",
+    "solid_color": "#8b3a1a"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Ferrihydrite / Fe(OH)3 + 3 H+ = Fe+3 + 3 H2O / log_k 4.891",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "2016/2024",
+    "snapshot_date": "2026-12-05",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；d50 为沉淀聚集体典型粒径（过滤与沉降输入，表现层参数）；Ferrihydrite 即无定形 Fe(OH)3，log K 与 phreeqc.dat 的 Fe(OH)3(a) 同值"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-05",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

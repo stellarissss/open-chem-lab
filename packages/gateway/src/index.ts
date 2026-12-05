@@ -81,7 +81,9 @@ function loadBenchCatalog(): BenchCatalog {
   const solids = compounds
     .filter((c) => {
       const props = c.properties as Record<string, unknown> | undefined;
-      return c.playable === true && props?.phase === "solid";
+      // 沉淀产物（014）：phase=solid 但 precipitate=true，是平衡解出来的固相，
+      // 不是玩家能从试剂架舀取的干燥试剂——把它列进固体栏会让「氯化银」凭空出现在柜子里。
+      return c.playable === true && props?.phase === "solid" && props?.precipitate !== true;
     })
     .map((c) => {
       const p = c.properties as Record<string, unknown>;
@@ -174,6 +176,24 @@ async function callSolver<T>(path: string, body: unknown): Promise<T> {
  * 版本是「求解链是否漂移」的唯一外部凭据，故必须真去问 solver，不能在本进程里假装。
  */
 let solverVersionCache: { value: string; at: number } = { value: "unknown", at: 0 };
+/**
+ * 热力学库版本探针（014）：`db_ver` 必须进求解缓存键，否则改了 overlay 仍命中旧缓存，
+ * 表现为「卡改了、结果不变」。5 秒缓存，避免每个求解 tick 都多打一次 solver。
+ */
+let dbVerCache: { value: string; at: number } = { value: "unknown", at: 0 };
+async function probeDbVer(): Promise<string> {
+  if (Date.now() - dbVerCache.at < 5000 && dbVerCache.value !== "unknown") return dbVerCache.value;
+  try {
+    const res = await fetch(`${SOLVER_URL}/health`);
+    if (res.ok) {
+      const body = (await res.json()) as { database?: { db_ver?: string } };
+      dbVerCache = { value: body.database?.db_ver ?? "unknown", at: Date.now() };
+    }
+  } catch {
+    // solver 不可达时保持旧值：求解本身会先失败，缓存键不是第一现场
+  }
+  return dbVerCache.value;
+}
 async function probeSolverVersion(): Promise<string> {
   if (Date.now() - solverVersionCache.at < 5000) return solverVersionCache.value;
   try {
@@ -313,12 +333,16 @@ function pushContainerState(containerId: string, payload: unknown): number {
  */
 async function solveContainerState(input: {
   containerId: string; substances: unknown[]; addition_order?: string;
+  /** 容器里已有的固相（相名 + mol）：不回传 → 求解器每次都把全部元素重新析出，
+   *  已沉淀的量会被重复扣体积、再溶解也无从发生（014 的守恒硬约束）。 */
+  present_phases?: Array<{ phase_name: string; mol: number }>;
 }): Promise<SolveResult> {
   const started = Date.now();
   const payload = {
     container_id: input.containerId,
     substances: input.substances,
     addition_order: input.addition_order ?? "acid_into_water",
+    present_phases: input.present_phases ?? [],
   };
   const [spec, directives] = await Promise.all([
     callSolver<Record<string, unknown>>("/solve", payload),
@@ -342,7 +366,10 @@ async function solveContainerState(input: {
 /** 自适应调度器（009）：事件唤醒 → 关注度评分 → 帧预算队列 → 稳态缓存 → 定向推送。 */
 const scheduler = new Scheduler({
   solveFn: async (event) => {
-    const p = event.payload as { kind?: "speciation" | "thermal"; container_id: string; substances: unknown[]; addition_order?: string };
+    const p = event.payload as {
+      kind?: "speciation" | "thermal"; container_id: string; substances: unknown[];
+      addition_order?: string; present_phases?: Array<{ phase_name: string; mol: number }>;
+    };
     if (p.kind === "thermal") {
       // 加热 tick：调 solver 热演化端点（温度入求解 + 沸腾蒸发），组装 container_state 载荷
       const started = Date.now();
@@ -357,9 +384,13 @@ const scheduler = new Scheduler({
         },
       };
     }
-    return solveContainerState({ containerId: p.container_id, substances: p.substances, addition_order: p.addition_order });
+    return solveContainerState({
+      containerId: p.container_id, substances: p.substances,
+      addition_order: p.addition_order, present_phases: p.present_phases,
+    });
   },
   pushFn: (containerId, payload) => { pushContainerState(containerId, { type: "container_state", ...(payload as object) }); },
+  dbVerFn: () => probeDbVer(),
 });
 
 /** 倾倒结算：经调度器入队+帧预算求解，定向推送 + 同步返回（前端契约不变）。 */
@@ -373,7 +404,12 @@ app.post("/api/v1/bench/container-state", async (request, reply) => {
     // HTTP 路径按内容键精确复用，不参与排队/帧预算（否则可能拿回上一次的其他载荷）
     const state = await scheduler.resolve({
       containerId, reason: "operation", timestampMs: Date.now(),
-      payload: { container_id: containerId, substances: body.substances, addition_order: body.addition_order ?? "acid_into_water" },
+      payload: {
+        container_id: containerId,
+        substances: body.substances,
+        addition_order: body.addition_order ?? "acid_into_water",
+        present_phases: Array.isArray(body.present_phases) ? body.present_phases : [],
+      },
     });
     reply.header("x-protocol", CONTAINER_STATE_SCHEMA_VERSION);
     reply.header("x-scheduler-cache-hits", String(scheduler.stats.cacheHits));

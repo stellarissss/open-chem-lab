@@ -1,0 +1,58 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "barium_chloride",
+  "names": {
+    "zh": "氯化钡",
+    "en": "barium chloride"
+  },
+  "formula": "BaCl2",
+  "cas_number": "10361-37-2",
+  "data_class": "fact",
+  "properties": {
+    "strong_electrolyte": true,
+    "molar_mass_g_mol": 208.23,
+    "reference_temp_K": 298.15,
+    "phase": "liquid",
+    "element_composition": {
+      "Ba": 1,
+      "Cl": 2
+    }
+  },
+  "safety": {
+    "ghs_codes": [
+      "H301",
+      "H332"
+    ],
+    "signal_word": "danger",
+    "hazard_notes": "可溶钡盐有毒（误服致命）；操作后洗手，废液按含钡重金属废液收集"
+  },
+  "presentation": {
+    "appearance": "氯化钡水溶液（0.1 mol/L）",
+    "solution_color": "无色"
+  },
+  "reagent_solution": {
+    "concentration_mol_L": 0.1,
+    "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "USGS PHREEQC minteq.dat.snapshot（Ba 主物种）+ CRC Handbook（物性）",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "2016/2024",
+    "snapshot_date": "2026-12-05",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "浓度为用户签核的操作初始条件（非求解结果）；元素计量取自化学式"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-05",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

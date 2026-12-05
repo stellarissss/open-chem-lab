@@ -31,6 +31,9 @@ import {
   SplintObject, ThermometerObject, type ToolCard, type ToolObjectLike,
 } from "./tools";
 import { solidHeap } from "../benchPhysics";
+import {
+  blendSolidColors, sedimentThicknessMm, settleTauS, stokesSettlingMmS,
+} from "../benchSolids";
 import { hash32, seededRandom, tiltOnDebris } from "../devicePhysics";
 import { spoonFillFromHold, tiltFromPointer } from "../benchPhysics";
 import {
@@ -109,6 +112,19 @@ interface VesselRuntime {
    * 歪着摆在残骸上再倒液，两个角当然叠加。
    */
   supportTilt: number;
+  /**
+   * 沉降演化（014）：相组成 + 相量的记账与一阶覆盖率。
+   * 覆盖率按 Stokes 特征时间推进（τ = 液柱高 / 终端速度），不写死「几秒沉完」。
+   */
+  settleKey?: string;
+  settleMol?: number;
+  /** 沉降起点（舞台时钟 ms）：覆盖率 = 1 − e^{−(now−t0)/τ}，是时间的解析函数 */
+  settleT0?: number;
+  /** 起点时刻的覆盖率基数（重新搅起后从 0.35·cov 继续沉，而不是从 0 重来） */
+  settleBase?: number;
+  /** 上一帧的舞台时钟（ms）：识别「时针被拨动」而不是真的过了很久 */
+  settleLastNow?: number;
+  settleCov: number;
 }
 
 export class LabStage {
@@ -495,6 +511,89 @@ export class LabStage {
     vessel.setSolids(heap.radius_mm, heap.height_mm, spec.color);
   }
 
+  /**
+   * 沉淀沉降层（014 §6）。
+   *
+   * 厚度由固相体积 / 杯底截面积给出（含 0.5 堆积空隙率），覆盖率按 Stokes 特征时间一阶推进
+   * （τ = 液柱高 / 终端速度）。终端速度优先取现象指令（求解器按 d50 与密度算的权威值），
+   * 指令未到的首帧按同一公式兜底。相组成变化或相量明显增长 → 视为重新搅起，覆盖率打折。
+   */
+  private applyVesselSediment(rt: VesselRuntime, item: BenchItem): number {
+    const ps = item.precipitates ?? [];
+    const totalMol = ps.reduce((s, p) => s + p.mol, 0);
+    if (ps.length === 0 || totalMol <= 1e-12) {
+      rt.settleCov = 0;
+      rt.settleKey = undefined;
+      rt.settleMol = undefined;
+      rt.settleT0 = undefined;
+      rt.settleBase = undefined;
+      rt.settleLastNow = undefined;
+      rt.vessel.setSediment(0, 0, "#f2f1ea", 0);
+      return 0;
+    }
+    // 用舞台时钟（fixedTime 优先）：黄金截图能给定一个确定时刻，覆盖率可复现
+    const now = this.clock();
+
+    const shape = shapeOf(item);
+    const baseR = Math.max(2, shape.width_mm / 2 - 2.5);
+    const level = Math.min(shape.height_mm, levelForVolume(shape, item.volume_mL));
+    const directiveV = rt.visual?.precipitate?.stokes_mm_s ?? 0;
+    const fallbackV = ps.reduce(
+      (v, p) => Math.max(v, stokesSettlingMmS(p.d50_mm, p.density_g_ml)), 0);
+    const tau = settleTauS(directiveV > 0 ? directiveV : fallbackV, level);
+    if (!Number.isFinite(tau) || tau <= 0) {
+      rt.settleCov = 0;
+      rt.vessel.setSediment(0, 0, "#f2f1ea", 0);
+      return 0;
+    }
+
+    const key = ps.map((p) => p.phase_name).sort().join("+");
+    const grew = rt.settleMol !== undefined && totalMol > rt.settleMol * 1.05 + 1e-9;
+    // 时钟跳变（黄金截图把时针拨到几小时后）不是「又倒了一批」：跳变帧不重新计时，
+    // 否则回溯锚点落在跳变时刻，覆盖率立刻归零，静置半小时的画面永远出不来。
+    const jumped = rt.settleLastNow !== undefined && now - rt.settleLastNow > 60_000;
+    const fresh = rt.settleT0 === undefined;
+    const resuspend = !jumped && (fresh || key !== rt.settleKey || grew);
+    if (resuspend) {
+      // 新相出现 / 又倒进来一批 → 絮体被重新搅起：已沉的那部分不会飞起来，覆盖率打折而非归零
+      rt.settleBase = fresh ? 0 : clamp((rt.settleCov ?? 0) * 0.35, 0, 0.99);
+      rt.settleT0 = now;
+      rt.settleKey = key;
+    } else if (key !== rt.settleKey) {
+      rt.settleKey = key;
+    }
+    rt.settleMol = totalMol;
+    rt.settleLastNow = now;
+
+    // 覆盖率始终是时间的解析函数：cov = 1 − (1 − 基数)·e^{−Δ/τ}
+    // （逐帧累加会在掉帧/暂停后与真实沉降进度脱节，且截图定格无法复现）
+    const t0 = rt.settleT0 ?? now;
+    const elapsedS = Math.max(0, now - t0) / 1000;
+    const base = rt.settleBase ?? 0;
+    rt.settleCov = clamp(1 - (1 - base) * Math.exp(-elapsedS / tau), 0, 1);
+
+    const thickness = sedimentThicknessMm(ps, Math.PI * baseR * baseR, rt.settleCov);
+    const color = blendSolidColors(
+      ps.map((p) => ({ color: p.color, mass_g: p.mol * p.molar_mass_g_mol })),
+    ) ?? ps[0]?.color ?? "#f2f1ea";
+    // 铺展：从中心一小片向杯壁扩（面积 ∝ 覆盖率，故半径 ∝ √覆盖率）
+    const radius = baseR * (0.28 + 0.72 * Math.sqrt(rt.settleCov));
+    rt.vessel.setSediment(radius, thickness, color, rt.settleCov);
+    return rt.settleCov;
+  }
+
+  /** 舞台时钟：黄金截图用 fixedTime 定格，运行时用真实时钟。 */
+  private clock(): number {
+    return this.fixedTime ?? performance.now();
+  }
+
+  /** 覆盖率越高，悬浮絮体越少：散射强度按覆盖率削掉（仅表现层，不改化学量）。 */
+  private dimmedBySettling(visual: VisualState | null, coverage: number): VisualState | null {
+    if (!visual || coverage <= 0.01 || !visual.colloid) return visual;
+    const keep = Math.max(0.08, 1 - 0.92 * coverage);
+    return { ...visual, colloid: { ...visual.colloid, amount: visual.colloid.amount * keep } };
+  }
+
   /** 工具状态：广口瓶显示瓶内粉堆（休止角锥），药匙显示勺里的粉。 */
   private applyToolState(tool: ToolObjectLike, item: BenchItem): void {
     if (tool instanceof BalanceObject) {
@@ -625,7 +724,11 @@ export class LabStage {
           if (item.apparatus_id !== "filter_paper_90mm") tool.setMountTilt(coax * 0.7);
           if (item.apparatus_id === "pneumatic_trough") tool.setWater(item.water_mL ?? 0);
           // 漏斗里排队的液体（过滤）：看不见就只剩「漏斗满了」一行字
-          if (item.apparatus_id === "funnel_60mm") tool.setWater(item.volume_mL ?? 0);
+          if (item.apparatus_id === "funnel_60mm") {
+            tool.setWater(item.volume_mL ?? 0);
+            // 滤饼：截留的未溶物与沉淀留在纸上，颜色与厚度都来自截留结果（011/014）
+            tool.setFilterCake(item.filter?.cake_g ?? 0, item.filter?.cake_color ?? null);
+          }
           // 滤纸碰到液体就湿：半透明变化是「这张纸在工作」的唯一视觉证据
           if (item.apparatus_id === "filter_paper_90mm") {
             const host = item.mounted_on
@@ -662,7 +765,7 @@ export class LabStage {
         vessel.model.add(bubbles.mesh);
         vessel.model.add(steam.points);
         vessel.model.add(flame.group);
-        rt = { vessel, bubbles, steam, flame, visual: null, signature: "", lastX: item.x_mm, lastY: 0, lastZ: item.z_mm, flipAngle: 0, supportTilt: 0 };
+        rt = { vessel, bubbles, steam, flame, visual: null, signature: "", lastX: item.x_mm, lastY: 0, lastZ: item.z_mm, flipAngle: 0, supportTilt: 0, settleCov: 0 };
         this.vessels.set(item.instance_id, rt);
       }
 
@@ -733,11 +836,15 @@ export class LabStage {
 
       const panel = state.panelByContainer[item.instance_id];
       const panelStamp = panel?.timestampMs ?? 0;
-      const signature = `${(item.volume_mL ?? 0).toFixed(2)}|${(item.temperature_K ?? 0).toFixed(2)}|${panelStamp}|${panel?.phenomena?.length ?? 0}`;
+      // 沉降层（014）：每帧推进覆盖率——它是时间的函数，不能只在面板变化时刷一次
+      const coverage = this.applyVesselSediment(rt, item);
+      const covStamp = coverage > 0.002 ? coverage.toFixed(2) : "";
+      const signature = `${(item.volume_mL ?? 0).toFixed(2)}|${(item.temperature_K ?? 0).toFixed(2)}|${panelStamp}|${panel?.phenomena?.length ?? 0}|${covStamp}`;
       if (signature !== rt.signature) {
         rt.visual = visualOf(item);
         rt.signature = signature;
-        rt.vessel.applyState(item.volume_mL, rt.visual, item.temperature_K);
+        // 絮体沉下去就不再散射光：上清液透光率随覆盖率回升（只改散射，不改任何化学量）
+        rt.vessel.applyState(item.volume_mL, this.dimmedBySettling(rt.visual, coverage), item.temperature_K);
       }
       this.applyVesselSolids(rt.vessel, item);
       // 损毁表现（011 §8）：已碎 → 容器消失（只剩台面上的碎片）；已裂 → 加一条裂纹线
