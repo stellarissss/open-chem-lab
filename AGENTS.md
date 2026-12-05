@@ -27,7 +27,13 @@
 
 ## 当前焦点
 
-- 当前进行中：**014 沉淀与固液分离**（粗稿已入库 `specs/spec-014-沉淀与固液分离.md`，待开工就地补全为正式规格）。本片新增两件跨切片资产：**数据库 overlay 机制**（基线 `.dat` 只读 + `content/db/overlay/` 增量，构建期按段合并；缺失物种一律补齐、不换库不搁置，机制见 `01` §4）与 **AgCl 银体系**（主库 `minteq.dat.snapshot` 自带 `Cerargyrite` 相，实测 9.9993/10 mmol 析出——不是缺数据）。
+- **014 沉淀与固液分离 已完成（2026-12-05）**：规格见 `specs/spec-014-沉淀与固液分离.md`（状态与验收证据在文内）。溶液里的离子第一次变成**看得见的固体**——过饱和析出、浑浊、静置沉降、过滤截留、加酸/加氨再溶。
+  - **跨切片资产一：数据库扩展层**。基线 `.dat` 只读，增量写 `content/db/overlay/<基线>/*.dat`，`pnpm build:db` 按 PHREEQC 段边界在 `END` 前插入，产出 `content/db/materialized/` + `manifest.json`（baseline/overlay sha256、条目清单、`db_ver`）。`db_ver` 进求解缓存键，solver `/health` 暴露 `database.{baseline,overlay_version,db_ver}`。**基线解逐位不变**由 `pnpm validate:db-overlay` 守门（5 条）。首批 overlay 条目 = 银氨络合物（主库无 Ag–NH₃ 物种，AgCl 在 1 M 氨水里仍不溶；补入后 10 mmol 全溶）。
+  - **跨切片资产二：AgCl 银体系**。主库自带 `Cerargyrite` 相，9.9993/10 mmol 析出——**不是缺数据**，不需要 overlay。Cu(OH)₂ `Cu(OH)2`、Fe(OH)₃ `Ferrihydrite`、CaCO₃ `Calcite`、BaSO₄ `Barite` 同样主库自带。
+  - **判据**：候选相 = `GetPhases()` 相关相 ∩ 固相卡 `phase_name`，交集为空就不进第二次求解（基线解逐位不变）；`EQUILIBRIUM_PHASES 相 SI靶 初始量` 的初始量 = 容器现有该相 mol（允许回溶），新相给 0。读回靠 `SELECTED_OUTPUT` + `USER_PUNCH` 的 `EQUI("相")`。**前端不手算 Ksp**（01 §5.3 双判据：难溶相走相平衡、易溶盐走 `C_s(T)` 曲线）。
+  - **表现**：浑浊度按固相体积分数（`2 g/L` 视为完全浑浊，体色向固相色 lerp 上限 0.92）；沉降层用「锚点 + 基数」解析模型 `cov = 1 − (1−base)·e^{−Δ/τ}`，τ 由 Stokes `v = g·d²·Δρ/18μ` 与液柱高给出，**不逐帧累加、不写死秒数**；层厚 = 固相体积×(1+孔隙率 0.5)/杯底面积，视觉下限 1.5 mm，颜色 ×0.78 表示压实湿饼，`depthTest=false` + `renderOrder=4` 透过液体可见；上清液随覆盖率变清（`1−0.92·cov`）。倾倒时沉淀按比例转移（`splitPrecipitates`/`mergePrecipitates`），漏斗滤饼颜色取自固相卡。
+  - **门禁**：`pnpm validate:db-overlay`、`pnpm validate:precip`（Python 数值 + `tsx tests/precipitation/visual.test.mjs` 20 条）。黄金用例 `content/golden-cases/precipitation/cases.json` 12 条；黄金截图 `19-precipitate-cloudy`/`20-precipitate-settled`（`tests/visual-baseline/REPORT.md` §六）。
+  - **已知缺口**（不阻塞，已在 REPORT/spec 诚实记录）：滤饼颜色层待抽滤场景出图；沉降层最小可见厚度受镜头约 0.4 mm/px 限制取 1.5 mm。
 - 011 已完成（装置固定与危险后果，M2 第四片）：规格 `specs/spec-011-装置固定与危险后果.md`（27 条操作与验收标准以那里为准）。已过门禁的：`device_graph.v1` 契约与类型生成；18 件装置卡 + 计量终态规则；装置物理纯函数层（`device-physics` 81 断言）、二维刚体世界（13）、装置状态机（24）；**器材柜抽屉**（分类/检索/翻页 + **固体试剂栏**）；接合玩法；压强链路（分压 → 漏气失压 → 塞飞）；检漏（肥皂水/水封）；集气与验满（CO₂/H₂ 分种记账）；过滤（Ruth + 截留）；倒吸；干烧/热震开裂与碎片。黄金截图 18 张（`11`–`18`）。
   - **改物理/后果前先跑 `pnpm validate:physics`**（四套断言串跑），它守的是「规则可学习」的四条因果，不是几个数字。
   - 器材缩略图由 `node tools/sync-apparatus-thumbs.mjs` 同步到 `packages/web-ui/public/apparatus/` 并生成清单；新增器材卡后要重跑，否则抽屉里是首字方章。

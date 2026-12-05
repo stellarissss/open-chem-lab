@@ -180,11 +180,11 @@ flowchart TB
 
 | 实体 | 作用 | 关键字段 |
 |---|---|---|
-| `compound` | 可玩物质卡（凡入库必须可玩） | `names`(中英双语)、`formula`、`properties`、`safety`、`playable:true`、`source`、`confidence`、`review` |
+| `compound` | 可玩物质卡（凡入库必须可玩） | `names`(中英双语)、`formula`、`properties`、`safety`、`playable:true`、`source`、`confidence`、`review`；固相另带 `properties.precipitate`、`phase_name`（PHREEQC 相名，与 `EQUILIBRIUM_PHASES` 逐字对齐）、`phase_composition`（元素计量，用于把相量回算为化合物 mol）、`log_k`（log K，来源锚定主库 `PHASES`）、`crystal_density_g_ml`、`d50_mm`（沉降/过滤输入，表现层参数）、`element_composition`、`dissolution_gas`（溶解时释放的气体与 mol 比）、`insoluble` |
 | `apparatus` | 实验台器材（参数单一事实源，驱动 2.5D 程序化几何/容量/物理约束） | `capacity_mL`、`graduations`、`max_temp_K`、`sealable`、`asset`、`physics`（含 `empty_mass_g` 器皿自重，天平毛重项）；加热器材加 `heating`（`power_W` 标称功率带来源、`kind` 热源类型）；`type` 枚举含 `reagent_bottle`（细颈试剂瓶，装以浓度定义的瓶装溶液） |
 | `reaction_rule` | 条件化真实反应（核心） | `equilibrium`/`kinetics`/`thermo`(定量)、`applicability`、`numerics`、`effects`、`source`/`confidence`/`ai_crosscheck`、`data_class` |
 | `thermal_constants` | 热演化与相变物理常数（`st.thermal_constants.v1`，物理层，与化学事实层分列、来源锚定） | `constants`（`antoine_water` A/B/C+convention、`water_cp`、`water_enthalpy_vaporization`、`heat_loss_coeff` 等，auth 源 NIST/IAPWS；标为近似者明确标注） |
-| `solution_speciation` | 每容器隐藏化学态（不可见反应也真实发生） | `species[]`、`ph`、`ionic_strength`、`temperature_K`、`equilibria`、`hidden_reactions`、`outcome`（三态出口）、`confidence`、`indicators`（实际加入的指示剂，供现象派生）、`physics_note` |
+| `solution_speciation` | 每容器隐藏化学态（不可见反应也真实发生） | `species[]`、`ph`、`ionic_strength`、`temperature_K`、`equilibria`、`hidden_reactions`、`outcome`（三态出口）、`confidence`、`indicators`（实际加入的指示剂，供现象派生）、`physics_note`；**014 纯加法出口**（既有 `solved` 出口逐位不变）：`precipitates[]`（在场固相：`compound_id`/`phase_name`/`mol`/`delta_mol`/`saturation_index`/`color`/`d50_mm`/`crystal_density_g_ml`，由 `EQUILIBRIUM_PHASES` 相量读出，代码不手算 Ksp）、`gas_release[]`（固相溶解按卡计量释放的气体，`carbon_mol` 单列元素总量）、`database`（本次求解所用基线+扩展层 `baseline`/`overlay_version`/`db_ver`/`source_sha256`，进缓存键） |
 | `phenomenon` | 现象类别注册表（`st.phenomenon.v1` 指令）：协议预留 12 类，当前实装 4 类（见第一节能力现状表） | `type`、`trigger`（可观测状态触发器）、`关联物理量` |
 | `bench_world` | 自由台面世界状态（`st.bench_world.v1`）：器材/试剂瓶统一实例、位置/倾角/内容，前端权威 | `apparatus_instances[]`、`bench_bounds`、`ruleset_version` |
 | `operation_event` | 操作原语事件（`st.operation_event.v1`）：取放/倾倒/倾角/称量/加固体/逐滴/搅拌/点火/灭火，物理量由操作产生无预设配比 | `event_id`、`op_type`、`source/target_instance_id`、`payload`（含 `mass_g`/`tare_g`/`drop_count`/`stir_rate_rad_s`/`power_W`）、`timestamp_ms`；坐标 `position_mm` 为正立面 `{x, z}`（台面左右 + 纵深），`y` 由支撑面派生 |
