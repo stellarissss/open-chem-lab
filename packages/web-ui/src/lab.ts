@@ -2496,6 +2496,7 @@ export const useLab = create<LabState>((set, get) => ({
     outletRoutes.clear();
     acidBudget.clear();
     pendingGas.clear();
+    metalFlame.clear();
     set({
       items: [], panelByContainer: {}, speciationById: {}, selectedPanel: null,
       temperatureHistory: {}, pendingHeatJ: {}, snapshot: null,

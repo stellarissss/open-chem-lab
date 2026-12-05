@@ -10,7 +10,7 @@
 
 **做**：
 
-- **事实层扩张（3 试剂 + 5 固相）**：硝酸银、氯化钡、氯化铁三种试剂；氯化银、硫酸钡、氢氧化铜、氢氧化铁、碳酸钙五个固相（`phase: solid`，带 Ksp / log K、颜色、晶体密度、粒径 d50，全部来源锚定）。
+- **事实层扩张（4 试剂 + 4 固相）**：氯化钡、氯化铁、氯化钙、硫酸钠四种试剂；硫酸钡、氢氧化铜、氢氧化铁、碳酸钙四个固相（`phase: solid`，带 log K / 颜色 / 晶体密度 / 粒径 d50，全部来源锚定）。铝体系（Gibbsite）作为可选第五相，视收尾余量决定。
 - **求解器析出**：`phreeqc` 的 `EQUILIBRIUM_PHASES`（相量给 0 = 只析出不回溶），把过饱和的离子按真实平衡移出液相；出口新增 `precipitates[]`（相 id、析出摩尔、饱和指数 SI），既有 `solved` 字段不变（纯加法）。
 - **协议**：`solution_speciation` 增 `precipitates`；现象仍走 `st.phenomenon.v1` 既有的 `precipitate` / `phase_separation` 两类（不升版本）。
 - **表现（台面容器本体）**：浑浊度随固相体积分数上升；静置后出现**沉降层**（休止角堆，颜色取自固相卡）；上清液逐渐变清（时间常数由 Stokes 沉降速度给）；溶液颜色与固相颜色分开算——蓝色溶液里漂着蓝絮，不该糊成一块。
@@ -28,7 +28,7 @@
 
 ## 验收标准
 
-1. **计量与平衡**：`AgNO₃ + NaCl` 析出 AgCl，上清液 `[Ag⁺]·[Cl⁻]` 与卡上 Ksp 的相对误差 ≤ 5%；析出后 SI 落在 0 ± 0.05；`BaCl₂ + Na₂SO₄` 同判据（BaSO₄）。
+1. **计量与平衡**：`BaCl₂ + Na₂SO₄` 析出 BaSO₄，上清液 `[Ba²⁺]·[SO₄²⁻]` 与 Ksp（10⁻⁹·⁹⁷）的相对误差 ≤ 5%；析出后 SI 落在 0 ± 0.05；`CuSO₄ + NaOH`（Cu(OH)₂）、`FeCl₃ + NaOH`（Fe(OH)₃）同判据。
 2. **酸碱行为**：BaSO₄ 沉淀在 1 mol/L HCl 中质量保持 ≥ 99%（不溶），CaCO₃ 沉淀在过量 HCl 中全溶且 CO₂ 摩尔数 = 溶解摩尔数（1:1，误差 ≤ 2%）。
 3. **浑浊与沉降**：浑浊度随固相体积分数单调；静置后 30 s 内出现可见沉降层，上清液透光率回升；沉降层颜色 = 固相卡颜色（不是溶液色）。
 4. **过滤**：d50 > 滤纸孔径的沉淀截留率 ≥ 95%，滤饼颜色可辨、厚度随截留质量增长；滤液清澈度高于原浑浊液（不是「绝对清澈」）。
@@ -37,7 +37,10 @@
 
 ## 技术要点
 
-- **求解器**（`packages/solver-worker/src/st_solver_worker/solver.py`）：在 SOLUTION 组装处追加 `EQUILIBRIUM_PHASES`，只列**本体系候选相**（不是全库），相量给 `0`——PHREEQC 语义是「不能溶解、过饱和则析出」，正好是「沉淀只进不出」。`phreeqc.dat` 已带 `Barite` / `Calcite` / `Fe(OH)3(a)` / `Gypsum`；`AgCl`、`Cu(OH)2` 需在输入里补 `PHASES` 段（log K 取 NIST/PHREEQC 数据库值，进事实层并标来源）。
+- **求解器**（`packages/solver-worker/src/st_solver_worker/solver.py`）：在 SOLUTION 组装处追加 `EQUILIBRIUM_PHASES`，只列**本体系候选相**（不是全库），相量给 `0`——PHREEQC 语义是「不能溶解、过饱和则析出」，正好是「沉淀只进不出」；再 `SAVE EQUILIBRIUM_PHASES`，用 `get_equilibrium_phase_components_moles()` 读回析出摩尔（已实测：10 mmol Ba + 10 mmol SO₄ → 9.98 mmol Barite，残液 Ba 1.8×10⁻⁵ mol/kgw）。
+  - 数据库已带 `Barite` / `Calcite` / `Fe(OH)3(a)` / `Gibbsite` / `Gypsum`，零新增依赖；`Cu(OH)2` 需在输入里补 `PHASES` 段（`Cu(OH)2 + 2H⁺ = Cu²⁺ + 2H₂O`，log_k 8.68，NIST），log K 进事实层并标来源。
+  - **碱度不用另建模**：`naoh` 在求解器里只进 `Na`（强碱的 OH⁻ 由电中性条件自动给出）。加了 `EQUILIBRIUM_PHASES` 之后，Cu²⁺ 被沉淀带走时释放的 H⁺ 会**自动**吃掉碱度、把 pH 拉回 Ksp 决定的水平——这就是真实实验里「加碱先起絮、再多加才显著变碱」的由来，不需要写特例。
+  - 银体系不可用：`phreeqc.dat` 不含 Ag 的元素/物种定义（实测报 `Elements in species have not been tabulated, Ag+`），故本片不选 AgCl；换数据库会牵动全部既有黄金用例，收益不抵风险。
 - **固相卡片**：沿用 `compound.v1`，`properties.phase = "solid"` + `ksp`（或 log K）+ `presentation.solid_color` + `crystal_density_g_ml` + `d50_um`；`apparatus` 无关，不进器材柜，但要在物种面板里能被看见。
 - **表现**：`scene/vessel.ts` 已有 `turbidity` 通道与 `attenuationDistance`；沉降层复用 `benchPhysics.solidHeap`（休止角）；上清液清亮的时间常数用 Stokes 沉降速度 `v = g·d²·Δρ / 18μ`（d 取 d50，Δρ 取固相密度 − 溶液密度），**不写死秒数**。
 - **过滤**：`devicePhysics.retentionFraction(d50, pore_um)` 与 `filter.cake_g` 已存在，只需把 `precipitates` 的摩尔换成质量喂进去，并把滤饼颜色接到固相卡。
@@ -57,4 +60,4 @@
 
 ## 状态
 
-**粗稿**（方向与边界已定，数值/口径待开工时逐项确认）。
+**粗稿**（方向与边界已定；求解口径已实测：PHREEQC `EQUILIBRIUM_PHASES` 相量 0 + `SAVE`，四种固相全部可析出、相量可读回）。
