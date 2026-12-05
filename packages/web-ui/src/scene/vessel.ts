@@ -405,6 +405,9 @@ export class VesselObject {
       const cc = this.tmpColloidColor.setRGB(
         colloidColor[0] / 255, colloidColor[1] / 255, colloidColor[2] / 255, SRGBColorSpace);
       c.lerp(cc, Math.min(0.92, turbidity * 1.25));
+      // 多次散射把白光照回来：同一固相的悬浮液比压实湿饼更亮、更淡（真实絮体是"牛奶咖啡"，
+      // 不是"酱油"）。这是散射的表现层近似，不改「是哪个相」——相仍由固相卡颜色给定。
+      c.lerp(WHITE, Math.min(0.12, turbidity * 0.12));
     }
     this.liquidMaterial.color.copy(c).lerp(WHITE, 0.1);
     this.liquidMaterial.attenuationColor.copy(c);
@@ -412,12 +415,13 @@ export class VesselObject {
     // 清液几乎完全透光（能看见后面的器壁/刻度），浑浊体系才降低透光率。
     const fill = Math.min(1, volumeMl / this.shape.capacity_mL);
     const dye = color ? Math.min(1, alpha * (0.55 + fill * 0.45)) : 0;
-    this.liquidMaterial.transmission = turbidity > 0.35 ? 0.12 : 0.62 * (1 - turbidity);
+    // 2 g/L 絮体已经是"看不见对面"的悬浊液：高浑浊区不许再透光，否则读成"深色溶液"。
+    this.liquidMaterial.transmission = turbidity > 0.35 ? 0.06 : 0.62 * (1 - turbidity);
     this.liquidMaterial.opacity = turbidity > 0.35
-      ? Math.min(0.72, 0.42 + turbidity * 0.4) : 0.96;
+      ? Math.min(0.96, 0.5 + turbidity * 0.46) : 0.96;
     this.liquidMaterial.attenuationDistance = 30 + (1 - dye) * 240;
     this.liquidMaterial.thickness = 8;
-    this.liquidMaterial.roughness = 0.06 + turbidity * 0.4;
+    this.liquidMaterial.roughness = 0.06 + turbidity * 0.5;
 
     this.capMaterial.color.copy(c).lerp(WHITE, 0.32);
     this.capMaterial.attenuationColor.copy(c);

@@ -3,7 +3,8 @@
  *
  * 用法：先起 solver + gateway + web dev，然后
  *   xvfb-run -a node tests/visual-baseline/capture-precip.mjs
- * 产物：19-precipitate-cloudy.png / 20-precipitate-settled.png / 21-filter-cake.png
+ * 产物：19-precipitate-cloudy.png / 20-precipitate-settled.png
+ * （滤饼图不拍：未做抽滤，重力过滤要数小时才积出可见蛋糕，造假不如不拍——见 REPORT §六）
  *
  * 与 capture.mjs 的约定一致：固定视口 1600×1000、DPR 1、固定相机，动画靠 drive() 显式推帧。
  */
