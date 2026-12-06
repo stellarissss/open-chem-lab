@@ -13,12 +13,25 @@
       "setup": "0.1 M AgNO3 5 mL + 0.1 M NaCl 5 mL（限量 Ag+ 0.5 mmol）",
       "solve_input": {
         "substances": [
-          { "compound_id": "silver_nitrate", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "sodium_chloride", "concentration_mol_L": 0.1, "volume_L": 0.005 }
+          {
+            "compound_id": "silver_nitrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "sodium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
         ]
       },
       "expect": {
-        "precipitates": [{ "phase_name": "Cerargyrite", "mol": 0.0005 }],
+        "precipitates": [
+          {
+            "phase_name": "Cerargyrite",
+            "mol": 0.0005
+          }
+        ],
         "si_tolerance": 0.05
       },
       "rule": "Ag+ + Cl- = AgCl(s)，Ksp=10^-9.75（minteq Cerargyrite）；限量离子全部析出，SI→0"
@@ -28,12 +41,25 @@
       "setup": "0.1 M BaCl2 5 mL + 0.1 M Na2SO4 5 mL",
       "solve_input": {
         "substances": [
-          { "compound_id": "barium_chloride", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "sodium_sulfate", "concentration_mol_L": 0.1, "volume_L": 0.005 }
+          {
+            "compound_id": "barium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "sodium_sulfate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
         ]
       },
       "expect": {
-        "precipitates": [{ "phase_name": "Barite", "mol": 0.0005 }],
+        "precipitates": [
+          {
+            "phase_name": "Barite",
+            "mol": 0.0005
+          }
+        ],
         "si_tolerance": 0.05
       },
       "rule": "Ksp=10^-9.976；BaSO4 是最难溶的常见硫酸盐，胃镜钡餐即以此为依据"
@@ -43,12 +69,25 @@
       "setup": "0.1 M CuSO4 5 mL + 0.2 M NaOH 5 mL（OH- 过量一倍）",
       "solve_input": {
         "substances": [
-          { "compound_id": "copper_sulfate_pentahydrate", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "naoh", "concentration_mol_L": 0.2, "volume_L": 0.005 }
+          {
+            "compound_id": "copper_sulfate_pentahydrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "naoh",
+            "concentration_mol_L": 0.2,
+            "volume_L": 0.005
+          }
         ]
       },
       "expect": {
-        "precipitates": [{ "phase_name": "Cu(OH)2", "mol": 0.0005 }],
+        "precipitates": [
+          {
+            "phase_name": "Cu(OH)2",
+            "mol": 0.0005
+          }
+        ],
         "si_tolerance": 0.05
       },
       "rule": "蓝色絮状 Cu(OH)2，log K = 8.64（Cu2+ + 2OH- = Cu(OH)2 + 2H2O 的反向写法）"
@@ -58,12 +97,25 @@
       "setup": "0.1 M FeCl3 5 mL + 0.3 M NaOH 5 mL（OH- 过量 1.5 倍）",
       "solve_input": {
         "substances": [
-          { "compound_id": "ferric_chloride", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "naoh", "concentration_mol_L": 0.3, "volume_L": 0.005 }
+          {
+            "compound_id": "ferric_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "naoh",
+            "concentration_mol_L": 0.3,
+            "volume_L": 0.005
+          }
         ]
       },
       "expect": {
-        "precipitates": [{ "phase_name": "Ferrihydrite", "mol": 0.0005 }],
+        "precipitates": [
+          {
+            "phase_name": "Ferrihydrite",
+            "mol": 0.0005
+          }
+        ],
         "si_tolerance": 0.05
       },
       "rule": "红褐色 Fe(OH)3 絮体；主库 Ferrihydrite（Fe(OH)3 + 3H+ = Fe+3 + 3H2O, log K 4.891）即无定形氢氧化铁，不需 overlay"
@@ -73,12 +125,25 @@
       "setup": "0.1 M CaCl2 5 mL + 0.1 M Na2CO3 5 mL",
       "solve_input": {
         "substances": [
-          { "compound_id": "calcium_chloride", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "sodium_carbonate", "concentration_mol_L": 0.1, "volume_L": 0.005 }
+          {
+            "compound_id": "calcium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "sodium_carbonate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
         ]
       },
       "expect": {
-        "precipitates": [{ "phase_name": "Calcite", "mol": 0.0005 }],
+        "precipitates": [
+          {
+            "phase_name": "Calcite",
+            "mol": 0.0005
+          }
+        ],
         "si_tolerance": 0.05
       },
       "rule": "CaCO3 白色沉淀；开放体系会继续吸收/释放 CO2，此用例是封闭体系（无气相交换）"
@@ -88,14 +153,36 @@
       "setup": "已析出 0.5 mmol AgCl，再倒 1 M HCl 5 mL",
       "solve_input": {
         "substances": [
-          { "compound_id": "silver_nitrate", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "sodium_chloride", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "hcl", "concentration_mol_L": 1.0, "volume_L": 0.005 }
+          {
+            "compound_id": "silver_nitrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "sodium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "hcl",
+            "concentration_mol_L": 1.0,
+            "volume_L": 0.005
+          }
         ],
-        "present_phases": [{ "phase_name": "Cerargyrite", "mol": 0.0005 }]
+        "present_phases": [
+          {
+            "phase_name": "Cerargyrite",
+            "mol": 0.0005
+          }
+        ]
       },
       "expect": {
-        "precipitates": [{ "phase_name": "Cerargyrite", "mol": 0.0005 }]
+        "precipitates": [
+          {
+            "phase_name": "Cerargyrite",
+            "mol": 0.0005
+          }
+        ]
       },
       "rule": "同离子效应：Cl- 过量反而压低 Ag+，AgCl 不溶于强酸（这是它与 CaCO3 的分水岭）"
     },
@@ -104,14 +191,36 @@
       "setup": "已析出 0.5 mmol BaSO4，再倒 1 M HCl 5 mL",
       "solve_input": {
         "substances": [
-          { "compound_id": "barium_chloride", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "sodium_sulfate", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "hcl", "concentration_mol_L": 1.0, "volume_L": 0.005 }
+          {
+            "compound_id": "barium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "sodium_sulfate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "hcl",
+            "concentration_mol_L": 1.0,
+            "volume_L": 0.005
+          }
         ],
-        "present_phases": [{ "phase_name": "Barite", "mol": 0.0005 }]
+        "present_phases": [
+          {
+            "phase_name": "Barite",
+            "mol": 0.0005
+          }
+        ]
       },
       "expect": {
-        "precipitates": [{ "phase_name": "Barite", "mol": 0.0005 }]
+        "precipitates": [
+          {
+            "phase_name": "Barite",
+            "mol": 0.0005
+          }
+        ]
       },
       "rule": "BaSO4 不溶于酸：这是「硫酸根检验不被盐酸干扰」的实验依据"
     },
@@ -120,15 +229,39 @@
       "setup": "已析出 0.5 mmol CaCO3，再倒 0.4 M HCl 5 mL",
       "solve_input": {
         "substances": [
-          { "compound_id": "calcium_chloride", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "sodium_carbonate", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "hcl", "concentration_mol_L": 0.4, "volume_L": 0.005 }
+          {
+            "compound_id": "calcium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "sodium_carbonate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "hcl",
+            "concentration_mol_L": 0.4,
+            "volume_L": 0.005
+          }
         ],
-        "present_phases": [{ "phase_name": "Calcite", "mol": 0.0005 }]
+        "present_phases": [
+          {
+            "phase_name": "Calcite",
+            "mol": 0.0005
+          }
+        ]
       },
       "expect": {
-        "absent_phases": ["Calcite"],
-        "gas_release": [{ "compound_id": "co2", "carbon_mol": 0.0005 }]
+        "absent_phases": [
+          "Calcite"
+        ],
+        "gas_release": [
+          {
+            "compound_id": "co2",
+            "carbon_mol": 0.0005
+          }
+        ]
       },
       "rule": "CaCO3 + 2H+ = Ca2+ + CO2 + H2O：固相全溶且每摩尔碳酸钙放 1 mol 碳（气泡的计量上界）"
     },
@@ -137,14 +270,33 @@
       "setup": "已析出 0.5 mmol Fe(OH)3，再倒 0.6 M HCl 5 mL",
       "solve_input": {
         "substances": [
-          { "compound_id": "ferric_chloride", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "naoh", "concentration_mol_L": 0.3, "volume_L": 0.005 },
-          { "compound_id": "hcl", "concentration_mol_L": 0.6, "volume_L": 0.005 }
+          {
+            "compound_id": "ferric_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "naoh",
+            "concentration_mol_L": 0.3,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "hcl",
+            "concentration_mol_L": 0.6,
+            "volume_L": 0.005
+          }
         ],
-        "present_phases": [{ "phase_name": "Ferrihydrite", "mol": 0.0005 }]
+        "present_phases": [
+          {
+            "phase_name": "Ferrihydrite",
+            "mol": 0.0005
+          }
+        ]
       },
       "expect": {
-        "absent_phases": ["Ferrihydrite"]
+        "absent_phases": [
+          "Ferrihydrite"
+        ]
       },
       "rule": "Fe(OH)3 + 3H+ = Fe3+ + 3H2O；红褐色絮体在过量酸中重新变回黄色溶液"
     },
@@ -153,14 +305,33 @@
       "setup": "已析出 0.5 mmol Cu(OH)2，再倒 0.6 M HCl 5 mL",
       "solve_input": {
         "substances": [
-          { "compound_id": "copper_sulfate_pentahydrate", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "naoh", "concentration_mol_L": 0.2, "volume_L": 0.005 },
-          { "compound_id": "hcl", "concentration_mol_L": 0.6, "volume_L": 0.005 }
+          {
+            "compound_id": "copper_sulfate_pentahydrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "naoh",
+            "concentration_mol_L": 0.2,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "hcl",
+            "concentration_mol_L": 0.6,
+            "volume_L": 0.005
+          }
         ],
-        "present_phases": [{ "phase_name": "Cu(OH)2", "mol": 0.0005 }]
+        "present_phases": [
+          {
+            "phase_name": "Cu(OH)2",
+            "mol": 0.0005
+          }
+        ]
       },
       "expect": {
-        "absent_phases": ["Cu(OH)2"]
+        "absent_phases": [
+          "Cu(OH)2"
+        ]
       },
       "rule": "Cu(OH)2 + 2H+ = Cu2+ + 2H2O；蓝色絮体溶解回蓝绿色溶液"
     },
@@ -169,14 +340,36 @@
       "setup": "已析出 0.5 mmol AgCl，再倒 1 M 氨水 10 mL",
       "solve_input": {
         "substances": [
-          { "compound_id": "silver_nitrate", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "sodium_chloride", "concentration_mol_L": 0.1, "volume_L": 0.005 },
-          { "compound_id": "ammonia", "concentration_mol_L": 1.0, "volume_L": 0.010 }
+          {
+            "compound_id": "silver_nitrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "sodium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "ammonia",
+            "concentration_mol_L": 1.0,
+            "volume_L": 0.01
+          }
         ],
-        "present_phases": [{ "phase_name": "Cerargyrite", "mol": 0.0005 }]
+        "present_phases": [
+          {
+            "phase_name": "Cerargyrite",
+            "mol": 0.0005
+          }
+        ]
       },
       "expect": {
-        "precipitates": [{ "phase_name": "Cerargyrite", "max_mol": 0.00045 }]
+        "precipitates": [
+          {
+            "phase_name": "Cerargyrite",
+            "max_mol": 0.00045
+          }
+        ]
       },
       "rule": "银氨络合（log β1=3.32, log β2=7.23，NIST SRD46）：主库无 Ag–NH3 物种，靠 content/db/overlay 补齐；基线仅溶 0.018/0.5 mmol，补后近乎全溶"
     },
@@ -185,13 +378,193 @@
       "setup": "0.1 M NaCl 10 mL（无沉淀源）",
       "solve_input": {
         "substances": [
-          { "compound_id": "sodium_chloride", "concentration_mol_L": 0.1, "volume_L": 0.010 }
+          {
+            "compound_id": "sodium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.01
+          }
         ]
       },
       "expect": {
-        "absent_phases": ["Cerargyrite", "Barite", "Calcite", "Ferrihydrite", "Cu(OH)2"]
+        "absent_phases": [
+          "Cerargyrite",
+          "Barite",
+          "Calcite",
+          "Ferrihydrite",
+          "Cu(OH)2"
+        ]
       },
       "rule": "无源不画：没有超过 Ksp 的体系不得凭空出现沉淀（事实零错的第一道闸）"
+    },
+    {
+      "case_id": "al_amphoteric_precipitate",
+      "setup": "0.1 M AlCl3 5 mL + 0.1 M NaOH 15 mL（恰好 1:3，铝全部成胶）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "aluminium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "naoh",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.015
+          }
+        ]
+      },
+      "expect": {
+        "precipitates": [
+          {
+            "phase_name": "Al(OH)3(a)",
+            "mol": 0.0005
+          }
+        ],
+        "si_tolerance": 0.05,
+        "ph": 6.55
+      },
+      "rule": "Al3+ + 3OH- = Al(OH)3(a)（log K 10.38，主库 PHASES）；1:3 当量时全部成胶，pH 停在 6.5 附近"
+    },
+    {
+      "case_id": "al_dissolved_by_acid",
+      "setup": "0.5 mmol Al(OH)3 胶 + 0.4 M HCl 5 mL（H+ 过量）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "aluminium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "naoh",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.015
+          },
+          {
+            "compound_id": "hcl",
+            "concentration_mol_L": 0.4,
+            "volume_L": 0.005
+          }
+        ]
+      },
+      "expect": {
+        "absent_phases": [
+          "Al(OH)3(a)"
+        ],
+        "ph": 1.8
+      },
+      "rule": "两性氢氧化物酸侧：Al(OH)3 + 3H+ = Al3+ + 3H2O，酸过量时胶体全溶"
+    },
+    {
+      "case_id": "al_dissolved_by_excess_base",
+      "setup": "0.1 M AlCl3 5 mL + 0.1 M NaOH 25 mL（1:5，碱过量）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "aluminium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "naoh",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.025
+          }
+        ]
+      },
+      "expect": {
+        "absent_phases": [
+          "Al(OH)3(a)"
+        ],
+        "ph": 12.11
+      },
+      "rule": "两性氢氧化物碱侧：Al(OH)3 + OH- = Al(OH)4-（主库 Al(OH)4- 物种）；过量碱把胶体溶成铝酸盐"
+    },
+    {
+      "case_id": "ammonia_weak_base",
+      "setup": "0.1 M 氨水 10 mL（弱碱，Kb=1.8e-5）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "ammonia",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.01
+          }
+        ]
+      },
+      "expect": {
+        "ph": 11.12,
+        "ph_tolerance": 0.06
+      },
+      "rule": "NH4+ = NH3 + H+ log K -9.252（主库）；0.1 M 氨水 pH 11.12 而非强碱的 13.00"
+    },
+    {
+      "case_id": "aragonite_hot",
+      "setup": "0.1 M CaCl2 5 mL + 0.1 M Na2CO3 5 mL，60 °C",
+      "solve_input": {
+        "temperature_K": 333.15,
+        "substances": [
+          {
+            "compound_id": "calcium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "sodium_carbonate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
+        ]
+      },
+      "expect": {
+        "precipitates": [
+          {
+            "phase_name": "Aragonite",
+            "mol": 0.000496
+          }
+        ],
+        "si_tolerance": 0.05,
+        "ph": 9.15
+      },
+      "rule": "多晶温度窗口（Kojima 1987）：40 °C 以上文石成核占优；主库 Aragonite log K -8.36"
+    },
+    {
+      "case_id": "aragonite_aged_to_calcite",
+      "setup": "0.5 mmol 文石静置 23 天（25 °C）后再求解",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "calcium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "sodium_carbonate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
+        ],
+        "present_phases": [
+          {
+            "phase_name": "Aragonite",
+            "mol": 0.0005,
+            "age_s": 2000000
+          }
+        ]
+      },
+      "expect": {
+        "precipitates": [
+          {
+            "phase_name": "Calcite",
+            "mol": 0.000497
+          }
+        ],
+        "absent_phases": [
+          "Aragonite"
+        ],
+        "si_tolerance": 0.05
+      },
+      "rule": "文石 t50(25 °C)≈20 d（Kojima 1987 引 Metzger & Barnard：100 d 完全转变）；陈化后按方解石平衡，稳定相更难溶"
     }
   ]
 }

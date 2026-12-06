@@ -1,0 +1,59 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "aluminium_hydroxide",
+  "names": {
+    "zh": "氢氧化铝",
+    "en": "aluminium hydroxide"
+  },
+  "formula": "Al(OH)3",
+  "cas_number": "21645-51-2",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 78.0,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "precipitate": true,
+    "phase_name": "Al(OH)3(a)",
+    "phase_composition": {
+      "Al": 1
+    },
+    "log_k": 10.38,
+    "crystal_density_g_ml": 2.42,
+    "d50_mm": 0.006,
+    "insoluble": true,
+    "solubility_note": "两性难溶相：酸中 Al(OH)3 + 3H+ = Al3+ + 3H2O，碱中 Al(OH)3 + OH- = Al(OH)4-（主库 Al(OH)4- 物种，log K 已签核）。溶解度由相平衡给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+    "element_composition": {
+      "Al": 1
+    }
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "沉淀产物；无急性毒性，按一般固废处置"
+  },
+  "presentation": {
+    "appearance": "白色胶状沉淀（新鲜沉淀为无定形，久置或加热渐变为三水铝石）",
+    "solid_color": "#f4f5f2"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Al(OH)3(a) / Al(OH)3 + 3 H+ = Al+3 + 3 H2O / log_k 10.38；SOLUTION_SPECIES Al+3 + 4 H2O = Al(OH)4- + 4 H+",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "2016/2024",
+    "snapshot_date": "2026-12-06",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；d50 为胶体聚集体典型粒径（沉降与过滤输入，表现层参数）"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-06",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

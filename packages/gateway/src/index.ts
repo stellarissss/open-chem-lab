@@ -38,6 +38,8 @@ interface BenchCatalog {
   ruleset_version: string;
   reagents: unknown[];
   solids: unknown[];
+  /** 沉淀产物参数（014）：熟化的界面能、光敏色。前端据此陈化与变色，不重算化学。 */
+  precipitates: unknown[];
   apparatus: unknown[];
   /** 活泼金属等「计量终态」规则：前端据此消费金属、放热、产气并触发定性现象 */
   endpoints: unknown[];
@@ -139,10 +141,37 @@ function loadBenchCatalog(): BenchCatalog {
     };
   }
 
+  // 沉淀产物（014）：只下发表现层与陈化需要的参数。它们不进器材柜、不参与取样，
+  // 但熟化（界面能）与光敏（AgCl 变灰紫）必须在客户端连续演化——求解器是事件驱动的，
+  // 没有事件就没有"时间"，把这些交给每 250 ms 的前端时钟才符合物理。
+  const precipitates = compounds
+    .filter((c) => {
+      const p = (c.properties ?? {}) as Record<string, unknown>;
+      return c.playable === true && p.phase === "solid" && p.precipitate === true;
+    })
+    .map((c) => {
+      const p = (c.properties ?? {}) as Record<string, unknown>;
+      const presentation = (c.presentation ?? {}) as { solid_color?: string };
+      return {
+        compound_id: c.compound_id,
+        label: (c.names as { zh?: string } | undefined)?.zh ?? String(c.compound_id),
+        color: presentation.solid_color ?? "#f2f2f2",
+        d50_mm: p.d50_mm ?? 0,
+        density_g_ml: p.crystal_density_g_ml ?? 0,
+        molar_mass_g_mol: p.molar_mass_g_mol ?? 0,
+        solubility_curve: p.solubility_curve ?? [],
+        log_k: p.log_k ?? null,
+        aging: p.aging ?? null,
+        photochromic: p.photochromic ?? null,
+        metastable: (p.polymorph as { role?: string } | undefined)?.role === "metastable",
+      };
+    });
+
   benchCatalogCache = {
     ruleset_version: String(ruleset.ruleset_version ?? "unknown"),
     reagents,
     solids,
+    precipitates,
     apparatus: ruleset.apparatus ?? [],
     endpoints,
     compound_physics,
@@ -335,7 +364,7 @@ async function solveContainerState(input: {
   containerId: string; substances: unknown[]; addition_order?: string;
   /** 容器里已有的固相（相名 + mol）：不回传 → 求解器每次都把全部元素重新析出，
    *  已沉淀的量会被重复扣体积、再溶解也无从发生（014 的守恒硬约束）。 */
-  present_phases?: Array<{ phase_name: string; mol: number }>;
+  present_phases?: Array<{ phase_name: string; mol: number; age_s?: number }>;
 }): Promise<SolveResult> {
   const started = Date.now();
   const payload = {
@@ -368,7 +397,7 @@ const scheduler = new Scheduler({
   solveFn: async (event) => {
     const p = event.payload as {
       kind?: "speciation" | "thermal"; container_id: string; substances: unknown[];
-      addition_order?: string; present_phases?: Array<{ phase_name: string; mol: number }>;
+      addition_order?: string; present_phases?: Array<{ phase_name: string; mol: number; age_s?: number }>;
     };
     if (p.kind === "thermal") {
       // 加热 tick：调 solver 热演化端点（温度入求解 + 沸腾蒸发），组装 container_state 载荷

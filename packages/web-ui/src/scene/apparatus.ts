@@ -543,7 +543,10 @@ export class ApparatusObject extends ToolBase {
       transparent: true, opacity: 0.72, transmission: 0.18, thickness: 8,
       side: DoubleSide, depthWrite: false,
     });
-    const body = new Mesh(new CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0), mat);
+    // 锥斗里的液体是**圆台**不是圆柱：按液面处半径缩放时，直筒会在下半段穿出锥壁，
+    // 看上去像漏斗里塞了个方盒子。底/顶半径比取锥斗本身（rB/rT），缩放到任意液位都对得上锥壁。
+    const taper = Math.max(0.02, 5.2 / Math.max(6, (this.anchors.mouthR || 30) - 1.4));
+    const body = new Mesh(new CylinderGeometry(1, taper, 1, 24, 1, true).translate(0, 0.5, 0), mat);
     body.renderOrder = 1;
     body.visible = false;
     this.root.add(body);
@@ -718,10 +721,14 @@ export class ApparatusObject extends ToolBase {
   /**
    * 滤饼（011 过滤 / 014 沉淀截留）。
    *
-   * 颜色 = 各相按截留质量加权的混色（`filter.cake_color`，由 store 算好），
-   * 厚度随滤饼质量单调：0.6 mm/g、下限 0.25 mm、上限 1.8 mm。真实 1 g 滤饼在 φ60 滤纸上
-   * 只有 0.1 mm 级，纯按几何画永远看不见——这里给的是**看得见的下限**（04 §五 表现层近似），
-   * 「有没有、什么颜色」严格由求解与截留结果决定。
+   * 形态：贴滤纸的一层**锥面薄膜**（不是塞满锥斗的实心块）——真实抽滤/重力过滤里，
+   * 截留物是沿整张锥形滤纸沉积的薄层，越积越厚、颜色越实。
+   * 颜色 = 各相按截留质量加权的混色（`filter.cake_color`，由 store 算好）；
+   * 厚度按 0.6 mm/g、下限 0.25 mm；薄层的「实」用不透明度表达（质量越大越不透明），
+   * 因为 0.05 g 滤饼在 φ60 漏斗上只有 0.02 mm——按几何画永远看不见（04 §五 允许的下限）。
+   *
+   * 必须 DoubleSide：锥面法线朝外，玩家是从锥斗**里面**看这张饼，单面会被背面剔除，
+   * 结果就是「有饼、有读数、屏上什么也没有」（014 验收缺陷 47）。
    */
   setFilterCake(massG: number, color: string | null): void {
     const inner = this.funnelInner;
@@ -734,19 +741,25 @@ export class ApparatusObject extends ToolBase {
     if (!this.cake) {
       const rimR = Math.max(3, inner.rT - 1.6);
       const coneH = Math.max(4, inner.H - 2.4);
+      const taper = Math.max(0.02, inner.rB / rimR);
       const mesh = new Mesh(
-        new LatheGeometry([new Vector2(0.5, 0), new Vector2(rimR, coneH)], 48, 0, Math.PI * 2),
-        new MeshStandardMaterial({ color: new Color("#f2f1ea"), roughness: 0.95, metalness: 0 }),
+        new CylinderGeometry(rimR, rimR * taper, coneH, 40, 1, true).translate(0, coneH / 2, 0),
+        new MeshStandardMaterial({
+          color: new Color("#f2f1ea"), roughness: 0.95, metalness: 0,
+          side: DoubleSide, transparent: true, opacity: 0.5, depthWrite: false,
+        }),
       );
-      mesh.position.y = this.funnelBaseY;
+      mesh.position.y = this.funnelBaseY + 0.35;
       mesh.renderOrder = 3;
       this.root.add(mesh);
       this.cake = mesh;
     }
-    const lift = Math.min(1.8, Math.max(0.25, massG * 0.6));
     this.cake.visible = true;
-    this.cake.position.y = this.funnelBaseY + lift;
-    (this.cake.material as MeshStandardMaterial).color.set(color!);
+    const mat = this.cake.material as MeshStandardMaterial;
+    mat.color.set(color!);
+    // 质量 → 遮盖力：薄薄一层是半透的湿滤饼，积厚了才不透光
+    mat.opacity = Math.min(0.94, 0.42 + massG * 0.9);
+    mat.transparent = mat.opacity < 0.93;
   }
 
   /** 倾斜/偏移只影响表现，不影响任何化学量（数值在装配层）。 */

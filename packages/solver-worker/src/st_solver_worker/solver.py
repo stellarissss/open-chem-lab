@@ -427,8 +427,68 @@ def precipitate_cards(ruleset: dict[str, Any]) -> dict[str, dict[str, Any]]:
             "color": str((c.get("presentation") or {}).get("solid_color") or "#f2f2f2"),
             "log_k": props.get("log_k"),
             "dissolution_gas": props.get("dissolution_gas"),
+            "polymorph": props.get("polymorph"),
         }
     return out
+
+
+def _polymorph_allowed(cards: dict[str, dict[str, Any]], present: dict[str, float],
+                       temp_K: float) -> set[str]:
+    """同质多晶互斥：同组相在同一溶液里只能有一个候选（014）。
+
+    为什么必须互斥：PHREEQC 同时给方解石与文石时，会一步把亚稳相全转成稳定相——
+    那是 t→∞ 的答案，不是室温下几小时内的事实。这里把「哪个相在成核」交给事实层的
+    温度窗口（nucleates_above_K / nucleates_below_K）与「谁已经在杯里」决定；
+    已经存在的相永远保留（否则它的相量会从出口里凭空消失）。
+    """
+    groups: dict[str, list[str]] = {}
+    for name, card in cards.items():
+        poly = card.get("polymorph")
+        if isinstance(poly, dict) and poly.get("group"):
+            groups.setdefault(str(poly["group"]), []).append(name)
+    allowed = set(cards)
+    for members in groups.values():
+        chosen: list[str] = [n for n in members if n in present]
+        if not chosen:
+            for name in members:
+                poly = cards[name]["polymorph"]
+                above = poly.get("nucleates_above_K")
+                below = poly.get("nucleates_below_K")
+                if isinstance(above, (int, float)) and temp_K >= float(above):
+                    chosen.append(name)
+                elif isinstance(below, (int, float)) and temp_K < float(below):
+                    chosen.append(name)
+        if not chosen:
+            stable = [n for n in members
+                      if str(cards[n]["polymorph"].get("role")) == "stable"]
+            chosen = stable[:1] or members[:1]
+        for name in members:
+            if name not in chosen:
+                allowed.discard(name)
+    return allowed
+
+
+def _transform_t50_s(poly: dict[str, Any], temp_K: float) -> float | None:
+    """亚稳相转变半衰期 s：按 1/T 在实测表上线性插值（超范围取端点，不外推）。"""
+    transform = poly.get("transform")
+    if not isinstance(transform, dict):
+        return None
+    table = [p for p in (transform.get("t50_table") or [])
+             if isinstance(p, dict) and float(p.get("t50_s") or 0) > 0
+             and float(p.get("temperature_K") or 0) > 0]
+    if len(table) < 2:
+        return None
+    pts = sorted((1.0 / float(p["temperature_K"]), float(p["t50_s"])) for p in table)
+    x = 1.0 / max(1.0, temp_K)
+    if x <= pts[0][0]:
+        return pts[0][1]
+    if x >= pts[-1][0]:
+        return pts[-1][1]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if x0 <= x <= x1:
+            f = (x - x0) / (x1 - x0)
+            return float(math.exp(math.log(y0) + f * (math.log(y1) - math.log(y0))))
+    return pts[-1][1]
 
 
 def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
@@ -486,14 +546,36 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     # ---- 014 固相：容器里已有的沉淀 + 候选相 ----
     cards = precipitate_cards(ruleset)
     present: dict[str, float] = {}
+    age_s: dict[str, float] = {}
     for p in system.get("present_phases") or []:
         name = str(p.get("phase_name") or "")
         try:
             mol = float(p.get("mol") or 0.0)
         except (TypeError, ValueError):
             continue
+        try:
+            age = max(0.0, float(p.get("age_s") or 0.0))
+        except (TypeError, ValueError):
+            age = 0.0
         if name in cards and mol > 1e-12 and _PHASE_NAME_RE.match(name):
             present[name] = present.get(name, 0.0) + mol
+            age_s[name] = max(age_s.get(name, 0.0), age)
+    # 陈化转变（014）：亚稳相的半衰期到了就按「同量换相」迁移，再交给平衡修正。
+    # 迁移只换相名、不改元素总量（同质多晶的元素计量相同），所以守恒不受影响；
+    # 之后的平衡求解会按稳定相重新分配固/液（稳定相更难溶，通常会再析出一小截）。
+    prev_present = dict(present)
+    for name in list(present.keys()):
+        poly = cards[name].get("polymorph") or {}
+        target_id = poly.get("transforms_to")
+        t50 = _transform_t50_s(poly, temp_K)
+        if not target_id or t50 is None or age_s.get(name, 0.0) < t50:
+            continue
+        target = next((c for c in cards.values() if c["compound_id"] == str(target_id)), None)
+        if target is None:
+            continue
+        target_name = next(n for n, c in cards.items() if c is target)
+        present[target_name] = present.get(target_name, 0.0) + present.pop(name)
+        age_s[target_name] = max(age_s.get(target_name, 0.0), age_s.pop(name, 0.0))
     # 已沉淀的元素不在溶液里：从元素总量中扣除（投料 = 溶液 + 固相）。
     # 不扣会让求解器把同一批离子既算在液相、又算在相量里，析出量翻倍。
     for name, mol in present.items():
@@ -511,9 +593,12 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         return _empty_outcome(container_id, ruleset_version, "degraded",
                               confidence=0.3, reason=f"non-convergence: {exc}")
 
-    candidates = [n for n in related if n in cards]
+    # 同质多晶互斥：同组只留一个候选（见 _polymorph_allowed）。基线体系没有多晶卡，
+    # 这个集合就是 cards 本身，行为与 014 首版逐位一致。
+    allowed = _polymorph_allowed(cards, present, temp_K)
+    candidates = [n for n in related if n in cards and n in allowed]
     for n in present:
-        if n not in candidates:
+        if n not in candidates and n in allowed:
             candidates.append(n)
     precipitates: list[dict[str, Any]] = []
     gas_release: list[dict[str, Any]] = []
@@ -528,9 +613,12 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
             return _empty_outcome(container_id, ruleset_version, "degraded",
                                   confidence=0.3,
                                   reason=f"phase equilibrium failed: {exc}")
-        for name in list(phase_mol.keys()) + [n for n in present if n not in phase_mol]:
+        for name in (list(phase_mol.keys())
+                     + [n for n in present if n not in phase_mol]
+                     + [n for n in prev_present if n not in present and n not in phase_mol]):
             mol = phase_mol.get(name, 0.0) * total_volume_L
-            prev = present.get(name, 0.0)
+            # 转变出去的相要以 mol=0 / delta<0 出现在出口里，否则前端会一直留着它
+            prev = prev_present.get(name, 0.0)
             # 相量归零但之前有沉淀：也要输出（mol=0, delta<0），否则前端不知道「它溶完了」，
             # 杯底会永远留着一层看不见的固相。这正是再溶解链最容易静默失败的一处。
             if mol <= 1e-12 and prev <= 1e-12:

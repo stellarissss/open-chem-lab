@@ -26,6 +26,11 @@
     "element_composition": {
       "Ag": 1,
       "Cl": 1
+    },
+    "photochromic": {
+      "dark_color": "#6f6577",
+      "t50_s": 900,
+      "note": "定性量级：实验室光照下 AgCl 光解出银、由白转灰紫；仅改显示色，不改质量与化学出口（01 §7.1 定性现象出口）"
     }
   },
   "safety": {

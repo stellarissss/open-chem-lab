@@ -6,9 +6,9 @@
  * 体积→液面高度由器型截面积积分，禁用固定百分比（04 §5.1）。
  */
 import {
-  CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
-  MeshPhysicalMaterial, MeshStandardMaterial, Plane, PlaneGeometry, RingGeometry, SRGBColorSpace,
-  TorusGeometry, Vector3,
+  BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide,
+  Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Plane, PlaneGeometry,
+  Points, PointsMaterial, RingGeometry, SRGBColorSpace, TorusGeometry, Vector3,
 } from "three";
 import type { VisualState } from "../phenomenaVisual";
 import {
@@ -43,6 +43,8 @@ function sharedShadowTexture(): ReturnType<typeof contactShadowTexture> {
 const WHITE = new Color("#ffffff");
 /** 受热微亮的自发光色（表现层近似，非化学数值）。 */
 const HOT = new Color(0.5, 0.16, 0.04);
+/** 悬浮颗粒池大小：够把「乳浊」读出来，又不至于像撒了一把盐（单容器常驻，不随帧分配）。 */
+const FLOC_COUNT = 150;
 
 export class VesselObject {
   readonly id: string;
@@ -63,6 +65,17 @@ export class VesselObject {
   private readonly heap: Mesh;
   /** 沉降层（014）：沉淀沉到杯底的饼状薄层，厚度由「固相体积 / 截面积」给。 */
   private readonly sediment: Mesh;
+  /**
+   * 悬浮颗粒云（014）：浑浊不是「一杯均匀的白汤」——真实悬浊液里看得见细颗粒在动。
+   * 固定池 + 逐帧积分，不每帧分配；位置在单位圆柱里，靠 scale 贴到当前液柱。
+   */
+  private readonly floc: Points;
+  private readonly flocPos: Float32Array;
+  private readonly flocSeed: Float32Array;
+  private readonly flocMat: PointsMaterial;
+  private flocLast = 0;
+  /** 当前相的 Stokes 终端速度 mm/s（求解侧给；0 = 不猜，颗粒静止悬着）。 */
+  private flocStokes = 0;
   private readonly liquidMaterial: MeshPhysicalMaterial;
   private readonly capMaterial: MeshPhysicalMaterial;
   // 法线朝下：three 保留 dot(n, p) + constant >= 0 的一侧，故 n=(0,-1,0) + constant=level 即「保留液面以下」
@@ -205,6 +218,85 @@ export class VesselObject {
     this.model.add(this.sediment);
 
     this.level_mm = opts.shape.baseThickness_mm;
+
+    /* ---------- 悬浮颗粒云（014 浑浊表现） ---------- */
+    // 固定种子：黄金截图必须逐帧可复现，不能每次刷新换一套颗粒位置。
+    const seed = new Float32Array(FLOC_COUNT * 4);
+    let rng = 0x9e3779b9;
+    const rnd = (): number => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
+    for (let i = 0; i < FLOC_COUNT; i++) {
+      const r = Math.sqrt(rnd()) * 0.86;
+      const th = rnd() * Math.PI * 2;
+      seed[i * 4] = Math.cos(th) * r;
+      seed[i * 4 + 1] = Math.sin(th) * r;
+      seed[i * 4 + 2] = rnd();
+      seed[i * 4 + 3] = 0.55 + rnd() * 0.9; // 个体沉降速度差异：絮体大小不同，落得不一样快
+    }
+    this.flocSeed = seed;
+    this.flocPos = new Float32Array(FLOC_COUNT * 3);
+    for (let i = 0; i < FLOC_COUNT; i++) {
+      this.flocPos[i * 3] = seed[i * 4]!;
+      this.flocPos[i * 3 + 1] = seed[i * 4 + 2]!;
+      this.flocPos[i * 3 + 2] = seed[i * 4 + 1]!;
+    }
+    const flocGeo = new BufferGeometry();
+    flocGeo.setAttribute("position", new BufferAttribute(this.flocPos, 3));
+    this.flocMat = new PointsMaterial({
+      size: 1.0, sizeAttenuation: true, transparent: true, opacity: 0.5,
+      depthWrite: false, depthTest: false, color: new Color("#ffffff"),
+    });
+    this.floc = new Points(flocGeo, this.flocMat);
+    this.floc.renderOrder = 5;
+    this.floc.frustumCulled = false;
+    this.floc.visible = false;
+    this.floc.userData.pickId = opts.id;
+    this.model.add(this.floc);
+  }
+
+  /**
+   * 悬浮颗粒云的参数同步（纯表现层）。
+   *
+   * 数量、透明度跟浑浊度走；下沉速度用求解侧给的 Stokes 终端速度（`precipitate.stokes_mm_s`），
+   * 落到底就回到顶部——由沉降覆盖率（`dimmedBySettling` 已经把浑浊度压低）负责「越沉越少」。
+   * 不给速度就不动（不猜动力学）：颗粒静止悬着，仍能看出「杯里有东西」。
+   */
+  private updateFloc(turbidity: number, volumeMl: number, stokesMmS: number): void {
+    const on = turbidity > 0.06 && volumeMl > 0.4;
+    this.floc.visible = on;
+    this.flocStokes = stokesMmS;
+    if (!on) { this.flocLast = 0; return; }
+    const levelH = Math.max(0.6, this.level_mm - this.shape.baseThickness_mm);
+    const r = Math.max(1.5, this.levelRadius() * 0.84);
+    this.floc.scale.set(r, levelH, r);
+    this.floc.position.y = this.shape.baseThickness_mm + 0.2;
+    const n = Math.max(24, Math.round(FLOC_COUNT * (0.3 + 0.7 * turbidity)));
+    this.floc.geometry.setDrawRange(0, n);
+    const cc = this.visual?.colloid?.color;
+    if (cc) this.flocMat.color.setRGB(cc[0] / 255, cc[1] / 255, cc[2] / 255, SRGBColorSpace).multiplyScalar(0.86);
+    this.flocMat.opacity = 0.22 + 0.42 * turbidity;
+  }
+
+  /**
+   * 悬浮颗粒的逐帧推进。**必须每帧调**，不能挂在 `applyState` 上——
+   * 场景层只在签名变化时调 `applyState`（省重算），挂在里面就会「有状态变化才动一下」，
+   * 看上去像颗粒被冻住。这里只碰 position 的 y，150 点、零分配。
+   */
+  tickFloc(nowS: number): void {
+    if (!this.floc.visible) return;
+    const levelH = Math.max(0.6, this.level_mm - this.shape.baseThickness_mm);
+    const now = nowS;
+    const dt = this.flocLast > 0 ? Math.min(0.12, Math.max(0, now - this.flocLast)) : 0;
+    this.flocLast = now;
+    const step = dt > 0 && this.flocStokes > 0 ? (this.flocStokes * dt) / levelH : 0;
+    if (step <= 0) return;
+    const pos = this.flocPos;
+    const seed = this.flocSeed;
+    for (let i = 0; i < FLOC_COUNT; i++) {
+      let y = pos[i * 3 + 1]! - step * seed[i * 4 + 3]!;
+      if (y < 0) y += 1;
+      pos[i * 3 + 1] = y;
+    }
+    (this.floc.geometry.getAttribute("position") as BufferAttribute).needsUpdate = true;
   }
 
   /** 杯底未溶固体：半径/高度 mm 由 solidHeap（休止角）给出，颜色来自物质卡。 */
@@ -229,7 +321,9 @@ export class VesselObject {
    * 颜色与「有没有」仍严格由求解结果决定。
    */
   setSediment(radiusMm: number, thicknessMm: number, color: string, coverage: number): void {
-    const on = radiusMm > 0.5 && thicknessMm > 0.002 && coverage > 0.002;
+    // 覆盖率门槛 6 %：只沉降了一点点时，按几何画出来是杯底正中一个 1.5 mm 的小圆饼，
+    // 看着像「液里悬着个东西」而不是「沉了一层」。这层少到看不出时，交给悬浮颗粒云表达。
+    const on = radiusMm > 0.5 && thicknessMm > 0.002 && coverage > 0.06;
     this.sediment.visible = on;
     if (!on) return;
     const baseR = Math.max(2, this.shape.width_mm / 2 - 2.5);
@@ -242,8 +336,8 @@ export class VesselObject {
     this.sediment.scale.set(r, h, r);
     this.sediment.position.set(0, this.shape.baseThickness_mm + 0.05, 0);
     const mat = this.sediment.material as MeshStandardMaterial;
-    mat.color.set(color).multiplyScalar(0.78);
-    mat.opacity = Math.min(1, 0.55 + coverage * 0.45);
+    mat.color.set(color).multiplyScalar(0.88);
+    mat.opacity = Math.min(1, 0.2 + coverage * 0.8);
     mat.transparent = mat.opacity < 0.999;
   }
 
@@ -387,7 +481,11 @@ export class VesselObject {
     this.liquid.visible = hasLiquid;
     this.cap.visible = hasLiquid;
     if (this.surfaceRing) this.surfaceRing.visible = hasLiquid;
-    if (!hasLiquid) return;
+    if (!hasLiquid) {
+      this.floc.visible = false;
+      this.flocLast = 0;
+      return;
+    }
 
     const color = visual?.liquid ?? null;
     const turbidity = visual?.colloid?.amount ?? 0;
@@ -425,6 +523,9 @@ export class VesselObject {
 
     this.capMaterial.color.copy(c).lerp(WHITE, 0.32);
     this.capMaterial.attenuationColor.copy(c);
+    // 液面的透射率必须跟本体一起收：浑浊时液面仍是 0.5 的透射，会把液下的暗背景采上来，
+    // 乳白悬浊液顶上糊成一块「灰盖子」——真实的一杯牛奶，液面是亮白的。
+    this.capMaterial.transmission = turbidity > 0.35 ? 0.08 : 0.5;
     // 液面是水的「镜子」：本体几乎透明，但液面反光明显，这是真实玻璃杯里水的识别特征
     this.capMaterial.opacity = Math.max(0.42, Math.min(0.95, this.liquidMaterial.opacity + 0.28));
     this.capMaterial.roughness = color ? 0.12 : 0.04;
@@ -432,7 +533,13 @@ export class VesselObject {
     // 受热区微亮（表现层近似；温度本身来自求解）
     const hot = Math.max(0, Math.min(1, (temperatureK - 298.15) / 80));
     this.liquidMaterial.emissive.copy(HOT).multiplyScalar(hot * 0.1);
-    this.capMaterial.emissive.copy(HOT).multiplyScalar(hot * 0.08);
+    // 浑浊液面要「亮」：悬浊液的表层把光散射回来，物理上就是整杯最亮的一块。
+    // 液面盘是水平薄面，7° 视角下几乎只剩掠射，单靠漫反射会压成一块灰盖子——
+    // 这里补一点自发光（= 散射回来的光），强度随浑浊度上升，清液不受影响。
+    const sheen = Math.max(0, Math.min(0.22, (turbidity - 0.2) * 0.55));
+    this.capMaterial.emissive.copy(c).multiplyScalar(sheen);
+    if (hot > 0) this.capMaterial.emissive.lerp(HOT, Math.min(1, hot * 0.3));
+    this.updateFloc(turbidity, volumeMl, visual?.precipitate?.stokes_mm_s ?? 0);
     this.updateSurface();
   }
 

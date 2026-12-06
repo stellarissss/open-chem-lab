@@ -278,6 +278,63 @@
             "compound_id": { "type": "string", "minLength": 1 },
             "mol_per_mol": { "type": "number", "exclusiveMinimum": 0 }
           }
+        },
+        "polymorph": {
+          "type": "object",
+          "description": "同质多晶（014）：同组相在同一溶液中只能出现一个。稳定相常驻候选；亚稳相按温度窗口成核（nucleates_above_K / nucleates_below_K），并可按实测 t50 表向目标相转变。选择规则属定性动力学近似，卡上必须写明来源。",
+          "additionalProperties": false,
+          "required": ["group", "role"],
+          "properties": {
+            "group": { "type": "string", "minLength": 1, "description": "多晶组名（如 caco3）。同组相不共存，求解器按此互斥。" },
+            "role": { "type": "string", "enum": ["stable", "metastable"] },
+            "nucleates_below_K": { "type": "number", "description": "低于该温度时该相成核（与同组相的 nucleates_above_K 互补）" },
+            "nucleates_above_K": { "type": "number", "description": "高于该温度时该相成核" },
+            "transforms_to": { "type": "string", "description": "陈化后转变目标的 compound_id（亚稳相用）" },
+            "transform": {
+              "type": "object",
+              "description": "转变半衰期表（实测/文献值），按 1/T 线性插值；不给就不转变（缺数据不猜）。",
+              "additionalProperties": false,
+              "required": ["t50_table", "source"],
+              "properties": {
+                "t50_table": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["temperature_K", "t50_s"],
+                    "properties": {
+                      "temperature_K": { "type": "number", "exclusiveMinimum": 0 },
+                      "t50_s": { "type": "number", "exclusiveMinimum": 0 }
+                    }
+                  }
+                },
+                "source": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        },
+        "aging": {
+          "type": "object",
+          "description": "Ostwald 熟化（014）：LSW 理论 r³ = r0³ + Kt，K 由界面能、摩尔体积、单体扩散系数与平衡浓度给出。缺界面能的相不参与熟化（不猜常数）。",
+          "additionalProperties": false,
+          "required": ["interfacial_energy_j_m2", "source"],
+          "properties": {
+            "interfacial_energy_j_m2": { "type": "number", "exclusiveMinimum": 0, "description": "固液界面能 J/m²（晶体生长文献汇编值，±20%）" },
+            "monomer_diffusivity_m2_s": { "type": "number", "exclusiveMinimum": 0, "description": "单体（离子）扩散系数；缺省按 1e-9 m²/s（水中离子量级）" },
+            "source": { "type": "string", "minLength": 1 }
+          }
+        },
+        "photochromic": {
+          "type": "object",
+          "description": "光敏变色（014，纯表现层定性现象）：仅改固相显示色，不改质量与化学出口。如 AgCl 见光析出银而变灰紫。",
+          "additionalProperties": false,
+          "required": ["dark_color", "t50_s", "note"],
+          "properties": {
+            "dark_color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "t50_s": { "type": "number", "exclusiveMinimum": 0, "description": "实验室光照下变到一半的时间（定性量级，非量子产率推算）" },
+            "note": { "type": "string", "minLength": 1 }
+          }
         }
       }
     },

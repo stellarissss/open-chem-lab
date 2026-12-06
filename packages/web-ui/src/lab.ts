@@ -5,11 +5,13 @@ import {
   integratePour, spoonMassG, SURFACE_TENSION_WATER_N_M, tateDropVolumeMl, type VesselGeometry,
 } from "./benchPhysics";
 import {
-  applyPrecipitates, blendSolidColors, dissolveStep, metalReactionStep, payloadMassG,
+  agePrecipitates, applyPrecipitates, blendSolidColors, dissolveStep, metalReactionStep,
+  motherLiquorOutflow, payloadMassG, scaleContents,
   precipitateMassG, splitAliquot, WATER_DENSITY_G_ML, waterMassG,
-  type PrecipitateEntry, type SolidEntry, type SolidSpec,
+  type ContentsEntry, type PrecipitateEntry, type PrecipitateSpec, type SolidEntry, type SolidSpec,
 } from "./benchSolids";
-export type { PrecipitateEntry, SolidSpec } from "./benchSolids";
+export type { PrecipitateEntry, PrecipitateSpec, SolidSpec } from "./benchSolids";
+
 import { alphaOver, cssRgba, transformVisual } from "./phenomenaVisual";
 import {
   BOROSILICATE_3_3, P_ATM_PA, R_J_PER_MOL_K, SODA_LIME, damageStep, dryWallStepC, emberTest,
@@ -139,6 +141,9 @@ export interface ApparatusOption {
   };
 }
 
+/** 细滤饼的持液量 mL/g（工程典型值 1–2；絮体滤饼取 1.2）。只影响洗涤曲线，不参与化学。 */
+const HOLDUP_ML_PER_G = 1.2;
+
 /** 台面上一件器材实例（试剂瓶与容器统一，皆为可摆放容器）。 */
 export interface BenchItem {
   instance_id: string;
@@ -226,6 +231,9 @@ export interface BenchItem {
     cake_color?: string;
     /** 沉淀截留质量 g（与未溶固体分开记账，便于面板区分「滤的是渣还是沉淀」） */
     precipitate_g?: number;
+    /** 滤饼持液（母液）体积 mL 与组成：清水洗涤时被置换，滤液因此由浊变清（014） */
+    holdUp_mL?: number;
+    holdUp?: ContentsEntry[];
   };
   /** 水槽里的水（只有水槽用，mL）。集气瓶灌满/气体排水都在这笔账上。 */
   water_mL?: number;
@@ -337,6 +345,8 @@ export interface LabState {
   reagents: ReagentOption[];
   /** 固体试剂（事实层 phase=solid 的可玩物质，含堆密度/粒径/溶解度曲线） */
   solids: SolidSpec[];
+  /** 沉淀产物参数（熟化界面能/光敏色）：只用于表现层陈化，不参与化学计算 */
+  precipitateSpecs: PrecipitateSpec[];
   /** 活泼金属等计量终态规则（来自 reaction_rules，前端只消费不改数） */
   endpoints: EndpointRule[];
   /** 化合物物性小表（摩尔质量/密度/相态）：计量反应把 mol 折算成体积与质量用 */
@@ -1447,7 +1457,7 @@ let pourStartVolumeMl = 0;
 let pourFunnelBottleId: string | null = null;
 
 export const useLab = create<LabState>((set, get) => ({
-  reagents: [], solids: [], apparatus: [], rulesetVersion: "—", catalogLoaded: false,
+  reagents: [], solids: [], precipitateSpecs: [], apparatus: [], rulesetVersion: "—", catalogLoaded: false,
   loadCatalog: async () => {
     if (get().catalogLoaded) return;
     try {
@@ -1455,10 +1465,12 @@ export const useLab = create<LabState>((set, get) => ({
       if (!res.ok) throw new Error(`catalog HTTP ${res.status}`);
       const data = await res.json() as {
         ruleset_version: string; reagents: ReagentOption[]; solids?: SolidSpec[];
+        precipitates?: PrecipitateSpec[];
         apparatus: ApparatusOption[]; endpoints?: EndpointRule[];
         compound_physics?: LabState["compoundPhysics"];
       };
-      set({ reagents: data.reagents, solids: data.solids ?? [], apparatus: data.apparatus,
+      set({ reagents: data.reagents, solids: data.solids ?? [],
+        precipitateSpecs: data.precipitates ?? [], apparatus: data.apparatus,
         endpoints: data.endpoints ?? [], compoundPhysics: data.compound_physics ?? {},
         rulesetVersion: data.ruleset_version, catalogLoaded: true });
     } catch (err) {
@@ -1864,6 +1876,7 @@ export const useLab = create<LabState>((set, get) => ({
       /** 沉淀（014）：截留进滤饼的与穿透进滤液的，各自按 mol 记 */
       precipKept: PrecipitateEntry[]; precipThrough: PrecipitateEntry[];
       precipKeptG: number; cakeColor: string | null;
+      holdUp_mL: number; holdUp: ContentsEntry[];
     }>();
     for (const it of items) {
       if (it.apparatus_id !== "funnel_60mm" || it.volume_mL <= 1e-3) continue;
@@ -1875,6 +1888,7 @@ export const useLab = create<LabState>((set, get) => ({
           pass: 0, kept: [], through: [], liquid: [], cake_g: it.filter?.cake_g ?? 0,
           d32_mm: it.filter?.d32_mm ?? 0, bottleId: "",
           precipKept: [], precipThrough: [], precipKeptG: 0, cakeColor: it.filter?.cake_color ?? null,
+          holdUp_mL: it.filter?.holdUp_mL ?? 0, holdUp: it.filter?.holdUp ?? [],
         });
         continue;
       }
@@ -1898,7 +1912,9 @@ export const useLab = create<LabState>((set, get) => ({
         : it.volume_mL / 1e6;
       const room = Math.max(0, capacityOf(bottle) - bottle.volume_mL);
       const pass = Math.min(m3 * 1e6, it.volume_mL, room);
-      if (pass <= 1e-4) continue;
+      // 阈值只挡浮点噪声，不能挡「慢」：Ruth 方程在厚饼下每拍只有 1e-4 mL 量级，
+      // 早先按 1e-4 丢弃，等于把「滤得很慢」变成「滤不动了」——12 h 后液面纹丝不动。
+      if (pass <= 1e-9) continue;
       const ratio = pass / it.volume_mL;
       const carried = it.solids
         .map((s) => ({ ...s, mass_g: s.mass_g * ratio }))
@@ -1912,6 +1928,13 @@ export const useLab = create<LabState>((set, get) => ({
         if (s.mass_g - keepG > 1e-9) through.push({ ...s, mass_g: s.mass_g - keepG });
       }
       const keptG = kept.reduce((s, x) => s + x.mass_g, 0);
+      // ── 母液持留与洗涤（014）─────────────────────────────────────────────
+      // 滤饼不是一张干纸：细滤饼夹带 1–2 mL/g 母液。往漏斗里加清水时，清水把母液
+      // 顶出去，滤液由浊变清——这就是洗涤。用「理想置换」近似：先出来的是母液
+      // （体积 ≤ 持液量），之后才是本体液；置换完成后母液组成回到本体。
+      const holdVol = Math.max(0, f.holdUp_mL ?? 0);
+      const hold = f.holdUp ?? [];
+      const outLiquid = motherLiquorOutflow(it.contents, it.volume_mL, hold, holdVol, pass);
       // 沉淀与未溶固体同样按「随悬浮液同步搬运」处理：滤纸截留的进滤饼，
       // 穿透的随滤液进瓶（滤液不会绝对清澈——细颗粒真的会穿过去）。
       const precipKept: PrecipitateEntry[] = [];
@@ -1935,15 +1958,26 @@ export const useLab = create<LabState>((set, get) => ({
         ...(f.cake_color ? [{ color: f.cake_color, mass_g: f.cake_g }] : []),
         ...precipKept.map((p) => ({ color: p.color, mass_g: p.mol * p.molar_mass_g_mol })),
       ]) ?? f.cake_color ?? null;
+      const cakeG = f.cake_g + keptG + precipKeptG;
+      // 新母液：滤饼长大→持液量随之增加，组成取本体液（新长出的那层吸的是本体液）
+      const newHoldVol = Math.min(it.volume_mL * 0.6, cakeG * HOLDUP_ML_PER_G);
+      const newHold = newHoldVol > 1e-9
+        ? scaleContents(it.contents, newHoldVol / Math.max(1e-9, it.volume_mL))
+        : [];
       plan.set(it.instance_id, {
         pass, kept, through,
-        liquid: it.contents.map((c) => ({ ...c, volume_L: c.volume_L * ratio })),
-        cake_g: f.cake_g + keptG + precipKeptG,
-        d32_mm: keptG > 0
-          ? kept.reduce((s, x) => s + x.mass_g * x.d32_mm, 0) / keptG
+        liquid: outLiquid,
+        cake_g: cakeG,
+        // 滤饼比阻要认**全部**截留物：早先只算未溶固体的 d32，纯沉淀的滤饼拿到 d32=0，
+        // 比阻被算成无限大——4 h 只滤过 12 mL。沉淀只有 d50，按 d50 参与加权（同一粒径口径近似）。
+        d32_mm: keptG + precipKeptG > 0
+          ? (kept.reduce((s, x) => s + x.mass_g * x.d32_mm, 0)
+             + precipKept.reduce((s, x) => s + x.mol * (x.molar_mass_g_mol ?? 0) * x.d50_mm, 0))
+            / (keptG + precipKeptG)
           : f.d32_mm,
         bottleId: bottle.instance_id,
         precipKept, precipThrough, precipKeptG, cakeColor,
+        holdUp_mL: newHoldVol, holdUp: newHold,
       });
     }
     if (plan.size === 0) return;
@@ -1973,6 +2007,8 @@ export const useLab = create<LabState>((set, get) => ({
               d32_mm: p.d32_mm,
               ...(p.cakeColor ? { cake_color: p.cakeColor } : {}),
               precipitate_g: (it.filter?.precipitate_g ?? 0) + p.precipKeptG,
+              holdUp_mL: p.holdUp_mL,
+              ...(p.holdUp.length > 0 ? { holdUp: p.holdUp } : {}),
             },
           };
         }
@@ -2250,6 +2286,25 @@ export const useLab = create<LabState>((set, get) => ({
         reactionBubble.set(id, Math.max(1, bubbleRatePerS(flowMlS / 1e6)));
         reactionBubbleAt.set(id, nowMs);
       }
+    }
+
+    // ── 陈化（014）：Ostwald 熟化 + 光敏变色 ────────────────────────────────
+    // 与溶解共用同一只 250 ms 时钟：熟化是「小颗粒溶解、大颗粒长大」的净效果，
+    // 只改 d50（沉降变快、滤饼比阻变小）与显示色；mol 不动，质量守恒。
+    // 没有沉淀的容器在 agePrecipitates 首行就返回同一引用，零分配。
+    const pSpecs: Record<string, PrecipitateSpec> = {};
+    for (const sp of get().precipitateSpecs) pSpecs[sp.compound_id] = sp;
+    if (Object.keys(pSpecs).length > 0) {
+      let aged: typeof items | null = null;
+      for (let i = 0; i < items.length; i += 1) {
+        const it = items[i]!;
+        const nextP = agePrecipitates(it.precipitates, dtS, it.temperature_K, pSpecs);
+        if (nextP && nextP !== it.precipitates) {
+          if (!aged) aged = items.slice();
+          aged[i] = { ...it, precipitates: nextP };
+        }
+      }
+      if (aged) set({ items: aged });
     }
   },
 
@@ -3401,7 +3456,8 @@ function openStateSocket(): void {
               // 后台推送：只同步固相**列表**（mol 以求解器为准），不动溶液体积——
               // 体积已在同步 HTTP 结算时按 delta 扣过，这里再扣一次就是双记。
               // 下一次操作求解会用 present_phases 把两者重新对齐。
-              const applied = applyPrecipitates(it.volume_mL, msg.speciation!.precipitates ?? []);
+              const applied = applyPrecipitates(
+                it.volume_mL, msg.speciation!.precipitates ?? [], it.precipitates ?? []);
               return {
                 ...it,
                 precipitates: applied.precipitates,
@@ -3434,7 +3490,11 @@ export async function solveContainer(containerId: string): Promise<void> {
   useLab.setState({ loading: true, error: null });
   // 容器里已有的固相随请求回传：求解器据此从元素总量里扣除已沉淀部分、并允许回溶。
   // 不回传 → 沉淀量会被重复计算；回传但不扣元素 → 析出量翻倍（两种都是静默的守恒破坏）。
-  const present = (target.precipitates ?? []).map((p) => ({ phase_name: p.phase_name, mol: p.mol }));
+  // age_s 让求解器能判断亚稳相是否该陈化（文石 → 方解石）：前端只有"生成了多久"，
+  // 由每 250 ms 的时钟记，不交给求解器存状态。
+  const present = (target.precipitates ?? []).map((p) => ({
+    phase_name: p.phase_name, mol: p.mol, age_s: p.age_s ?? 0,
+  }));
   try {
     const res = await fetch("/api/v1/bench/container-state", {
       method: "POST", headers: { "content-type": "application/json" },
@@ -3452,7 +3512,8 @@ export async function solveContainer(containerId: string): Promise<void> {
     panel.phenomena = state.directives;
 
     // 固相记账：溶液体积随析出/回溶变化，固相列表以求解器为准（前端不重算 mol）。
-    const applied = applyPrecipitates(target.volume_mL, spec.precipitates ?? []);
+    const applied = applyPrecipitates(
+      target.volume_mL, spec.precipitates ?? [], target.precipitates ?? []);
     // 固相溶解产气（014）：碳酸钙遇酸 → CO₂。摩尔数来自求解器卡计量，前端只搬运。
     const gasCo2 = (spec.gas_release ?? [])
       .filter((g) => g.compound_id === "co2")

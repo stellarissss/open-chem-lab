@@ -9,8 +9,9 @@
  */
 import assert from "node:assert/strict";
 import {
-  applyPrecipitates, blendSolidColors, precipitateMassG, sedimentThicknessMm,
-  settleTauS, stokesSettlingMmS,
+  agePrecipitates, applyPrecipitates, blendSolidColors, equilibriumConcentrationMolM3,
+  lswRateConstantM3S, motherLiquorOutflow, precipitateMassG, scaleContents,
+  sedimentThicknessMm, settleTauS, stokesSettlingMmS,
 } from "../../packages/web-ui/src/benchSolids.ts";
 
 let passed = 0;
@@ -78,4 +79,61 @@ ok(onlyWhite === white.color, "质量为 0 的相不参与混色");
 ok(blendSolidColors([]) === null, "空滤饼 → 无色（调用方保留原色）");
 near(precipitateMassG(pAgCl), 0.0717, 1e-4, "固相质量 = Σ n·M（不按颜色/体积猜）");
 
-console.log(`[precip-visual] 通过 ${passed} 项断言：Stokes 速度/时间常数/层厚几何/体积扣减/滤饼混色`);
+// ── Ostwald 熟化（LSW）：r³ = r0³ + K·t ─────────────────────────────────────
+const calciteSpec = {
+  compound_id: "calcium_carbonate", label: "碳酸钙", color: "#f3f2ec",
+  d50_mm: 0.008, density_g_ml: 2.71, molar_mass_g_mol: 100.09, log_k: -8.475,
+  aging: { interfacial_energy_j_m2: 0.1, monomer_diffusivity_m2_s: 1e-9 },
+};
+const kCalc = lswRateConstantM3S(calciteSpec, 298.15);
+ok(typeof kCalc === "number" && kCalc > 0, "方解石有界面能 → LSW 速率常数 > 0");
+const csCalc = equilibriumConcentrationMolM3(calciteSpec, 298.15);
+ok(typeof csCalc === "number" && csCalc > 0, "C∞ 由 log K 反算（s=√Ksp）> 0");
+
+const base = { compound_id: "calcium_carbonate", phase_name: "Calcite", mol: 0.0005,
+  color: "#f3f2ec", d50_mm: 0.008, density_g_ml: 2.71, molar_mass_g_mol: 100.09, age_s: 0 };
+const day1 = agePrecipitates([base], 86400, 298.15, { calcium_carbonate: calciteSpec })[0];
+const day2 = agePrecipitates([{ ...day1, age_s: 86400 }], 86400, 298.15,
+  { calcium_carbonate: calciteSpec })[0];
+ok(day1.d50_mm > base.d50_mm, "静置一天粒径变大（熟化，不是不变）");
+const r3 = (d) => Math.pow(d / 2000, 3);
+near(r3(day2.d50_mm) - r3(base.d50_mm), 2 * (r3(day1.d50_mm) - r3(base.d50_mm)), 1e-20,
+  "r³ 随时间线性（LSW 指纹：第二个一天的增量 = 第一个一天的两倍）");
+
+// 缺界面能的相不参与熟化（不猜常数）：AgCl 卡没有 aging 字段
+const agclNoGamma = { ...calciteSpec, compound_id: "silver_chloride", aging: null };
+ok(lswRateConstantM3S(agclNoGamma, 298.15) === null, "缺界面能 → 不熟化（拒绝编常数）");
+const agclEntry = { ...base, compound_id: "silver_chloride", d50_mm: 0.006 };
+const agedAgCl = agePrecipitates([agclEntry], 86400, 298.15, { silver_chloride: agclNoGamma })[0];
+ok(agedAgCl.d50_mm === agclEntry.d50_mm, "无界面能的相粒径不动");
+
+// ── AgCl 光敏：一阶变暗，只改显示色 ─────────────────────────────────────────
+const photoSpec = { ...calciteSpec, compound_id: "silver_chloride", color: "#f5f6f3",
+  aging: null, photochromic: { dark_color: "#6f6577", t50_s: 900 } };
+const white0 = { compound_id: "silver_chloride", phase_name: "Cerargyrite", mol: 0.0005,
+  color: "#f5f6f3", d50_mm: 0.006, density_g_ml: 5.56, molar_mass_g_mol: 143.32, age_s: 0 };
+const half = agePrecipitates([white0], 900, 298.15, { silver_chloride: photoSpec })[0];
+ok(half.color !== white0.color, "见光 t50 后颜色开始变（白 → 灰紫）");
+ok(half.mol === white0.mol && half.d50_mm === white0.d50_mm, "光敏只改显示色，不改质量与粒径");
+const chan = (hex, i) => Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+ok(chan(half.color, 2) >= chan(half.color, 0), "白 → 灰紫：偏紫而非纯灰（蓝通道不低于红）");
+ok(chan(half.color, 0) + chan(half.color, 1) + chan(half.color, 2) > 250, "变暗后仍不是纯黑（析出的是银，不是把固相吃掉）");
+
+// ── 洗涤：母液先被顶出，之后才是本体液 ─────────────────────────────────────
+const bulkWater = [{ compound_id: "water", concentration_mol_L: 0, volume_L: 0.01 }];
+const brine = [{ compound_id: "sodium_chloride", concentration_mol_L: 0.1, volume_L: 0.001 }];
+const first = motherLiquorOutflow(bulkWater, 10, brine, 1, 1);
+ok(first.some((c) => c.compound_id === "sodium_chloride"), "先出来的是母液（含盐），不是清水");
+const saltFirst = first.find((c) => c.compound_id === "sodium_chloride");
+near(saltFirst.concentration_mol_L, 0.1, 1e-9, "第一批滤液浓度 = 母液浓度");
+const second = motherLiquorOutflow(bulkWater, 10, [], 0, 1);
+ok(!second.some((c) => c.compound_id === "sodium_chloride"), "母液置换完后滤液变清（洗涤曲线）");
+const washVol = first.reduce((v, c) => v + c.volume_L, 0);
+near(washVol, 1 / 1000, 1e-9, "流出的体积 = 通过的体积（不多不少）");
+
+// 持液量随滤饼质量增加，且不超过本体液
+const halfScaled = scaleContents(bulkWater, 0.5);
+near(halfScaled[0].volume_L, 0.005, 1e-12, "份额缩放按比例（持液量占本体一半）");
+near(scaleContents(bulkWater, 2)[0].volume_L, 0.01, 1e-12, "系数 >1 被夹到 1（持液量不超过本体液）");
+
+console.log(`[precip-visual] 通过 ${passed} 项断言：Stokes 速度/时间常数/层厚几何/体积扣减/滤饼混色/熟化/光敏/洗涤`);

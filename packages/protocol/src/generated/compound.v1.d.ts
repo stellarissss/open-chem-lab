@@ -199,6 +199,76 @@ export interface CompoundProperties {
     compound_id: string;
     mol_per_mol: number;
   };
+  /**
+   * 同质多晶（014）：同组相在同一溶液中只能出现一个。稳定相常驻候选；亚稳相按温度窗口成核（nucleates_above_K / nucleates_below_K），并可按实测 t50 表向目标相转变。选择规则属定性动力学近似，卡上必须写明来源。
+   */
+  polymorph?: {
+    /**
+     * 多晶组名（如 caco3）。同组相不共存，求解器按此互斥。
+     */
+    group: string;
+    role: "stable" | "metastable";
+    /**
+     * 低于该温度时该相成核（与同组相的 nucleates_above_K 互补）
+     */
+    nucleates_below_K?: number;
+    /**
+     * 高于该温度时该相成核
+     */
+    nucleates_above_K?: number;
+    /**
+     * 陈化后转变目标的 compound_id（亚稳相用）
+     */
+    transforms_to?: string;
+    /**
+     * 转变半衰期表（实测/文献值），按 1/T 线性插值；不给就不转变（缺数据不猜）。
+     */
+    transform?: {
+      /**
+       * @minItems 2
+       */
+      t50_table: [
+        {
+          temperature_K: number;
+          t50_s: number;
+        },
+        {
+          temperature_K: number;
+          t50_s: number;
+        },
+        ...{
+          temperature_K: number;
+          t50_s: number;
+        }[]
+      ];
+      source: string;
+    };
+  };
+  /**
+   * Ostwald 熟化（014）：LSW 理论 r³ = r0³ + Kt，K 由界面能、摩尔体积、单体扩散系数与平衡浓度给出。缺界面能的相不参与熟化（不猜常数）。
+   */
+  aging?: {
+    /**
+     * 固液界面能 J/m²（晶体生长文献汇编值，±20%）
+     */
+    interfacial_energy_j_m2: number;
+    /**
+     * 单体（离子）扩散系数；缺省按 1e-9 m²/s（水中离子量级）
+     */
+    monomer_diffusivity_m2_s?: number;
+    source: string;
+  };
+  /**
+   * 光敏变色（014，纯表现层定性现象）：仅改固相显示色，不改质量与化学出口。如 AgCl 见光析出银而变灰紫。
+   */
+  photochromic?: {
+    dark_color: string;
+    /**
+     * 实验室光照下变到一半的时间（定性量级，非量子产率推算）
+     */
+    t50_s: number;
+    note: string;
+  };
 }
 /**
  * 溶解度曲线的来源（Lange's/CRC/NTP-HSDB 直接测量值；与 logK 快照分列，避免双真理源）

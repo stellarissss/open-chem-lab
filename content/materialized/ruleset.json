@@ -77,6 +77,125 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "aluminium_chloride",
+      "names": {
+        "zh": "氯化铝",
+        "en": "aluminium chloride"
+      },
+      "formula": "AlCl3·6H2O",
+      "cas_number": "7784-13-6",
+      "data_class": "fact",
+      "properties": {
+        "strong_electrolyte": true,
+        "molar_mass_g_mol": 241.43,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Al": 1,
+          "Cl": 3
+        }
+      },
+      "safety": {
+        "ghs_codes": [
+          "H290",
+          "H315",
+          "H318",
+          "H317"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "强酸性、腐蚀性；水解生成氢氧化铝胶体，溶液对皮肤与金属都有侵蚀性"
+      },
+      "presentation": {
+        "appearance": "氯化铝水溶液（0.1 mol/L，无色至微黄）",
+        "solution_color": "#eef2f4"
+      },
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 铝体系两性，2026-12-06）"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "USGS PHREEQC minteq.dat.snapshot（Al 主物种 Al+3）+ CRC Handbook（AlCl3·6H2O 摩尔质量）",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "2016/2024",
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "浓度为用户签核的操作初始条件（非求解结果）；元素计量取自化学式"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-06",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "aluminium_hydroxide",
+      "names": {
+        "zh": "氢氧化铝",
+        "en": "aluminium hydroxide"
+      },
+      "formula": "Al(OH)3",
+      "cas_number": "21645-51-2",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 78.0,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "precipitate": true,
+        "phase_name": "Al(OH)3(a)",
+        "phase_composition": {
+          "Al": 1
+        },
+        "log_k": 10.38,
+        "crystal_density_g_ml": 2.42,
+        "d50_mm": 0.006,
+        "insoluble": true,
+        "solubility_note": "两性难溶相：酸中 Al(OH)3 + 3H+ = Al3+ + 3H2O，碱中 Al(OH)3 + OH- = Al(OH)4-（主库 Al(OH)4- 物种，log K 已签核）。溶解度由相平衡给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+        "element_composition": {
+          "Al": 1
+        }
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "沉淀产物；无急性毒性，按一般固废处置"
+      },
+      "presentation": {
+        "appearance": "白色胶状沉淀（新鲜沉淀为无定形，久置或加热渐变为三水铝石）",
+        "solid_color": "#f4f5f2"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Al(OH)3(a) / Al(OH)3 + 3 H+ = Al+3 + 3 H2O / log_k 10.38；SOLUTION_SPECIES Al+3 + 4 H2O = Al(OH)4- + 4 H+",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "2016/2024",
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；d50 为胶体聚集体典型粒径（沉降与过滤输入，表现层参数）"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-06",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "ammonia",
       "names": {
         "zh": "氨水（氨）",
@@ -142,6 +261,95 @@
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
       "rule_revision": 2,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "aragonite",
+      "names": {
+        "zh": "文石（碳酸钙）",
+        "en": "aragonite"
+      },
+      "formula": "CaCO3",
+      "cas_number": "14798-03-9",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 100.09,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "precipitate": true,
+        "phase_name": "Aragonite",
+        "phase_composition": {
+          "Ca": 1,
+          "C(4)": 1
+        },
+        "log_k": -8.36,
+        "crystal_density_g_ml": 2.93,
+        "d50_mm": 0.008,
+        "insoluble": true,
+        "solubility_note": "亚稳难溶相：log K −8.36，比方解石（−8.475）易溶，故会自发向方解石转变；溶解度由相平衡给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+        "element_composition": {
+          "Ca": 1,
+          "C(4)": 1
+        },
+        "dissolution_gas": {
+          "compound_id": "co2",
+          "mol_per_mol": 1
+        },
+        "polymorph": {
+          "group": "caco3",
+          "role": "metastable",
+          "nucleates_above_K": 313.15,
+          "transforms_to": "calcium_carbonate",
+          "transform": {
+            "t50_table": [
+              {
+                "temperature_K": 298.15,
+                "t50_s": 1728000
+              },
+              {
+                "temperature_K": 343.15,
+                "t50_s": 13800
+              }
+            ],
+            "source": "Kojima et al. 1987, Geochim. Cosmochim. Acta 51: 多晶丰度随温度变化（文石自 40 °C 起出现、高温为主），60–80 °C 文石完全转为方解石需 1000–1300 min；室温蒸馏水中约 100 d 完全转变（综述引 Metzger & Barnard 1968）。t50 取完全转变时间的 1/5，按 1/T 插值"
+          }
+        },
+        "aging": {
+          "interfacial_energy_j_m2": 0.085,
+          "monomer_diffusivity_m2_s": 1e-09,
+          "source": "晶体生长文献汇编（方解石 0.100、文石 0.085、重晶石 0.135 J/m²，±20%）；单体扩散系数取水中离子量级 1e-9 m²/s"
+        }
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "沉淀产物；无急性毒性"
+      },
+      "presentation": {
+        "appearance": "白色针状/柱状微晶（高温析出的亚稳相，久置转为方解石）",
+        "solid_color": "#f6f5ee"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Aragonite / CaCO3 = Ca+2 + CO3-2 / log_k -8.36",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "2016/2024",
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；成核温度窗口与转变半衰期表来自实测文献（定性动力学近似，卡上注明）；d50 为文石针状聚集体典型粒径"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-06",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
       "playable": true
     },
     {
@@ -230,6 +438,11 @@
         "element_composition": {
           "Ba": 1,
           "S(6)": 1
+        },
+        "aging": {
+          "interfacial_energy_j_m2": 0.135,
+          "monomer_diffusivity_m2_s": 1e-09,
+          "source": "晶体生长文献汇编（重晶石 0.135 J/m²，±20%）；单体扩散系数取水中离子量级 1e-9 m²/s"
         }
       },
       "safety": {
@@ -287,7 +500,7 @@
         "crystal_density_g_ml": 2.71,
         "d50_mm": 0.008,
         "insoluble": true,
-        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）。常温水溶液中析出稳定相方解石；40 °C 以上文石成核（见 aragonite 卡）",
         "element_composition": {
           "Ca": 1,
           "C(4)": 1
@@ -295,6 +508,16 @@
         "dissolution_gas": {
           "compound_id": "co2",
           "mol_per_mol": 1
+        },
+        "polymorph": {
+          "group": "caco3",
+          "role": "stable",
+          "nucleates_below_K": 313.15
+        },
+        "aging": {
+          "interfacial_energy_j_m2": 0.1,
+          "monomer_diffusivity_m2_s": 1e-09,
+          "source": "晶体生长文献汇编（方解石 0.100 J/m²，±20%）；单体扩散系数取水中离子量级 1e-9 m²/s"
         }
       },
       "safety": {
@@ -1350,6 +1573,11 @@
         "element_composition": {
           "Ag": 1,
           "Cl": 1
+        },
+        "photochromic": {
+          "dark_color": "#6f6577",
+          "t50_s": 900,
+          "note": "定性量级：实验室光照下 AgCl 光解出银、由白转灰紫；仅改显示色，不改质量与化学出口（01 §7.1 定性现象出口）"
         }
       },
       "safety": {
@@ -4277,5 +4505,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "59cebd48e61ba1b6f80afc2b6734cca993377b0bb940c5e7f18bc2e502288386"
+  "ruleset_sha256": "76cbf6f4636789f8bed20a58b39e47ea0358de615d62e4b9a58c7b7f32cdcc35"
 }

@@ -1,0 +1,60 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "aluminium_chloride",
+  "names": {
+    "zh": "氯化铝",
+    "en": "aluminium chloride"
+  },
+  "formula": "AlCl3·6H2O",
+  "cas_number": "7784-13-6",
+  "data_class": "fact",
+  "properties": {
+    "strong_electrolyte": true,
+    "molar_mass_g_mol": 241.43,
+    "reference_temp_K": 298.15,
+    "phase": "liquid",
+    "element_composition": {
+      "Al": 1,
+      "Cl": 3
+    }
+  },
+  "safety": {
+    "ghs_codes": [
+      "H290",
+      "H315",
+      "H318",
+      "H317"
+    ],
+    "signal_word": "danger",
+    "hazard_notes": "强酸性、腐蚀性；水解生成氢氧化铝胶体，溶液对皮肤与金属都有侵蚀性"
+  },
+  "presentation": {
+    "appearance": "氯化铝水溶液（0.1 mol/L，无色至微黄）",
+    "solution_color": "#eef2f4"
+  },
+  "reagent_solution": {
+    "concentration_mol_L": 0.1,
+    "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 铝体系两性，2026-12-06）"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "USGS PHREEQC minteq.dat.snapshot（Al 主物种 Al+3）+ CRC Handbook（AlCl3·6H2O 摩尔质量）",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "2016/2024",
+    "snapshot_date": "2026-12-06",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "浓度为用户签核的操作初始条件（非求解结果）；元素计量取自化学式"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-06",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

@@ -163,6 +163,11 @@ def run_precipitation_cases(ruleset: dict) -> int:
                 elif abs(float(p["si"])) > si_tol:
                     fail(f"{cid}: {want['phase_name']} SI={p['si']:.4f} 未落在 0±{si_tol}")
                     ok = False
+        if "ph" in exp:
+            tol_ph = float(exp.get("ph_tolerance", 0.1))
+            if abs(float(res["ph"]) - float(exp["ph"])) > tol_ph:
+                fail(f"{cid}: pH={res['ph']:.3f} ≠ 期望 {exp['ph']}±{tol_ph}")
+                ok = False
         for name in exp.get("absent_phases", []):
             p = got.get(name)
             if p and float(p["mol"]) > 1e-9:

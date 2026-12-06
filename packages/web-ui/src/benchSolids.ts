@@ -342,6 +342,29 @@ export interface PrecipitateEntry {
   molar_mass_g_mol: number;
   /** 饱和指数（面板显示；平衡时应≈0） */
   si?: number;
+  /** 生成后经过的时间 s（熟化与光敏的时钟；求解器不存状态，由前端记账） */
+  age_s?: number;
+}
+
+/**
+ * 沉淀产物的表现层参数（来自 compound 卡，`/api/v1/bench/catalog` 下发）。
+ *
+ * 与 `SolidSpec` 分开：可取样固体要的是堆密度/休止角（药匙与 Beverloo），
+ * 沉淀要的是界面能（熟化）与光敏色（AgCl），两套参数谁也不冒充谁。
+ */
+export interface PrecipitateSpec {
+  compound_id: string;
+  label: string;
+  color: string;
+  d50_mm: number;
+  density_g_ml: number;
+  molar_mass_g_mol: number;
+  /** 溶解度曲线（易溶相才有；判断熟化的平衡浓度用） */
+  solubility_curve?: SolubilityPoint[];
+  log_k?: number | null;
+  aging?: { interfacial_energy_j_m2: number; monomer_diffusivity_m2_s?: number } | null;
+  photochromic?: { dark_color: string; t50_s: number } | null;
+  metastable?: boolean;
 }
 
 /** 求解出口的一相（结构对齐 schemas/solution_speciation.v1）。 */
@@ -366,8 +389,13 @@ export interface SolvedPrecipitate {
 export function applyPrecipitates(
   volume_mL: number,
   incoming: readonly SolvedPrecipitate[],
+  /** 旧的固相列表：用来把 age_s（熟化/光敏时钟）与已变色的显示色接续过来 */
+  prev: readonly PrecipitateEntry[] = [],
+  /** 新生固相的 age_s 起点（ms 时间戳换算成 0 即可，这里只要秒） */
+  carriedAgeS: Record<string, number> = {},
 ): { volume_mL: number; precipitates: PrecipitateEntry[] } {
   let volume = volume_mL;
+  const prevByPhase = new Map(prev.map((p) => [p.phase_name, p]));
   const list: PrecipitateEntry[] = [];
   for (const p of incoming) {
     const M = p.molar_mass_g_mol ?? 0;
@@ -386,6 +414,7 @@ export function applyPrecipitates(
         density_g_ml: rho > 0 ? rho : 2.7,
         molar_mass_g_mol: M > 0 ? M : 1,
         si: p.si,
+        age_s: prevByPhase.get(p.phase_name)?.age_s ?? carriedAgeS[p.phase_name] ?? 0,
       });
     }
   }
@@ -466,6 +495,151 @@ export function blendSolidColors(
   if (total <= 0) return null;
   const to = (x: number) => Math.round(x / total).toString(16).padStart(2, "0");
   return `#${to(r)}${to(g)}${to(b)}`;
+}
+
+/* ───────────────────── 过滤：母液持留与洗涤（014） ───────────────────── */
+
+/**
+ * 滤液流出的组成：滤饼持留的母液先被顶出，之后才是本体液（理想置换近似）。
+ *
+ * 真实过滤里，滤饼夹带一层母液；加清水洗涤时先出来的是这层母液（含未反应的盐、
+ * 指示剂、有色离子），所以第一批滤液是浊的/有色的，洗到后面才清。把这条写成
+ * 「先出母液、后出本体」的置换模型，比「所有滤液同组成」多出来的正是可观察的洗涤。
+ */
+export function motherLiquorOutflow(
+  bulk: readonly ContentsEntry[],
+  bulkMl: number,
+  holdUp: readonly ContentsEntry[],
+  holdUpMl: number,
+  passMl: number,
+): ContentsEntry[] {
+  if (!(passMl > 0)) return [];
+  const hold = Math.max(0, holdUpMl);
+  const displaced = Math.min(passMl, hold);
+  if (hold > 1e-9 && holdUp.length > 0) {
+    const out = holdUp.map((c) => ({ ...c, volume_L: c.volume_L * (displaced / hold) }));
+    const straight = passMl - displaced;
+    if (straight > 1e-9 && bulkMl > 1e-9) {
+      const extra = bulk.map((c) => ({ ...c, volume_L: c.volume_L * (straight / bulkMl) }));
+      const map = new Map<string, { n: number; v: number }>();
+      for (const c of [...out, ...extra]) {
+        const e = map.get(c.compound_id) ?? { n: 0, v: 0 };
+        e.n += c.concentration_mol_L * c.volume_L;
+        e.v += c.volume_L;
+        map.set(c.compound_id, e);
+      }
+      return [...map].map(([compound_id, e]) => ({
+        compound_id, volume_L: e.v, concentration_mol_L: e.v > 1e-12 ? e.n / e.v : 0,
+      }));
+    }
+    return out;
+  }
+  return bulk.map((c) => ({ ...c, volume_L: c.volume_L * (passMl / Math.max(1e-9, bulkMl)) }));
+}
+
+/** 取一份液体的体积份额（持液量变化时用；浓度不变，体积按比例缩放）。 */
+export function scaleContents(contents: readonly ContentsEntry[], factor: number): ContentsEntry[] {
+  const k = Math.max(0, Math.min(1, factor));
+  return contents.map((c) => ({ ...c, volume_L: c.volume_L * k })).filter((c) => c.volume_L > 1e-12);
+}
+
+/* ───────────────────── 陈化：Ostwald 熟化与光敏（014） ───────────────────── */
+
+/** sRGB 十六进制按比例插值（表现层混色；不参与任何化学量）。 */
+function lerpHex(from: string, to: string, t: number): string {
+  const parse = (hex: string): [number, number, number] | null => {
+    const h = hex.replace("#", "");
+    if (h.length !== 6) return null;
+    const v = Number.parseInt(h, 16);
+    return Number.isFinite(v) ? [(v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff] : null;
+  };
+  const a = parse(from);
+  const b = parse(to);
+  if (!a || !b) return from;
+  const k = Math.max(0, Math.min(1, t));
+  const mix = (i: number) => Math.round(a[i]! + (b[i]! - a[i]!) * k).toString(16).padStart(2, "0");
+  return `#${mix(0)}${mix(1)}${mix(2)}`;
+}
+
+/**
+ * 与本体固相平衡的单体浓度 mol/m³（LSW 的 C∞）。
+ *
+ * 优先用事实层的溶解度曲线（g/100 g 水 → g/L → mol/L）；难溶相没有曲线时用卡上的
+ * log K 反算 1:1 盐的溶解度（s = √Ksp），两条都缺就返回 null —— 缺数据不猜。
+ */
+export function equilibriumConcentrationMolM3(spec: PrecipitateSpec, tempK: number): number | null {
+  const M = spec.molar_mass_g_mol;
+  if (!(M > 0)) return null;
+  const curve = spec.solubility_curve ?? [];
+  if (curve.length >= 2) {
+    const gPer100g = solubilityAt(curve, tempK); // g / 100 g 水 ≈ g / 100 mL（稀溶液）
+    if (gPer100g > 0) return (gPer100g * 10 / M) * 1000;
+  }
+  if (typeof spec.log_k === "number" && Number.isFinite(spec.log_k)) {
+    const ksp = Math.pow(10, spec.log_k);
+    if (ksp > 0) return Math.sqrt(ksp) * 1000;
+  }
+  return null;
+}
+
+/**
+ * LSW 熟化速率常数 K（m³/s）：r³ = r₀³ + K·t。
+ *
+ * K = (8/9)·γ·V_m²·D·C∞ / (R·T)（Lifshitz–Slyozov–Wagner，扩散控制）。
+ * γ 来自事实层的晶体生长文献汇编值；缺 γ 的相**不参与熟化**（不猜界面能）。
+ */
+export function lswRateConstantM3S(spec: PrecipitateSpec, tempK: number): number | null {
+  const gamma = spec.aging?.interfacial_energy_j_m2;
+  if (!(typeof gamma === "number" && gamma > 0)) return null;
+  const M = spec.molar_mass_g_mol;
+  const rho = spec.density_g_ml;
+  if (!(M > 0) || !(rho > 0)) return null;
+  const vm = M / rho / 1e6; // cm³/mol → m³/mol
+  const d = spec.aging?.monomer_diffusivity_m2_s ?? 1e-9;
+  const cs = equilibriumConcentrationMolM3(spec, tempK);
+  if (cs === null || !(cs > 0) || !(d > 0)) return null;
+  return (8 / 9) * gamma * vm * vm * d * cs / (8.314 * Math.max(1, tempK));
+}
+
+/**
+ * 陈化一拍：粒径按 LSW 粗化、AgCl 类光敏相按一阶变暗。
+ *
+ * 只改 `d50_mm` 与显示 `color`，**不改 mol/质量**——熟化是"小颗粒溶解、大颗粒长大"的
+ * 净效果，总质量守恒；光敏只改显示色（01 §7.1 定性现象出口）。
+ * 返回同一引用表示本拍无变化，避免每帧重建数组。
+ */
+export function agePrecipitates(
+  list: readonly PrecipitateEntry[] | undefined,
+  dtS: number,
+  tempK: number,
+  specs: Record<string, PrecipitateSpec>,
+): PrecipitateEntry[] | undefined {
+  if (!list || list.length === 0 || !(dtS > 0)) return list as PrecipitateEntry[] | undefined;
+  let changed = false;
+  const out = list.map((p) => {
+    const spec = specs[p.compound_id];
+    if (!spec) return p;
+    let next = p;
+    const age = (p.age_s ?? 0) + dtS;
+    if (age !== p.age_s) { next = { ...next, age_s: age }; changed = true; }
+    // Ostwald 熟化：r³ 线性增长，粒径只增不减
+    const K = lswRateConstantM3S(spec, tempK);
+    if (K && K > 0 && p.d50_mm > 0) {
+      const r0 = p.d50_mm / 2000; // d50 mm → 半径 m
+      const r = Math.cbrt(r0 * r0 * r0 + K * dtS);
+      const d50 = r * 2000;
+      if (d50 > p.d50_mm * 1.0005) { next = { ...next, d50_mm: d50 }; changed = true; }
+    }
+    // 光敏：从卡上的本色向暗色一阶趋近（AgCl 见光析银）
+    const photo = spec.photochromic;
+    if (photo && photo.t50_s > 0) {
+      const f = 1 - Math.exp(-age / photo.t50_s);
+      const color = lerpHex(spec.color, photo.dark_color, f);
+      if (color !== next.color) { next = { ...next, color }; changed = true; }
+    }
+    return next;
+  });
+  return changed ? out : (list as PrecipitateEntry[]);
 }
 
 /* ───────────────────────── 活泼金属 + 水：计量终态 ───────────────────────── */

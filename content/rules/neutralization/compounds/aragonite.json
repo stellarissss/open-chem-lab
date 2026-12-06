@@ -1,0 +1,89 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "aragonite",
+  "names": {
+    "zh": "文石（碳酸钙）",
+    "en": "aragonite"
+  },
+  "formula": "CaCO3",
+  "cas_number": "14798-03-9",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 100.09,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "precipitate": true,
+    "phase_name": "Aragonite",
+    "phase_composition": {
+      "Ca": 1,
+      "C(4)": 1
+    },
+    "log_k": -8.36,
+    "crystal_density_g_ml": 2.93,
+    "d50_mm": 0.008,
+    "insoluble": true,
+    "solubility_note": "亚稳难溶相：log K −8.36，比方解石（−8.475）易溶，故会自发向方解石转变；溶解度由相平衡给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+    "element_composition": {
+      "Ca": 1,
+      "C(4)": 1
+    },
+    "dissolution_gas": {
+      "compound_id": "co2",
+      "mol_per_mol": 1
+    },
+    "polymorph": {
+      "group": "caco3",
+      "role": "metastable",
+      "nucleates_above_K": 313.15,
+      "transforms_to": "calcium_carbonate",
+      "transform": {
+        "t50_table": [
+          {
+            "temperature_K": 298.15,
+            "t50_s": 1728000
+          },
+          {
+            "temperature_K": 343.15,
+            "t50_s": 13800
+          }
+        ],
+        "source": "Kojima et al. 1987, Geochim. Cosmochim. Acta 51: 多晶丰度随温度变化（文石自 40 °C 起出现、高温为主），60–80 °C 文石完全转为方解石需 1000–1300 min；室温蒸馏水中约 100 d 完全转变（综述引 Metzger & Barnard 1968）。t50 取完全转变时间的 1/5，按 1/T 插值"
+      }
+    },
+    "aging": {
+      "interfacial_energy_j_m2": 0.085,
+      "monomer_diffusivity_m2_s": 1e-9,
+      "source": "晶体生长文献汇编（方解石 0.100、文石 0.085、重晶石 0.135 J/m²，±20%）；单体扩散系数取水中离子量级 1e-9 m²/s"
+    }
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "沉淀产物；无急性毒性"
+  },
+  "presentation": {
+    "appearance": "白色针状/柱状微晶（高温析出的亚稳相，久置转为方解石）",
+    "solid_color": "#f6f5ee"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Aragonite / CaCO3 = Ca+2 + CO3-2 / log_k -8.36",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "2016/2024",
+    "snapshot_date": "2026-12-06",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；成核温度窗口与转变半衰期表来自实测文献（定性动力学近似，卡上注明）；d50 为文石针状聚集体典型粒径"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-06",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

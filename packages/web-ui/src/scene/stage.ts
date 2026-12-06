@@ -576,10 +576,33 @@ export class LabStage {
     const color = blendSolidColors(
       ps.map((p) => ({ color: p.color, mass_g: p.mol * p.molar_mass_g_mol })),
     ) ?? ps[0]?.color ?? "#f2f1ea";
-    // 铺展：从中心一小片向杯壁扩（面积 ∝ 覆盖率，故半径 ∝ √覆盖率）
-    const radius = baseR * (0.28 + 0.72 * Math.sqrt(rt.settleCov));
+    // 铺展模型：沉降层是**整片铺在杯底**、随覆盖率长厚（真实悬浮液不会先在正中堆一个小圆饼）。
+    // 覆盖率低时靠透明度表达「只有薄薄一层」，而不是缩成一小块——缩半径读起来像「杯里悬着个东西」。
+    const radius = baseR * (0.94 + 0.06 * Math.sqrt(rt.settleCov));
     rt.vessel.setSediment(radius, thickness, color, rt.settleCov);
     return rt.settleCov;
+  }
+
+  /** 用容器里固相的实际颜色覆盖悬浮液乳光色（陈化/光敏后的显示色优先）。 */
+  private tintColloidByPrecipitates(visual: VisualState | null, item: BenchItem): VisualState | null {
+    const ps = item.precipitates ?? [];
+    if (!visual || !visual.colloid || ps.length === 0) return visual;
+    const hex = blendSolidColors(
+      ps.map((p) => ({ color: p.color, mass_g: p.mol * p.molar_mass_g_mol })),
+    );
+    if (!hex) return visual;
+    const rgba = this.rgbaFromHex(hex);
+    if (!rgba) return visual;
+    return { ...visual, colloid: { ...visual.colloid, color: rgba } };
+  }
+
+  /** #rrggbb → 0–255 RGBA（表现层换色；不做色彩管理）。 */
+  private rgbaFromHex(hex: string): [number, number, number, number] | null {
+    const h = hex.replace("#", "");
+    if (h.length !== 6) return null;
+    const v = Number.parseInt(h, 16);
+    if (!Number.isFinite(v)) return null;
+    return [(v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff, 255];
   }
 
   /** 舞台时钟：黄金截图用 fixedTime 定格，运行时用真实时钟。 */
@@ -590,7 +613,9 @@ export class LabStage {
   /** 覆盖率越高，悬浮絮体越少：散射强度按覆盖率削掉（仅表现层，不改化学量）。 */
   private dimmedBySettling(visual: VisualState | null, coverage: number): VisualState | null {
     if (!visual || coverage <= 0.01 || !visual.colloid) return visual;
-    const keep = Math.max(0.08, 1 - 0.92 * coverage);
+    // 下限压到 2 %：杯底已经积起一层时，液里就不该再飘着可见的絮体了——
+    // 早先留 8 % 的残量，沉降到底后整杯仍在「下雪」，与杯底的饼自相矛盾。
+    const keep = Math.max(0.02, 1 - 0.98 * coverage);
     return { ...visual, colloid: { ...visual.colloid, amount: visual.colloid.amount * keep } };
   }
 
@@ -839,14 +864,21 @@ export class LabStage {
       // 沉降层（014）：每帧推进覆盖率——它是时间的函数，不能只在面板变化时刷一次
       const coverage = this.applyVesselSediment(rt, item);
       const covStamp = coverage > 0.002 ? coverage.toFixed(2) : "";
-      const signature = `${(item.volume_mL ?? 0).toFixed(2)}|${(item.temperature_K ?? 0).toFixed(2)}|${panelStamp}|${panel?.phenomena?.length ?? 0}|${covStamp}`;
+      // 固相显示色也进签名：AgCl 见光由白转灰紫，色变必须能推动重绘（熟化/光敏是连续量）
+      const colorStamp = (item.precipitates ?? []).map((pp) => pp.color).join(",");
+      const signature = `${(item.volume_mL ?? 0).toFixed(2)}|${(item.temperature_K ?? 0).toFixed(2)}|${panelStamp}|${panel?.phenomena?.length ?? 0}|${covStamp}|${colorStamp}`;
       if (signature !== rt.signature) {
         rt.visual = visualOf(item);
         rt.signature = signature;
+        // 浑浊的颜色以**容器里实际固相**为准（含陈化后的显示色），而不是指令里的初始色：
+        // 否则 AgCl 在杯里变灰紫了，悬浮液的乳光还停在白色。
+        const aged = this.tintColloidByPrecipitates(rt.visual, item);
         // 絮体沉下去就不再散射光：上清液透光率随覆盖率回升（只改散射，不改任何化学量）
-        rt.vessel.applyState(item.volume_mL, this.dimmedBySettling(rt.visual, coverage), item.temperature_K);
+        rt.vessel.applyState(item.volume_mL, this.dimmedBySettling(aged, coverage), item.temperature_K);
       }
       this.applyVesselSolids(rt.vessel, item);
+      // 悬浮颗粒逐帧下沉（014）：不能挂在签名变化里，否则「有状态变化才动一下」像被冻住
+      rt.vessel.tickFloc(this.clock() / 1000);
       // 损毁表现（011 §8）：已碎 → 容器消失（只剩台面上的碎片）；已裂 → 加一条裂纹线
       const status = item.status ?? "intact";
       rt.vessel.root.visible = status !== "broken";
