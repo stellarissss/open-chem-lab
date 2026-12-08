@@ -22,7 +22,7 @@
     "crystal_density_g_ml": 2.71,
     "d50_mm": 0.008,
     "insoluble": true,
-    "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）。常温水溶液中析出稳定相方解石；40 °C 以上文石成核（见 aragonite 卡）",
+    "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）。常温水溶液中析出稳定相方解石；40 °C 以上文石成核（见 aragonite 卡）",
     "element_composition": {
       "Ca": 1,
       "C(4)": 1

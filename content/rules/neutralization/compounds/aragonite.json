@@ -22,7 +22,7 @@
     "crystal_density_g_ml": 2.93,
     "d50_mm": 0.008,
     "insoluble": true,
-    "solubility_note": "亚稳难溶相：log K −8.36，比方解石（−8.475）易溶，故会自发向方解石转变；溶解度由相平衡给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+    "solubility_note": "亚稳难溶相：log K −8.36，比方解石（−8.475）易溶，故会自发向方解石转变；溶解度由相平衡给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
     "element_composition": {
       "Ca": 1,
       "C(4)": 1

@@ -38,7 +38,7 @@ export interface ContainerState {
    */
   mass_g?: number;
   /**
-   * 本次求解所用活度模型：I≤0.5 走 Davies(minteq)，I>0.5 切 Pitzer（01 §5.3，010 裁决）
+   * 本次求解所用活度模型：I≤0.5 走 Davies(minteq)，I>0.5 切 Pitzer（D-003-06）
    */
   activity_model?: "davies" | "pitzer";
   /**

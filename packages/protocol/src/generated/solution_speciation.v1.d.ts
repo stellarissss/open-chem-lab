@@ -42,7 +42,7 @@ export interface SolutionSpeciation {
    */
   density_g_ml?: number;
   /**
-   * 本次求解所用活度模型（01 §5.3）：I≤0.5 用 Davies(minteq)，I>0.5 切 Pitzer(pitzer.dat)
+   * 本次求解所用活度模型（D-003-06）：I≤0.5 用 Davies(minteq)，I>0.5 切 Pitzer(pitzer.dat)
    */
   activity_model?: "davies" | "pitzer";
   /**

@@ -26,7 +26,7 @@ import phreeqpython as _phreeqpython_pkg
 
 # 单位换算：输入浓度 mol/L → phreeqpython add_solution_simple 的 mmol（默认水 1L）
 _MMOL_PER_MOL_L = 1000.0
-# 活度模型适用域上限（01 §5.3：稀区 Davies，浓区 pitzer）
+# 活度模型适用域上限（D-003-06：稀区 Davies，浓区 pitzer）
 _ACTIVITY_I_LIMIT = 0.5
 # 相名进 PHREEQC 输入前的白名单校验：相名来自事实层卡（不是用户输入），
 # 但仍不允许换行/引号等能改变输入结构的字符——把「数据」当「代码」注入是另一类错误。
@@ -34,7 +34,7 @@ _PHASE_NAME_RE = re.compile(r"^[A-Za-z0-9()_:+\-. ]{1,60}$")
 
 # 元素计量不再在代码里维护（014）：每个 compound 卡带 properties.element_composition，
 # 求解器只从物化 ruleset 读取。曾经的 `_ELEMENTS_OF` 硬编码表是「化学事实埋进代码」，
-# 与 01 §5.2「计量从事实层读取」相悖，也让新物质必须改代码才能进求解。
+# 与 arch/entities.md「计量从事实层读取」相悖，也让新物质必须改代码才能进求解。
 # 关注物种（面板与现象派生只需要这些；其余留在求解内核里，不铺满推送体）。
 # 电荷守恒断言只统计以 + / - 结尾的单价物种，多价物种（Ca+2）不计入，故不破坏既有断言。
 _KEEP_SPECIES = {
@@ -641,7 +641,7 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
             })
             # 溶解产气：只对「本次减少」且卡上声明了气体的相记账。
             # 口径（卡上注明）：开放烧杯、CO₂ 全部逸出的**上界**——速率与传质未建模，
-            # 属 01 §7.1 允许的「终态半定量 + 定性现象」诚实出口；碳计量恒等于溶解摩尔，
+            # 属 01 §八 允许的「终态半定量 + 定性现象」诚实出口；碳计量恒等于溶解摩尔，
             # 由黄金用例断言（不能用亨利平衡代替：宏观平衡下 0.025 M CO₂ 未达饱和，
             # 但真实实验里局部过饱和 + 成核照样冒泡，此处取可学习的因果，不假装精确）。
             gas = card.get("dissolution_gas")
@@ -657,9 +657,9 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     activity_model = "davies"
     if snap.I >= _ACTIVITY_I_LIMIT and totals:
         # Davies(minteq) 超出适用域（I ≥ 0.5）：切 Pitzer 离子互作用模型继续求解，
-        # 而不是把「模型换库能算」说成「算不出来」（01 §5.3 裁决）。
+        # 而不是把「模型换库能算」说成「算不出来」（D-014-01）。
         # pitzer.dat 随 phreeqpython 分发，零新增依赖。
-        # 浓区不走相平衡（01 §5.3 边界）：沉淀结论作废，避免用稀区活度模型硬算高离子强度固相。
+        # 浓区不走相平衡（D-014-02）：沉淀结论作废，避免用稀区活度模型硬算高离子强度固相。
         try:
             snap = _run_engine(totals, temp_C, root, solute_mass_per_L,
                                database="pitzer.dat", database_dir=_pitzer_dir())

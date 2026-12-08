@@ -137,7 +137,7 @@ export interface CompoundProperties {
    */
   angle_of_repose_deg?: number;
   /**
-   * 溶解度曲线（g 无水物 / 100 g 水，温度升序）。010 起溶解度上限由本表给出、不由相平衡求解判定（01 §5.3）；数值为直接测量值，来源见 solubility_source。
+   * 溶解度曲线（g 无水物 / 100 g 水，温度升序）。010 起溶解度上限由本表给出、不由相平衡求解判定（D-010-01）；数值为直接测量值，来源见 solubility_source。
    *
    * @minItems 2
    */

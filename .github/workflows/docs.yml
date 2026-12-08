@@ -1,5 +1,5 @@
 # 文档与合规 CI（轻量）
-# 校验现行文档结构、LGPL-3.0 交付与静态合规红线。
+# 校验文档索引完整性、改动覆盖、LGPL-3.0 交付与静态合规红线。
 name: docs-and-compliance
 
 on:
@@ -12,7 +12,10 @@ jobs:
   docs:
     runs-on: ubuntu-latest
     steps:
+      # 覆盖检查要算 diff，需要完整历史
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: 校验现行核心文档结构
         run: |
@@ -20,12 +23,36 @@ jobs:
           test -f README.md
           test -f CREDITS.md
           test -f NOTICE
+          test -f docs/docmap.json
           test -f docs/01-Architecture.md
           test -f docs/02-Roadmap.md
           test -f docs/03-DocDD-Process.md
+          test -f docs/04-Visual-Spec.md
+          test -f docs/arch/entities.md
+          test -f docs/decisions/README.md
           test -f docs/specs/spec-001-骨架搭建.md
           test -f deploy/README-windows.md
-          echo "AI 入口 + 三份权威文档 + 当前切片规格齐全"
+          echo "AI 入口 + 索引 + 专题 + 决策 + 当前切片规格齐全"
+
+      - name: 文档索引完整性（孤儿文件 / 体积预算 / 链接与锚点 / 决策 ID）
+        run: python3 tools/docs-query.py check
+
+      - name: 文档检索工具回归（真实调用 + 纯函数边界）
+        run: python3 tests/docs/test_docs_query.py
+
+      - name: 决策索引新鲜度（README 与决策文件同步）
+        run: |
+          python3 tools/docs-query.py index
+          git diff --exit-code docs/decisions/README.md
+
+      - name: 文档覆盖（改动路径 → 必读文档 → spec 档案节）
+        run: |
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            echo "无可用 base（首次推送/手动触发），跳过覆盖检查"
+            exit 0
+          fi
+          python3 tools/docs-query.py coverage --base "$BASE"
 
       - name: 校验 LGPL-3.0 双文本许可证交付
         run: |
@@ -68,7 +95,9 @@ jobs:
           args: >-
             --no-progress
             --exclude 'https://nobook.com|https://hx.nobook.com'
-            AGENTS.md README.md CONTRIBUTING.md CREDITS.md 'docs/01-Architecture.md' 'docs/02-Roadmap.md' 'docs/03-DocDD-Process.md' 'docs/specs/**/*.md'
+            AGENTS.md README.md CONTRIBUTING.md CREDITS.md
+            'docs/01-Architecture.md' 'docs/02-Roadmap.md' 'docs/03-DocDD-Process.md' 'docs/04-Visual-Spec.md'
+            'docs/arch/**/*.md' 'docs/decisions/**/*.md' 'docs/specs/**/*.md'
           fail: true
         continue-on-error: true
 

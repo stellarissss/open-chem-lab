@@ -172,7 +172,7 @@ export interface BenchItem {
   /** 最近一次求解出口的溶液密度 g/mL（未求解时缺省，按水+溶质质量算载荷） */
   solution_density_g_ml?: number;
   /**
-   * 最近一次**玩家实际**的加入方向（飞溅等安全后果的触发源，01 §5.3）。
+   * 最近一次**玩家实际**的加入方向（飞溅等安全后果的触发源，D-010-06）。
    * 以前每次求解都硬传 acid_into_water，等于替玩家假设了操作顺序——
    * 「把水倒进浓酸」这条真实且危险的路径就永远走不到。
    */
@@ -1628,7 +1628,7 @@ export const useLab = create<LabState>((set, get) => ({
     });
 
     // 玻璃棒在容器口内划圈 = 搅拌：转速 ω = v/r（r 为棒在杯内偏离轴心的半径 20 mm），
-    // 只提高传质系数、不改溶解度上限（01 §5.3 职责分离）。
+    // 只提高传质系数、不改溶解度上限（D-010-01 职责分离）。
     if (item.apparatus_id === "stirring_rod") {
       const now = performance.now();
       const dt = Math.max(0.016, (now - rodLast.t) / 1000);

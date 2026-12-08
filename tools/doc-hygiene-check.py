@@ -5,16 +5,18 @@
 - 每份文档只含正向规格与当前状态，过程叙事留给 git log。
 - 每份 spec 只保留唯一现行状态，状态声明与状态区保持一致。
 
-检查范围：AGENTS.md、docs/01-Architecture.md、docs/02-Roadmap.md、
-docs/03-DocDD-Process.md、docs/specs/*.md、README.md、CONTRIBUTING.md、SECURITY.md。
+检查范围：AGENTS.md、docs/01-Architecture.md、docs/02-Roadmap.md、docs/04-Visual-Spec.md、
+docs/03-DocDD-Process.md、docs/arch/*.md、docs/decisions/*.md、docs/specs/*.md、
+README.md、CONTRIBUTING.md、SECURITY.md。
 
 判定规则（正向表述即通过）：
 1. specs 每份只有单一现行状态：状态区（文末「## 状态」）唯一；正文不再夹带旧状态声明。
 2. 现行文档不含过程痕迹词（见 PROCESS_MARKERS）。
 3. spec 状态行与状态区一致（粗稿在顶部声明，正式稿在文末声明，二者不共存于同一文件）；
    正文「状态：X」只允许四态词，其他取值视为逃逸状态声明。
-4. 01 §5.1「现行实体」表中的每个实体，必须在 schemas/ 有对应 *.v1.schema.json
-   （防未来契约冒充现行；规划中实体单列不检查）。
+4. docs/arch/entities.md 的 §5.1「现行实体」表中每个实体，必须在 schemas/ 有对应
+   *.v1.schema.json（防未来契约冒充现行；规划中实体单列不检查）。实体表在文档重构中
+   由 01 迁至 arch/entities.md，本规则随之迁移。
 
 能力边界（勿高估本门禁）：以上均为**字面/结构级**检查。语义级问题——目标冒充现状、
 跨文档状态语气不一致、承诺与实现脱节——本门禁抓不住，须靠 03 §2.3 回写前查漏与人工审查。
@@ -57,7 +59,10 @@ def main() -> int:
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else find_root(Path(__file__).resolve().parent)
     targets = [root / "AGENTS.md", root / "docs" / "01-Architecture.md",
                root / "docs" / "02-Roadmap.md", root / "docs" / "03-DocDD-Process.md",
+               root / "docs" / "04-Visual-Spec.md",
                root / "README.md", root / "CONTRIBUTING.md", root / "SECURITY.md"]
+    targets += sorted((root / "docs" / "arch").glob("*.md"))
+    targets += sorted((root / "docs" / "decisions").glob("*.md"))
     targets += sorted((root / "docs" / "specs").glob("*.md"))
     print(f"[doc-hygiene] root: {root}")
 
@@ -100,18 +105,18 @@ def main() -> int:
                 if raw.strip("「」*") not in STATUS_WORDS:
                     fail(f"{rel}: 正文夹带无法识别的状态声明「状态：{raw}」（只允许 {'/'.join(STATUS_WORDS)}）")
 
-    # 规则 4：01 §5.1 现行实体 ↔ schemas/ 对应（规划实体单列、不检查）
-    arch = (root / "docs" / "01-Architecture.md").read_text(encoding="utf-8")
+    # 规则 4：arch/entities.md §5.1 现行实体 ↔ schemas/ 对应（规划实体单列、不检查）
+    arch = (root / "docs" / "arch" / "entities.md").read_text(encoding="utf-8")
     if "### 5.1" in arch:
         section = arch.split("### 5.1", 1)[1]
         current_part = section.split("**规划中实体", 1)[0]
         declared = set(re.findall(r"^\|\s*`([a-z_]+)`\s*\|", current_part, re.MULTILINE))
         published = {p.name.replace(".v1.schema.json", "") for p in (root / "schemas").glob("*.v1.schema.json")}
         for entity in sorted(declared - published):
-            fail(f"01 §5.1 现行实体「{entity}」在 schemas/ 无对应文件（应移入规划段或先发 schema）")
+            fail(f"arch/entities.md §5.1 现行实体「{entity}」在 schemas/ 无对应文件（应移入规划段或先发 schema）")
         print(f"[doc-hygiene] 实体核对：§5.1 现行 {len(declared)} 个，schemas 已发布 {len(published)} 个")
     else:
-        fail("01-Architecture.md 缺 §5.1 节")
+        fail("docs/arch/entities.md 缺 §5.1 节")
 
     if errors:
         print(f"[doc-hygiene] 失败 {len(errors)} 项", file=sys.stderr)

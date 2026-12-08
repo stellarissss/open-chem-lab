@@ -5,9 +5,9 @@
 ## 先读这些
 
 0. [AGENTS.md](AGENTS.md) — AI/开发者第一站（现场指针、当前焦点、硬约束）
-1. [docs/02-Roadmap.md](docs/02-Roadmap.md) — 当前进度、里程碑、薄切片清单
-2. [docs/01-Architecture.md](docs/01-Architecture.md) — 唯一技术与产品真理源（**不可绕过**）
-3. [docs/03-DocDD-Process.md](docs/03-DocDD-Process.md) — 开发流程与 spec 写法
+1. [AGENTS.md](AGENTS.md) — 开工五步 + 当前焦点
+2. [docs/01-Architecture.md](docs/01-Architecture.md) — 真理源索引（含路由表，**不可绕过**）；正文在 `docs/arch/`、裁决在 `docs/decisions/`，用 `pnpm docs:find` 定点取
+3. [docs/03-DocDD-Process.md](docs/03-DocDD-Process.md) — 开发流程与 spec 写法（含强制「档案」节）
 4. [docs/specs/](docs/specs/) — 当前切片规格
 5. [CREDITS.md](CREDITS.md) / [NOTICE](NOTICE) — 许可证基线与 LGPL 显著声明
 
@@ -31,7 +31,7 @@
 ### 验证与门禁（敏捷轻量，见 03）
 
 - 不在每个任务收尾强制跑全套 CI；以「诚实计算红线 + 最小充分证据 + 用户随时可打断」保障质量，验证结果由测试产物与 git log 承载。
-- 产品级强制门禁已接入 CI：构建（`build`/`typecheck`）、`schema-validate`、`asset-attribution`、`content-consistency`（可取药品全部可玩）、物化幂等、`golden-cases`（工程质量对拍）、`evidence-check`、`report`（过渡期，随台面快照改造替换）、`doc-hygiene-check`、`license-scan`、部署可达 `e2e`（完整清单见 `docs/01-Architecture.md` §7.2）；`lgpl-link-check`、`rule-lint`、`dual-platform` 随相关切片接入。
+- 产品级强制门禁已接入 CI：构建（`build`/`typecheck`）、`schema-validate`、`asset-attribution`、`content-consistency`（可取药品全部可玩）、物化幂等、`golden-cases`（工程质量对拍）、`evidence-check`、`report`（过渡期，随台面快照改造替换）、`doc-hygiene-check`、`license-scan`、部署可达 `e2e`（完整清单见 `docs/arch/gates.md`）；`lgpl-link-check`、`rule-lint`、`dual-platform` 随相关切片接入。
 
 ### 内容（真实反应）贡献要求
 
@@ -51,7 +51,7 @@ effects: [ ... ]                              # 现象指令 ID，不是渲染�
 
 完整样例见 `content/rules/neutralization/compounds/hcl.json` 与 `content/rules/neutralization/rules/strong_acid_strong_base.json`。
 
-流程：**权威源 → AI 用独立解析解 + chempy/Cantera/phreeqpython 交叉对拍 → 用户人工签核 → 黄金用例进 CI**，错了不许进沙盒。黄金用例须同时校验 `sane` 与 `success`，PHREEQC `-999` 哨兵值列为非法输入。**诚实计算**：一切数值来自实时求解引擎，不虚构、不硬编码、来源锚定；黄金用例承担数值正确性回归（数值错误属常规 bug，发现即修），禁止以预设数值冒充计算结果。参数改动走 `rule_revision`（禁止原地覆盖）并补黄金用例。字段名英文 snake_case；物质名/术语/方程式双语（文档仅简体中文）。详见 `01-Architecture.md` 第五节。
+流程：**权威源 → AI 用独立解析解 + chempy/Cantera/phreeqpython 交叉对拍 → 用户人工签核 → 黄金用例进 CI**，错了不许进沙盒。黄金用例须同时校验 `sane` 与 `success`，PHREEQC `-999` 哨兵值列为非法输入。**诚实计算**：一切数值来自实时求解引擎，不虚构、不硬编码、来源锚定；黄金用例承担数值正确性回归（数值错误属常规 bug，发现即修），禁止以预设数值冒充计算结果。参数改动走 `rule_revision`（禁止原地覆盖）并补黄金用例。字段名英文 snake_case；物质名/术语/方程式双语（文档仅简体中文）。详见 `docs/arch/entities.md`。
 
 ### 美术资产贡献要求
 
@@ -62,7 +62,7 @@ effects: [ ... ]                              # 现象指令 ID，不是渲染�
 
 ### 何时需要确认重大变更
 
-以下改动须先说明动机与影响、与用户确认并同步 `01-Architecture.md`：产品定义或使命、技术栈基线、许可证基线、里程碑验收口径、实验台唯一视图/服务端求解架构/现象协议/调度、ORD 数据隔离形态、引入重组件或改变双平台约束。
+以下改动须先说明动机与影响、与用户确认并同步真理源索引与对应专题（`docs/arch/*`、`docs/decisions/*`）：产品定义或使命、技术栈基线、许可证基线、里程碑验收口径、实验台唯一视图/服务端求解架构/现象协议/调度、ORD 数据隔离形态、引入重组件或改变双平台约束。
 
 ## 行为准则
 

@@ -21,7 +21,7 @@
     "crystal_density_g_ml": 3.37,
     "d50_mm": 0.004,
     "insoluble": true,
-    "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+    "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
     "element_composition": {
       "Cu": 1
     }

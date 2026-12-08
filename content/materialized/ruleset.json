@@ -158,7 +158,7 @@
         "crystal_density_g_ml": 2.42,
         "d50_mm": 0.006,
         "insoluble": true,
-        "solubility_note": "两性难溶相：酸中 Al(OH)3 + 3H+ = Al3+ + 3H2O，碱中 Al(OH)3 + OH- = Al(OH)4-（主库 Al(OH)4- 物种，log K 已签核）。溶解度由相平衡给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+        "solubility_note": "两性难溶相：酸中 Al(OH)3 + 3H+ = Al3+ + 3H2O，碱中 Al(OH)3 + OH- = Al(OH)4-（主库 Al(OH)4- 物种，log K 已签核）。溶解度由相平衡给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
         "element_composition": {
           "Al": 1
         }
@@ -287,7 +287,7 @@
         "crystal_density_g_ml": 2.93,
         "d50_mm": 0.008,
         "insoluble": true,
-        "solubility_note": "亚稳难溶相：log K −8.36，比方解石（−8.475）易溶，故会自发向方解石转变；溶解度由相平衡给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+        "solubility_note": "亚稳难溶相：log K −8.36，比方解石（−8.475）易溶，故会自发向方解石转变；溶解度由相平衡给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
         "element_composition": {
           "Ca": 1,
           "C(4)": 1
@@ -434,7 +434,7 @@
         "crystal_density_g_ml": 4.49,
         "d50_mm": 0.005,
         "insoluble": true,
-        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
         "element_composition": {
           "Ba": 1,
           "S(6)": 1
@@ -500,7 +500,7 @@
         "crystal_density_g_ml": 2.71,
         "d50_mm": 0.008,
         "insoluble": true,
-        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）。常温水溶液中析出稳定相方解石；40 °C 以上文石成核（见 aragonite 卡）",
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）。常温水溶液中析出稳定相方解石；40 °C 以上文石成核（见 aragonite 卡）",
         "element_composition": {
           "Ca": 1,
           "C(4)": 1
@@ -718,7 +718,7 @@
         "crystal_density_g_ml": 3.37,
         "d50_mm": 0.004,
         "insoluble": true,
-        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
         "element_composition": {
           "Cu": 1
         }
@@ -1086,7 +1086,7 @@
         "crystal_density_g_ml": 3.8,
         "d50_mm": 0.003,
         "insoluble": true,
-        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
         "element_composition": {
           "Fe(3)": 1
         }
@@ -1569,7 +1569,7 @@
         "crystal_density_g_ml": 5.56,
         "d50_mm": 0.006,
         "insoluble": true,
-        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（01 §5.3 双判据）",
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
         "element_composition": {
           "Ag": 1,
           "Cl": 1
@@ -1577,7 +1577,7 @@
         "photochromic": {
           "dark_color": "#6f6577",
           "t50_s": 900,
-          "note": "定性量级：实验室光照下 AgCl 光解出银、由白转灰紫；仅改显示色，不改质量与化学出口（01 §7.1 定性现象出口）"
+          "note": "定性量级：实验室光照下 AgCl 光解出银、由白转灰紫；仅改显示色，不改质量与化学出口（01 §八 定性现象出口）"
         }
       },
       "safety": {
@@ -4505,5 +4505,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "76cbf6f4636789f8bed20a58b39e47ea0358de615d62e4b9a58c7b7f32cdcc35"
+  "ruleset_sha256": "e6846ae1abbcd30c9afb5253f4995a31bad0987bd9fa10981f64f219fd749303"
 }

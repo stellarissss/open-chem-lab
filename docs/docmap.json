@@ -1,0 +1,441 @@
+{
+  "version": 1,
+  "_comment": "文档地图：Agent 检索与门禁的共同数据源。新增/重命名文档必须同步本文件，否则 docs:check 报孤儿文件。always = 入口文件（任何任务都可能先看，不等于必须通读）；docs = 按路由加载的专题。",
+  "always": [
+    "AGENTS.md",
+    "docs/01-Architecture.md",
+    "docs/02-Roadmap.md",
+    "docs/03-DocDD-Process.md",
+    "docs/04-Visual-Spec.md"
+  ],
+  "docs": [
+    {
+      "path": "docs/arch/product.md",
+      "title": "产品定义与边界",
+      "summary": "形态、主视图、核心玩法、化学库与科学边界",
+      "tags": [
+        "产品",
+        "边界",
+        "主视图",
+        "形态",
+        "对标",
+        "教学",
+        "定位"
+      ]
+    },
+    {
+      "path": "docs/arch/overview.md",
+      "title": "架构总览",
+      "summary": "分层职责、关键解耦、现象派生、明确不采用的部件",
+      "tags": [
+        "架构",
+        "分层",
+        "解耦",
+        "现象",
+        "派生",
+        "死代码",
+        "不采用"
+      ]
+    },
+    {
+      "path": "docs/arch/stack.md",
+      "title": "技术栈与求解链",
+      "summary": "选型表、求解职责二分、渲染架构、刻意不引入",
+      "tags": [
+        "技术栈",
+        "选型",
+        "求解链",
+        "渲染",
+        "许可证",
+        "Three.js",
+        "phreeqpython"
+      ]
+    },
+    {
+      "path": "docs/arch/entities.md",
+      "title": "数据模型与实体契约",
+      "summary": "事实源层级、11 个现行实体字段、三态出口、正确性护栏",
+      "tags": [
+        "schema",
+        "实体",
+        "契约",
+        "字段",
+        "出口",
+        "三态",
+        "solution_speciation",
+        "container_state",
+        "bench_world",
+        "device_graph",
+        "snapshot"
+      ]
+    },
+    {
+      "path": "docs/arch/database.md",
+      "title": "数据库基线与扩展层",
+      "summary": "只读基线 + overlay 增量、按段合并、db_ver 进缓存键",
+      "tags": [
+        "overlay",
+        "数据库",
+        "基线",
+        "phases",
+        "minteq",
+        "db_ver",
+        "扩展层",
+        "物种缺失"
+      ]
+    },
+    {
+      "path": "docs/arch/scheduler.md",
+      "title": "自适应调度",
+      "summary": "事件唤醒、关注度评分、帧预算、内容寻址缓存、定向推送",
+      "tags": [
+        "调度",
+        "缓存",
+        "帧预算",
+        "关注度",
+        "性能",
+        "WS",
+        "推送"
+      ]
+    },
+    {
+      "path": "docs/arch/physics.md",
+      "title": "热演化与相变物理",
+      "summary": "牛顿冷却、Antoine 沸点、沸腾蒸发失水的常数与来源",
+      "tags": [
+        "温度",
+        "沸腾",
+        "蒸发",
+        "Antoine",
+        "热损",
+        "热演化",
+        "潜热"
+      ]
+    },
+    {
+      "path": "docs/arch/engineering.md",
+      "title": "工程结构",
+      "summary": "Monorepo 目录树、依赖规则、包名权威、部署形态",
+      "tags": [
+        "monorepo",
+        "包",
+        "目录",
+        "依赖",
+        "部署",
+        "命名"
+      ]
+    },
+    {
+      "path": "docs/arch/gates.md",
+      "title": "验证原则与门禁清单",
+      "summary": "任务内最小验证、CI 强制门禁全清单、门禁能力边界",
+      "tags": [
+        "门禁",
+        "CI",
+        "验证",
+        "测试",
+        "golden",
+        "证据",
+        "doc-hygiene"
+      ]
+    },
+    {
+      "path": "docs/arch/positioning.md",
+      "title": "对外口径与已知限制",
+      "summary": "对外三层口径、合规兜底、现行已知限制",
+      "tags": [
+        "对外",
+        "合规",
+        "已知限制",
+        "README",
+        "比较广告"
+      ]
+    },
+    {
+      "path": "docs/decisions/solver.md",
+      "title": "决策 · 求解口径（D-003）",
+      "summary": "水为溶剂、体积归一、指示剂、热效应、硫酸稀释、活度域、实例复用",
+      "tags": [
+        "求解",
+        "活度",
+        "pH",
+        "稀释",
+        "指示剂",
+        "水解离",
+        "实例复用"
+      ]
+    },
+    {
+      "path": "docs/decisions/measurement.md",
+      "title": "决策 · 称量与配液（D-010）",
+      "summary": "溶解度双职责、溶解焓回归、能量账、逐滴守恒、天平毛重、探头尖端",
+      "tags": [
+        "天平",
+        "称量",
+        "溶解",
+        "逐滴",
+        "搅拌",
+        "探头",
+        "溶解度",
+        "去皮"
+      ]
+    },
+    {
+      "path": "docs/decisions/device-seal.md",
+      "title": "决策 · 装置密封与结构（D-011）",
+      "summary": "密封乘法、漏率两段、玻璃热损、碎屑刚体、接合方向、重塞抽样",
+      "tags": [
+        "密封",
+        "漏气",
+        "塞子",
+        "接合",
+        "热震",
+        "干烧",
+        "碎片",
+        "塞飞"
+      ]
+    },
+    {
+      "path": "docs/decisions/device-gas.md",
+      "title": "决策 · 气压、集气与倒吸（D-011）",
+      "summary": "顶空分压、水封背压、集气纯度、产气封顶、倒吸记账",
+      "tags": [
+        "气压",
+        "集气",
+        "倒吸",
+        "水封",
+        "产气",
+        "纯度",
+        "排水法",
+        "CO2",
+        "H2"
+      ]
+    },
+    {
+      "path": "docs/decisions/filtration.md",
+      "title": "决策 · 过滤与洗涤（D-011 / D-014）",
+      "summary": "漏斗是通道不是容器、Ruth 限速、截留、滤液不清；滤饼持液与母液置换洗涤",
+      "tags": [
+        "过滤",
+        "漏斗",
+        "滤纸",
+        "滤饼",
+        "Ruth",
+        "截留",
+        "洗涤",
+        "母液",
+        "持液"
+      ]
+    },
+    {
+      "path": "docs/decisions/precipitation.md",
+      "title": "决策 · 沉淀与固液分离（D-014）",
+      "summary": "相平衡析出、多晶互斥、陈化、熟化、光敏、两性、浑浊驱动",
+      "tags": [
+        "沉淀",
+        "析出",
+        "Ksp",
+        "文石",
+        "方解石",
+        "多晶",
+        "熟化",
+        "光敏",
+        "两性",
+        "浑浊"
+      ]
+    },
+    {
+      "path": "docs/04-Visual-Spec.md",
+      "title": "视觉与操作规格",
+      "summary": "坐标标尺、场景、器材几何、材质光照、液体与现象、HUD、操作规格、验收基线",
+      "tags": [
+        "视觉",
+        "操作",
+        "材质",
+        "光照",
+        "液体",
+        "现象",
+        "HUD",
+        "截图",
+        "验收",
+        "手感",
+        "倾倒"
+      ]
+    },
+    {
+      "path": "docs/02-Roadmap.md",
+      "title": "路线图",
+      "summary": "里程碑、切片状态、下一步、环境约束",
+      "tags": [
+        "路线图",
+        "进度",
+        "里程碑",
+        "切片",
+        "下一步"
+      ]
+    },
+    {
+      "path": "docs/03-DocDD-Process.md",
+      "title": "开发流程与作业规范",
+      "summary": "Agent 作业规范、六步闭环、回写、spec 写法、变更分级",
+      "tags": [
+        "流程",
+        "规范",
+        "spec",
+        "回写",
+        "变更分级",
+        "验收"
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "paths": [
+        "schemas/**",
+        "packages/protocol/src/**"
+      ],
+      "docs": [
+        "docs/arch/entities.md",
+        "docs/arch/gates.md"
+      ]
+    },
+    {
+      "paths": [
+        "packages/solver-worker/**"
+      ],
+      "docs": [
+        "docs/arch/stack.md",
+        "docs/decisions/solver.md"
+      ]
+    },
+    {
+      "paths": [
+        "packages/gateway/src/scheduler.ts"
+      ],
+      "docs": [
+        "docs/arch/scheduler.md"
+      ]
+    },
+    {
+      "paths": [
+        "packages/gateway/**"
+      ],
+      "docs": [
+        "docs/arch/engineering.md"
+      ]
+    },
+    {
+      "paths": [
+        "packages/web-ui/src/scene/**",
+        "packages/web-ui/src/*.tsx"
+      ],
+      "docs": [
+        "docs/04-Visual-Spec.md",
+        "docs/arch/overview.md"
+      ]
+    },
+    {
+      "paths": [
+        "packages/web-ui/src/**"
+      ],
+      "docs": [
+        "docs/04-Visual-Spec.md"
+      ]
+    },
+    {
+      "paths": [
+        "content/db/**",
+        "tools/build-database.py"
+      ],
+      "docs": [
+        "docs/arch/database.md"
+      ]
+    },
+    {
+      "paths": [
+        "content/rules/**/rules/**",
+        "content/rules/**/physics/**",
+        "tools/materialize-rules.py"
+      ],
+      "docs": [
+        "docs/arch/entities.md",
+        "docs/decisions/solver.md"
+      ]
+    },
+    {
+      "paths": [
+        "packages/web-ui/src/benchSolids.ts",
+        "packages/web-ui/src/benchPhysics.ts"
+      ],
+      "docs": [
+        "docs/decisions/measurement.md",
+        "docs/decisions/solver.md"
+      ]
+    },
+    {
+      "paths": [
+        "packages/web-ui/src/devicePhysics.ts",
+        "packages/web-ui/src/deviceState.ts",
+        "tests/device-physics/**"
+      ],
+      "docs": [
+        "docs/decisions/device-seal.md",
+        "docs/decisions/device-gas.md"
+      ]
+    },
+    {
+      "paths": [
+        "content/rules/**/apparatus/**"
+      ],
+      "docs": [
+        "docs/04-Visual-Spec.md",
+        "docs/arch/entities.md"
+      ]
+    },
+    {
+      "paths": [
+        "content/rules/**/compounds/**"
+      ],
+      "docs": [
+        "docs/arch/entities.md",
+        "docs/decisions/precipitation.md",
+        "docs/decisions/measurement.md",
+        "docs/decisions/solver.md"
+      ]
+    },
+    {
+      "paths": [
+        "tests/precipitation/**"
+      ],
+      "docs": [
+        "docs/decisions/precipitation.md"
+      ]
+    },
+    {
+      "paths": [
+        "tests/bench-physics/**"
+      ],
+      "docs": [
+        "docs/arch/physics.md"
+      ]
+    },
+    {
+      "paths": [
+        "tools/doc-hygiene-check.py",
+        "tools/docs-query.py",
+        ".github/workflows/**",
+        "tests/schema-validate/**"
+      ],
+      "docs": [
+        "docs/arch/gates.md"
+      ]
+    }
+  ],
+  "budgets": {
+    "AGENTS.md": 6144,
+    "docs/01-Architecture.md": 12288,
+    "docs/arch/entities.md": 12288,
+    "docs/decisions/device-seal.md": 12288,
+    "docs/decisions/device-gas.md": 12288
+  }
+}

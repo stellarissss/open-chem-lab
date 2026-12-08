@@ -5,7 +5,7 @@
  * 称量的本质就是两栏之间的搬运，所以内容模型扩成 contents（已溶）+ solids（未溶），
  * 质量与体积都由这两栏算出来——不新增任何独立计数器，避免第二个真理源。
  *
- * 口径（写入 01 §5.3）：
+ * 口径（见 docs/decisions/measurement.md）：
  * - 体积 = 溶液体积。溶解时 ΔV = Δm / ρ_crystal（晶体真密度，表观体积近似，
  *   实际偏摩尔体积略小，误差 ≤3%，已实测标注）。**不写死 1.0**——NaCl 溶解后液面确实会涨。
  * - 每条 contents 携带 (n_i = c_i·V_i, V_i) 且 **Σ V_i = 溶液总体积**：求解器按 Σ volume_L
@@ -221,7 +221,7 @@ export interface DissolveOutcome {
  * 溶解演化一步：Noyes–Whitney 传质 + 溶解度上限 + 过饱和析出。
  *
  * - 传质系数 k_c 由 Ranz–Marshall 给（搅拌提高颗粒-流体滑移速度 → Re ↑ → Sh ↑）；
- * - 溶解度上限 C_s 来自事实层曲线，**求解器不参与饱和判定**（01 §5.3 职责分离）；
+ * - 溶解度上限 C_s 来自事实层曲线，**求解器不参与饱和判定**（D-010-01 职责分离）；
  * - C_b > C_s（过饱和）时按差额析出，析出量受已溶量限制——石膏升温即走这条路径；
  * - 溶解吸热按 van't Hoff 斜率反算的 ΔH 计入（正为吸热，降温）。
  */
@@ -605,7 +605,7 @@ export function lswRateConstantM3S(spec: PrecipitateSpec, tempK: number): number
  * 陈化一拍：粒径按 LSW 粗化、AgCl 类光敏相按一阶变暗。
  *
  * 只改 `d50_mm` 与显示 `color`，**不改 mol/质量**——熟化是"小颗粒溶解、大颗粒长大"的
- * 净效果，总质量守恒；光敏只改显示色（01 §7.1 定性现象出口）。
+ * 净效果，总质量守恒；光敏只改显示色（D-014-06）。
  * 返回同一引用表示本拍无变化，避免每帧重建数组。
  */
 export function agePrecipitates(
@@ -651,7 +651,7 @@ export function agePrecipitates(
  * 溶解是「固 ⇌ 溶」的平衡（Noyes–Whitney + 溶解度曲线），反应是不可逆的计量终态，
  * 硬塞进溶解模型只会逼我们编一个假的溶解度曲线。
  *
- * 口径（写进 01 §5.3）：
+ * 口径（见 decisions/device-gas.md，D-011-18）：
  * - 计量由 `reactants_compounds` / `products_compounds` / `gas_product` 精确给出；
  * - 限量试剂 = 金属与水各自算一遍，取小的那个（水不够时金属会剩在瓶底）；
  * - 放热 = `heat_kJ_per_extent × extent`，交给求解器记温升（前端不算比热）；
