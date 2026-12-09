@@ -74,6 +74,8 @@ jobs:
           python-version: '3.11'
       - name: 安装前端依赖（全链路验收需启动 gateway/tsx）
         run: pnpm install --frozen-lockfile
+      - name: 构建协议包（gateway 经 tsx 从 @st/protocol 的 dist 解析，dist 不入库）
+        run: pnpm --filter @st/protocol build
       - name: 安装 uv
         run: pip install uv==0.10.0
       - name: 按 lock 安装求解链（离线可复现版本）

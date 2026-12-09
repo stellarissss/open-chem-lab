@@ -26,6 +26,7 @@ import re
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -35,6 +36,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 VENV_PY = ROOT / "packages/solver-worker/.venv/bin/python"
 BUNDLE_VENV = Path("/root/.config/open-chem-lab/solver-venv/bin/python")
+LOG_DIR = Path(tempfile.gettempdir()) / "st-e2e-logs"
 SOLVER_PORT = 18768
 GATEWAY_PORT = 3004
 SOLVER = f"http://127.0.0.1:{SOLVER_PORT}"
@@ -66,6 +68,15 @@ def wait_health(url: str, timeout: float = 25.0) -> bool:
     return False
 
 
+def tail(path: Path, n: int = 40) -> str:
+    """子进程日志尾部——失败时要能看见它为什么没起来，而不是只报「不可达」。"""
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except FileNotFoundError:
+        return f"（{path} 未生成）"
+    return "\n".join(lines[-n:]) or "（日志为空）"
+
+
 def http_json(method: str, url: str, body: dict[str, Any] | None = None,
               timeout: float = 10.0) -> tuple[dict[str, Any], dict[str, str]]:
     data = json.dumps(body).encode() if body is not None else None
@@ -85,25 +96,38 @@ def eq(cond: bool, msg: str) -> None:
 
 
 def main() -> int:
-    eq(free(SOLVER_PORT) and free(GATEWAY_PORT),
-       f"端口 {SOLVER_PORT}/{GATEWAY_PORT} 被占用，无法启动全链路测试")
+    if not (free(SOLVER_PORT) and free(GATEWAY_PORT)):
+        print(f"[pipeline] FAIL 端口 {SOLVER_PORT}/{GATEWAY_PORT} 被占用，无法启动全链路测试",
+              file=sys.stderr)
+        return 1
+    gw_dir = ROOT / "packages/gateway"
+    tsx = gw_dir / "node_modules/.bin/tsx"
+    if not tsx.exists():
+        print(f"[pipeline] FAIL 缺 {tsx}：先 pnpm install", file=sys.stderr)
+        return 1
 
     env_solver = dict(os.environ, PYTHONPATH=str(ROOT / "packages/solver-worker/src"),
                       ST_REPO_ROOT=str(ROOT), HOST="127.0.0.1")
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    solver_log = LOG_DIR / "solver.log"
+    gw_log = LOG_DIR / "gateway.log"
+    solver_fh = open(solver_log, "wb")
+    gw_fh = open(gw_log, "wb")
     solver_proc = subprocess.Popen(
         [python_bin(), "-m", "st_solver_worker", "--http", "--port", str(SOLVER_PORT)],
-        cwd=ROOT, env=env_solver, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    gw_dir = ROOT / "packages/gateway"
-    tsx = gw_dir / "node_modules/.bin/tsx"
+        cwd=ROOT, env=env_solver, stdout=solver_fh, stderr=subprocess.STDOUT)
     env_gw = dict(os.environ, PORT=str(GATEWAY_PORT), HOST="127.0.0.1",
                   SOLVER_URL=SOLVER, ST_REPO_ROOT=str(ROOT))
     gw_proc = subprocess.Popen(
         [str(tsx), "src/index.ts"], cwd=gw_dir, env=env_gw,
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        stdout=gw_fh, stderr=subprocess.STDOUT)
 
     try:
-        eq(wait_health(SOLVER + "/health"), "[链路] solver /health 不可达")
-        eq(wait_health(GATEWAY + "/api/v1/health"), "[链路] gateway /api/v1/health 不可达")
+        eq(wait_health(SOLVER + "/health", 30.0),
+           f"[链路] solver /health 不可达（30s）\n--- solver.log ---\n{tail(solver_log)}")
+        # gateway 要现编译 TS，CI 冷启动比本地慢，给足 60s
+        eq(wait_health(GATEWAY + "/api/v1/health", 60.0),
+           f"[链路] gateway /api/v1/health 不可达（60s）\n--- gateway.log ---\n{tail(gw_log)}")
         print("[pipeline] OK health: solver + gateway 均可达")
 
         # ---- 环节 1：试剂架数据驱动（ruleset → catalog）----
@@ -262,6 +286,8 @@ def main() -> int:
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 proc.kill()
+        for fh in (gw_fh, solver_fh):
+            fh.close()
 
 
 if __name__ == "__main__":
