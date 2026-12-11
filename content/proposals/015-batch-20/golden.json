@@ -246,6 +246,21 @@
         }
       ],
       "failures": []
+    },
+    {
+      "case_id": "zincate_dissolve_excess_naoh",
+      "setup": "0.1 M ZnSO₄ 5 mL + 1.0 M NaOH 5 mL（OH⁻ 5 mmol，20 倍过量）",
+      "rule": "Zn(OH)₂ + 2OH⁻ → Zn(OH)₄²⁻；强碱过量（OH⁻ 为 Zn²⁺ 的 10 倍）时白色沉淀全溶（两性）。只锁「无固相」这一可学习结论，不锁强碱区的 pH 小数（活度模型在此精度有限）",
+      "compounds": [
+        "naoh",
+        "zinc_sulfate_heptahydrate"
+      ],
+      "ok": true,
+      "outcome": "solved",
+      "ph": 13.428406785361762,
+      "precipitates": [],
+      "gas_release": [],
+      "failures": []
     }
   ]
 }
