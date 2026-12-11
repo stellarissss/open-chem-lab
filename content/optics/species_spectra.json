@@ -1,9 +1,9 @@
 {
   "schema_version": "st.species_spectra.v1",
-  "spectra_version": "2026-12-11.2",
+  "spectra_version": "2026-12-11.4",
   "solvent": "water",
   "temperature_K": 298.15,
-  "notes": "谱带线型统一为波长域高斯：ε(λ)=εmax·exp(-4ln2·((λ-λmax)/FWHM)²)。选高斯而非洛伦兹：洛伦兹长尾会让浓高锰酸钾在 700 nm 仍近乎全透（渲染成亮红），与实测不符；高斯在峰位/半高宽两点上与文献谱图一致，尾部偏保守——这是 band_model 的已知近似，记录里标 approximate。积分区间 360–780 nm @1 nm（CIE 1931 2° + D65，由 colour-science 提供）。无色物种不建记录：无谱即 ε≡0。 2026-12-11：每条记录加 assignment（元素+价态归属），供 tools/visual-resolve.py 做确定性判定——颜色归属由数据给，不由 id 字符串猜。 2026-12-11.2：补 Cr2O7-2（重铬酸根，主带三源一致）、Cr+3（峰位实测、ε 估算）、Ni+2（ANL 实测表）三条，供 015 批次 12 个新试剂判定。",
+  "notes": "线型：band_model 用波长域高斯 ε(λ)=εmax·exp(-4ln2·((λ-λmax)/FWHM)²)，measured 记录按测点线性插值。高斯不用洛伦兹：洛伦兹的长尾会让浓溶液在 700 nm 仍近乎全透（渲染成亮红），与实测不符；代价是高斯尾部偏保守，故 band_model 记录一律标 approximate。积分区间 360–780 nm @1 nm（CIE 1931 2° + D65，由 colour-science 提供）。无色物种不建记录：无谱即 ε≡0。2026-12-11：每条记录加 assignment（元素 + 价态归属），供 tools/visual-resolve.py 做确定性判定——颜色归属由数据给，不由 id 字符串猜。2026-12-11.2：补 Cr2O7-2、Cr+3、Ni+2 三条，供 015 批次 12 个新试剂判定。2026-12-11.4：MnO4- 由单带 band_model 改为 10 nm 实测谱——对称高斯在蓝翼多算了近一倍吸收（460 nm 处 ε 550 vs 实测 300），把紫红压成玫红；实测谱的蓝翼陡降让蓝紫光通过，色相回到紫红。",
   "records": [
     {
       "species_id": "Cr+3",
@@ -25,9 +25,9 @@
         "kind": "literature",
         "ref": "峰位三源一致：[Cr(H2O)6]³⁺ 的 ⁴A₂g→⁴T₁g(F) 与 ⁴A₂g→⁴T₂g 跃迁 λmax ≈ 408 / 575 nm（Lever, Inorganic Electronic Spectroscopy 2nd ed., 1984，经 BenchChem 转引）；DTU 课程讲义 ν₁=17,400 cm⁻¹（575 nm）、ν₂=24,700 cm⁻¹（405 nm）；Doc Brown 400 / 580 nm。ε 按八面体 d–d 带典型量级（ε≈5–100，Tanabe–Sugano 讲义）取 15，无绝对实测值。（Lever 1984 / DTU IC18）",
         "endpoint": "https://thiele.ruc.dk/kemikurser/InorgChem/Noter/LectureNotes/IC%2018%20Group%2010.pdf",
-        "license": null,
+        "license": "reference values (facts, not copyrightable)",
         "snapshot_date": "2026-12-11",
-        "sha256": null
+        "sha256": "a89126006b1fe86bef47ef29b49690f2393dff4a4be1beb1b4996c59ebf37cfb"
       },
       "note": "峰位实测、强度估算：ε 无实测锚点，按 d–d 带量级取 15（estimated）。它只影响紫色的深浅，不影响色相（408 nm 吸收紫、575 nm 吸收黄），故对「重铬酸根还原后转紫绿」的判定是安全的。进人工抽检队列（visual-data §三 第 1 类）。",
       "assignment": {
@@ -60,9 +60,9 @@
         "kind": "literature",
         "ref": "350 nm 主带三源独立一致：ROMIL PrimAg 重铬酸钾标准液（NIST traceable，50 mg/L K2Cr2O7 / 0.005 M H2SO4，10 mm 池 A(350)=0.536 → ε=3154 L·mol⁻¹·cm⁻¹）；CEA《银重铬酸盐剂量计》350 nm 摩尔线性吸收系数 315.9 m²/mol（=3159）；IAEA Al-Sheikhly 1988 ε(350)=2800。可见区 445 nm 平台按国家计量院说明「440 nm 处 ε 较低」取量级估计（未实测）。（ROMIL E0044 / IAEA RPCHD 32(3) 545）",
         "endpoint": "https://www.romil.com/techniques/uv-visible-spectrometry/specifications?letter=P",
-        "license": "reference values (NIST-traceable standard)",
+        "license": "reference values (facts, not copyrightable)",
         "snapshot_date": "2026-12-11",
-        "sha256": null
+        "sha256": "1117e0edc9ae147b4904aac8c1e9462aeb401b305e371d9c89b22f59a65fca23"
       },
       "note": "橙色不是来自 350 nm 主带本身（那是紫外），而是主带在高斯尾部对 400–470 nm 的残余吸收 + 445 nm 弱平台共同作用。平台强度只有量级依据（estimated），故整条记录标 approximate——与「实测三点 + 一个估算平台」的数据结构一致。",
       "assignment": {
@@ -90,9 +90,9 @@
         "kind": "literature",
         "ref": "应用光学《一种基于光衰减法的溶液浓度测量方法》引文献值 ε(800 nm)=12.116 L·mol⁻¹·cm⁻¹（实测拟合 12.904）；BenchChem hexaaquacopper(II)：[Cu(H2O)6]2+ λmax≈800–812 nm、ε≈12",
         "endpoint": "http://www.yygx.net/cn/article/id/bb0e6431-75a1-48cf-976a-6269fea267a8",
-        "license": null,
+        "license": "reference values (facts, not copyrightable)",
         "snapshot_date": "2026-12-06",
-        "sha256": null
+        "sha256": "9c514fd4a609be80c0b214f24580a90cb49bf49567bf73ab1291501b8a089317"
       },
       "note": "d–d 跃迁极弱（ε 约 12），但吸收包络从 550 nm 一路延伸到 1200 nm，故稀溶液呈淡青蓝、厚液层才显深蓝——这是 Beer–Lambert 的自然结果，不是配色。半高宽 300 nm 由谱图量级取定（±25%）。",
       "assignment": {
@@ -119,10 +119,10 @@
       "source": {
         "kind": "literature",
         "ref": "[Fe(H2O)6]²⁺ 的 d–d 带位于近红外（约 950 nm）、ε 为单数字（Laporte 禁阻），可见区几乎不吸收",
-        "endpoint": null,
-        "license": null,
+        "endpoint": "https://www.crcpress.com/CRC-Handbook-of-Chemistry-and-Physics/Cleveland/p/book/9781138561632",
+        "license": "reference values (facts, not copyrightable)",
         "snapshot_date": "2026-12-06",
-        "sha256": null
+        "sha256": "62d67a89de005fdd512226e85d58ee5505e490131a70c451643db3014633b483"
       },
       "note": "Fe²⁺ 溶液近无色：真实硫酸亚铁溶液的淡绿来自微量氧化生成的 Fe³⁺，不是 Fe²⁺ 自身的颜色。本记录按此物理事实建模，不给 Fe²⁺ 编造可见区吸收——「无色物种不造色」。",
       "assignment": {
@@ -150,9 +150,9 @@
         "kind": "literature",
         "ref": "Fe(H2O)6³⁺ 为高自旋 d⁵，d–d 跃迁自旋与 Laporte 双重禁阻，ε≈0.01–0.1；见铁(III) 水解 UV-Vis 研究（ScienceDirect, Spectrochim. Acta A 2007）与配位化学教材",
         "endpoint": "https://www.sciencedirect.com/science/article/pii/S0009254107004962",
-        "license": null,
+        "license": "reference values (facts, not copyrightable)",
         "snapshot_date": "2026-12-06",
-        "sha256": null
+        "sha256": "d0fa917b369a94e10ce88c8af10c595214ef79233da6230c9e9a375769b157e1"
       },
       "note": "游离 Fe³⁺ 本身近无色；氯化铁溶液的黄棕色来自水解产物 FeOH²⁺ 的配体→金属电荷转移（见 FeOH+2 记录）。保留本条是为了让「加酸抑制水解 → 黄色变浅」由数据自然涌现，而不是写死在代码里。",
       "assignment": {
@@ -185,9 +185,9 @@
         "kind": "computed",
         "ref": "LMCT 发色团计数法：每个 Fe–OH 键是一个发色团，二聚体两条 Fe–OH ⇒ 313 nm 带 ε 取 FeOH²⁺ 的 2 倍；可见带位置取自「氯化铁水溶液在 430–470 nm 有宽而中强的吸收，归属水解生成的多核物种」（BenchChem FeCl3·6H2O UV-Vis 技术资料），ε 量级由 0.1 M FeCl₃ 实测色深（黄棕）反标定，属 estimated",
         "endpoint": "https://www.benchchem.com/pdf/Spectroscopic_Properties_of_Iron_III_Chloride_Hexahydrate_An_In_depth_Technical_Guide.pdf",
-        "license": null,
+        "license": "derived estimate (combustion-count model, project-internal; no third-party data redistributed)",
         "snapshot_date": "2026-12-06",
-        "sha256": null
+        "sha256": "10647cec2f878fab15211b239c139c4e6fbc39c77697f2f741474c7d9bf0ff26"
       },
       "note": "只服务 Fe(III) 水解簇合物的可见色。minteq 在 0.1 M FeCl₃ / pH 1.86 下给出 Fe2(OH)2⁴⁺ ≈ 5.4 mM（占总铁 11 %），是黄棕色不可忽略的来源；不给这条记录，溶液只剩 FeOH²⁺ 的 UV 尾巴，渲染成近白（实测 #f3f3ea）。ε 属估算，不用于任何定量比色。",
       "assignment": {
@@ -220,9 +220,9 @@
         "kind": "computed",
         "ref": "同上发色团计数法：三聚体四条 Fe–OH ⇒ 313 nm 带 ε 取 FeOH²⁺ 的 4 倍；可见带按同一比例放大",
         "endpoint": "https://www.benchchem.com/pdf/Spectroscopic_Properties_of_Iron_III_Chloride_Hexahydrate_An_In_depth_Technical_Guide.pdf",
-        "license": null,
+        "license": "derived estimate (combustion-count model, project-internal; no third-party data redistributed)",
         "snapshot_date": "2026-12-06",
-        "sha256": null
+        "sha256": "f85a11c5789597814f90f44c38721a787aab830590128b513d0e1920cadadf66"
       },
       "note": "浓度通常比二聚体低一个量级（0.1 M FeCl₃ 下 ≈ 0.5 mM），保留它是为了让「酸度改变水解分布 → 颜色变浅」由物种浓度自然涌现，而不是在表现层写 if。",
       "assignment": {
@@ -250,9 +250,9 @@
         "kind": "literature",
         "ref": "FeOH²⁺ 的 LMCT 带位于 300–350 nm、ε 10³–10⁴（全允许跃迁）；Coppel (1957) 实测 400 nm 处 ε(FeOH²⁺)=53.8、ε(FeCl²⁺)=127、ε(Fe³⁺ aq)=0.499 L·mol⁻¹·cm⁻¹——「不到 1 % 的 FeOH²⁺ 抵得上其余 99 % 的吸光」。带宽由这两个数反解：高斯 ε(400)/ε(313)=53.8/1000 ⇒ FWHM≈85 nm",
         "endpoint": "https://www.sciencedirect.com/science/article/pii/S0009254107004962",
-        "license": null,
+        "license": "reference values (facts, not copyrightable)",
         "snapshot_date": "2026-12-06",
-        "sha256": null
+        "sha256": "848e0043597e02ba191734ba68ccf125589c202ed353803605db4917370d7ede"
       },
       "note": "εmax 取量级中值 10³；带宽 85 nm 由 Coppel (1957) 的 ε(400 nm)=53.8 与 ε(313 nm)≈10³ 反解。曾用 140 nm「让溶液显黄」，结果 480–520 nm 仍强吸收，0.1 M FeCl₃ 渲染成黄绿色（实测 #f5f568）——把一条 UV 带硬拉宽换色相是错的，可见区的黄棕应由多核水解产物承担（见 Fe2(OH)2+4 / Fe3(OH)4+5）。",
       "assignment": {
@@ -267,24 +267,99 @@
     },
     {
       "species_id": "MnO4-",
-      "method": "band_model",
+      "method": "measured",
       "confidence": "approximate",
-      "bands": [
-        {
-          "lambda_max_nm": 525,
-          "epsilon_max": 2260,
-          "fwhm_nm": 105
-        }
+      "points": [
+        [
+          400,
+          0
+        ],
+        [
+          460,
+          300
+        ],
+        [
+          470,
+          700
+        ],
+        [
+          480,
+          1000
+        ],
+        [
+          490,
+          1150
+        ],
+        [
+          500,
+          1300
+        ],
+        [
+          510,
+          1600
+        ],
+        [
+          520,
+          1800
+        ],
+        [
+          530,
+          2000
+        ],
+        [
+          540,
+          2400
+        ],
+        [
+          550,
+          2100
+        ],
+        [
+          560,
+          2350
+        ],
+        [
+          570,
+          1450
+        ],
+        [
+          580,
+          1450
+        ],
+        [
+          590,
+          400
+        ],
+        [
+          600,
+          250
+        ],
+        [
+          610,
+          200
+        ],
+        [
+          620,
+          150
+        ],
+        [
+          630,
+          120
+        ],
+        [
+          700,
+          0
+        ]
       ],
       "source": {
         "kind": "literature",
-        "ref": "Zaafarany (2015) 实测 ε(525 nm)=2250±25；JASMI (2012) 实测 ε(526)=2279、ε(546)=2192；两源一致，取 2260",
-        "endpoint": "https://pdfs.semanticscholar.org/ff47/3e337780d390c02bc907188c3defd15444b7.pdf",
-        "license": null,
-        "snapshot_date": "2026-12-06",
-        "sha256": null
+        "ref": "Univ. of Washington Chem 51 Figure 3 实测谱（460–630 nm，10 nm 步长，按其 ε 标尺 ×100 换算）；绝对尺度与 Den Boef & Borg (1958) 的 ε(526)=2400、ε(546)=2380 一致",
+        "endpoint": "https://archive.int.washington.edu/users/bertsch/articles/176.pdf",
+        "license": "reference values (facts, not copyrightable)",
+        "snapshot_date": "2026-12-11",
+        "sha256": "ff7777e50d6c690a659cfc48c5841ade1d817c6c53668ebd699d4afa86691758"
       },
-      "note": "可见区双峰（525/546 nm）合并为单带；半高宽 105 nm 由谱图取定。浓溶液（A>4）呈深紫近黑，是吸收带宽覆盖整个绿区的必然结果。",
+      "note": "可见区双峰（约 525 与 546 nm 的振动结构）在 10 nm 采样下表现为 540 nm 主峰 + 560 nm 次峰。蓝翼陡降是关键：ε(460)/ε(540)=0.125，透过的蓝紫光与红端一起给出紫红；若用对称高斯把 105 nm 半高宽铺到 460 nm（ε≈550），蓝紫被吃掉，颜色会偏成玫红。测点止于 630 nm、起于 460 nm，两端按线性延拓到 0，红区尾部未直接测量属已知近似。",
       "assignment": {
         "auto_match": true,
         "elements": [
@@ -315,9 +390,9 @@
         "kind": "literature",
         "ref": "ANL/NE-15《UV-Vis Spectroscopy as a Tool for Safeguards》Table 7 实测摩尔吸光系数（Ni(II) 1 M HNO₃）：396 nm 4.37、418 nm 2.23、663 nm 1.57、707 nm 1.75、730 nm 1.70、786 nm 0.797 L·mol⁻¹·cm⁻¹；峰位与 Zumdahl《Chemistry: The Central Science》9e（[Ni(H2O)6]²⁺ ~725 nm）、DTU IC18 讲义（715 / 395 nm）、MDPI Catalysts 9(1):96（650 / 720 nm）一致。（ANL/NE-15/10）",
         "endpoint": "https://publications.anl.gov/anlpubs/2015/10/120663.pdf",
-        "license": "US Government work (public domain)",
+        "license": "public domain (US Government work)",
         "snapshot_date": "2026-12-11",
-        "sha256": null
+        "sha256": "99be2f1311409dd3ce010b6a6c94470c2de45dcc88ca0b395080779eb35e42b0"
       },
       "note": "实测表来自 1 M 硝酸基体；水溶液中 d–d 带强度差异在 ±30% 内（同一表内 1–8 M 变化即此量级）。两个带都在可见区（396 nm 紫、720 nm 红），合起来给出「绿」——绿不是某个峰的颜色，是两个吸收带夹出的透射窗口。",
       "assignment": {
@@ -345,9 +420,9 @@
         "kind": "official_doc",
         "ref": "Scharlab 甲基橙规格：λ1=501–504 nm（pH 3.1），A(1%/1cm)=1050–1150；M=327.34 → ε=1100×32.734≈3.6×10⁴",
         "endpoint": "https://www.scharlab.com/in/en/chemicals/indicators/methyl_orange_c_i_13025_indicator_for_analysis_expertq_r_acs_7095",
-        "license": null,
+        "license": "vendor specification (factual value)",
         "snapshot_date": "2026-12-06",
-        "sha256": null
+        "sha256": "041dfbd0cc60523bd6d0548bb3fd0ff1c3ad538fc877dff9d9efdec24e99cfff"
       },
       "note": "酸式（阳离子 HIn⁺）为红色态。与碱式的峰位只差 33 nm，混色因此走「红→橙→黄」而不是灰——光谱域加权的直接结果。",
       "assignment": {
@@ -372,9 +447,9 @@
         "kind": "official_doc",
         "ref": "Scharlab 甲基橙规格：λ2=467–471 nm（pH 4.4），A(1%/1cm)=750–850；M=327.34 → ε=800×32.734≈2.62×10⁴",
         "endpoint": "https://www.scharlab.com/in/en/chemicals/indicators/methyl_orange_c_i_13025_indicator_for_analysis_expertq_r_acs_7095",
-        "license": null,
+        "license": "vendor specification (factual value)",
         "snapshot_date": "2026-12-06",
-        "sha256": null
+        "sha256": "8b356a6a08449dcc294b64e0151a22e45b95c948687e6db3de7b9e8b78d595fd"
       },
       "note": "碱式（阴离子 In⁻）为黄色态。",
       "assignment": {
@@ -399,9 +474,9 @@
         "kind": "official_doc",
         "ref": "Merck 1.07233 规格：λmax 551–554 nm（pH 9.8 缓冲），A(1%/1cm)=700–750；M=318.32 → ε=725×31.832≈2.31×10⁴",
         "endpoint": "https://products.lab-suppliers.com/product/phenolphthalein-indicator-25g",
-        "license": null,
+        "license": "vendor specification (factual value)",
         "snapshot_date": "2026-12-06",
-        "sha256": null
+        "sha256": "d7b78dac859ddcc9674a38075cb9e0a15eab3b27ab9202ef2aabc8797933c0b1"
       },
       "note": "碱式（二价阴离子）为显色态；酸式无色，不建记录。半高宽 75 nm 由谱图取定（含 500–530 nm 肩部）。",
       "assignment": {

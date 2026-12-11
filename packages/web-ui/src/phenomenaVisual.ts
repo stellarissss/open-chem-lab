@@ -14,6 +14,8 @@ export type RGBA = [number, number, number, number];
 export interface VisualState {
   /** 溶液体色（alpha<1 透明）；由 color_change 的 acid↔base 连续插值。null=无色透明。 */
   liquid: RGBA | null;
+  /** 峰值吸光度（求解侧同一指令里的物理量）：浓溶液不该透出后墙，靠它定透光率。 */
+  absorbance: number;
   /** 体色叠加层（第二指示剂等），用于多指示剂叠加。 */
   overlays: RGBA[];
   /** 沉淀：不透明，强度 0..1，颜色来自指令 physics.color（固相卡色）。 */
@@ -39,7 +41,7 @@ export interface VisualState {
 }
 
 export const EMPTY_VISUAL: VisualState = {
-  liquid: null, overlays: [], precipitate: null, colloid: null,
+  liquid: null, absorbance: 0, overlays: [], precipitate: null, colloid: null,
   bubbles: 0, boiling: 0, layers: [], crystals: 0, convection: 0,
   thermal: null, splash: 0, diffusion: 0,
 };
@@ -132,6 +134,8 @@ export function transformVisual(directives: PhenomenonDirective[]): VisualState 
           : namedColor(String(p.color ?? "colorless"));
         // 体色是主色：必须覆盖指示剂的旧色名插值（那条只作 HUD 与旧客户端兜底）。
         out.liquid = c;
+        // 同一条指令里的 A_max 决定「能看多深」：渲染层不重算，只消费。
+        out.absorbance = Math.max(0, num(p.absorbance_max, 0));
         firstColor = false;
         if (num(p.turbidity, 0) > 0) out.colloid = { amount: clamp01(num(p.turbidity)), color: c };
         break;

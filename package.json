@@ -33,7 +33,8 @@
     "validate:constants": "packages/gateway/node_modules/.bin/tsx tests/device-physics/constants.test.mjs",
     "license:coverage": "python3 tests/license-scan/coverage.py",
     "validate:redox": "packages/solver-worker/.venv/bin/python tests/redox/test.py",
-    "validate:visual": "python3 tools/visual-resolve.py && python3 tests/visual-pipeline/test.py"
+    "validate:visual": "python3 tools/visual-resolve.py && python3 tests/visual-pipeline/test.py",
+    "validate:spectra-hash": "python3 tools/stamp-spectra.py --check"
   },
   "devDependencies": {
     "typescript": "5.9.3"

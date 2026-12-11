@@ -1,5 +1,6 @@
 {
   "schema_version": "st.visual_audit.v1",
+  "kind": "ledger",
   "note": "人工抽检台账（015）。触发条件见 docs/arch/visual-data.md §三：estimated 谱、首次出现的 spectrum-weak 物种、权威源颜色描述冲突三类全检；同批新增条目抽检 ≥20%。判定器自动结论在 auto-verdicts.json，本文件只记人的裁决，不替代数据。",
   "entries": [
     {

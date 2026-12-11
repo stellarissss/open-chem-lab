@@ -134,7 +134,21 @@ const scooped = await lab(async ([ids, jar]) => {
 }, [cu.ids, cu.jar]);
 console.log('  26-scooped(g)', JSON.stringify(scooped));
 for (const id of cu.ids) await solve(id);
-for (const id of cu.ids) console.log('  26-cu', JSON.stringify(await evidence(id)));
+const cues = [];
+for (const id of cu.ids) {
+  const ev = await evidence(id);
+  cues.push(ev);
+  console.log('  26-cu', JSON.stringify(ev));
+}
+// 这一枪证明的是「浓度↑⇒更深」，若某杯因溶解没走完而几乎无色，图就失去意义——
+// 与其悄悄存下一张读不出规律的图，不如当场失败让人重拍。
+const cuConc = cues.map((e) => {
+  const m = (e.cu_species || []).find((s) => s.startsWith('Cu+2'));
+  return m ? parseFloat(m.split(' ')[1]) : 0;
+});
+if (!(cuConc[0] > 10 && cuConc[0] < cuConc[1] && cuConc[1] < cuConc[2])) {
+  throw new Error(`26 的 Cu²⁺ 序列不成梯度（${cuConc.join(' / ')} mM）：溶解未走完，重拍`);
+}
 // 试剂瓶挪出画面：取证的是杯里的颜色，不是货架
 await lab(([waters, jar]) => {
   window.__stLab.setState((s) => ({
@@ -207,6 +221,35 @@ await view(3.0, -40, 100);
 await lab(() => window.__stLab.setState({ nearby: null, hoverId: null, selectedId: null }));
 await drive(6);
 await shot('28-indicator-pink.png');
+
+/* ---------------- 30 高锰酸钾：稀释后才看得见的紫红 ---------------- */
+// 0.02 M 原液在 45 mm 光程下 A(540)≈216，是近黑深紫——真实但拍不出「紫红」的教学观感。
+// 取 5 mL 原液进 120 mL 水（≈0.80 mmol/L，A≈8.7），屏上的颜色才是课本里那杯紫红。
+await reset();
+const mn = await lab(async () => {
+  const g = () => window.__stLab.getState();
+  const beaker = g().placeFromShelf('apparatus', 'beaker_250ml', -40, 60);
+  const water = g().placeFromShelf('reagent', 'water', -260, -160);
+  const stock = g().placeFromShelf('reagent', 'potassium_permanganate', 240, -160);
+  await new Promise((r) => setTimeout(r, 400));
+  return { beaker, water, stock };
+});
+await pourTo(mn.water, mn.beaker, 120);
+// pourTo 的目标是「杯里的绝对体积」，不是增量：先把当前液面读出来再加 3 mL。
+const mnV0 = await lab((id) => window.__stLab.getState().items.find((i) => i.instance_id === id)?.volume_mL ?? 0, mn.beaker);
+await pourTo(mn.stock, mn.beaker, mnV0 + 5, 60);
+await solve(mn.beaker);
+console.log('  30-mn', JSON.stringify(await evidence(mn.beaker)));
+await lab(([water, stock]) => {
+  window.__stLab.setState((s) => ({
+    items: s.items.map((it) => (it.instance_id === water || it.instance_id === stock)
+      ? { ...it, x_mm: it.x_mm + 900 } : it),
+  }));
+}, [mn.water, mn.stock]);
+await view(3.0, -40, 100);
+await lab(() => window.__stLab.setState({ nearby: null, hoverId: null, selectedId: null }));
+await drive(6);
+await shot('30-permanganate.png');
 
 if (errors.length) {
   console.log('\n[errors]');

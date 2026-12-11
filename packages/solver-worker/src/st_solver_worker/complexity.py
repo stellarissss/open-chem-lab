@@ -3,8 +3,8 @@
 三个指标（全部 `semi_quantitative`）：
     species_richness  浓度 > 1e-9 mol/L 的物种数
     shannon_entropy   -Σ p_i·ln p_i，p_i 为物种摩尔分数（按浓度份额）
-    mass_index        Σ w_i·M_i / Σ w_i，w_i 为摩尔分数、M_i 为物种摩尔质量
-                      （等价于数均摩尔质量：体系越"重"越大）
+    mean_molar_mass_g_mol  Σ w_i·M_i / Σ w_i，w_i 为摩尔分数、M_i 为物种摩尔质量
+                      （数均摩尔质量：这杯溶液的平均分子有多重，不是"组织复杂度"）
 
 为什么不做成"复杂度分数"或可玩目标：
     指标一旦变成分数就会被玩家当 KPI 优化，而它只是「这杯东西有多复杂」的
@@ -123,8 +123,10 @@ def _parse_group(text: str, weights: dict[str, float]) -> float:
 def compute(species: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
     """从求解出口的 species 列表算三项指标；没有任何可用物种时返回 None。
 
-    返回里带 `semi_quantitative: True` 与 `mass_index_species`（参与计算的条数/
-    总数），让读者知道 mass_index 是**部分覆盖**还是全覆盖。
+    返回里带 `semi_quantitative: True` 与 `molar_mass_coverage`（参与计算的条数/
+    总数），让读者知道数均摩尔质量是**部分覆盖**还是全覆盖。
+    命名口径：字段名自带量纲（g/mol），不叫 mass_index——「index」会让人误以为它是
+    复合评分，而它只是摩尔质量的一阶矩。
     """
     rows = [(s.get("species_id") or "", float(s.get("concentration_mol_L") or 0.0))
             for s in species or []]
@@ -139,13 +141,13 @@ def compute(species: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
     weights = _atomic_weights()
     masses = [(sid, p, molar_mass(sid, weights)) for sid, p in fractions]
     known = [(p, m) for _, p, m in masses if m is not None]
-    mass_index = (sum(p * m for p, m in known) / sum(p for p, _ in known)) if known else None
+    mean_m = (sum(p * m for p, m in known) / sum(p for p, _ in known)) if known else None
     out: dict[str, Any] = {
         "species_richness": len(rows),
         "shannon_entropy": round(entropy, 4),
         "semi_quantitative": True,
-        "mass_index_coverage": f"{len(known)}/{len(rows)}",
+        "molar_mass_coverage": f"{len(known)}/{len(rows)}",
     }
-    if mass_index is not None:
-        out["mass_index"] = round(mass_index, 3)
+    if mean_m is not None:
+        out["mean_molar_mass_g_mol"] = round(mean_m, 3)
     return out

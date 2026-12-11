@@ -282,6 +282,8 @@ def main() -> int:
         out = root / "content/visual-audit/auto-verdicts.json"
         out.parent.mkdir(parents=True, exist_ok=True)
         payload = {
+            "schema_version": "st.visual_audit.v1",
+            "kind": "verdicts",
             "generated_by": "tools/visual-resolve.py",
             "note": "自动判定台账：供人工抽检。判定输入只有卡的元素计量、卡上 insoluble、谱表 assignment——无网络、无模型。",
             "spectra_version": load_json(root / "content/optics/species_spectra.json").get("spectra_version"),

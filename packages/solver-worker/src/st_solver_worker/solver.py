@@ -706,6 +706,80 @@ def _totals_for(substances: list[dict[str, Any]], ruleset: dict[str, Any]
     return totals, total_volume_L, solute_mass_g / total_volume_L
 
 
+def inert_solid_cards(ruleset: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """惰性在场固相索引：加了进杯子、但既不溶解也不参与平衡的固体（015 修正）。
+
+    判据全部来自事实层，不逐物质点名：
+      `playable: true` + `properties.insoluble: true`
+      + 无 `element_composition`（不该有：它不提供可溶形态的元素）
+      + 无 `precipitate`（不是相平衡产物）
+      + 不被任何规则的 `endpoint.reactants_compounds` 引用（活泼金属走计量终态）
+
+    为什么需要它：这些卡以前在 solve 入口被判成 `out-of-coverage`——玩家把 MnO₂
+    丢进稀盐酸，系统回答「覆盖外物质」，等于把「它不溶」这个化学结论说成了「我们不会算」。
+    它们真正的身份是**在场的惰性固体**：不贡献元素总量，但必须在出口里如实列出，
+    并带上卡上的溶解度依据。这样「为什么不反应」由数据回答（不溶 + 无可用溶解路径），
+    而不是靠一条条手写的 none 规则。
+    """
+    endpoint_reactants = set()
+    for r in ruleset.get("reaction_rules") or []:
+        ep = r.get("endpoint") or {}
+        endpoint_reactants.update((ep.get("reactants_compounds") or {}).keys())
+    out: dict[str, dict[str, Any]] = {}
+    for c in ruleset.get("compounds", []):
+        cid = str(c.get("compound_id") or "")
+        props = c.get("properties") or {}
+        if not cid or props.get("insoluble") is not True:
+            continue
+        if props.get("precipitate") is True:
+            continue
+        if props.get("element_composition"):
+            # 有计量却又标不溶：数据自相矛盾，交给 schema 门禁去红，不在这里猜。
+            continue
+        if cid in endpoint_reactants:
+            continue
+        out[cid] = {
+            "compound_id": cid,
+            "formula": c.get("formula"),
+            "molar_mass_g_mol": float(props.get("molar_mass_g_mol") or 0.0),
+            "solubility": props.get("solubility"),
+            "solubility_note": props.get("solubility_note"),
+            "solid_color": str((c.get("presentation") or {}).get("solid_color") or "#f2f2f2"),
+        }
+    return out
+
+
+def _inert_charge(substances: list[dict[str, Any]],
+                  inert: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """惰性固相的实际投料量与出处（数据驱动，不猜）。"""
+    rows: list[dict[str, Any]] = []
+    for sub in substances:
+        card = inert.get(str(sub.get("compound_id")))
+        if card is None:
+            continue
+        n_mol: float | None = None
+        mass_g = sub.get("mass_g")
+        if mass_g is not None and card["molar_mass_g_mol"] > 0:
+            try:
+                n_mol = float(mass_g) / card["molar_mass_g_mol"]
+            except (TypeError, ValueError):
+                n_mol = None
+        if n_mol is None:
+            try:
+                n_mol = float(sub.get("concentration_mol_L", 0.0)) * float(sub.get("volume_L", 1.0))
+            except (TypeError, ValueError):
+                n_mol = 0.0
+        rows.append({
+            "compound_id": card["compound_id"],
+            "formula": card["formula"],
+            "mol": round(float(n_mol), 9),
+            "dissolved_mol": 0.0,
+            "color": card["solid_color"],
+            "basis": card["solubility_note"] or card["solubility"] or "insoluble: true",
+        })
+    return rows
+
+
 def precipitate_cards(ruleset: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """固相卡索引：PHREEQC 相名 → 卡（相名映射来自事实层，代码不写死矿物名）。
 
@@ -826,10 +900,11 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     element_map = element_compositions(ruleset)
     playable = {c["compound_id"] for c in ruleset.get("compounds", []) if c.get("playable")}
     red_eq = reductant_equivalents(ruleset)
+    inert = inert_solid_cards(ruleset)
     for sub in substances:
         cid = sub.get("compound_id")
         allowed = (cid in element_map or cid in _INDICATOR_IDS
-                   or cid in _SOLVENT_IDS or cid in red_eq)
+                   or cid in _SOLVENT_IDS or cid in red_eq or cid in inert)
         if cid not in playable or not allowed:
             return _empty_outcome(container_id, ruleset_version, "no_significant_change",
                                   reason=f"out-of-coverage: {cid}")
@@ -859,6 +934,21 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     if total_volume_L <= 0:
         return _empty_outcome(container_id, ruleset_version, "degraded",
                               confidence=0.2, reason="non-positive reactive volume")
+    # 惰性在场固相（不溶、无计量、不参与平衡）：必须在出口里如实列出，
+    # 否则「加了 MnO₂ 却什么都没发生」会变成沉默而不是结论。
+    inert_rows = _inert_charge(substances, inert)
+    if not totals:
+        # 只有溶剂与惰性固体：没有元素进入平衡，这是「没有可观测反应」而不是「覆盖外」。
+        # 原因逐条取自卡的溶解度依据（数据驱动，不写死化学解释）。
+        if inert_rows:
+            detail = "；".join(
+                f"{r['formula'] or r['compound_id']} 不溶（{r['basis']}）" for r in inert_rows)
+            out = _empty_outcome(container_id, ruleset_version, "no_significant_change",
+                                 reason=f"inert solids only: {detail}")
+            out["inert_solids"] = inert_rows
+            return out
+        return _empty_outcome(container_id, ruleset_version, "no_significant_change",
+                              reason="no solute with elemental composition")
 
     # ---- 014 固相：容器里已有的沉淀 + 候选相 ----
     cards = precipitate_cards(ruleset)
@@ -1094,6 +1184,9 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         result["complexity"] = cx
     if kin_states:
         result["kinetics"] = kin_states
+    if inert_rows:
+        # 在场但不溶的固体：溶液在算，固相也在场。不列出来，玩家会以为它消失了。
+        result["inert_solids"] = inert_rows
     if redox:
         # 价态转移的如实记录：转了多少、受谁限制、过了多久。前端据此决定还要不要继续推进。
         result["redox"] = redox

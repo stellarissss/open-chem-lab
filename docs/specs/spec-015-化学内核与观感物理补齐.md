@@ -62,8 +62,8 @@
   | 字段 | 定义 |
   |---|---|
   | `species_richness` | 浓度超过阈值（1e-9 mol/L）的物种数 |
-  | `shannon_entropy` | 物种摩尔分数分布的香农熵 |
-  | `mass_index` | 分子量分布的加权组织度（`Σ w_i·M_i / Σ w_i`） |
+  | `shannon_entropy` | 物种摩尔分数分布的香农熵（分布均匀度由它承担） |
+  | `mean_molar_mass_g_mol` | 数均摩尔质量（`Σ w_i·M_i / Σ w_i`，g/mol）：刻画质量尺度，不冒充「组织度」 |
 - 三项均标 `semi_quantitative: true`，只作体系刻画，**不作任务目标、不作引导层**。
 - **验收**：同一体系在稀释/浓缩/混合后，指标按定义单调变化；指标缺失不影响 `solved` 出口。
 
@@ -193,15 +193,15 @@
 
 ## 状态
 
-**已完成**（2026-12-11；遗留 1 项：KMnO₄ 黄金截图待采集）
+**已完成**（2026-12-11，用户验收轮复验通过）
 
 | 阶段 | 状态 | 证据 |
 |---|---|---|
-| A · 颜色地基 | ✅ 完成 | `tests/optics` 通过；黄金截图 26/27/28 已采并登记 04 §10.1（高锰酸钾缺试剂，诚实缺口） |
-| B · 速率定律 | ✅ 完成 | `tests/kinetics` 通过；8 条规则含 1 条 `none` 注入案例 |
+| A · 颜色地基 | ✅ 完成 | `tests/optics` 通过（含 MnO₄⁻ 谱形两条断言）；黄金截图 26/27/28/30 已采并登记 04 §10.1；光谱记录逐条 `license/snapshot_date/sha256`，`stamp-spectra --check` 入 CI |
+| B · 速率定律 | ✅ 完成 | `tests/kinetics` 通过；8 条规则；「不反应」由数据属性判定（惰性在场固相 `inert_solids[]`，D-015-17），MnO₂/稀盐酸与 MnO₂/水两条用例在 `golden-cases` |
 | C · 氧化还原 | ✅ 完成 | `tests/redox` 通过；两卡 2026-12-11 签核上架（货架 18 种）；黄金截图 29（三杯 0/45/300 s，f=0.02→0.60→0.998，橙红→浅米→近无色） |
 | D · 复杂度 | ✅ 完成 | `tests/complexity` 通过 |
 | E · 装置口径 | ✅ 完成 | `tests/device-physics/constants.test.mjs` 38 条断言通过 |
 | F · 合规 | ✅ 完成 | 266 依赖扫描通过；U⊆D 19 条 + 自测变红 |
 | G · 规模 | ✅ 完成（2026-12-11） | `tools/batch-intake.py` 八段流水线跑通 20 物种批次：准入 20/20、对拍 20/20（液体 8 项/固体 11 项）、黄金用例 13/13；用户批量签核后 promote，货架 30 种瓶装试剂、15 种沉淀产物；`content/proposals/015-batch-20/` 留候选表、草稿卡、对拍记录、黄金用例、签核表与逐文件 sha256；基线 `db-overlay` 与 28 条既有黄金用例保持绿。流程文档 `arch/material-intake.md` |
-| H · 收尾 | ✅ 完成 | 死代码已删；01/02/entities/decisions/04 已回写；新增 `arch/visual-data.md`（D-015-14）与 `arch/material-intake.md`；`docs:check` 28 份文档 / 63 条决策全绿。遗留：KMnO₄ 黄金截图待采集（试剂已上架，截图脚本需重跑）|
+| H · 收尾 | ✅ 完成 | 死代码已删；01/02/entities/decisions/04 已回写；新增 `arch/visual-data.md`（D-015-14）与 `arch/material-intake.md`；`docs:check` 全绿；`doc-hygiene`（单一状态 / 无过程痕迹 / §5.1 实体↔schema / AGENTS 焦点不回指已封存 spec / 04 引用截图必须存在）已入 `docs.yml` CI |

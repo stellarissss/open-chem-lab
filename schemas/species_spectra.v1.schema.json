@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://stellarissss.github.io/open-chem-lab/schemas/species_spectra.v1.schema.json",
   "title": "SpeciesSpectra",
-  "description": "物种级吸收光谱数据层（015）。溶液颜色由「物种 × 浓度 × 光程」经 Beer–Lambert 推导：光谱挂物种（Cu+2 / Fe+3 / MnO4- / 指示剂酸碱两态），不挂化合物卡。三级数据质量同一条引擎：measured（实测谱）> band_model（λmax/εmax/FWHM）> from_color（参考色反推）。无色物种不需要记录——无谱即无色。",
+  "description": "物种级吸收光谱数据层（015）。溶液颜色由「物种 × 浓度 × 光程」经 Beer–Lambert 推导：光谱挂物种（Cu+2 / Fe+3 / MnO4- / 指示剂酸碱两态），不挂化合物卡。四级数据质量同一条引擎：measured（实测逐波长）> computed（TD-DFT 激发折带）/ band_model（λmax/εmax/FWHM）> from_color（参考色反推）。无色物种不需要记录——无谱即无色。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -64,10 +64,11 @@
           "type": "string",
           "enum": [
             "measured",
+            "computed",
             "band_model",
             "from_color"
           ],
-          "description": "数据精度分级：measured=实测谱（points）；band_model=峰位/消光系数/半高宽；from_color=由参考色反推的等效谱带"
+          "description": "数据精度分级：measured=实测逐波长谱（points）；computed=量子化学激发（TD-DFT 的 λ/f）折算成带；band_model=文献峰位/消光系数/半高宽；from_color=由参考色反推的等效谱带。computed 与 band_model 走同一条高斯叠加引擎，区别只在来源与 confidence"
         },
         "confidence": {
           "type": "string",
@@ -130,6 +131,7 @@
             "properties": {
               "method": {
                 "enum": [
+                  "computed",
                   "band_model",
                   "from_color"
                 ]
@@ -175,7 +177,10 @@
       "additionalProperties": false,
       "required": [
         "kind",
-        "ref"
+        "ref",
+        "license",
+        "snapshot_date",
+        "sha256"
       ],
       "properties": {
         "kind": {
@@ -200,25 +205,19 @@
           "description": "取数页面/DOI 链接"
         },
         "license": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "数据许可（无数值许可时填 null 并在 note 说明只引用数值事实）"
+          "type": "string",
+          "minLength": 1,
+          "description": "数据许可/引用边界。数值事实本身不受版权保护，此字段记录「我们以什么身份引用它」：reference values (facts, not copyrightable) / public domain (US Government work) / vendor specification (factual value) / CC0 / CC BY 4.0。空值不接受：无法说明引用身份的谱不得入库"
         },
         "snapshot_date": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "取数日期 ISO-8601"
+          "type": "string",
+          "minLength": 10,
+          "description": "取数日期 ISO-8601（YYYY-MM-DD）"
         },
         "sha256": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "快照哈希（有落盘快照时填）"
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "记录内容哈希：本条记录去掉 sha256 字段后按 key 排序、紧凑分隔符序列化的 SHA-256。用于检测静默改动与复现（来源快照哈希另见批次 manifest）"
         }
       }
     },

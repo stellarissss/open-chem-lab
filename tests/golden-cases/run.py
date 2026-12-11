@@ -19,6 +19,7 @@ phreeqpython 实测活度 pH；ideal_expect 仅作对照展示，不参与对拍
 from __future__ import annotations
 
 import json
+import re
 import math
 import sys
 import time
@@ -32,6 +33,9 @@ from st_solver_worker import solver  # noqa: E402
 errors: list[str] = []
 # 运行时依赖指纹：由真实 import 取得，作为「依赖真被调用」的自证证据（CI grep 此行）。
 _CHEMPY_VERSION = __import__("chempy").__version__
+
+
+_ELEM_RE = re.compile(r"[A-Z][a-z]?")
 
 
 def fail(msg: str) -> None:
@@ -137,10 +141,12 @@ def run_precipitation_cases(ruleset: dict) -> int:
     for case in data["cases"]:
         cid = case["case_id"]
         res = solver.solve({"container_id": f"gcd-{cid}", **case["solve_input"]}, ruleset, REPO)
-        if res.get("outcome") != "solved":
-            fail(f"{cid}: outcome={res.get('outcome')} ({res.get('reason')})")
-            continue
         exp = case["expect"]
+        # 「没有明显变化」也是合法结论（015）：用例可显式声明期望的三态出口。
+        want_outcome = exp.get("outcome", "solved")
+        if res.get("outcome") != want_outcome:
+            fail(f"{cid}: outcome={res.get('outcome')} ({res.get('reason')})，期望 {want_outcome}")
+            continue
         got = {p["phase_name"]: p for p in res.get("precipitates", [])}
         ok = True
         for want in exp.get("precipitates", []):
@@ -172,6 +178,31 @@ def run_precipitation_cases(ruleset: dict) -> int:
             p = got.get(name)
             if p and float(p["mol"]) > 1e-9:
                 fail(f"{cid}: {name} 应为 0/缺席，实际 {float(p['mol'])*1000:.4f} mmol")
+                ok = False
+        for want in exp.get("inert_solids", []):
+            row = next((x for x in res.get("inert_solids", [])
+                        if x["compound_id"] == want["compound_id"]), None)
+            if row is None:
+                fail(f"{cid}: inert_solids 缺 {want['compound_id']}")
+                ok = False
+            elif "mol" in want and abs(float(row["mol"]) - float(want["mol"])) > max(
+                    1e-9, abs(float(want["mol"])) * rel_default):
+                fail(f"{cid}: {want['compound_id']} 在场 {float(row['mol'])*1000:.4f} mmol ≠ "
+                     f"期望 {float(want['mol'])*1000:.4f} mmol")
+                ok = False
+            elif float(row.get("dissolved_mol") or 0.0) > 1e-12:
+                fail(f"{cid}: {want['compound_id']} 声明不溶却溶了 "
+                     f"{float(row['dissolved_mol'])*1000:.4f} mmol")
+                ok = False
+        # 元素总量上限：断言「某元素根本没有进入溶液」——不靠解释文本，靠质量守恒。
+        for el, limit in (exp.get("solution_element_max_mol_L") or {}).items():
+            total = 0.0
+            for sp in res.get("species", []):
+                if el in set(_ELEM_RE.findall(str(sp["species_id"]))):
+                    total += float(sp.get("concentration_mol_L") or 0.0)
+            if total > float(limit):
+                fail(f"{cid}: 溶液 {el} 总量 {total:.3e} mol/L 超过上限 {float(limit):.1e}"
+                     f"（应完全不溶）")
                 ok = False
         for want in exp.get("gas_release", []):
             g = next((x for x in res.get("gas_release", [])

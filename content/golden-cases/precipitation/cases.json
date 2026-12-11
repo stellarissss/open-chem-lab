@@ -2,7 +2,7 @@
   "schema_version": "st.golden_cases.v1",
   "system": "precipitation",
   "ruleset_version": "neutralization-r1",
-  "description": "沉淀与固液分离黄金用例（spec-014 验收 1/2/4/5）。声明式期望：每个体系只锁『该析出多少、SI 是否在平衡、酸/氨能不能再溶、无源是否不画』——数值推导与 Ksp 活度积的对拍在 tests/precipitation/test.py，这里守的是内容层口径不回退。present_phases 模拟『杯底已有这批固相，再倒酸/氨』，走的是同一个再溶解通道。",
+  "description": "沉淀与固液分离黄金用例（spec-014 验收 1/2/4/5）。声明式期望：每个体系只锁『该析出多少、SI 是否在平衡、酸/氨能不能再溶、无源是否不画』——数值推导与 Ksp 活度积的对拍在 tests/precipitation/test.py，这里守的是内容层口径不回退。present_phases 模拟『杯底已有这批固相，再倒酸/氨』，走的是同一个再溶解通道。 含惰性固相用例：MnO₂ 在稀盐酸/纯水中不溶解，由在场量 + 溶液元素上限断言（不写死 none 规则）。",
   "database": "minteq.dat.snapshot",
   "database_overlay": "content/db/overlay/minteq/010-silver-ammine.dat",
   "mol_tolerance_rel": 0.03,
@@ -565,6 +565,77 @@
         "si_tolerance": 0.05
       },
       "rule": "文石 t50(25 °C)≈20 d（Kojima 1987 引 Metzger & Barnard：100 d 完全转变）；陈化后按方解石平衡，稳定相更难溶"
+    },
+    {
+      "case_id": "mno2_dilute_hcl_no_reaction",
+      "setup": "0.435 g MnO₂（5 mmol，约 1 mL 固体体积）+ 5 mL 0.1 M HCl + 15 mL 水（25 mL 体系，c(HCl)=0.02 M）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "manganese_dioxide",
+            "mass_g": 0.435,
+            "volume_L": 0.001,
+            "concentration_mol_L": 5.0
+          },
+          {
+            "compound_id": "hcl",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "water",
+            "concentration_mol_L": 1.0,
+            "volume_L": 0.015
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "solved",
+        "inert_solids": [
+          {
+            "compound_id": "manganese_dioxide",
+            "mol": 0.005
+          }
+        ],
+        "solution_element_max_mol_L": {
+          "Mn": 1e-09
+        },
+        "ph": 1.7,
+        "ph_tolerance": 0.12
+      },
+      "rule": "MnO₂ 不溶于稀盐酸。判据是质量守恒而不是一条手写规则：固相 5 mmol 全程在场（inert_solids），溶液里 Mn 总量 <1e-9 mol/L。热力学根源——MnO₂/Mn²⁺ 的 E°=1.23 V 低于 Cl₂/Cl⁻ 的 1.36 V，稀盐酸不足以把 Mn(IV) 还原；minteq 基线库也不含 Cl(0) 电对，模型中没有可用电子受体。浓盐酸加热才反应（动力学 + 高 Cl⁻ 活度），不在本模型范围。"
+    },
+    {
+      "case_id": "mno2_water_inert",
+      "setup": "0.435 g MnO₂ 加入 20 mL 水（无酸、无还原剂）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "manganese_dioxide",
+            "mass_g": 0.435,
+            "volume_L": 0.001,
+            "concentration_mol_L": 5.0
+          },
+          {
+            "compound_id": "water",
+            "concentration_mol_L": 1.0,
+            "volume_L": 0.02
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "no_significant_change",
+        "inert_solids": [
+          {
+            "compound_id": "manganese_dioxide",
+            "mol": 0.005
+          }
+        ],
+        "solution_element_max_mol_L": {
+          "Mn": 1e-09
+        }
+      },
+      "rule": "纯水中的 MnO₂ 没有任何可发生的反应：不溶解（CRC 溶解度 <1e-5 g/100g）、无沉淀、无气体、无电子转移。出口是 no_significant_change 带原因，而不是沉默或「覆盖外物质」——「没有明显变化」本身是一条可解释的化学结论。"
     }
   ]
 }

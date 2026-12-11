@@ -39,11 +39,10 @@
 
 ## 当前焦点
 
-**015 化学内核与观感物理补齐 · 待开始（紧急待办）**：把「一切都是算出来的」从化学数值扩到**颜色、速率、氧化态、复杂度**四个维度，并把规模产能与合规门禁补成流水线。规格见 [`specs/spec-015-化学内核与观感物理补齐.md`](docs/specs/spec-015-化学内核与观感物理补齐.md)，按阶段 A→H 推进。
+**无活跃切片（`015` 已封存，2026-12-11）**：015 化学内核与观感物理补齐已完成并通过验收返修——颜色由物种谱推导、速率七分类、氧化态解耦、复杂度诚实出口、装置常数同源、许可证 U⊆D、20 物种批次上架。现行口径一律查 `01` → `arch/` → `decisions/`，不再回读已封存 spec。
 
-- **第一刀是颜色**：溶液颜色必须由「物种 × 浓度 × 光程」推导，现状是化合物卡给固定 hex、杯里根本不显色。口径见 [`docs/decisions/optics.md`](docs/decisions/optics.md)（D-015-01…04）与 [`docs/04-Visual-Spec.md`](docs/04-Visual-Spec.md) §5.3。
-- 速率/氧化态/复杂度口径见 [`docs/decisions/chemistry-kernel.md`](docs/decisions/chemistry-kernel.md)（D-015-05…07）。
-- **014 已封存**：固相链路可追溯，但现行口径一律查上面三处，不复述。
+- **下一片方向待用户裁决**：候选（气体逸出与气液平衡 / NiS·PbS 相补齐 / 其他）见 [`docs/02-Roadmap.md`](docs/02-Roadmap.md) §四；裁决后按 `03` §2.3 写粗稿并把焦点指过去。
+- **数据供给现状**：`content/optics/species_spectra.json` 多数记录为 `band_model`（文献峰位/ε 拟合），`MnO4-` 为 `measured`（10 nm 实测谱），`computed` 档通路已定义未接入——供给策略见 [`docs/decisions/optics.md`](docs/decisions/optics.md) D-015-16，谱形与明度的分工见 D-015-18。
 
 ## 现行事实指针
 

@@ -4,8 +4,8 @@
 守的是「半定量、只作刻画、不阻塞求解」这三句话：
   1. 摩尔质量解析（含括号、电荷、水合盐）与独立算式一致，解析不了就返回 None；
   2. 指标定义自洽：等分 n 态的香农熵 = ln n；richness 按 1e-9 阈值；
-  3. 稀释不改变份额 ⇒ 熵与 mass_index 不变（定义使然，不是巧合）；
-  4. 混合使 richness 不降、熵不降；重盐的 mass_index 更大；
+  3. 稀释不改变份额 ⇒ 熵与数均摩尔质量不变（定义使然，不是巧合）；
+  4. 混合使 richness 不降、熵不降；重盐的数均摩尔质量更大；
   5. 指标是纯加法：缺失时 solved 出口与不带该字段时完全一致。
 
 用法：packages/solver-worker/.venv/bin/python tests/complexity/test.py [repo_root]
@@ -76,9 +76,9 @@ def main() -> int:
         check(a["species_richness"] == b["species_richness"], "稀释改变了物种数（份额不变，不该变）")
         check(abs(a["shannon_entropy"] - b["shannon_entropy"]) < 0.05,
               f"稀释改变了香农熵：{a['shannon_entropy']} → {b['shannon_entropy']}")
-        if "mass_index" in a and "mass_index" in b:
-            check(abs(a["mass_index"] - b["mass_index"]) < 1.0,
-                  f"稀释改变了 mass_index：{a['mass_index']} → {b['mass_index']}")
+        if "mean_molar_mass_g_mol" in a and "mean_molar_mass_g_mol" in b:
+            check(abs(a["mean_molar_mass_g_mol"] - b["mean_molar_mass_g_mol"]) < 1.0,
+                  f"稀释改变了数均摩尔质量：{a['mean_molar_mass_g_mol']} → {b['mean_molar_mass_g_mol']}")
 
     # ---------------------------------------------------------------- 4 混合与重盐
     mixed = solver.solve({"container_id": "cx-3", "timestamp_ms": 0,
@@ -92,13 +92,13 @@ def main() -> int:
     heavy = solver.solve({"container_id": "cx-4", "timestamp_ms": 0,
                           "substances": [sub("barium_chloride", 0.1)]}, root=REPO).get("complexity")
     if heavy and a:
-        check(heavy["mass_index"] > a["mass_index"],
-              f"BaCl₂ 的 mass_index 不大于 NaCl：{heavy['mass_index']} vs {a['mass_index']}")
+        check(heavy["mean_molar_mass_g_mol"] > a["mean_molar_mass_g_mol"],
+              f"BaCl₂ 的数均摩尔质量不大于 NaCl：{heavy['mean_molar_mass_g_mol']} vs {a['mean_molar_mass_g_mol']}")
     for tag, cx in [("NaCl", a), ("CaCl₂混合", m), ("BaCl₂", heavy)]:
         if cx:
             print(f"[complexity] {tag}: richness={cx['species_richness']} "
-                  f"H={cx['shannon_entropy']} mass_index={cx.get('mass_index', '—')} "
-                  f"coverage={cx['mass_index_coverage']}")
+                  f"H={cx['shannon_entropy']} mean_molar_mass_g_mol={cx.get('mean_molar_mass_g_mol', '—')} "
+                  f"coverage={cx['molar_mass_coverage']}")
 
     # ---------------------------------------------------------------- 5 纯加法
     for r in (salt, mixed):

@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stellarissss.github.io/open-chem-lab/schemas/visual_audit.v1.schema.json",
+  "title": "VisualAudit",
+  "description": "物质视觉的人工抽检台账（015）。两份文件同一契约：`content/visual-audit/ledger.json`（kind=ledger，人的裁决，只追加）与 `content/visual-audit/auto-verdicts.json`（kind=verdicts，tools/visual-resolve.py 的派生物，每次运行重建）。判定输入只有化合物卡的元素计量与 insoluble、谱表 assignment——无网络、无模型。触发条件与抽检比例见 docs/arch/visual-data.md §三。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "st.visual_audit.v1"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "ledger",
+        "verdicts"
+      ],
+      "description": "ledger=人的裁决（append-only）；verdicts=判定器派生物（可重建）"
+    },
+    "note": {
+      "type": "string",
+      "description": "文件用途与口径说明"
+    },
+    "generated_by": {
+      "type": "string",
+      "description": "kind=verdicts 时的生成器标识"
+    },
+    "generated_on": {
+      "type": "string",
+      "description": "生成日期 ISO-8601"
+    },
+    "spectra_version": {
+      "type": "string",
+      "description": "判定所依据的谱表版本（kind=verdicts）"
+    },
+    "reviewer": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "批量签核人（kind=ledger，可空）"
+    },
+    "signed_on": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "批量签核日期（kind=ledger，可空）"
+    },
+    "entries": {
+      "type": "array",
+      "description": "人的裁决条目（kind=ledger 必填）",
+      "items": {
+        "$ref": "#/$defs/Entry"
+      }
+    },
+    "verdicts": {
+      "type": "array",
+      "description": "自动判定结果（kind=verdicts 必填）",
+      "items": {
+        "$ref": "#/$defs/Verdict"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "ledger"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "entries"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "verdicts"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "verdicts"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "Entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "compound_id",
+        "reason",
+        "status"
+      ],
+      "properties": {
+        "compound_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "被抽检的化合物卡 id，须存在于 content/rules/**/compounds/"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "estimated-spectrum",
+            "spectrum-weak",
+            "source-conflict",
+            "sampling-20pct"
+          ],
+          "description": "进入人工抽检的原因：estimated 谱全检 / 首次出现的弱吸收物种 / 权威源颜色描述冲突 / 常规 20% 抽检"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "agreed",
+            "pending",
+            "disagreed"
+          ],
+          "description": "人的裁决状态；pending 表示尚未裁决"
+        },
+        "verdict": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "agree",
+            "disagree",
+            null
+          ],
+          "description": "对判定器结论的态度"
+        },
+        "reviewer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "裁决人标识"
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "裁决日期 ISO-8601"
+        },
+        "agent_note": {
+          "type": "string",
+          "description": "判定依据（数值 + 来源），供复核"
+        },
+        "resolution": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "裁决后的处置（保留/改谱/改卡），空表示尚未处置"
+        }
+      }
+    },
+    "Verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "compound_id",
+        "declared",
+        "expected",
+        "status",
+        "basis"
+      ],
+      "properties": {
+        "compound_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "declared": {
+          "type": "string",
+          "enum": [
+            "colorless",
+            "spectrum",
+            "band_model",
+            "from_color"
+          ],
+          "description": "卡上 presentation.color_source 的声明"
+        },
+        "cited_species": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "卡上 color_species 显式引用的物种"
+        },
+        "matched_species": {
+          "type": "array",
+          "description": "按 assignment 自动匹配到的显色物种（含判定用的可见峰与数据级别）",
+          "items": {
+            "$ref": "#/$defs/MatchedSpecies"
+          }
+        },
+        "visible_epsilon_max": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "可见区（380–780 nm）最大摩尔吸光系数"
+        },
+        "visible_lambda_nm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "可见区最大吸收对应的波长"
+        },
+        "expected": {
+          "type": "string",
+          "enum": [
+            "colorless",
+            "spectrum",
+            "band_model",
+            "from_color",
+            "spectrum-weak"
+          ],
+          "description": "数据支持的最高声明级别（级别只降不升）。spectrum-weak=可见区有弱吸收（峰值 <1 L·mol⁻¹·cm⁻¹），按「弱吸收物种」进人工抽检，不要求卡声明为有色"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "mismatch"
+          ],
+          "description": "ok=声明与数据一致；mismatch=偏差（须进人工台账）"
+        },
+        "basis": {
+          "type": "string",
+          "minLength": 1,
+          "description": "判定依据标识：explicit-reference（卡显式引用）/ insoluble-solid（难溶固体溶液不显色）/ no-spectrum-for-elements（元素无可归属谱）/ no-element-composition（卡缺计量，无法判定）/ matched:<species>(<method>)（按 assignment 命中）"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "补充说明"
+        }
+      }
+    },
+    "MatchedSpecies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "species_id",
+        "method",
+        "confidence"
+      ],
+      "properties": {
+        "species_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "measured",
+            "computed",
+            "band_model",
+            "from_color"
+          ]
+        },
+        "confidence": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "approximate",
+            "estimated"
+          ]
+        },
+        "visible_peak": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "可见区峰值 ε"
+        },
+        "at_nm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "该峰值对应波长"
+        },
+        "cited": {
+          "type": "boolean",
+          "description": "是否为卡上 color_species 显式引用"
+        }
+      }
+    }
+  }
+}

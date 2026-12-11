@@ -42,9 +42,10 @@ _SAT_GAIN = 1.25
 # 高吸收软化：A_max > 4 后逐步去饱和，避免浓高锰酸钾糊成一块纯色（04 §5.3）。
 _ABS_KNEE = 4.0
 _ABS_SOFT = 0.05
-# 高吸收亮度下限：A_max > 4 时把显示亮度抬到这里，否则 1e-3 M 高锰酸钾
-# 会渲染成纯黑块——「深紫」和「黑」是两种读法，后者是渲染事故。
-_ABS_LUMA_FLOOR = 0.16
+# 近黑下限：只托底、不抬亮。物理亮度压到 L*≈11 以下时兜到 0.008，避免渲染成纯 #000；
+# 早先设 0.16（L*≈47）是抬亮，会把「近黑紫红」抬成「亮玫红」，既违反「浓度↑⇒更深」，
+# 也把色相从紫红推向品红（015 验收 P3 的根因之一）。
+_ABS_LUMA_FLOOR = 0.008
 
 _COLOUR = None
 _COLOUR_ERR: str | None = None
@@ -211,8 +212,8 @@ def display_rgb(XYZ: np.ndarray, abs_max: float) -> list[int]:
         return [244, 246, 246]
     # 亮度压缩：Y^0.70 让浓溶液更深、稀溶液更浅（04 §5.3 曝光基准）。
     Y_d = _Y_WHITE * (max(float(Y), 1e-9) ** _GAMMA_Y)
-    if abs_max > _ABS_KNEE:
-        Y_d = max(Y_d, _ABS_LUMA_FLOOR)
+    # 只托底不抬亮：物理亮度已足够时一像素都不动；浓到 A≫4 时兜住「纯黑」。
+    Y_d = max(Y_d, _ABS_LUMA_FLOOR)
     lab = np.array(colour_mod.XYZ_to_Lab(colour_mod.xyY_to_XYZ([x, y, min(1.0, Y_d)])),
                    dtype=float)
     # 高吸收软化 + 饱和度增益：只动色度（a,b），不动明度 L。

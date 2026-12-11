@@ -514,7 +514,11 @@ export class VesselObject {
     const fill = Math.min(1, volumeMl / this.shape.capacity_mL);
     const dye = color ? Math.min(1, alpha * (0.55 + fill * 0.45)) : 0;
     // 2 g/L 絮体已经是"看不见对面"的悬浊液：高浑浊区不许再透光，否则读成"深色溶液"。
-    this.liquidMaterial.transmission = turbidity > 0.35 ? 0.06 : 0.62 * (1 - turbidity);
+    // 清液的透光率跟着**吸光度**走：A≈0 能看见后墙，A>5 基本看不见（真实的一杯浓高锰酸钾）。
+    // 固定 0.62 会把米色后墙采上来，紫红被拉成玫红——颜色对、观感不对，根因在这里。
+    const absorb = visual?.absorbance ?? 0;
+    const clearTransmission = 0.62 * Math.pow(10, -0.15 * Math.max(0, absorb));
+    this.liquidMaterial.transmission = turbidity > 0.35 ? 0.06 : clearTransmission * (1 - turbidity);
     this.liquidMaterial.opacity = turbidity > 0.35
       ? Math.min(0.96, 0.5 + turbidity * 0.46) : 0.96;
     this.liquidMaterial.attenuationDistance = 30 + (1 - dye) * 240;

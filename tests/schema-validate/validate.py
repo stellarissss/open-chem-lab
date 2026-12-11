@@ -36,6 +36,7 @@ SCHEMA_MAP = {
     "solution_speciation": "solution_speciation.v1.schema.json",
     "thermal_constants": "thermal_constants.v1.schema.json",
     "species_spectra": "species_spectra.v1.schema.json",
+    "visual_audit": "visual_audit.v1.schema.json",
 }
 
 errors: list[str] = []
@@ -246,6 +247,22 @@ def main() -> int:
                 if sid in spectra_ids:
                     fail(f"谱表重复 species_id: {sid}")
                 spectra_ids.add(sid)
+
+    # 015 视觉抽检台账：两份文件同一契约（ledger=人的裁决 / verdicts=判定器派生物）。
+    for name in ("ledger.json", "auto-verdicts.json"):
+        tp = root / "content" / "visual-audit" / name
+        if not tp.exists():
+            fail(f"缺少 content/visual-audit/{name}（015 抽检台账）")
+            continue
+        data = validate_instance(tp, validators["visual_audit"], str(tp.relative_to(root)))
+        if data is not None:
+            checked["visual_audit"] += 1
+            # 裁决不能匿名：agreed 必须留下裁决人与日期，否则「谁批的」不可追。
+            if name == "ledger.json":
+                for e in data.get("entries", []):
+                    if e.get("status") == "agreed" and not (e.get("reviewer") and e.get("date")):
+                        fail(f"visual-audit/ledger.json {e.get('compound_id')}: "
+                             f"status=agreed 但缺 reviewer/date（签核不可匿名）")
 
     for path in sorted(rules_dir.rglob("*.json")):
         rel = path.relative_to(root)

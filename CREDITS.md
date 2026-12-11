@@ -144,7 +144,7 @@
 
 | 资产 | 许可 / 性质 | 取证方式 |
 |---|---|---|
-| `content/optics/species_spectra.json` 8+2 条记录 | 逐条 `source.ref + endpoint + snapshot_date`（文献值/厂商规格，属**事实性数据**，不复制图表） | 每条记录的 `method`（measured/band_model）与 `confidence`（verified/approximate/estimated）标明精度；`tests/optics` 断言谱表契约 |
+| `content/optics/species_spectra.json`（记录数与物种见该文件；**不在文档复写数量**） | 逐条 `source.ref + endpoint + license + snapshot_date + sha256`。数值属**事实性数据**，不复制图表；`license` 记录的是「以什么身份引用」（reference values / public domain / vendor specification / CC 系） | 每条记录带 `method` 四级（measured / computed / band_model / from_color）与 `confidence`（verified/approximate/estimated）；`sha256` 是记录内容哈希，由 `tools/stamp-spectra.py` 生成，`tests/optics` 校验一致 |
 
 > `colour-science` 与光谱数据均只用于「算颜色」，不影响任何平衡计算；`colour-science` 缺失时颜色链路降级为「无颜色指令」，杯子保持透明而不是发一条假色。
 

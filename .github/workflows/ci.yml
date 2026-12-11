@@ -49,6 +49,8 @@ jobs:
         run: pip install jsonschema==4.26.0
       - name: 内容层 schema 校验与事实层护栏
         run: python3 tests/schema-validate/validate.py
+      - name: 光谱记录内容哈希（改谱必须重盖，防止静默改数）
+        run: python3 tools/stamp-spectra.py --check
       - name: 物质视觉判定（元素/价态/谱归属一致，级别只降不升）
         run: python3 tools/visual-resolve.py
       - name: 视觉判定回归（价态隔离、弱吸收、注入错误必红、抽检台账覆盖）

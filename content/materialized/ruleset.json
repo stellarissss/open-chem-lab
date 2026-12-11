@@ -2606,8 +2606,8 @@
         "hazard_notes": "按 PubChem GHS 分类（PubChem CID 516875（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
       },
       "presentation": {
-        "appearance": "深紫色溶液（0.02 mol/L，试剂级 KMnO₄ 溶于水）",
-        "color_source": "band_model",
+        "appearance": "紫红色溶液；0.02 mol/L 原液在 45 mm 光程下近黑紫，稀释到 ~1 mmol/L 才看清紫红",
+        "color_source": "spectrum",
         "solution_color": "深紫色",
         "color_species": [
           "MnO4-"
@@ -2636,7 +2636,7 @@
       "playable": true,
       "reagent_solution": {
         "concentration_mol_L": 0.02,
-        "source": "实验室常规 0.02 mol/L 滴定用 KMnO₄（与 0.1 M 草酸/亚铁标定配套）。45 mm 光程下 A(525)≈200，肉眼是近黑深紫——这是真实观感；要看清紫红色需稀释到 ~1 mmol/L（A≈10）以下。（修正：此前写「A_max≈2.4」是把 2×10⁻⁴ M 的数值误贴到 0.02 M 上。）"
+        "source": "实验室常规 0.02 mol/L 滴定用 KMnO₄（与 0.1 M 草酸/亚铁标定配套）。45 mm 光程下 A(540)≈216，肉眼是近黑深紫——这是真实观感；要看清紫红色需稀释到 ~1 mmol/L（A≈10）以下。"
       }
     },
     {
@@ -5572,7 +5572,7 @@
             "Sr": 87.62,
             "Zn": 65.38
           },
-          "note": "只用于体系复杂度 mass_index（物种摩尔质量）、批次入库的摩尔质量对拍与少量换算；不参与平衡计算。2026-12-11 增补 I（126.904，CIAAW conventional atomic weight），碘化物入库所需。",
+          "note": "只用于体系复杂度 mean_molar_mass_g_mol（物种摩尔质量）、批次入库的摩尔质量对拍与少量换算；不参与平衡计算。2026-12-11 增补 I（126.904，CIAAW conventional atomic weight），碘化物入库所需。",
           "source": {
             "kind": "authoritative_db",
             "ref": "IUPAC 2021 标准原子量（conventional atomic weights, CIAAW）",
@@ -6228,5 +6228,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "18213c4d669b37c5df419f71ecad650104899f7e57620599e124a12f401aed2c"
+  "ruleset_sha256": "ad3dc2fdc11143630ef199a773087c4d52ae92435421161d9c194be3cb5d79e4"
 }

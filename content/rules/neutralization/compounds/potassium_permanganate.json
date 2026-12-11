@@ -38,8 +38,8 @@
     "hazard_notes": "按 PubChem GHS 分类（PubChem CID 516875（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
   },
   "presentation": {
-    "appearance": "深紫色溶液（0.02 mol/L，试剂级 KMnO₄ 溶于水）",
-    "color_source": "band_model",
+    "appearance": "紫红色溶液；0.02 mol/L 原液在 45 mm 光程下近黑紫，稀释到 ~1 mmol/L 才看清紫红",
+    "color_source": "spectrum",
     "solution_color": "深紫色",
     "color_species": [
       "MnO4-"
@@ -68,6 +68,6 @@
   "playable": true,
   "reagent_solution": {
     "concentration_mol_L": 0.02,
-    "source": "实验室常规 0.02 mol/L 滴定用 KMnO₄（与 0.1 M 草酸/亚铁标定配套）。45 mm 光程下 A(525)≈200，肉眼是近黑深紫——这是真实观感；要看清紫红色需稀释到 ~1 mmol/L（A≈10）以下。（修正：此前写「A_max≈2.4」是把 2×10⁻⁴ M 的数值误贴到 0.02 M 上。）"
+    "source": "实验室常规 0.02 mol/L 滴定用 KMnO₄（与 0.1 M 草酸/亚铁标定配套）。45 mm 光程下 A(540)≈216，肉眼是近黑深紫——这是真实观感；要看清紫红色需稀释到 ~1 mmol/L（A≈10）以下。"
   }
 }

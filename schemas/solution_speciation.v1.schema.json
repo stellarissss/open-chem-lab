@@ -179,7 +179,7 @@
     },
     "complexity": {
       "type": "object",
-      "description": "015：体系复杂度（可选、纯加法、semi_quantitative）。只作体系刻画，不作任务目标、不作引导层；缺失不影响 solved 出口。",
+      "description": "015：体系复杂度（可选、纯加法、semi_quantitative）。三项各司其职——丰富度（计数）、香农熵（分布均匀度）、数均摩尔质量（质量尺度）。只作体系刻画，不作任务目标、不作引导层；缺失不影响 solved 出口。",
       "additionalProperties": false,
       "required": [
         "species_richness",
@@ -197,18 +197,18 @@
           "minimum": 0,
           "description": "-Σ p_i ln p_i（物种摩尔分数分布）"
         },
-        "mass_index": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "description": "Σ w_i·M_i / Σ w_i（数均摩尔质量，越大体系越重）"
-        },
-        "mass_index_coverage": {
-          "type": "string",
-          "description": "能解析摩尔质量的物种占比（n/N）"
-        },
         "semi_quantitative": {
           "type": "boolean",
           "const": true
+        },
+        "mean_molar_mass_g_mol": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "数均摩尔质量 Σ w_i·M_i / Σ w_i（w_i 为物种摩尔分数，M_i 为物种摩尔质量），单位 g/mol。它刻画「这杯溶液的平均分子有多重」，不是「组织复杂度」——分布均匀度由 shannon_entropy 承担，两者不可互相替代"
+        },
+        "molar_mass_coverage": {
+          "type": "string",
+          "description": "能解析摩尔质量的物种占比（n/N）；不是全覆盖时 mean_molar_mass_g_mol 只代表可解析部分"
         }
       }
     },
@@ -281,6 +281,48 @@
           "teaching": {
             "type": "boolean",
             "description": "速率是否教学量级/估算值"
+          }
+        }
+      }
+    },
+    "inert_solids": {
+      "type": "array",
+      "description": "015 纯加法出口：在场但不溶解、不参与平衡的固体（如 MnO₂、SiO₂）。由卡的 insoluble=true + 无 element_composition + 非沉淀 + 非计量终态反应物判定；基准取自卡上的溶解度依据，不在代码里写死物质名",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "compound_id",
+          "mol"
+        ],
+        "properties": {
+          "compound_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "formula": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mol": {
+            "type": "number",
+            "minimum": 0,
+            "description": "投料摩尔数"
+          },
+          "dissolved_mol": {
+            "type": "number",
+            "minimum": 0,
+            "description": "已溶解量（本类固相恒为 0，留字段以便未来接入溶解路径）"
+          },
+          "color": {
+            "type": "string",
+            "description": "固体外观色（漫反射，非溶液透射）"
+          },
+          "basis": {
+            "type": "string",
+            "description": "不溶依据（卡上 solubility_note/solubility 原文）"
           }
         }
       }

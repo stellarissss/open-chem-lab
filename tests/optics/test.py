@@ -28,6 +28,14 @@ sys.path.insert(0, str(REPO / "packages" / "solver-worker" / "src"))
 
 from st_solver_worker import colorimetry  # noqa: E402
 
+# 记录内容哈希的算法只存在一处（tools/stamp-spectra.py）；测试直接引用它，
+# 避免「门禁自己另写一份实现」——两份实现不一致时门禁会绿，而库是坏的。
+import importlib.util  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("stamp_spectra", REPO / "tools" / "stamp-spectra.py")
+_stamp = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_stamp)
+
 errors: list[str] = []
 
 
@@ -132,7 +140,7 @@ def main() -> int:
         f"{p:g}mm A={a:.3f} rgb={r}" for p, a, _, r in prows))
 
     # ---------------------------------------------------------------- 6 谱表契约 + 色域
-    allowed_method = {"measured", "band_model", "from_color"}
+    allowed_method = {"measured", "computed", "band_model", "from_color"}
     allowed_conf = {"verified", "approximate", "estimated"}
     for sid, r in records.items():
         m = r.get("method")
@@ -141,8 +149,11 @@ def main() -> int:
         src = r.get("source") or {}
         check(bool(src.get("ref")), f"{sid}: 缺 source.ref（无来源的光谱 = 编数据）")
         check(bool(src.get("snapshot_date")), f"{sid}: 缺 source.snapshot_date")
+        check(bool(src.get("license")), f"{sid}: 缺 source.license（说不清引用身份的谱不得入库）")
+        check(_stamp.digest(r) == src.get("sha256"),
+              f"{sid}: source.sha256 与记录内容不符（改谱须重跑 tools/stamp-spectra.py）")
         if m == "measured":
-            check(len(r.get("points") or []) >= 2, f"{sid}: measured 必须有 ≥2 个点")
+            check(len(r.get("points") or []) >= 3, f"{sid}: measured 必须有 ≥3 个点")
             check(not r.get("bands"), f"{sid}: measured 不应同时给 bands")
         else:
             check(len(r.get("bands") or []) >= 1, f"{sid}: {m} 必须有 bands")
@@ -150,6 +161,26 @@ def main() -> int:
         check(eps.shape == colorimetry._WL.shape, f"{sid}: ε(λ) 网格长度不符")
         check(float(eps.min()) >= 0.0, f"{sid}: ε(λ) 出现负值")
         check(float(eps.max()) > 0.0, f"{sid}: ε(λ) 恒为 0（零记录的物种不该建记录）")
+
+    # 6b 高锰酸根的蓝翼：紫红 = 绿被吃掉、蓝紫与红都透。对称高斯把 ε 铺到 460 nm
+    # 会把蓝紫一起吃掉，色相偏成玫红——这条守的是**数据形状**，不是某个 RGB 定值。
+    mn = records.get("MnO4-")
+    check(mn is not None, "缺 MnO4- 记录：高锰酸钾的紫红无数据可依")
+    if mn is not None:
+        eps_mn = colorimetry.epsilon_on_grid(mn)
+
+        def _at(lam: float) -> float:
+            return float(eps_mn[int(round(lam - colorimetry._WL_START))])
+
+        ratio = _at(460.0) / max(_at(540.0), 1e-9)
+        check(ratio < 0.20, f"MnO₄⁻ 蓝翼过肥：ε(460)/ε(540)={ratio:.2f}（实测 ≈0.13，>0.2 会偏玫红）")
+        info = colorimetry.liquid_color({"MnO4-": 1e-3}, 45.0, db=db)
+        check(info is not None, "1 mM MnO₄⁻ @45 mm 应显色")
+        if info is not None:
+            r_, g_, b_ = info["rgb"]
+            print(f"[optics] MnO₄⁻ 1 mM @45 mm：A={info['absorbance_max']:.2f} rgb={info['rgb']}")
+            check(b_ > r_ * 0.5, f"MnO₄⁻ 蓝紫没透出来：rgb={info['rgb']}（B 应显著大于 R/2）")
+            check(g_ == min(info["rgb"]), f"MnO₄⁻ 绿区未被吃掉：rgb={info['rgb']}")
 
     # 极端输入不越界、不 NaN（负浓度是上游 bug，这里只保证不产生非法像素）
     extreme = [

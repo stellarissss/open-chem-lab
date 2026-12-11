@@ -147,7 +147,7 @@
         "Sr": 87.62,
         "Zn": 65.38
       },
-      "note": "只用于体系复杂度 mass_index（物种摩尔质量）、批次入库的摩尔质量对拍与少量换算；不参与平衡计算。2026-12-11 增补 I（126.904，CIAAW conventional atomic weight），碘化物入库所需。",
+      "note": "只用于体系复杂度 mean_molar_mass_g_mol（物种摩尔质量）、批次入库的摩尔质量对拍与少量换算；不参与平衡计算。2026-12-11 增补 I（126.904，CIAAW conventional atomic weight），碘化物入库所需。",
       "source": {
         "kind": "authoritative_db",
         "ref": "IUPAC 2021 标准原子量（conventional atomic weights, CIAAW）",

@@ -94,7 +94,7 @@ export interface SolutionSpeciation {
     reason: string;
   }[];
   /**
-   * 015：体系复杂度（可选、纯加法、semi_quantitative）。只作体系刻画，不作任务目标、不作引导层；缺失不影响 solved 出口。
+   * 015：体系复杂度（可选、纯加法、semi_quantitative）。三项各司其职——丰富度（计数）、香农熵（分布均匀度）、数均摩尔质量（质量尺度）。只作体系刻画，不作任务目标、不作引导层；缺失不影响 solved 出口。
    */
   complexity?: {
     /**
@@ -105,15 +105,15 @@ export interface SolutionSpeciation {
      * -Σ p_i ln p_i（物种摩尔分数分布）
      */
     shannon_entropy: number;
-    /**
-     * Σ w_i·M_i / Σ w_i（数均摩尔质量，越大体系越重）
-     */
-    mass_index?: number;
-    /**
-     * 能解析摩尔质量的物种占比（n/N）
-     */
-    mass_index_coverage?: string;
     semi_quantitative: true;
+    /**
+     * 数均摩尔质量 Σ w_i·M_i / Σ w_i（w_i 为物种摩尔分数，M_i 为物种摩尔质量），单位 g/mol。它刻画「这杯溶液的平均分子有多重」，不是「组织复杂度」——分布均匀度由 shannon_entropy 承担，两者不可互相替代
+     */
+    mean_molar_mass_g_mol?: number;
+    /**
+     * 能解析摩尔质量的物种占比（n/N）；不是全覆盖时 mean_molar_mass_g_mol 只代表可解析部分
+     */
+    molar_mass_coverage?: string;
   };
   /**
    * 015 阶段 C：显式电子转移的如实记录。氧化态由输入与规则决定，求解器不做 pe 全局平衡（D-015-06）。`fraction` 是一阶定律 f=1−exp(−k·t) 在 reaction_time_s 处的值；`capacity_mmol_per_L` 是氧化剂与还原剂当量取小后的上限——两者相乘才是实际转移量。
@@ -153,6 +153,29 @@ export interface SolutionSpeciation {
      * 速率是否教学量级/估算值
      */
     teaching?: boolean;
+  }[];
+  /**
+   * 015 纯加法出口：在场但不溶解、不参与平衡的固体（如 MnO₂、SiO₂）。由卡的 insoluble=true + 无 element_composition + 非沉淀 + 非计量终态反应物判定；基准取自卡上的溶解度依据，不在代码里写死物质名
+   */
+  inert_solids?: {
+    compound_id: string;
+    formula?: string | null;
+    /**
+     * 投料摩尔数
+     */
+    mol: number;
+    /**
+     * 已溶解量（本类固相恒为 0，留字段以便未来接入溶解路径）
+     */
+    dissolved_mol?: number;
+    /**
+     * 固体外观色（漫反射，非溶液透射）
+     */
+    color?: string;
+    /**
+     * 不溶依据（卡上 solubility_note/solubility 原文）
+     */
+    basis?: string;
   }[];
 }
 export interface SpeciesConcentration {

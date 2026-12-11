@@ -11,6 +11,8 @@
   5. 未知 needs 类型一律不激活（宁可不动，不可凭空反应）；
   6. `none` 走合法出口：注入一条 reactants 全在场的 none 规则 → solve 返回
      `no_significant_change` 且带 reason；一旦有 work 型规则激活，结论不被 none 覆盖。
+     另外验证**数据驱动的不反应**：MnO₂ + 水没有可激活的规则，结论由
+     `inert_solids`（在场、不溶、有溶解度依据）给出，而不是手写一条 none 规则。
 
 用法：packages/solver-worker/.venv/bin/python tests/kinetics/test.py [repo_root]
 """
@@ -112,6 +114,30 @@ def main() -> int:
     check(plain["outcome"] == "solved", f"基线体系未解出：{plain['outcome']} {plain.get('reason')}")
     names = {s["species_id"] for s in plain["species"] if (s.get("concentration_mol_L") or 0) > 1e-6}
     check("Na+" in names and "Cl-" in names, f"基线体系缺 Na+/Cl-：{sorted(names)[:8]}")
+
+    # 真实的「不反应」场景（015 返修）：MnO₂ 加纯水，没有任何 work 规则可激活，
+    # 也没有可溶元素进入平衡——结论必须由数据给出（inert_solids + 卡上溶解度依据），
+    # 而不是靠一条手写的 none 规则。这是「原理规则」与「经验规则」的分界。
+    inert_sys = {
+        "container_id": "kin-inert",
+        "timestamp_ms": 0,
+        "substances": [
+            {"compound_id": "manganese_dioxide", "mass_g": 0.435, "volume_L": 0.001,
+             "concentration_mol_L": 5.0},
+            {"compound_id": "water", "concentration_mol_L": 1.0, "volume_L": 0.02},
+        ],
+    }
+    inert = solver.solve(inert_sys, ruleset=ruleset, root=REPO)
+    check(inert["outcome"] == "no_significant_change",
+          f"MnO₂ + 水 应判无显著变化，实际 {inert['outcome']}")
+    check("inert solids only" in (inert.get("reason") or ""),
+          f"MnO₂ + 水 的 reason 未说明惰性固相：{inert.get('reason')}")
+    rows = inert.get("inert_solids") or []
+    check(len(rows) == 1 and rows[0]["compound_id"] == "manganese_dioxide"
+          and abs(float(rows[0]["mol"]) - 0.005) < 1e-5,
+          f"inert_solids 未如实列出 5 mmol MnO₂：{rows}")
+    check(not [s for s in inert.get("species", []) if "Mn" in s["species_id"]],
+          "MnO₂ 未溶解却在溶液里给出了 Mn 物种")
 
     patched = copy.deepcopy(ruleset)
     patched["reaction_rules"].append({

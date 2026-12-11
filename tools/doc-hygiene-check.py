@@ -17,6 +17,10 @@ README.md、CONTRIBUTING.md、SECURITY.md。
 4. docs/arch/entities.md 的 §5.1「现行实体」表中每个实体，必须在 schemas/ 有对应
    *.v1.schema.json（防未来契约冒充现行；规划中实体单列不检查）。实体表在文档重构中
    由 01 迁至 arch/entities.md，本规则随之迁移。
+5. AGENTS.md「当前焦点」不得指向文末状态为「已完成」的 spec：焦点指向已封存切片
+   会让下一个 Agent 重做一遍；收尾回写必须换焦点或显式声明「无活跃切片」。
+6. 04-Visual-Spec.md 里 `NN-name.png` 形式的黄金截图引用必须存在于
+   tests/visual-baseline/：验收物被删或改名即红，不靠人记。
 
 能力边界（勿高估本门禁）：以上均为**字面/结构级**检查。语义级问题——目标冒充现状、
 跨文档状态语气不一致、承诺与实现脱节——本门禁抓不住，须靠 03 §2.3 回写前查漏与人工审查。
@@ -117,6 +121,35 @@ def main() -> int:
         print(f"[doc-hygiene] 实体核对：§5.1 现行 {len(declared)} 个，schemas 已发布 {len(published)} 个")
     else:
         fail("docs/arch/entities.md 缺 §5.1 节")
+
+    # 规则 5：AGENTS.md「当前焦点」不得指向已封存的 spec（防「完成不回写」）。
+    # 焦点是下一个 Agent 的第一站：指向已完成的 spec 会让它重做一遍。
+    agents_path = root / "AGENTS.md"
+    if agents_path.is_file():
+        agents = agents_path.read_text(encoding="utf-8")
+        focus = agents.split("## 当前焦点", 1)[1] if "## 当前焦点" in agents else ""
+        focus = focus.split("\n## ", 1)[0]
+        m = re.search(r"specs/(spec-\d+[^)\s]*\.md)", focus)
+        if m:
+            sp = root / "docs" / "specs" / m.group(1)
+            if not sp.is_file():
+                fail(f"AGENTS.md 当前焦点指向不存在的 spec：{m.group(1)}")
+            else:
+                body = sp.read_text(encoding="utf-8")
+                tail = body.split("## 状态", 1)[1] if "## 状态" in body else ""
+                if "已完成" in tail:
+                    fail(f"AGENTS.md 当前焦点指向已封存的 spec（{m.group(1)}）："
+                         f"回写时须换成进行中的切片，或显式声明「无活跃切片」")
+        elif "无活跃切片" not in focus:
+            fail("AGENTS.md 当前焦点既未指向 spec，也未声明「无活跃切片」")
+
+    # 规则 6：04 视觉规格引用的黄金截图必须真实存在（防验收物被删/改名后无人察觉）。
+    vis_path = root / "docs" / "04-Visual-Spec.md"
+    if vis_path.is_file():
+        vis = vis_path.read_text(encoding="utf-8")
+        for name in sorted(set(re.findall(r"`(\d{2}-[a-z0-9-]+\.png)`", vis))):
+            if not (root / "tests" / "visual-baseline" / name).is_file():
+                fail(f"04-Visual-Spec.md 引用的黄金截图 {name} 不在 tests/visual-baseline/")
 
     if errors:
         print(f"[doc-hygiene] 失败 {len(errors)} 项", file=sys.stderr)
