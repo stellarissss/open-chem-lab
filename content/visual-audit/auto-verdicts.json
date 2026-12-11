@@ -1,0 +1,476 @@
+{
+  "generated_by": "tools/visual-resolve.py",
+  "note": "自动判定台账：供人工抽检。判定输入只有卡的元素计量、卡上 insoluble、谱表 assignment——无网络、无模型。",
+  "spectra_version": "2026-12-11.1",
+  "verdicts": [
+    {
+      "compound_id": "acetic_acid",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "aluminium_chloride",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "aluminium_hydroxide",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "insoluble-solid",
+      "notes": []
+    },
+    {
+      "compound_id": "ammonia",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "aragonite",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "insoluble-solid",
+      "notes": []
+    },
+    {
+      "compound_id": "ascorbic_acid",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-element-composition",
+      "notes": []
+    },
+    {
+      "compound_id": "barium_chloride",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "barium_sulfate",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "insoluble-solid",
+      "notes": []
+    },
+    {
+      "compound_id": "calcium_carbonate",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "insoluble-solid",
+      "notes": []
+    },
+    {
+      "compound_id": "calcium_chloride",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "calcium_sulfate_dihydrate",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "copper_hydroxide",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "insoluble-solid",
+      "notes": [
+        "元素本身有显色谱（Cu+2），但固相难溶，溶液体色按无色处理；固体外观走 solid_color"
+      ]
+    },
+    {
+      "compound_id": "copper_sulfate_pentahydrate",
+      "declared": "band_model",
+      "cited_species": [
+        "Cu+2"
+      ],
+      "matched_species": [
+        {
+          "species_id": "Cu+2",
+          "method": "band_model",
+          "confidence": "approximate",
+          "visible_peak": 11.952,
+          "at_nm": 780.0,
+          "cited": true
+        }
+      ],
+      "visible_epsilon_max": 11.952,
+      "visible_lambda_nm": 780.0,
+      "expected": "band_model",
+      "status": "ok",
+      "basis": "matched:Cu+2(band_model)",
+      "notes": []
+    },
+    {
+      "compound_id": "ferric_chloride",
+      "declared": "band_model",
+      "cited_species": [
+        "Fe+3",
+        "FeOH+2",
+        "Fe2(OH)2+4",
+        "Fe3(OH)4+5"
+      ],
+      "matched_species": [
+        {
+          "species_id": "Fe+3",
+          "method": "band_model",
+          "confidence": "approximate",
+          "visible_peak": 0.12,
+          "at_nm": 500.0,
+          "cited": true
+        },
+        {
+          "species_id": "FeOH+2",
+          "method": "band_model",
+          "confidence": "approximate",
+          "visible_peak": 178.592,
+          "at_nm": 380.0,
+          "cited": true
+        },
+        {
+          "species_id": "Fe2(OH)2+4",
+          "method": "band_model",
+          "confidence": "estimated",
+          "visible_peak": 400.922,
+          "at_nm": 380.0,
+          "cited": true
+        },
+        {
+          "species_id": "Fe3(OH)4+5",
+          "method": "band_model",
+          "confidence": "estimated",
+          "visible_peak": 801.845,
+          "at_nm": 380.0,
+          "cited": true
+        }
+      ],
+      "visible_epsilon_max": 801.845,
+      "visible_lambda_nm": 380.0,
+      "expected": "band_model",
+      "status": "ok",
+      "basis": "matched:Fe3(OH)4+5(band_model)",
+      "notes": [
+        "多物种共同显色：Fe+3、FeOH+2、Fe2(OH)2+4、Fe3(OH)4+5"
+      ]
+    },
+    {
+      "compound_id": "ferrous_chloride",
+      "declared": "spectrum",
+      "cited_species": [
+        "Fe+2"
+      ],
+      "matched_species": [
+        {
+          "species_id": "Fe+2",
+          "method": "band_model",
+          "confidence": "approximate",
+          "visible_peak": 0.493,
+          "at_nm": 780.0,
+          "cited": true
+        }
+      ],
+      "visible_epsilon_max": 0.493,
+      "visible_lambda_nm": 780.0,
+      "expected": "spectrum-weak",
+      "status": "ok",
+      "basis": "matched:Fe+2(band_model)",
+      "notes": [
+        "可见区峰值 ε=0.49 L·mol⁻¹·cm⁻¹（780 nm），低于可辨阈值 1；按物理近无色，但弱吸收真实存在，声明须为 spectrum"
+      ]
+    },
+    {
+      "compound_id": "hcl",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "hno3",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "iron_hydroxide",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "insoluble-solid",
+      "notes": [
+        "元素本身有显色谱（Fe+3、FeOH+2、Fe2(OH)2+4、Fe3(OH)4+5），但固相难溶，溶液体色按无色处理；固体外观走 solid_color"
+      ]
+    },
+    {
+      "compound_id": "koh",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "manganese_dioxide",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-element-composition",
+      "notes": []
+    },
+    {
+      "compound_id": "methyl_orange",
+      "declared": "band_model",
+      "cited_species": [
+        "methyl_orange_acid",
+        "methyl_orange_base"
+      ],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "band_model",
+      "status": "ok",
+      "basis": "explicit-reference",
+      "notes": []
+    },
+    {
+      "compound_id": "naoh",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "phenolphthalein",
+      "declared": "band_model",
+      "cited_species": [
+        "phenolphthalein_base"
+      ],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "band_model",
+      "status": "ok",
+      "basis": "explicit-reference",
+      "notes": []
+    },
+    {
+      "compound_id": "potassium_metal",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-element-composition",
+      "notes": []
+    },
+    {
+      "compound_id": "silicon_dioxide",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-element-composition",
+      "notes": []
+    },
+    {
+      "compound_id": "silver_chloride",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "insoluble-solid",
+      "notes": []
+    },
+    {
+      "compound_id": "silver_nitrate",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "sodium_carbonate",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "sodium_chloride",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "sodium_metal",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-element-composition",
+      "notes": []
+    },
+    {
+      "compound_id": "sodium_sulfate",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "sulfuric_acid_conc",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-element-composition",
+      "notes": []
+    },
+    {
+      "compound_id": "water",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-element-composition",
+      "notes": []
+    }
+  ]
+}

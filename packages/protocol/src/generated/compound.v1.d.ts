@@ -1,6 +1,36 @@
 // GENERATED from schemas/compound.v1.schema.json — DO NOT EDIT. Run pnpm build:types.
 
 /**
+ * 外观表现（presentation 层），可夸张但必须标来源，不受零错红线约束
+ */
+export type Presentation = {
+  /**
+   * 溶液颜色从哪来（015 必填）：colorless=无色（零数据成本）；spectrum=有实测谱；band_model=有峰位/消光系数；from_color=由 solution_color 反推。后三者必须在 content/optics/species_spectra.json 有对应记录，并由 color_species 指明是哪个物种。
+   */
+  color_source: "colorless" | "spectrum" | "band_model" | "from_color";
+  /**
+   * 显色物种 id（color_source != colorless 时必填）：显色的是溶解后的物种（Cu+2 / FeOH+2 / MnO4- / 指示剂两态），不是化合物本身。
+   *
+   * @minItems 1
+   */
+  color_species?: [string, ...string[]];
+  /**
+   * 外观描述（如无色透明液体）
+   */
+  appearance?: string;
+  /**
+   * 溶液颜色（表现层显示值）。015 起降级为 color_source=from_color 的输入种子，不作为有色溶液的最终显示色。
+   */
+  solution_color?: string;
+  /**
+   * 固体粉末/晶体外观色（表现层：底部堆积、药匙内、瓶内试剂；010）
+   */
+  solid_color?: string;
+  indicator?: Indicator;
+  notes?: string;
+};
+
+/**
  * 可玩物质卡：凡入库必须可玩。数据分 fact（计量/物性，零错签核）/ presentation（颜色/外观，可标来源夸张）/ safety（GHS 危害，严谨签核）三层。护栏字段保证来源/置信度/对拍/签核完整，非 verified 不进可玩层。
  */
 export interface Compound {
@@ -24,7 +54,7 @@ export interface Compound {
   data_class: "fact" | "presentation" | "safety";
   properties?: CompoundProperties;
   safety?: Safety;
-  presentation?: Presentation;
+  presentation: Presentation;
   reagent_solution?: ReagentSolution;
   source: Source1;
   confidence: Confidence;
@@ -170,6 +200,10 @@ export interface CompoundProperties {
   element_composition?: {
     [k: string]: number;
   };
+  /**
+   * 还原当量（mol e⁻ / mol 物质，015 阶段 C）：有机还原剂不进 PHREEQC 平衡（主库无其解离条目），只作为「能还原多少氧化剂」的计量载体。给此字段的物质必须不给 element_composition——否则会把有机碳当成碳酸盐送进平衡求解。
+   */
+  reducing_equivalents_per_mol?: number;
   /**
    * 是否为「沉淀产物」相卡（014）：true 时该卡只作为求解产物/物种面板条目存在，不进器材柜固体试剂栏；必须同时给 phase_name 与 phase_composition。
    */
@@ -355,25 +389,6 @@ export interface Source1 {
   sha256?: string | null;
 }
 /**
- * 外观表现（presentation 层），可夸张但必须标来源，不受零错红线约束
- */
-export interface Presentation {
-  /**
-   * 外观描述（如无色透明液体）
-   */
-  appearance?: string;
-  /**
-   * 溶液颜色（表现层显示值）
-   */
-  solution_color?: string;
-  /**
-   * 固体粉末/晶体外观色（表现层：底部堆积、药匙内、瓶内试剂；010）
-   */
-  solid_color?: string;
-  indicator?: Indicator;
-  notes?: string;
-}
-/**
  * 指示剂响应：表现层按求解 pH 用 Henderson–Hasselbalch 连续混色，现象由状态派生而非逐反应手写
  */
 export interface Indicator {
@@ -382,13 +397,25 @@ export interface Indicator {
    */
   pka: number;
   /**
-   * 酸式色（pH < pKa−1 时的显示颜色，如 red / colorless）
+   * 酸式色（pH < pKa−1 时的显示颜色，如 red / colorless）。015 起仅作人读描述与降级兜底，色值由 species_acid 的吸收谱推导。
    */
   acid_color: string;
   /**
-   * 碱式色（pH > pKa+1 时的显示颜色，如 yellow / pink）
+   * 碱式色（pH > pKa+1 时的显示颜色，如 yellow / pink）。同上。
    */
   base_color: string;
+  /**
+   * 酸式的光谱物种 id（如 methyl_orange_acid）；无色态可留空——无谱即无色，不造色。
+   */
+  species_acid?: string;
+  /**
+   * 碱式的光谱物种 id（如 methyl_orange_base / phenolphthalein_base）
+   */
+  species_base?: string;
+  /**
+   * 痕量探针的标称浓度 mol/L（约 3 滴 0.1% 指示剂溶液 / 50 mL ≈ 1×10⁻⁵）。指示剂不参与平衡求解，但参与 Beer–Lambert——没有浓度就没有吸收强度。
+   */
+  probe_concentration_mol_L?: number;
   /**
    * 来源与观测说明
    */

@@ -36,7 +36,8 @@
   "presentation": {
     "appearance": "无色油状黏稠液体（浓硫酸）",
     "solution_color": "无色",
-    "notes": "密度约 1.84 g/mL，远大于水，故酸沉底、水浮面——决定稀释方向的危害差异。"
+    "notes": "密度约 1.84 g/mL，远大于水，故酸沉底、水浮面——决定稀释方向的危害差异。",
+    "color_source": "colorless"
   },
   "reagent_solution": {
     "concentration_mol_L": 18.4,

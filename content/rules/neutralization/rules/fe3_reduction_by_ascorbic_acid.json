@@ -1,0 +1,86 @@
+{
+  "schema_version": "st.reaction_rule.v1",
+  "rule_id": "fe3_reduction_by_ascorbic_acid",
+  "system": "redox",
+  "reaction": {
+    "equation": "2 Fe+3 + C6H8O6 = 2 Fe+2 + C6H6O6 + 2 H+",
+    "reactants": {
+      "Fe+3": 2,
+      "C6H8O6": 1
+    },
+    "products": {
+      "Fe+2": 2,
+      "C6H6O6": 1,
+      "H+": 2
+    },
+    "net_charge_reactants": 6,
+    "net_charge_products": 6
+  },
+  "redox": {
+    "oxidant": "Fe+3",
+    "oxidant_element": "Fe(3)",
+    "reductant": "ascorbic_acid",
+    "product": "Fe+2",
+    "product_element": "Fe(2)",
+    "electrons_per_reductant": 2,
+    "electrons_per_oxidant": 1,
+    "note": "抗坏血酸（维生素 C）被氧化为脱氢抗坏血酸，转移 2 e⁻；每摩尔 Fe(III) 接受 1 e⁻，故 2 Fe : 1 VC。求解器只搬运「Fe(3) → Fe(2)」的同一元素总量，不引入有机碳进平衡网络，也不让 PHREEQC 用 pe 重新分配价态。"
+  },
+  "kinetics": {
+    "law": "mass",
+    "needs": [],
+    "rate_constant_25C": 0.02,
+    "teaching": true,
+    "basis": "Fe(III)–抗坏血酸在水溶液中的表观二级速率常数约 0.1–1 L·mol⁻¹·s⁻¹（pH 2–3，文献量级）；本体系 Fe 约 0.01 mol/L，取假一级 k = 0.02 s⁻¹（半衰期 ≈ 35 s）以在该浓度下给出「分钟级可见」的演化。只保证方向与量级，不保证与某一条实测曲线逐点吻合。",
+    "note": "一阶近似：f(t) = 1 − exp(−k·t)，f 为「已被还原的 Fe(III) 占总可还原量的分数」。本切片不建模抗坏血酸的 pKa 4.17 解离、质子收支与脱氢抗坏血酸的后续分解——这些都不影响铁价态与颜色的定性结论。"
+  },
+  "applicability": {
+    "conditions": [
+      "aqueous",
+      "25C",
+      "reductant_present"
+    ],
+    "temp_range_K": [
+      283.15,
+      313.15
+    ]
+  },
+  "numerics": {
+    "rtol": 0.01,
+    "atol": 1e-09,
+    "note": "解析一阶解，无迭代；rtol 仅用于内部一致性断言"
+  },
+  "effects": [
+    "color_change"
+  ],
+  "data_class": "fact",
+  "source": {
+    "kind": "literature",
+    "ref": "抗坏血酸还原 Fe(III) 的计量与动力学：Merck Index 15th（抗坏血酸/脱氢抗坏血酸，2 e⁻ 氧化）；表观速率量级取自 Fe(III)–ascorbate 水溶液动力学研究（pH 2–3，k ≈ 10⁻¹–10⁰ L·mol⁻¹·s⁻¹）",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "Merck 15th",
+    "snapshot_date": "2026-12-06",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "extracted",
+    "note": "计量（2 Fe : 1 VC，2 e⁻/VC）为确定事实；速率常数为文献量级提取值，非本体系实测，故 teaching=true 且 basis 明示"
+  },
+  "ai_crosscheck": {
+    "method": "stoichiometry + first_order_analytic",
+    "record_path": null,
+    "expected_values": {
+      "electrons_per_reductant": 2,
+      "electrons_per_oxidant": 1,
+      "half_life_s": 34.66
+    },
+    "note": "电子守恒（2 e⁻/VC ÷ 1 e⁻/Fe = 2 Fe/VC）与一阶解析解 ln2/k 两条独立算式对拍；见 tests/redox"
+  },
+  "review": {
+    "status": "pending",
+    "reviewer": null,
+    "date": null
+  },
+  "rule_revision": 1
+}

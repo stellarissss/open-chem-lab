@@ -31,6 +31,8 @@ jobs:
         run: packages/gateway/node_modules/.bin/tsx tests/scheduler/test.mts
       - name: 装置物理单测（密封乘法/漏率两段/顶空压强/塞飞/热震/干烧/Voronoi/集气/过滤）
         run: packages/gateway/node_modules/.bin/tsx tests/device-physics/test.mjs
+      - name: 物理常数三处同源（TS 导出 / Python 模块 / 物化 JSON 逐项比对）
+        run: packages/gateway/node_modules/.bin/tsx tests/device-physics/constants.test.mjs
       - name: 二维刚体单测（碎片落台不穿地/5 s 内入睡/零漂移/挡边留台/塞飞抛体/步长纪律）
         run: packages/gateway/node_modules/.bin/tsx tests/device-physics/physics2d.test.mjs
       - name: 装置状态机单测（敞口不建压/塞严才顶飞/干烧必裂/热震判据/裂纹窗口）
@@ -47,6 +49,12 @@ jobs:
         run: pip install jsonschema==4.26.0
       - name: 内容层 schema 校验与事实层护栏
         run: python3 tests/schema-validate/validate.py
+      - name: 物质视觉判定（元素/价态/谱归属一致，级别只降不升）
+        run: python3 tools/visual-resolve.py
+      - name: 视觉判定回归（价态隔离、弱吸收、注入错误必红、抽检台账覆盖）
+        run: python3 tests/visual-pipeline/test.py
+      - name: 许可证 U⊆D（直接依赖必须有 CREDITS 条目；不反向强制）
+        run: python3 tests/license-scan/coverage.py
       - name: 美术资产署名与存在性门禁（LPPL 输出物 + 逐资产署名 + 路径闭合）
         run: python3 tests/asset-attribution/check.py
       - name: UI-事实层一致性门禁（试剂架瓶装试剂有浓度且可玩）
@@ -83,6 +91,18 @@ jobs:
         run: uv sync --frozen
       - name: 证据自证门禁（声称的对拍工具须真调用、期望值须标独立来源）
         run: python3 tests/evidence-check/check.py
+
+      - name: 溶液颜色物理门禁（Beer–Lambert 线性/加和、光程单调、无色零数据、色域合法）
+        run: packages/solver-worker/.venv/bin/python tests/optics/test.py
+
+      - name: 速率定律门禁（law 枚举、needs 判据、未知条件不激活、none 走合法出口）
+        run: packages/solver-worker/.venv/bin/python tests/kinetics/test.py
+
+      - name: 体系复杂度门禁（摩尔质量解析、熵定义、稀释不变、混合单调）
+        run: packages/solver-worker/.venv/bin/python tests/complexity/test.py
+
+      - name: 氧化还原解耦门禁（价态显式、无还原剂不瞬移、随时间推进、守恒、颜色联动）
+        run: packages/solver-worker/.venv/bin/python tests/redox/test.py
 
       - name: 中和体系求解链数值零错复核（活度口径对拍 + chempy + 出口三态 + SLA）
         run: |

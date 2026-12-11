@@ -21,12 +21,19 @@
     "docs:index": "python3 tools/docs-query.py index",
     "build:db": "python3 tools/build-database.py",
     "validate:db-overlay": "python3 tools/build-database.py --check && python3 tests/db-overlay/test.py",
+    "validate:optics": "packages/solver-worker/.venv/bin/python tests/optics/test.py",
     "validate:precip": "python3 tests/precipitation/test.py && packages/gateway/node_modules/.bin/tsx tests/precipitation/visual.test.mjs",
     "dev": "pnpm -r --parallel --filter './packages/**' dev",
     "typecheck": "pnpm -r --filter './packages/**' typecheck",
     "clean": "pnpm -r --filter './packages/**' clean",
     "license:scan": "python3 tests/license-scan/scan.py",
-    "validate:physics": "packages/gateway/node_modules/.bin/tsx tests/bench-physics/test.mjs && packages/gateway/node_modules/.bin/tsx tests/device-physics/test.mjs && packages/gateway/node_modules/.bin/tsx tests/device-physics/physics2d.test.mjs && packages/gateway/node_modules/.bin/tsx tests/device-physics/device-state.test.mjs"
+    "validate:physics": "packages/gateway/node_modules/.bin/tsx tests/bench-physics/test.mjs && packages/gateway/node_modules/.bin/tsx tests/device-physics/test.mjs && packages/gateway/node_modules/.bin/tsx tests/device-physics/physics2d.test.mjs && packages/gateway/node_modules/.bin/tsx tests/device-physics/device-state.test.mjs",
+    "validate:kinetics": "packages/solver-worker/.venv/bin/python tests/kinetics/test.py",
+    "validate:complexity": "packages/solver-worker/.venv/bin/python tests/complexity/test.py",
+    "validate:constants": "packages/gateway/node_modules/.bin/tsx tests/device-physics/constants.test.mjs",
+    "license:coverage": "python3 tests/license-scan/coverage.py",
+    "validate:redox": "packages/solver-worker/.venv/bin/python tests/redox/test.py",
+    "validate:visual": "python3 tools/visual-resolve.py && python3 tests/visual-pipeline/test.py"
   },
   "devDependencies": {
     "typescript": "5.9.3"

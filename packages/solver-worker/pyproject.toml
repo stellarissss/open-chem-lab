@@ -8,6 +8,7 @@ requires-python = ">=3.11,<3.12"
 dependencies = [
   "phreeqpython>=1.6.0",
   "chempy>=0.10.2",
+  "colour-science>=0.4.6,<0.5",
 ]
 
 [project.scripts]

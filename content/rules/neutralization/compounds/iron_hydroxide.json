@@ -33,7 +33,8 @@
   },
   "presentation": {
     "appearance": "红棕色絮状沉淀（水铁矿，新鲜沉淀即为无定形）",
-    "solid_color": "#8b3a1a"
+    "solid_color": "#8b3a1a",
+    "color_source": "colorless"
   },
   "source": {
     "kind": "authoritative_db",

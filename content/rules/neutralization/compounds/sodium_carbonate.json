@@ -84,7 +84,8 @@
   "presentation": {
     "appearance": "白色细粉（轻质纯碱）",
     "solid_color": "#f6f7f6",
-    "notes": "溶解度曲线在 313 K 附近达峰、随后回落——这是水合物转变导致的真实行为，不是数据错误；升温到 40 °C 以上继续加热反而可能析出。"
+    "notes": "溶解度曲线在 313 K 附近达峰、随后回落——这是水合物转变导致的真实行为，不是数据错误；升温到 40 °C 以上继续加热反而可能析出。",
+    "color_source": "colorless"
   },
   "source": {
     "kind": "authoritative_db",

@@ -22,8 +22,17 @@
       "pka": 3.46,
       "acid_color": "red",
       "base_color": "yellow",
-      "note": "变色范围 pH 3.1–4.4：低于 3.1 红色，高于 4.4 黄色；中间按 Henderson–Hasselbalch 连续混色。来源：Bates(1964)、中科大指示剂表、Edgepedia。"
-    }
+      "note": "变色范围 pH 3.1–4.4：低于 3.1 红色，高于 4.4 黄色；中间按 Henderson–Hasselbalch 连续混色。来源：Bates(1964)、中科大指示剂表、Edgepedia。 015：两态按 HH 分率折算为物种浓度（标称探针浓度 1×10⁻⁵ mol/L，约 3 滴 0.1% 溶液 / 50 mL），在吸收谱上加权后走同一条 Beer–Lambert 管线；sRGB 空间插值会发灰，已废弃。",
+      "species_acid": "methyl_orange_acid",
+      "species_base": "methyl_orange_base",
+      "probe_concentration_mol_L": 1e-05
+    },
+    "color_source": "band_model",
+    "color_species": [
+      "methyl_orange_acid",
+      "methyl_orange_base"
+    ],
+    "notes": "颜色来源（015）：甲基橙酸碱两态的可见吸收带（502 / 469 nm）。谱数据见 content/optics/species_spectra.json，色值由求解侧按物种浓度与光程推导，本卡不再给最终显示色。"
   },
   "reagent_solution": {
     "concentration_mol_L": 0.001,

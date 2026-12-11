@@ -39,7 +39,8 @@
   "presentation": {
     "appearance": "无色透明液体，有刺激性酸味",
     "solution_color": "无色",
-    "notes": "食醋主要酸性成分（稀溶液）"
+    "notes": "食醋主要酸性成分（稀溶液）",
+    "color_source": "colorless"
   },
   "reagent_solution": {
     "concentration_mol_L": 0.1,

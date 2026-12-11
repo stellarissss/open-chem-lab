@@ -205,6 +205,7 @@ def thermal_settle(
     timestamp_ms: int = 0,
     extra_heat_J: float = 0.0,
     root: Path | None = None,
+    path_mm: float | None = None,
 ) -> dict[str, Any]:
     """热演化一步的完整结算（供热调度 tick 调用）：
 
@@ -235,7 +236,7 @@ def thermal_settle(
         "substances": concentrated,
         "temperature_K": step["temperature_K"],
     }, root=root)
-    directives = phenomena.derive(spec, timestamp_ms, root=root)
+    directives = phenomena.derive(spec, timestamp_ms, root=root, path_mm=path_mm)
     # 沸腾：过热/相变状态派生（物理层状态，非化学事实层数值）
     if step["boiling"]:
         directives.append({

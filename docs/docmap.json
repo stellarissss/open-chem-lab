@@ -85,6 +85,20 @@
       ]
     },
     {
+      "path": "docs/arch/visual-data.md",
+      "title": "物质视觉数据与判定规程",
+      "summary": "溶液颜色的数据归属、判定树、级别只降不升、人工抽检边界与新增物质标准动作",
+      "tags": [
+        "颜色",
+        "视觉",
+        "光谱",
+        "判定",
+        "签核",
+        "抽检",
+        "color_source"
+      ]
+    },
+    {
       "path": "docs/arch/scheduler.md",
       "title": "自适应调度",
       "summary": "事件唤醒、关注度评分、帧预算、内容寻址缓存、定向推送",

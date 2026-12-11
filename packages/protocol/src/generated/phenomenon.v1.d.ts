@@ -54,6 +54,36 @@ export interface PhenomenonDirective {
    * 关联物理量快照（仅表现所需，如温度/体积，均为显示值）
    */
   physics?: {
+    /**
+     * liquid_change 的溶液体色 sRGB（015：由物种吸收谱 × 浓度 × 光程推导后经表现层映射；渲染层只消费这三个数）
+     *
+     * @minItems 3
+     * @maxItems 3
+     */
+    rgb?: [number, number, number];
+    /**
+     * 全谱最大吸光度 A_max（物理层量；表现层据此做高吸收压缩，不得回写化学结论）
+     */
+    absorbance_max?: number;
+    /**
+     * 本次推导所用光程 = 当前液层高度 mm（与 04 §5.1 同一套体积-高度口径）
+     */
+    path_mm?: number;
+    /**
+     * 颜色来源的数据精度层级；mixed = 多个不同层级的物种共同显色
+     */
+    color_method?: "measured" | "band_model" | "from_color" | "mixed";
+    /**
+     * 物理层 CIE XYZ（相对亮度，Y=1 为纯水）；保留原值供追溯与断言，渲染层不用
+     *
+     * @minItems 3
+     * @maxItems 3
+     */
+    xyz?: [number, number, number];
+    /**
+     * 本次参与显色的物种 id（回答「是哪个物种让它变蓝」）
+     */
+    color_species?: string[];
     [k: string]: unknown;
   };
   trigger?: StateTrigger;

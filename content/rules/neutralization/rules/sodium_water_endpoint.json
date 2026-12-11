@@ -16,7 +16,8 @@
     "net_charge_products": 0
   },
   "kinetics": {
-    "fast_equilibrium": false,
+    "law": "instant",
+    "needs": [],
     "note": "不可逆快速反应：计量终态精确，速率与现象定性（011 诚实出口）"
   },
   "thermo": {

@@ -21,7 +21,8 @@
     "delta_h_kj_mol": -55.84
   },
   "kinetics": {
-    "fast_equilibrium": true,
+    "law": "instant",
+    "needs": [],
     "note": "酸碱中和为瞬时平衡，无需动力学积分（01 第四节无硬编码时间阈值）"
   },
   "applicability": {

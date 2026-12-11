@@ -120,6 +120,34 @@
 
 - NB实验室功能对标资料来自其 [官网](https://www.nobook.com/index.html)、[价格页](https://www.nobook.com/price.html)、[NB化学实验资源页](https://hx.nobook.com/index.html)、应用商店官方描述与百科词条。**只采信一级来源**，推广稿中的「几万种物质」「免费版 20%」等未证实表述一律不采信。**本项目不复用其任何代码、素材、商标或界面设计**。
 
+## 10.5 运行时与构建直接依赖（spec-015 阶段 F 补登）
+
+> 本节是「U ⊆ D」门禁（`tests/license-scan/coverage.py`）的登记面：U 由 `pnpm-lock.yaml`
+> 与 `uv.lock` 的**直接依赖**派生，逐个必须在本文件有条目。传递依赖不进本节——它们由
+> `tests/license-scan/scan.py` 的许可证白名单覆盖。核实日期 **2026-12-06**。
+
+| 依赖 | 许可证 | 角色 | 用途 |
+|---|---|---|---|
+| [colour-science](https://github.com/colour-science/colour) | **BSD-3-Clause** | 直接集成（Python） | CIE 1931 2° 观察者、D65、XYZ↔sRGB、Lab 色域裁剪；溶液颜色管线（015）。**不自研色度学** |
+| [fastify](https://github.com/fastify/fastify) | **MIT** | 直接集成 | gateway HTTP 服务 |
+| [@fastify/websocket](https://github.com/fastify/fastify-websocket) | **MIT** | 直接集成 | 容器状态订阅通道 |
+| [tsx](https://github.com/privatenumber/tsx) | **MIT** | 构建/测试工具 | 直接运行 TS（CI 单测与开发脚本） |
+| [json-schema-to-typescript](https://github.com/bcherny/json-schema-to-typescript) | **MIT** | 构建时生成 | schema → `packages/protocol/src/generated/*.d.ts`（单一契约源） |
+| [Vite](https://github.com/vitejs/vite) / [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react) | **MIT** | 构建工具 | 前端开发服务器与产物构建 |
+| [React](https://github.com/facebook/react) / [react-dom](https://github.com/facebook/react) | **MIT** | 直接集成 | UI 渲染层 |
+| [three.js](https://github.com/mrdoob/three.js) / [@types/three](https://github.com/DefinitelyTyped/DefinitelyTyped) | **MIT** | 直接集成 | 2.5D 台面渲染；类型定义随 `@types`（MIT） |
+| [zustand](https://github.com/pmndrs/zustand) | **MIT** | 直接集成 | 台面状态容器 |
+| [cannon-es](https://github.com/pmndrs/cannon-es) | **MIT** | 直接集成 | 二维/碎片刚体（011） |
+| [TypeScript](https://github.com/microsoft/TypeScript) / [@types/node](https://github.com/DefinitelyTyped/DefinitelyTyped) / [@types/react](https://github.com/DefinitelyTyped/DefinitelyTyped) / [@types/react-dom](https://github.com/DefinitelyTyped/DefinitelyTyped) | **Apache-2.0** / **MIT** | 构建时 | 类型检查与 Node 类型定义 |
+
+### 光谱数据（015）
+
+| 资产 | 许可 / 性质 | 取证方式 |
+|---|---|---|
+| `content/optics/species_spectra.json` 8+2 条记录 | 逐条 `source.ref + endpoint + snapshot_date`（文献值/厂商规格，属**事实性数据**，不复制图表） | 每条记录的 `method`（measured/band_model）与 `confidence`（verified/approximate/estimated）标明精度；`tests/optics` 断言谱表契约 |
+
+> `colour-science` 与光谱数据均只用于「算颜色」，不影响任何平衡计算；`colour-science` 缺失时颜色链路降级为「无颜色指令」，杯子保持透明而不是发一条假色。
+
 ## 11. 构建与诊断工具（不并入产品构建产物）
 
 | 工具 / 成品 | 许可证 | 用途 |

@@ -85,6 +85,9 @@
     },
     "endpoint": {
       "$ref": "#/$defs/Endpoint"
+    },
+    "redox": {
+      "$ref": "#/$defs/Redox"
     }
   },
   "$defs": {
@@ -167,15 +170,73 @@
     "Kinetics": {
       "type": "object",
       "additionalProperties": false,
-      "description": "动力学定量（可选；中和等快反应用平衡描述，慢反应填此节）",
+      "description": "动力学分类（可选）。015 起 `law` 是枚举而不是自由字符串：让「没有明显变化」成为可解释的结论（none / unmodelled），而不是求解器沉默。`needs` 是激活前置条件，求解器据此判定是否激活。",
       "properties": {
-        "rate_law": {
+        "law": {
           "type": "string",
-          "description": "速率方程表达式"
+          "enum": [
+            "instant",
+            "mass",
+            "surface",
+            "thermal",
+            "catalytic",
+            "none",
+            "unmodelled"
+          ],
+          "description": "instant=瞬时平衡/计量终态（中和、沉淀、金属入水）；mass=对浓度/物质量的速率律；surface=受界面面积控制（溶解、金属腐蚀）；thermal=受温度/传热控制（热分解、闪沸）；catalytic=需催化剂（过氧化氢分解）；none=明确「此条件下不发生」；unmodelled=会反应但本切片不建模速率（诚实出口，不是缺陷）"
+        },
+        "needs": {
+          "type": "array",
+          "description": "激活前置条件。全部满足才激活；空数组=无条件。参数化条件用对象（kind + 阈值），无参数条件只写 kind。",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "heat_above_K",
+                  "light",
+                  "catalyst",
+                  "ph_range",
+                  "oxygen"
+                ]
+              },
+              "value_K": {
+                "type": "number",
+                "description": "heat_above_K：激活温度下限"
+              },
+              "min": {
+                "type": "number",
+                "description": "ph_range：下限（含）"
+              },
+              "max": {
+                "type": "number",
+                "description": "ph_range：上限（含）"
+              },
+              "species": {
+                "type": "string",
+                "description": "catalyst：催化剂 species_id 或 compound_id"
+              }
+            }
+          }
+        },
+        "teaching": {
+          "type": "boolean",
+          "default": false,
+          "description": "速率为教学量级/估算值时必须为 true，并给出 basis（隐藏不精确不可接受）"
+        },
+        "basis": {
+          "type": "string",
+          "minLength": 1,
+          "description": "teaching=true 时必填：这个速率/量级是从哪来的（教材、文献、或「仅保证方向」的说明）"
         },
         "a_arrhenius": {
           "type": "number",
-          "description": "Arrhenius 指前因子"
+          "description": "Arrhenius 指前因子（law=mass/surface/thermal 时可选）"
         },
         "ea_kj_mol": {
           "type": "number",
@@ -183,18 +244,32 @@
         },
         "rate_constant_25C": {
           "type": "number",
-          "description": "25°C 速率常数"
-        },
-        "fast_equilibrium": {
-          "type": "boolean",
-          "default": false,
-          "description": "true=瞬时平衡，无需动力学积分（中和反应）"
+          "description": "25°C 速率常数（单位随 law 而定，注明在 note）"
         },
         "note": {
           "type": "string",
           "description": "动力学说明"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "teaching": {
+                "const": true
+              }
+            },
+            "required": [
+              "teaching"
+            ]
+          },
+          "then": {
+            "required": [
+              "basis"
+            ]
+          }
+        }
+      ]
     },
     "Thermo": {
       "type": "object",
@@ -514,6 +589,61 @@
           ],
           "description": "气体在水中的溶解口径；H2 视为可忽略",
           "default": "negligible"
+        }
+      }
+    },
+    "Redox": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "电子转移的显式声明（015 阶段 C）。求解器据此把氧化剂的元素总量按速率定律转移给还原产物，再交给平衡网络分别求解两个价态——不让 PHREEQC 用隐式 pe 一步跳到全局 redox 终态（D-015-06）。只在 oxidant 与 reductant 同时存在于体系中时生效。",
+      "required": [
+        "oxidant",
+        "oxidant_element",
+        "reductant",
+        "product",
+        "product_element",
+        "electrons_per_reductant"
+      ],
+      "properties": {
+        "oxidant": {
+          "type": "string",
+          "minLength": 1,
+          "description": "被还原的物种 id（species_id，如 Fe+3）；用于面板与现象派生"
+        },
+        "oxidant_element": {
+          "type": "string",
+          "minLength": 1,
+          "description": "氧化剂在 PHREEQC 元素总量中的键（如 Fe(3)）。求解器从该键扣减、从 product_element 增加，保证同一元素守恒"
+        },
+        "reductant": {
+          "type": "string",
+          "minLength": 1,
+          "description": "还原剂 compound_id（如 ascorbic_acid）。该物质必须在卡上给 reducing_equivalents_per_mol，且不给 element_composition"
+        },
+        "product": {
+          "type": "string",
+          "minLength": 1,
+          "description": "还原产物物种 id（如 Fe+2）"
+        },
+        "product_element": {
+          "type": "string",
+          "minLength": 1,
+          "description": "产物在 PHREEQC 元素总量中的键（如 Fe(2)）"
+        },
+        "electrons_per_reductant": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "每摩尔还原剂转移的电子数（抗坏血酸 → 脱氢抗坏血酸为 2）"
+        },
+        "electrons_per_oxidant": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1,
+          "description": "每摩尔氧化剂被还原所需电子数（Fe(III)→Fe(II) 为 1）"
+        },
+        "note": {
+          "type": "string",
+          "description": "计量与建模边界说明"
         }
       }
     }

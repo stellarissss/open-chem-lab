@@ -34,7 +34,8 @@
   },
   "presentation": {
     "appearance": "银白色软金属（通常浸在矿物油中保存）；遇水剧烈反应放出氢气",
-    "solid_color": "#c9ccd1"
+    "solid_color": "#c9ccd1",
+    "color_source": "colorless"
   },
   "source": {
     "kind": "authoritative_db",

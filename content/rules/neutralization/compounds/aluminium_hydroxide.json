@@ -33,7 +33,8 @@
   },
   "presentation": {
     "appearance": "白色胶状沉淀（新鲜沉淀为无定形，久置或加热渐变为三水铝石）",
-    "solid_color": "#f4f5f2"
+    "solid_color": "#f4f5f2",
+    "color_source": "colorless"
   },
   "source": {
     "kind": "authoritative_db",

@@ -40,7 +40,8 @@
   },
   "presentation": {
     "appearance": "白色凝乳状沉淀（见光渐变为灰紫）",
-    "solid_color": "#f5f6f3"
+    "solid_color": "#f5f6f3",
+    "color_source": "colorless"
   },
   "source": {
     "kind": "authoritative_db",

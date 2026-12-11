@@ -34,7 +34,8 @@
   },
   "presentation": {
     "appearance": "黑色粉末；难溶于水，常用作过氧化氢分解催化剂",
-    "solid_color": "#2f3033"
+    "solid_color": "#2f3033",
+    "color_source": "colorless"
   },
   "source": {
     "kind": "authoritative_db",

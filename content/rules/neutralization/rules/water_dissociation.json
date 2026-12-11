@@ -20,7 +20,8 @@
     "analytic_note": "取 25°C 常数；温度系数随 spec-003 求解层接入"
   },
   "kinetics": {
-    "fast_equilibrium": true,
+    "law": "instant",
+    "needs": [],
     "note": "酸碱中和为瞬时平衡，无需动力学积分（01 第四节无硬编码时间阈值）"
   },
   "applicability": {

@@ -81,7 +81,8 @@
   "presentation": {
     "appearance": "白色立方晶体（研磨后为细白粉）",
     "solid_color": "#f4f6f7",
-    "notes": "晶体密度 2.165 g/cm³ 与堆密度 1.28 g/mL 的差值即颗粒间隙；溶解后体积增量按晶体密度计（表观体积近似，实际偏摩尔体积略小，误差 ≤3%）。"
+    "notes": "晶体密度 2.165 g/cm³ 与堆密度 1.28 g/mL 的差值即颗粒间隙；溶解后体积增量按晶体密度计（表观体积近似，实际偏摩尔体积略小，误差 ≤3%）。",
+    "color_source": "colorless"
   },
   "source": {
     "kind": "authoritative_db",

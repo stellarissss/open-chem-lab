@@ -1,0 +1,66 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "ferrous_chloride",
+  "names": {
+    "zh": "氯化亚铁",
+    "en": "ferrous chloride",
+    "common": "二氯化铁"
+  },
+  "formula": "FeCl2",
+  "cas_number": "7758-94-3",
+  "data_class": "fact",
+  "properties": {
+    "strong_electrolyte": true,
+    "molar_mass_g_mol": 126.75,
+    "reference_temp_K": 298.15,
+    "phase": "liquid",
+    "element_composition": {
+      "Fe(2)": 1,
+      "Cl": 2
+    }
+  },
+  "safety": {
+    "ghs_codes": [
+      "H302",
+      "H315",
+      "H318",
+      "H335"
+    ],
+    "signal_word": "danger",
+    "hazard_notes": "吞食有害、皮肤与眼刺激；溶液接触空气会缓慢氧化为三价铁（颜色由近无色转黄棕），须现配现用"
+  },
+  "presentation": {
+    "appearance": "氯化亚铁水溶液（0.1 mol/L，近无色至极淡绿）",
+    "solution_color": "#e6f4ea",
+    "color_source": "spectrum",
+    "color_species": [
+      "Fe+2"
+    ],
+    "notes": "颜色来源（015 阶段 C）：Fe²⁺ 的 d–d 带在近红外约 950 nm、可见区吸收极弱（谱记录见 species_spectra.json），故屏幕上是近无色的极淡水绿。真实硫酸亚铁/氯化亚铁溶液的淡绿多来自微量氧化生成的 Fe³⁺ 与水解产物，不是 Fe²⁺ 自身——本卡不给 Fe²⁺ 编造可见区吸收，氧化后的黄棕由 Fe(III) 物种自然涌现。"
+  },
+  "reagent_solution": {
+    "concentration_mol_L": 0.1,
+    "source": "实验室常规 0.1 mol/L 试剂规格；盐酸酸化抑制水解（本卡按纯水体系建模，pH 由 Fe²⁺ 水解给出）"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "USGS PHREEQC minteq.dat.snapshot（Fe(+2) 主物种与水解常数）+ CRC Handbook 90th（物性、CAS）",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "2016/2024",
+    "snapshot_date": "2026-12-06",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "浓度为用户待签核的操作初始条件（非求解结果）；元素计量取自化学式，价态由 Fe(2) 显式给出、不由 pe 推断（D-015-06）"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-11",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

@@ -38,7 +38,7 @@
     },
     "aging": {
       "interfacial_energy_j_m2": 0.1,
-      "monomer_diffusivity_m2_s": 1e-9,
+      "monomer_diffusivity_m2_s": 1e-09,
       "source": "晶体生长文献汇编（方解石 0.100 J/m²，±20%）；单体扩散系数取水中离子量级 1e-9 m²/s"
     }
   },
@@ -49,7 +49,8 @@
   },
   "presentation": {
     "appearance": "白色晶粒沉淀（遇酸溶解并放出 CO₂）",
-    "solid_color": "#f3f2ec"
+    "solid_color": "#f3f2ec",
+    "color_source": "colorless"
   },
   "source": {
     "kind": "authoritative_db",

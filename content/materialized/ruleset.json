@@ -3,7 +3,8 @@
   "ruleset_version": "neutralization-r1",
   "systems": [
     "active_metal",
-    "neutralization"
+    "neutralization",
+    "redox"
   ],
   "compounds": [
     {
@@ -47,7 +48,8 @@
       "presentation": {
         "appearance": "无色透明液体，有刺激性酸味",
         "solution_color": "无色",
-        "notes": "食醋主要酸性成分（稀溶液）"
+        "notes": "食醋主要酸性成分（稀溶液）",
+        "color_source": "colorless"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
@@ -107,7 +109,8 @@
       },
       "presentation": {
         "appearance": "氯化铝水溶液（0.1 mol/L，无色至微黄）",
-        "solution_color": "#eef2f4"
+        "solution_color": "#eef2f4",
+        "color_source": "colorless"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
@@ -170,7 +173,8 @@
       },
       "presentation": {
         "appearance": "白色胶状沉淀（新鲜沉淀为无定形，久置或加热渐变为三水铝石）",
-        "solid_color": "#f4f5f2"
+        "solid_color": "#f4f5f2",
+        "color_source": "colorless"
       },
       "source": {
         "kind": "authoritative_db",
@@ -235,7 +239,8 @@
       "presentation": {
         "appearance": "无色透明液体，有强烈刺激性气味",
         "solution_color": "无色",
-        "notes": "氨的水溶液，呈碱性"
+        "notes": "氨的水溶液，呈碱性",
+        "color_source": "colorless"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
@@ -328,7 +333,8 @@
       },
       "presentation": {
         "appearance": "白色针状/柱状微晶（高温析出的亚稳相，久置转为方解石）",
-        "solid_color": "#f6f5ee"
+        "solid_color": "#f6f5ee",
+        "color_source": "colorless"
       },
       "source": {
         "kind": "authoritative_db",
@@ -347,6 +353,61 @@
         "status": "signed_off",
         "reviewer": "stellarisssa (user)",
         "date": "2026-12-06",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "ascorbic_acid",
+      "names": {
+        "zh": "抗坏血酸",
+        "en": "ascorbic acid",
+        "common": "维生素 C"
+      },
+      "formula": "C6H8O6",
+      "cas_number": "50-81-7",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 176.12,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "reducing_equivalents_per_mol": 2
+      },
+      "safety": {
+        "ghs_codes": [
+          "H319"
+        ],
+        "signal_word": "warning",
+        "hazard_notes": "浓溶液对眼有刺激性；食品级还原剂，无急性毒性风险"
+      },
+      "presentation": {
+        "appearance": "抗坏血酸水溶液（0.1 mol/L，无色透明）",
+        "color_source": "colorless",
+        "notes": "有机还原剂：主库 minteq.dat 不含其解离与络合条目，故整卡不进 PHREEQC 平衡（不给 element_composition，避免把有机碳当作碳酸盐）。它只以 reducing_equivalents_per_mol 提供「能转移多少电子」的计量，电子转移写在 reaction_rule 的 redox 块里。"
+      },
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 现配溶液（25 °C 溶解度约 33 g/100 mL，0.1 M 远未饱和）"
+      },
+      "source": {
+        "kind": "literature",
+        "ref": "Merck Index 15th（抗坏血酸 C6H8O6、M=176.12、CAS 50-81-7）；抗坏血酸/脱氢抗坏血酸标准电极电位 +0.08 V（vs SHE, pH 7），两电子两质子转移",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "Merck 15th",
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 为权威值；还原当量 2 e⁻/mol 由抗坏血酸→脱氢抗坏血酸的两电子氧化给出。不建模其 pKa 4.17 的酸碱解离与质子收支，属教学近似，已在 redox 规则的 basis 中声明。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
         "ai_crosscheck": null
       },
       "rule_revision": 1,
@@ -382,7 +443,8 @@
       },
       "presentation": {
         "appearance": "氯化钡水溶液（0.1 mol/L）",
-        "solution_color": "无色"
+        "solution_color": "无色",
+        "color_source": "colorless"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
@@ -452,7 +514,8 @@
       },
       "presentation": {
         "appearance": "白色细晶沉淀（陈化后易过滤）",
-        "solid_color": "#f7f7f4"
+        "solid_color": "#f7f7f4",
+        "color_source": "colorless"
       },
       "source": {
         "kind": "authoritative_db",
@@ -527,7 +590,8 @@
       },
       "presentation": {
         "appearance": "白色晶粒沉淀（遇酸溶解并放出 CO₂）",
-        "solid_color": "#f3f2ec"
+        "solid_color": "#f3f2ec",
+        "color_source": "colorless"
       },
       "source": {
         "kind": "authoritative_db",
@@ -580,7 +644,8 @@
       },
       "presentation": {
         "appearance": "氯化钙水溶液（0.1 mol/L）",
-        "solution_color": "无色"
+        "solution_color": "无色",
+        "color_source": "colorless"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
@@ -671,7 +736,8 @@
       "presentation": {
         "appearance": "白色细粉",
         "solid_color": "#f2f2ee",
-        "notes": "逆溶解度是真实物理：升温使二水石膏脱水倾向增大、溶解平衡左移。玩家把饱和石膏水加热会看到**新的白色固体析出**——这不是 bug。曲线点少（4 点）因为测量值本身稀疏，分段线性足够。"
+        "notes": "逆溶解度是真实物理：升温使二水石膏脱水倾向增大、溶解平衡左移。玩家把饱和石膏水加热会看到**新的白色固体析出**——这不是 bug。曲线点少（4 点）因为测量值本身稀疏，分段线性足够。",
+        "color_source": "colorless"
       },
       "source": {
         "kind": "authoritative_db",
@@ -712,7 +778,7 @@
         "precipitate": true,
         "phase_name": "Cu(OH)2",
         "phase_composition": {
-          "Cu": 1
+          "Cu(2)": 1
         },
         "log_k": 8.64,
         "crystal_density_g_ml": 3.37,
@@ -720,7 +786,7 @@
         "insoluble": true,
         "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
         "element_composition": {
-          "Cu": 1
+          "Cu(2)": 1
         }
       },
       "safety": {
@@ -730,7 +796,8 @@
       },
       "presentation": {
         "appearance": "浅蓝色胶状沉淀（絮体，易穿滤）",
-        "solid_color": "#9ec9dd"
+        "solid_color": "#9ec9dd",
+        "color_source": "colorless"
       },
       "source": {
         "kind": "authoritative_db",
@@ -751,7 +818,7 @@
         "date": "2026-12-05",
         "ai_crosscheck": null
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
       "playable": true
     },
     {
@@ -825,8 +892,8 @@
         "diffusivity_m2_s": 7.2e-10,
         "diffusivity_note": "试剂级五水硫酸铜为较大晶体（Sauter 粒径约 0.25 mm）",
         "element_composition": {
-          "Cu": 1,
-          "S(6)": 1
+          "S(6)": 1,
+          "Cu(2)": 1
         }
       },
       "safety": {
@@ -843,7 +910,11 @@
         "appearance": "深蓝色斜方晶体",
         "solid_color": "#2f6fb5",
         "solution_color": "#2f6fb5",
-        "notes": "溶解度表按**无水物**计（HSDB 惯例），卡片摩尔质量按五水合物 249.68 g/mol；换算：1 g 五水合物 = 0.639 g 无水物。溶解吸热明显（约 +11 kJ/mol 五水合物），溶于水温度会下降。"
+        "notes": "溶解度表按**无水物**计（HSDB 惯例），卡片摩尔质量按五水合物 249.68 g/mol；换算：1 g 五水合物 = 0.639 g 无水物。溶解吸热明显（约 +11 kJ/mol 五水合物），溶于水温度会下降。 颜色来源（015）：Cu²⁺ 水合离子的 d–d 吸收（800 nm，ε≈12）。谱数据见 content/optics/species_spectra.json，色值由求解侧按物种浓度与光程推导，本卡不再给最终显示色。",
+        "color_source": "band_model",
+        "color_species": [
+          "Cu+2"
+        ]
       },
       "source": {
         "kind": "authoritative_db",
@@ -864,7 +935,7 @@
         "date": "2026-12-01",
         "ai_crosscheck": "content/ai-crosscheck/solubility/copper_sulfate_pentahydrate.json"
       },
-      "rule_revision": 2,
+      "rule_revision": 3,
       "playable": true
     },
     {
@@ -899,7 +970,15 @@
       },
       "presentation": {
         "appearance": "氯化铁水溶液（0.1 mol/L）",
-        "solution_color": "#b06a2c"
+        "solution_color": "#b06a2c",
+        "color_source": "band_model",
+        "color_species": [
+          "Fe+3",
+          "FeOH+2",
+          "Fe2(OH)2+4",
+          "Fe3(OH)4+5"
+        ],
+        "notes": "颜色来源（015）：黄棕色并非游离 Fe³⁺ 本身，而是水解产物的 LMCT 带——FeOH²⁺ 以及多核 Fe₂(OH)₂⁴⁺/Fe₃(OH)₄⁵⁺（minteq 在 pH 1.86 的 0.1 M 溶液里实际给出后两者 5.35/0.52 mM）。四条谱记录见 content/optics/species_spectra.json，色值由求解侧按物种浓度与光程推导，本卡不再给最终显示色。"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
@@ -922,6 +1001,72 @@
         "status": "signed_off",
         "reviewer": "stellarisssa (user)",
         "date": "2026-12-05",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 2,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "ferrous_chloride",
+      "names": {
+        "zh": "氯化亚铁",
+        "en": "ferrous chloride",
+        "common": "二氯化铁"
+      },
+      "formula": "FeCl2",
+      "cas_number": "7758-94-3",
+      "data_class": "fact",
+      "properties": {
+        "strong_electrolyte": true,
+        "molar_mass_g_mol": 126.75,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Fe(2)": 1,
+          "Cl": 2
+        }
+      },
+      "safety": {
+        "ghs_codes": [
+          "H302",
+          "H315",
+          "H318",
+          "H335"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "吞食有害、皮肤与眼刺激；溶液接触空气会缓慢氧化为三价铁（颜色由近无色转黄棕），须现配现用"
+      },
+      "presentation": {
+        "appearance": "氯化亚铁水溶液（0.1 mol/L，近无色至极淡绿）",
+        "solution_color": "#e6f4ea",
+        "color_source": "spectrum",
+        "color_species": [
+          "Fe+2"
+        ],
+        "notes": "颜色来源（015 阶段 C）：Fe²⁺ 的 d–d 带在近红外约 950 nm、可见区吸收极弱（谱记录见 species_spectra.json），故屏幕上是近无色的极淡水绿。真实硫酸亚铁/氯化亚铁溶液的淡绿多来自微量氧化生成的 Fe³⁺ 与水解产物，不是 Fe²⁺ 自身——本卡不给 Fe²⁺ 编造可见区吸收，氧化后的黄棕由 Fe(III) 物种自然涌现。"
+      },
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 试剂规格；盐酸酸化抑制水解（本卡按纯水体系建模，pH 由 Fe²⁺ 水解给出）"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "USGS PHREEQC minteq.dat.snapshot（Fe(+2) 主物种与水解常数）+ CRC Handbook 90th（物性、CAS）",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "2016/2024",
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "浓度为用户待签核的操作初始条件（非求解结果）；元素计量取自化学式，价态由 Fe(2) 显式给出、不由 pe 推断（D-015-06）"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
         "ai_crosscheck": null
       },
       "rule_revision": 1,
@@ -967,7 +1112,8 @@
       "presentation": {
         "appearance": "无色透明液体（浓盐酸有刺激性酸雾）",
         "solution_color": "无色",
-        "notes": "盐酸为氯化氢水溶液"
+        "notes": "盐酸为氯化氢水溶液",
+        "color_source": "colorless"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
@@ -1035,7 +1181,8 @@
       "presentation": {
         "appearance": "无色至淡黄色透明液体",
         "solution_color": "无色（浓硝酸因分解呈黄）",
-        "notes": "浓硝酸见光分解出 NO2"
+        "notes": "浓硝酸见光分解出 NO2",
+        "color_source": "colorless"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
@@ -1098,7 +1245,8 @@
       },
       "presentation": {
         "appearance": "红棕色絮状沉淀（水铁矿，新鲜沉淀即为无定形）",
-        "solid_color": "#8b3a1a"
+        "solid_color": "#8b3a1a",
+        "color_source": "colorless"
       },
       "source": {
         "kind": "authoritative_db",
@@ -1162,7 +1310,8 @@
       "presentation": {
         "appearance": "白色固体，水溶液无色透明",
         "solution_color": "无色",
-        "notes": "俗称苛性钾"
+        "notes": "俗称苛性钾",
+        "color_source": "colorless"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
@@ -1226,7 +1375,8 @@
       },
       "presentation": {
         "appearance": "黑色粉末；难溶于水，常用作过氧化氢分解催化剂",
-        "solid_color": "#2f3033"
+        "solid_color": "#2f3033",
+        "color_source": "colorless"
       },
       "source": {
         "kind": "authoritative_db",
@@ -1274,8 +1424,17 @@
           "pka": 3.46,
           "acid_color": "red",
           "base_color": "yellow",
-          "note": "变色范围 pH 3.1–4.4：低于 3.1 红色，高于 4.4 黄色；中间按 Henderson–Hasselbalch 连续混色。来源：Bates(1964)、中科大指示剂表、Edgepedia。"
-        }
+          "note": "变色范围 pH 3.1–4.4：低于 3.1 红色，高于 4.4 黄色；中间按 Henderson–Hasselbalch 连续混色。来源：Bates(1964)、中科大指示剂表、Edgepedia。 015：两态按 HH 分率折算为物种浓度（标称探针浓度 1×10⁻⁵ mol/L，约 3 滴 0.1% 溶液 / 50 mL），在吸收谱上加权后走同一条 Beer–Lambert 管线；sRGB 空间插值会发灰，已废弃。",
+          "species_acid": "methyl_orange_acid",
+          "species_base": "methyl_orange_base",
+          "probe_concentration_mol_L": 1e-05
+        },
+        "color_source": "band_model",
+        "color_species": [
+          "methyl_orange_acid",
+          "methyl_orange_base"
+        ],
+        "notes": "颜色来源（015）：甲基橙酸碱两态的可见吸收带（502 / 469 nm）。谱数据见 content/optics/species_spectra.json，色值由求解侧按物种浓度与光程推导，本卡不再给最终显示色。"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.001,
@@ -1344,7 +1503,8 @@
       "presentation": {
         "appearance": "白色固体，水溶液无色透明",
         "solution_color": "无色",
-        "notes": "俗称烧碱"
+        "notes": "俗称烧碱",
+        "color_source": "colorless"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
@@ -1396,8 +1556,16 @@
           "pka": 9.1,
           "acid_color": "colorless",
           "base_color": "pink",
-          "note": "变色范围 pH 8.2–10.0：低于 8.2 无色，高于 10.0 粉红；中间按 Henderson–Hasselbalch 连续混色。强碱 pH>12 褪为无色（超出本切片范围）。来源：中科大化学实验中心指示剂表、Bates(1964)。"
-        }
+          "note": "变色范围 pH 8.2–10.0：低于 8.2 无色，高于 10.0 粉红；中间按 Henderson–Hasselbalch 连续混色。强碱 pH>12 褪为无色（超出本切片范围）。来源：中科大化学实验中心指示剂表、Bates(1964)。 015：两态按 HH 分率折算为物种浓度（标称探针浓度 1×10⁻⁵ mol/L，约 3 滴 0.1% 溶液 / 50 mL），在吸收谱上加权后走同一条 Beer–Lambert 管线；sRGB 空间插值会发灰，已废弃。",
+          "species_acid": "phenolphthalein_acid",
+          "species_base": "phenolphthalein_base",
+          "probe_concentration_mol_L": 1e-05
+        },
+        "color_source": "band_model",
+        "color_species": [
+          "phenolphthalein_base"
+        ],
+        "notes": "颜色来源（015）：酚酞碱式二价阴离子的 553 nm 吸收带；酸式无色。谱数据见 content/optics/species_spectra.json，色值由求解侧按物种浓度与光程推导，本卡不再给最终显示色。"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.001,
@@ -1462,7 +1630,8 @@
       },
       "presentation": {
         "appearance": "银白色软金属；遇水反应比钠更剧烈，常伴紫色焰",
-        "solid_color": "#c6c9ce"
+        "solid_color": "#c6c9ce",
+        "color_source": "colorless"
       },
       "source": {
         "kind": "authoritative_db",
@@ -1521,7 +1690,8 @@
       },
       "presentation": {
         "appearance": "白色/浅灰色砂粒；难溶于水与酸（氢氟酸除外）",
-        "solid_color": "#e8e5dc"
+        "solid_color": "#e8e5dc",
+        "color_source": "colorless"
       },
       "source": {
         "kind": "authoritative_db",
@@ -1587,7 +1757,8 @@
       },
       "presentation": {
         "appearance": "白色凝乳状沉淀（见光渐变为灰紫）",
-        "solid_color": "#f5f6f3"
+        "solid_color": "#f5f6f3",
+        "color_source": "colorless"
       },
       "source": {
         "kind": "authoritative_db",
@@ -1642,7 +1813,8 @@
       },
       "presentation": {
         "appearance": "硝酸银水溶液（0.1 mol/L）",
-        "solution_color": "无色"
+        "solution_color": "无色",
+        "color_source": "colorless"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
@@ -1756,7 +1928,8 @@
       "presentation": {
         "appearance": "白色细粉（轻质纯碱）",
         "solid_color": "#f6f7f6",
-        "notes": "溶解度曲线在 313 K 附近达峰、随后回落——这是水合物转变导致的真实行为，不是数据错误；升温到 40 °C 以上继续加热反而可能析出。"
+        "notes": "溶解度曲线在 313 K 附近达峰、随后回落——这是水合物转变导致的真实行为，不是数据错误；升温到 40 °C 以上继续加热反而可能析出。",
+        "color_source": "colorless"
       },
       "source": {
         "kind": "authoritative_db",
@@ -1863,7 +2036,8 @@
       "presentation": {
         "appearance": "白色立方晶体（研磨后为细白粉）",
         "solid_color": "#f4f6f7",
-        "notes": "晶体密度 2.165 g/cm³ 与堆密度 1.28 g/mL 的差值即颗粒间隙；溶解后体积增量按晶体密度计（表观体积近似，实际偏摩尔体积略小，误差 ≤3%）。"
+        "notes": "晶体密度 2.165 g/cm³ 与堆密度 1.28 g/mL 的差值即颗粒间隙；溶解后体积增量按晶体密度计（表观体积近似，实际偏摩尔体积略小，误差 ≤3%）。",
+        "color_source": "colorless"
       },
       "source": {
         "kind": "authoritative_db",
@@ -1923,7 +2097,8 @@
       },
       "presentation": {
         "appearance": "银白色软金属（通常浸在矿物油中保存）；遇水剧烈反应放出氢气",
-        "solid_color": "#c9ccd1"
+        "solid_color": "#c9ccd1",
+        "color_source": "colorless"
       },
       "source": {
         "kind": "authoritative_db",
@@ -1974,7 +2149,8 @@
       },
       "presentation": {
         "appearance": "硫酸钠水溶液（0.1 mol/L）",
-        "solution_color": "无色"
+        "solution_color": "无色",
+        "color_source": "colorless"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
@@ -2040,7 +2216,8 @@
       "presentation": {
         "appearance": "无色油状黏稠液体（浓硫酸）",
         "solution_color": "无色",
-        "notes": "密度约 1.84 g/mL，远大于水，故酸沉底、水浮面——决定稀释方向的危害差异。"
+        "notes": "密度约 1.84 g/mL，远大于水，故酸沉底、水浮面——决定稀释方向的危害差异。",
+        "color_source": "colorless"
       },
       "reagent_solution": {
         "concentration_mol_L": 18.4,
@@ -2095,7 +2272,8 @@
       "presentation": {
         "appearance": "无色透明液体",
         "solution_color": "无色",
-        "notes": "水溶液体系的溶剂与化学计量基准（PHREEQC 固定 1kg 水）。不贡献溶质元素、只贡献体积参与归一：加水稀释使溶质浓度按比例下降、pH 按强度量口径变化。纯水中性点随温度变化（Kw 温度依赖）：0°C≈7.45 / 25°C≈7.00 / 50°C≈6.62 / 100°C≈6.02，由 PHREEQC 原生 -temp 求解，对拍 IAPWS R11-24（2024）。比热 4.184 J/(g·K)、密度 1000 g/L 为热效应层常量（见 solver heat 路径），非新增化学事实参数。"
+        "notes": "水溶液体系的溶剂与化学计量基准（PHREEQC 固定 1kg 水）。不贡献溶质元素、只贡献体积参与归一：加水稀释使溶质浓度按比例下降、pH 按强度量口径变化。纯水中性点随温度变化（Kw 温度依赖）：0°C≈7.45 / 25°C≈7.00 / 50°C≈6.62 / 100°C≈6.02，由 PHREEQC 原生 -temp 求解，对拍 IAPWS R11-24（2024）。比热 4.184 J/(g·K)、密度 1000 g/L 为热效应层常量（见 solver heat 路径），非新增化学事实参数。",
+        "color_source": "colorless"
       },
       "reagent_solution": {
         "concentration_mol_L": 1.0,
@@ -3949,6 +4127,89 @@
             "ref": "空气自然对流换热系数量级 5-15 W/(m²·K)（传热学教科书典型值，取 12 作近似）",
             "snapshot_date": "2026-11-29"
           }
+        },
+        "gas_constant_J_per_molK": {
+          "value": 8.314462618,
+          "units": "J/(mol·K)",
+          "condition": "CODATA 2018 精确值（SI 2019 定义后无不确定度）",
+          "source": {
+            "kind": "authoritative_db",
+            "ref": "CODATA 2018 推荐值 R = 8.31446261815324 J/(mol·K)；NIST Constants",
+            "endpoint": "https://physics.nist.gov/cgi-bin/cuu/Value?r",
+            "snapshot_date": "2026-12-06"
+          }
+        },
+        "standard_atmosphere_Pa": {
+          "value": 101325.0,
+          "units": "Pa",
+          "condition": "标准大气压定义值（= 760 mmHg，定义精确值，不是测量值）",
+          "source": {
+            "kind": "official_doc",
+            "ref": "BIPM/SI 定义：1 atm = 101325 Pa（精确）；与 standard_atmosphere_mmHg=760 同源",
+            "endpoint": "https://www.bipm.org/en/publications/si-brochure",
+            "snapshot_date": "2026-12-06"
+          }
+        },
+        "air_viscosity_Pa_s": {
+          "value": 1.81e-05,
+          "units": "Pa·s",
+          "condition": "干空气 20 °C、常压（±2 % 内与 Sutherland 公式一致）",
+          "source": {
+            "kind": "authoritative_db",
+            "ref": "CRC Handbook 干空气 20 °C 动力黏度 ≈ 1.81e-5 Pa·s（Sutherland 公式交叉核对）",
+            "endpoint": null,
+            "snapshot_date": "2026-12-06"
+          }
+        },
+        "air_density_kg_per_m3": {
+          "value": 1.204,
+          "units": "kg/m³",
+          "condition": "干空气 20 °C、101.325 kPa",
+          "source": {
+            "kind": "authoritative_db",
+            "ref": "CRC Handbook 干空气 20 °C 密度 1.204 kg/m³（理想气体由 pM/RT 复算一致）",
+            "endpoint": null,
+            "snapshot_date": "2026-12-06"
+          }
+        },
+        "atomic_weights_g_per_mol": {
+          "values": {
+            "H": 1.008,
+            "B": 10.81,
+            "C": 12.011,
+            "N": 14.007,
+            "O": 15.999,
+            "F": 18.998,
+            "Na": 22.99,
+            "Mg": 24.305,
+            "Al": 26.982,
+            "Si": 28.085,
+            "P": 30.974,
+            "S": 32.06,
+            "Cl": 35.45,
+            "K": 39.098,
+            "Ca": 40.078,
+            "Cr": 51.996,
+            "Mn": 54.938,
+            "Fe": 55.845,
+            "Co": 58.933,
+            "Ni": 58.693,
+            "Cu": 63.546,
+            "Zn": 65.38,
+            "Br": 79.904,
+            "Sr": 87.62,
+            "Ag": 107.868,
+            "Cd": 112.414,
+            "Ba": 137.327,
+            "Pb": 207.2
+          },
+          "note": "只用于体系复杂度 mass_index（物种摩尔质量）与少量换算；不参与平衡计算。",
+          "source": {
+            "kind": "authoritative_db",
+            "ref": "IUPAC 2021 标准原子量（conventional atomic weights, CIAAW）",
+            "endpoint": "https://www.ciaaw.org/atomic-weights.htm",
+            "snapshot_date": "2026-12-06"
+          }
         }
       },
       "source": {
@@ -3992,7 +4253,8 @@
         "analytic_note": "取 25°C 常数；温度系数随 spec-003 求解层接入"
       },
       "kinetics": {
-        "fast_equilibrium": true,
+        "law": "instant",
+        "needs": [],
         "note": "酸碱中和为瞬时平衡，无需动力学积分（01 第四节无硬编码时间阈值）"
       },
       "applicability": {
@@ -4061,7 +4323,8 @@
         "analytic_note": "取 25°C 常数；温度系数随 spec-003 求解层接入"
       },
       "kinetics": {
-        "fast_equilibrium": true,
+        "law": "instant",
+        "needs": [],
         "note": "酸碱中和为瞬时平衡，无需动力学积分（01 第四节无硬编码时间阈值）"
       },
       "applicability": {
@@ -4109,6 +4372,92 @@
     },
     {
       "schema_version": "st.reaction_rule.v1",
+      "rule_id": "fe3_reduction_by_ascorbic_acid",
+      "system": "redox",
+      "reaction": {
+        "equation": "2 Fe+3 + C6H8O6 = 2 Fe+2 + C6H6O6 + 2 H+",
+        "reactants": {
+          "Fe+3": 2,
+          "C6H8O6": 1
+        },
+        "products": {
+          "Fe+2": 2,
+          "C6H6O6": 1,
+          "H+": 2
+        },
+        "net_charge_reactants": 6,
+        "net_charge_products": 6
+      },
+      "redox": {
+        "oxidant": "Fe+3",
+        "oxidant_element": "Fe(3)",
+        "reductant": "ascorbic_acid",
+        "product": "Fe+2",
+        "product_element": "Fe(2)",
+        "electrons_per_reductant": 2,
+        "electrons_per_oxidant": 1,
+        "note": "抗坏血酸（维生素 C）被氧化为脱氢抗坏血酸，转移 2 e⁻；每摩尔 Fe(III) 接受 1 e⁻，故 2 Fe : 1 VC。求解器只搬运「Fe(3) → Fe(2)」的同一元素总量，不引入有机碳进平衡网络，也不让 PHREEQC 用 pe 重新分配价态。"
+      },
+      "kinetics": {
+        "law": "mass",
+        "needs": [],
+        "rate_constant_25C": 0.02,
+        "teaching": true,
+        "basis": "Fe(III)–抗坏血酸在水溶液中的表观二级速率常数约 0.1–1 L·mol⁻¹·s⁻¹（pH 2–3，文献量级）；本体系 Fe 约 0.01 mol/L，取假一级 k = 0.02 s⁻¹（半衰期 ≈ 35 s）以在该浓度下给出「分钟级可见」的演化。只保证方向与量级，不保证与某一条实测曲线逐点吻合。",
+        "note": "一阶近似：f(t) = 1 − exp(−k·t)，f 为「已被还原的 Fe(III) 占总可还原量的分数」。本切片不建模抗坏血酸的 pKa 4.17 解离、质子收支与脱氢抗坏血酸的后续分解——这些都不影响铁价态与颜色的定性结论。"
+      },
+      "applicability": {
+        "conditions": [
+          "aqueous",
+          "25C",
+          "reductant_present"
+        ],
+        "temp_range_K": [
+          283.15,
+          313.15
+        ]
+      },
+      "numerics": {
+        "rtol": 0.01,
+        "atol": 1e-09,
+        "note": "解析一阶解，无迭代；rtol 仅用于内部一致性断言"
+      },
+      "effects": [
+        "color_change"
+      ],
+      "data_class": "fact",
+      "source": {
+        "kind": "literature",
+        "ref": "抗坏血酸还原 Fe(III) 的计量与动力学：Merck Index 15th（抗坏血酸/脱氢抗坏血酸，2 e⁻ 氧化）；表观速率量级取自 Fe(III)–ascorbate 水溶液动力学研究（pH 2–3，k ≈ 10⁻¹–10⁰ L·mol⁻¹·s⁻¹）",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "Merck 15th",
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "extracted",
+        "note": "计量（2 Fe : 1 VC，2 e⁻/VC）为确定事实；速率常数为文献量级提取值，非本体系实测，故 teaching=true 且 basis 明示"
+      },
+      "ai_crosscheck": {
+        "method": "stoichiometry + first_order_analytic",
+        "record_path": null,
+        "expected_values": {
+          "electrons_per_reductant": 2,
+          "electrons_per_oxidant": 1,
+          "half_life_s": 34.66
+        },
+        "note": "电子守恒（2 e⁻/VC ÷ 1 e⁻/Fe = 2 Fe/VC）与一阶解析解 ln2/k 两条独立算式对拍；见 tests/redox"
+      },
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.reaction_rule.v1",
       "rule_id": "potassium_water_endpoint",
       "system": "active_metal",
       "reaction": {
@@ -4125,7 +4474,8 @@
         "net_charge_products": 0
       },
       "kinetics": {
-        "fast_equilibrium": false,
+        "law": "instant",
+        "needs": [],
         "note": "不可逆快速反应：计量终态精确，速率与现象定性（011 诚实出口）"
       },
       "thermo": {
@@ -4219,7 +4569,8 @@
         "net_charge_products": 0
       },
       "kinetics": {
-        "fast_equilibrium": false,
+        "law": "instant",
+        "needs": [],
         "note": "不可逆快速反应：计量终态精确，速率与现象定性（011 诚实出口）"
       },
       "thermo": {
@@ -4318,7 +4669,8 @@
         "delta_h_kj_mol": -55.84
       },
       "kinetics": {
-        "fast_equilibrium": true,
+        "law": "instant",
+        "needs": [],
         "note": "酸碱中和为瞬时平衡，无需动力学积分（01 第四节无硬编码时间阈值）"
       },
       "applicability": {
@@ -4387,7 +4739,8 @@
         "analytic_note": "无限稀释积分热：液相 H2SO4 生成焓 -813.99 与无限稀释态 -909.27 kJ/mol 之差 = -95.28 kJ/mol；工程通用值 -95 kJ/mol。浓硫酸稀释放热远大于强酸强碱中和热（-55.84），是错误操作后果的物理根源。log_k 不用于本规则（浓区非稀区平衡，仅取焓变做热效应）。"
       },
       "kinetics": {
-        "fast_equilibrium": true,
+        "law": "instant",
+        "needs": [],
         "note": "稀释与解离瞬时完成；飞溅由界面局部闪沸（传热/密度分层）派生，属表现层现象，不进化学事实层。"
       },
       "applicability": {
@@ -4457,7 +4810,8 @@
         "analytic_note": "取 25°C 常数；温度系数随 spec-003 求解层接入"
       },
       "kinetics": {
-        "fast_equilibrium": true,
+        "law": "instant",
+        "needs": [],
         "note": "酸碱中和为瞬时平衡，无需动力学积分（01 第四节无硬编码时间阈值）"
       },
       "applicability": {
@@ -4505,5 +4859,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "e6846ae1abbcd30c9afb5253f4995a31bad0987bd9fa10981f64f219fd749303"
+  "ruleset_sha256": "10487b14d94cf7692f9b42d510f1bc62dfb1f72a4e096ce421d3bd3d2e077e39"
 }

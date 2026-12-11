@@ -38,7 +38,8 @@
   "presentation": {
     "appearance": "无色至淡黄色透明液体",
     "solution_color": "无色（浓硝酸因分解呈黄）",
-    "notes": "浓硝酸见光分解出 NO2"
+    "notes": "浓硝酸见光分解出 NO2",
+    "color_source": "colorless"
   },
   "reagent_solution": {
     "concentration_mol_L": 0.1,

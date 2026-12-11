@@ -122,8 +122,17 @@ export function transformVisual(directives: PhenomenonDirective[]): VisualState 
         break;
       }
       case "liquid_change": {
-        const c = namedColor(String(p.color ?? "colorless"));
-        if (firstColor) { out.liquid = c; firstColor = false; } else out.overlays.push(c);
+        // 015：溶液体色由求解侧推导（物种谱 × 浓度 × 光程）后以 sRGB 下发。
+        // 渲染层只消费这三个数，不认物种、不读谱——这是「三条解耦」的第一条。
+        // 旧协议只有 color 色名；两者都在时以 rgb 为准。
+        const rgb = Array.isArray(p.rgb) ? (p.rgb as unknown[]).map((v) => num(v, 0)) : [];
+        const [cr, cg, cb] = rgb;
+        const c: RGBA = cr !== undefined && cg !== undefined && cb !== undefined
+          ? [clamp01(cr / 255) * 255, clamp01(cg / 255) * 255, clamp01(cb / 255) * 255, 1]
+          : namedColor(String(p.color ?? "colorless"));
+        // 体色是主色：必须覆盖指示剂的旧色名插值（那条只作 HUD 与旧客户端兜底）。
+        out.liquid = c;
+        firstColor = false;
         if (num(p.turbidity, 0) > 0) out.colloid = { amount: clamp01(num(p.turbidity)), color: c };
         break;
       }

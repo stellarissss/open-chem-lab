@@ -79,6 +79,20 @@ export function fillRatio(state: PourState, geo: VesselGeometry): number {
 }
 
 /**
+ * 液层高度 mm（= 溶液体色的光程，spec-015）。
+ *
+ * 与 04 §5.1「液面高度由体积与器型截面积积分得出」同一套口径：器型以
+ * 体积/容量 × 有效高度给液面（直壁容器精确，锥形器型是已知近似）。
+ * 这个值既驱动液体网格的裁剪，也随求解请求发给求解侧做 Beer–Lambert——
+ * **同一个数**，否则「看到的液面」和「算出的颜色」会各说各话。
+ */
+export function liquidHeightMm(state: PourState, geo: VesselGeometry): number {
+  if (geo.height_mm <= 0) return 0;
+  return Math.max(0, Math.min(geo.height_mm, fillRatio(state, geo) * geo.height_mm));
+}
+
+
+/**
  * 临界角（度）：倾斜到液面触及瓶口才流出。
  * 世界坐标液面水平；容器倾斜 θ 后倾倒侧液面相对容器壁抬升 ≈ (mouthWidth/2)·tan(θ)。
  * 当抬升量 ≥ 液面到瓶口的余量 (1−fill)·height 时开始溢出：

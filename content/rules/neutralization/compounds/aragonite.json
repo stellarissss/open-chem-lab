@@ -52,7 +52,7 @@
     },
     "aging": {
       "interfacial_energy_j_m2": 0.085,
-      "monomer_diffusivity_m2_s": 1e-9,
+      "monomer_diffusivity_m2_s": 1e-09,
       "source": "晶体生长文献汇编（方解石 0.100、文石 0.085、重晶石 0.135 J/m²，±20%）；单体扩散系数取水中离子量级 1e-9 m²/s"
     }
   },
@@ -63,7 +63,8 @@
   },
   "presentation": {
     "appearance": "白色针状/柱状微晶（高温析出的亚稳相，久置转为方解石）",
-    "solid_color": "#f6f5ee"
+    "solid_color": "#f6f5ee",
+    "color_source": "colorless"
   },
   "source": {
     "kind": "authoritative_db",

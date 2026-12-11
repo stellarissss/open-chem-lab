@@ -7,45 +7,168 @@
       "value": 4.184,
       "units": "J/(g·K)",
       "condition": "液态水 25°C、常压（近似温区 0-100°C 内取值）",
-      "source": { "kind": "literature", "ref": "IAPWS / 标准教科书水的比热容 4.184 J/(g·K)（1 cal/(g·°C) 定义值）", "snapshot_date": "2026-11-29" }
+      "source": {
+        "kind": "literature",
+        "ref": "IAPWS / 标准教科书水的比热容 4.184 J/(g·K)（1 cal/(g·°C) 定义值）",
+        "snapshot_date": "2026-11-29"
+      }
     },
     "water_density_g_per_L": {
       "value": 1000.0,
       "units": "g/L",
       "condition": "稀水溶液近似（1 L ≈ 1000 g）；当前 solver 同一口径",
-      "source": { "kind": "literature", "ref": "水密度约 1 g/mL（稀溶液近似，与 solver.neutralization_heat 口径一致）", "snapshot_date": "2026-11-29" }
+      "source": {
+        "kind": "literature",
+        "ref": "水密度约 1 g/mL（稀溶液近似，与 solver.neutralization_heat 口径一致）",
+        "snapshot_date": "2026-11-29"
+      }
     },
     "standard_atmosphere_mmHg": {
       "value": 760.0,
       "units": "mmHg",
       "condition": "标准大气压 = 101.325 kPa = 760 mmHg（Antoine mmHg 惯例输入）",
-      "source": { "kind": "official_doc", "ref": "NIST / 标准大气压定义 101.325 kPa = 760 mmHg", "snapshot_date": "2026-11-29" }
+      "source": {
+        "kind": "official_doc",
+        "ref": "NIST / 标准大气压定义 101.325 kPa = 760 mmHg",
+        "snapshot_date": "2026-11-29"
+      }
     },
     "antoine_water": {
       "convention": "NIST/CRC mmHg-°C: log10(P_mmHg) = A - B/(T_C + C), T_bp = B/(A - log10(P_mmHg)) - C",
       "A": 8.07131,
       "B": 1730.63,
       "C": 233.426,
-      "valid_T_C": [1, 100],
+      "valid_T_C": [
+        1,
+        100
+      ],
       "self_check": "P=760mmHg -> T_bp≈100.0°C；P=250mmHg（珠峰量级）-> T_bp≈71°C",
-      "source": { "kind": "authoritative_db", "ref": "NIST Chemistry WebBook, Water, Antoine Equation Parameters (mmHg/°C, 1-100°C): A=8.07131 B=1730.63 C=233.426", "endpoint": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Mask=4&Type=ANTOINE", "snapshot_date": "2026-11-29" },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "NIST Chemistry WebBook, Water, Antoine Equation Parameters (mmHg/°C, 1-100°C): A=8.07131 B=1730.63 C=233.426",
+        "endpoint": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Mask=4&Type=ANTOINE",
+        "snapshot_date": "2026-11-29"
+      },
       "note": "惯例陷阱：NIST(mmHg/°C) 与 DIPPR(bar/K) 常数不可互换；以 100°C→760mmHg 自检"
     },
     "water_enthalpy_vaporization_kJ_per_mol": {
       "value": 40.65,
       "units": "kJ/mol",
       "condition": "@ 373.15 K（100°C 正常沸点）；= 2257 kJ/kg（÷0.018015 kg/mol）",
-      "source": { "kind": "authoritative_db", "ref": "IAPWS / NIST：水在 373.15 K 的蒸发焓 40.65 kJ/mol（2257 kJ/kg）", "snapshot_date": "2026-11-29" }
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "IAPWS / NIST：水在 373.15 K 的蒸发焓 40.65 kJ/mol（2257 kJ/kg）",
+        "snapshot_date": "2026-11-29"
+      }
     },
     "heat_loss_coeff_W_per_m2K": {
       "value": 12.0,
       "units": "W/(m²·K)",
       "condition": " naturals convection 量级近似（表现层、标注为近似；非权威测定值）",
-      "source": { "kind": "literature", "ref": "空气自然对流换热系数量级 5-15 W/(m²·K)（传热学教科书典型值，取 12 作近似）", "snapshot_date": "2026-11-29" }
+      "source": {
+        "kind": "literature",
+        "ref": "空气自然对流换热系数量级 5-15 W/(m²·K)（传热学教科书典型值，取 12 作近似）",
+        "snapshot_date": "2026-11-29"
+      }
+    },
+    "gas_constant_J_per_molK": {
+      "value": 8.314462618,
+      "units": "J/(mol·K)",
+      "condition": "CODATA 2018 精确值（SI 2019 定义后无不确定度）",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CODATA 2018 推荐值 R = 8.31446261815324 J/(mol·K)；NIST Constants",
+        "endpoint": "https://physics.nist.gov/cgi-bin/cuu/Value?r",
+        "snapshot_date": "2026-12-06"
+      }
+    },
+    "standard_atmosphere_Pa": {
+      "value": 101325.0,
+      "units": "Pa",
+      "condition": "标准大气压定义值（= 760 mmHg，定义精确值，不是测量值）",
+      "source": {
+        "kind": "official_doc",
+        "ref": "BIPM/SI 定义：1 atm = 101325 Pa（精确）；与 standard_atmosphere_mmHg=760 同源",
+        "endpoint": "https://www.bipm.org/en/publications/si-brochure",
+        "snapshot_date": "2026-12-06"
+      }
+    },
+    "air_viscosity_Pa_s": {
+      "value": 1.81e-05,
+      "units": "Pa·s",
+      "condition": "干空气 20 °C、常压（±2 % 内与 Sutherland 公式一致）",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook 干空气 20 °C 动力黏度 ≈ 1.81e-5 Pa·s（Sutherland 公式交叉核对）",
+        "endpoint": null,
+        "snapshot_date": "2026-12-06"
+      }
+    },
+    "air_density_kg_per_m3": {
+      "value": 1.204,
+      "units": "kg/m³",
+      "condition": "干空气 20 °C、101.325 kPa",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook 干空气 20 °C 密度 1.204 kg/m³（理想气体由 pM/RT 复算一致）",
+        "endpoint": null,
+        "snapshot_date": "2026-12-06"
+      }
+    },
+    "atomic_weights_g_per_mol": {
+      "values": {
+        "H": 1.008,
+        "B": 10.81,
+        "C": 12.011,
+        "N": 14.007,
+        "O": 15.999,
+        "F": 18.998,
+        "Na": 22.99,
+        "Mg": 24.305,
+        "Al": 26.982,
+        "Si": 28.085,
+        "P": 30.974,
+        "S": 32.06,
+        "Cl": 35.45,
+        "K": 39.098,
+        "Ca": 40.078,
+        "Cr": 51.996,
+        "Mn": 54.938,
+        "Fe": 55.845,
+        "Co": 58.933,
+        "Ni": 58.693,
+        "Cu": 63.546,
+        "Zn": 65.38,
+        "Br": 79.904,
+        "Sr": 87.62,
+        "Ag": 107.868,
+        "Cd": 112.414,
+        "Ba": 137.327,
+        "Pb": 207.2
+      },
+      "note": "只用于体系复杂度 mass_index（物种摩尔质量）与少量换算；不参与平衡计算。",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "IUPAC 2021 标准原子量（conventional atomic weights, CIAAW）",
+        "endpoint": "https://www.ciaaw.org/atomic-weights.htm",
+        "snapshot_date": "2026-12-06"
+      }
     }
   },
-  "source": { "kind": "authoritative_db", "ref": "NIST Chemistry WebBook / IAPWS 物性权威源；物性快照 2026-11-29", "snapshot_date": "2026-11-29" },
-  "confidence": { "level": "verified", "note": "Antoine/蒸发焓/比热容/标准压为权威值；h 换热系数为量级近似并明确标注" },
-  "review": { "status": "signed_off", "reviewer": "stellarisssa", "date": "2026-11-29", "ai_crosscheck": null },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "NIST Chemistry WebBook / IAPWS 物性权威源；物性快照 2026-11-29",
+    "snapshot_date": "2026-11-29"
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "Antoine/蒸发焓/比热容/标准压为权威值；h 换热系数为量级近似并明确标注"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-11-29",
+    "ai_crosscheck": null
+  },
   "rule_revision": 1
 }

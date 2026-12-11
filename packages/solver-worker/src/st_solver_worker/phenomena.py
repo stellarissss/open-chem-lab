@@ -1,12 +1,14 @@
-"""现象派生（spec-003 / 014）：从 solution_speciation 客观状态派生 st.phenomenon.v1 指令。
+"""现象派生（spec-003 / 014 / 015）：从 solution_speciation 客观状态派生 st.phenomenon.v1 指令。
 
-01 第三节：现象由状态派生——事实层只给物性参数（指示剂 pKa 与两形态色），
+01 第三节：现象由状态派生——事实层只给物性参数（指示剂 pKa 与两形态吸收谱），
 表现层按状态实时计算现象。指示剂变色区间由 pKa±1 派生，随求解 pH 渐变而非阈值跳变。
 
 Henderson–Hasselbalch：
     [In-]/[HIn] = 10^(pH - pKa)
-    碱式分数 f = ratio / (1 + ratio) ∈ (0,1)  → 直接作为指令 intensity
-    表现层按 f 在 acid_color ↔ base_color 间连续混色。
+    碱式分数 f = ratio / (1 + ratio) ∈ (0,1)
+    两态按 f 折算成**物种浓度**（c_acid = c·(1−f)、c_base = c·f），再与其它物种一起
+    走同一条 Beer–Lambert 管线——**在吸收谱上加权**，不在 sRGB 空间插值。
+    蓝与黄在 sRGB 插值会发灰，真实混合是绿/棕；光谱域加权没有这个问题。
 
 014 沉淀：指令强度按**固相质量浓度**归一（10 g/L 视为完全浑浊，表现层近似），
 沉降速度用 Stokes `v = g·d²·Δρ / 18μ`（d 取卡上 d50，Δρ 取固相密度 − 溶液密度），
@@ -18,6 +20,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from . import colorimetry
 from .solver import load_ruleset
 
 # 水的动力黏度 25 °C：0.890 mPa·s（NIST）；沉淀沉降在近室温下进行，温度外推未建模。
@@ -60,6 +63,11 @@ def _indicator_cards(ruleset: dict[str, Any],
             "pka": float(indicator["pka"]),
             "acid_color": indicator["acid_color"],
             "base_color": indicator["base_color"],
+            # 015：两态的吸收谱物种 id 与痕量探针标称浓度。
+            # 缺这两项就退化为旧路径（只有色名、没有谱）——不猜、不编造物种 id。
+            "species_acid": indicator.get("species_acid"),
+            "species_base": indicator.get("species_base"),
+            "probe_concentration_mol_L": indicator.get("probe_concentration_mol_L"),
         })
     return cards
 
@@ -190,12 +198,83 @@ def temperature_directive(speciation: dict[str, Any], timestamp_ms: int = 0) -> 
     }
 
 
+def liquid_color_directive(speciation: dict[str, Any], path_mm: float | None,
+                           timestamp_ms: int = 0,
+                           ruleset: dict[str, Any] | None = None,
+                           root: Path | None = None) -> dict[str, Any] | None:
+    """溶液体色：物种浓度 × 光程 → Beer–Lambert → display sRGB（015 阶段 A）。
+
+    这是「杯子为什么是蓝的」的唯一出口：
+      - 浓度取自求解出口 species[]（不另算、不补猜）；
+      - 指示剂两态按 HH 分率折算成物种浓度，与其它物种同一条管线；
+      - 光程取调用方给的液层高度 `path_mm`——给不出就不出颜色（D-015-01 判据）。
+
+    无显色物种 / 无光程 / 色度学库缺失 → 返回 None（杯里保持透明）。
+    """
+    if speciation.get("outcome") != "solved":
+        return None
+    if not path_mm or path_mm <= 0:
+        return None
+    ruleset = ruleset or load_ruleset(root)
+    conc: dict[str, float] = {}
+    for row in speciation.get("species") or []:
+        sid = row.get("species_id")
+        if isinstance(sid, str) and sid:
+            conc[sid] = conc.get(sid, 0.0) + float(row.get("concentration_mol_L") or 0.0)
+
+    ph = float(speciation.get("ph") or 7.0)
+    for card in _indicator_cards(ruleset, set(speciation.get("indicators") or [])):
+        c = card.get("probe_concentration_mol_L")
+        sa, sb = card.get("species_acid"), card.get("species_base")
+        if not c or not (sa or sb):
+            continue
+        ratio = 10 ** (ph - card["pka"])
+        f_base = ratio / (1.0 + ratio)
+        if sa:
+            conc[sa] = conc.get(sa, 0.0) + float(c) * (1.0 - f_base)
+        if sb:
+            conc[sb] = conc.get(sb, 0.0) + float(c) * f_base
+
+    physics = colorimetry.liquid_color(conc, float(path_mm), root=root)
+    if not physics:
+        return None
+    container_id = speciation["container_id"]
+    abs_max = float(physics["absorbance_max"])
+    return {
+        "schema_version": "st.phenomenon.v1",
+        "directive_id": f"{container_id}-liquid-{timestamp_ms}",
+        "container_id": container_id,
+        "type": "liquid_change",
+        "timestamp_ms": timestamp_ms,
+        # 强度只用于表现层（色浓度归一），不是化学量。
+        "intensity": round(min(1.0, abs_max / 4.0), 6),
+        "physics": dict(physics, turbidity=0.0),
+        "trigger": {
+            "observable": "species_concentration",
+            "source": "solution_speciation",
+            "condition": (f"A_max={abs_max:.3f} path={physics['path_mm']:.1f}mm "
+                          f"species={','.join(physics['color_species'][:4])}"),
+            "derivation": "beer_lambert",
+        },
+    }
+
+
 def derive(speciation: dict[str, Any], timestamp_ms: int = 0,
            ruleset: dict[str, Any] | None = None,
-           root: Path | None = None) -> list[dict[str, Any]]:
-    """统一派生入口：指示剂混色 + 温度变化 + 固相沉淀。"""
-    out = indicator_directives(speciation, timestamp_ms, ruleset, root)
-    out += precipitate_directives(speciation, timestamp_ms, ruleset or load_ruleset(root))
+           root: Path | None = None,
+           path_mm: float | None = None) -> list[dict[str, Any]]:
+    """统一派生入口：溶液体色 + 指示剂混色 + 温度变化 + 固相沉淀。
+
+    体色指令排在最前：表现层以第一条 liquid_change 为主色，其余 color_change 只作叠加，
+    避免指示剂的旧色名插值覆盖物理结果。
+    """
+    out: list[dict[str, Any]] = []
+    ruleset = ruleset or load_ruleset(root)
+    liquid = liquid_color_directive(speciation, path_mm, timestamp_ms, ruleset, root)
+    if liquid:
+        out.append(liquid)
+    out += indicator_directives(speciation, timestamp_ms, ruleset, root)
+    out += precipitate_directives(speciation, timestamp_ms, ruleset)
     temp = temperature_directive(speciation, timestamp_ms)
     if temp:
         out.append(temp)

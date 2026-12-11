@@ -39,7 +39,8 @@
   "presentation": {
     "appearance": "无色透明液体，有强烈刺激性气味",
     "solution_color": "无色",
-    "notes": "氨的水溶液，呈碱性"
+    "notes": "氨的水溶液，呈碱性",
+    "color_source": "colorless"
   },
   "reagent_solution": {
     "concentration_mol_L": 0.1,

@@ -14,7 +14,8 @@
     "source",
     "confidence",
     "review",
-    "playable"
+    "playable",
+    "presentation"
   ],
   "properties": {
     "schema_version": {
@@ -247,6 +248,11 @@
           "description": "该物质完全解离后贡献的 PHREEQC 元素计量（元素名 → 每分子系数，如 AgNO3 → {Ag:1,N(5):1}）。求解器只从此字段读计量，不在代码里维护物质→元素表（014）。",
           "additionalProperties": { "type": "number" }
         },
+        "reducing_equivalents_per_mol": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "还原当量（mol e⁻ / mol 物质，015 阶段 C）：有机还原剂不进 PHREEQC 平衡（主库无其解离条目），只作为「能还原多少氧化剂」的计量载体。给此字段的物质必须不给 element_composition——否则会把有机碳当成碳酸盐送进平衡求解。"
+        },
         "precipitate": {
           "type": "boolean",
           "description": "是否为「沉淀产物」相卡（014）：true 时该卡只作为求解产物/物种面板条目存在，不进器材柜固体试剂栏；必须同时给 phase_name 与 phase_composition。"
@@ -372,15 +378,37 @@
     "Presentation": {
       "type": "object",
       "additionalProperties": false,
+      "required": [
+        "color_source"
+      ],
       "description": "外观表现（presentation 层），可夸张但必须标来源，不受零错红线约束",
       "properties": {
+        "color_source": {
+          "type": "string",
+          "enum": [
+            "colorless",
+            "spectrum",
+            "band_model",
+            "from_color"
+          ],
+          "description": "溶液颜色从哪来（015 必填）：colorless=无色（零数据成本）；spectrum=有实测谱；band_model=有峰位/消光系数；from_color=由 solution_color 反推。后三者必须在 content/optics/species_spectra.json 有对应记录，并由 color_species 指明是哪个物种。"
+        },
+        "color_species": {
+          "type": "array",
+          "description": "显色物种 id（color_source != colorless 时必填）：显色的是溶解后的物种（Cu+2 / FeOH+2 / MnO4- / 指示剂两态），不是化合物本身。",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
         "appearance": {
           "type": "string",
           "description": "外观描述（如无色透明液体）"
         },
         "solution_color": {
           "type": "string",
-          "description": "溶液颜色（表现层显示值）"
+          "description": "溶液颜色（表现层显示值）。015 起降级为 color_source=from_color 的输入种子，不作为有色溶液的最终显示色。"
         },
         "solid_color": {
           "type": "string",
@@ -393,7 +421,30 @@
         "notes": {
           "type": "string"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "color_source": {
+                "enum": [
+                  "spectrum",
+                  "band_model",
+                  "from_color"
+                ]
+              }
+            },
+            "required": [
+              "color_source"
+            ]
+          },
+          "then": {
+            "required": [
+              "color_species"
+            ]
+          }
+        }
+      ]
     },
     "ReagentSolution": {
       "type": "object",
@@ -433,7 +484,7 @@
     "Indicator": {
       "type": "object",
       "additionalProperties": false,
-      "description": "酸碱指示剂的可观测响应。pKa 属 fact 层物性须零错签核；两形态颜色属 presentation 层。变色区间由 pKa±1 派生，不单独手写。",
+      "description": "酸碱指示剂的可观测响应。pKa 属 fact 层物性须零错签核；两形态的吸收谱属光学数据层（015）。变色区间由 pKa±1 派生，不单独手写。",
       "required": [
         "pka",
         "acid_color",
@@ -446,11 +497,24 @@
         },
         "acid_color": {
           "type": "string",
-          "description": "酸式色（pH < pKa−1 时的显示颜色，如 red / colorless）"
+          "description": "酸式色（pH < pKa−1 时的显示颜色，如 red / colorless）。015 起仅作人读描述与降级兜底，色值由 species_acid 的吸收谱推导。"
         },
         "base_color": {
           "type": "string",
-          "description": "碱式色（pH > pKa+1 时的显示颜色，如 yellow / pink）"
+          "description": "碱式色（pH > pKa+1 时的显示颜色，如 yellow / pink）。同上。"
+        },
+        "species_acid": {
+          "type": "string",
+          "description": "酸式的光谱物种 id（如 methyl_orange_acid）；无色态可留空——无谱即无色，不造色。"
+        },
+        "species_base": {
+          "type": "string",
+          "description": "碱式的光谱物种 id（如 methyl_orange_base / phenolphthalein_base）"
+        },
+        "probe_concentration_mol_L": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "痕量探针的标称浓度 mol/L（约 3 滴 0.1% 指示剂溶液 / 50 mL ≈ 1×10⁻⁵）。指示剂不参与平衡求解，但参与 Beer–Lambert——没有浓度就没有吸收强度。"
         },
         "note": {
           "type": "string",

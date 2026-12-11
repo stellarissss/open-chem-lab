@@ -2,7 +2,8 @@ import { create } from "zustand";
 import type { BenchSnapshot, PhenomenonDirective, SolutionSpeciation } from "@st/protocol";
 import {
   balanceReading, DROPPER_DISPLACEMENT_ML_PER_S, DROPPER_FILL_S, fillRatio, flowRate,
-  integratePour, spoonMassG, SURFACE_TENSION_WATER_N_M, tateDropVolumeMl, type VesselGeometry,
+  integratePour, liquidHeightMm, spoonMassG, SURFACE_TENSION_WATER_N_M, tateDropVolumeMl,
+  type VesselGeometry,
 } from "./benchPhysics";
 import {
   agePrecipitates, applyPrecipitates, blendSolidColors, dissolveStep, metalReactionStep,
@@ -12,7 +13,7 @@ import {
 } from "./benchSolids";
 export type { PrecipitateEntry, PrecipitateSpec, SolidSpec } from "./benchSolids";
 
-import { alphaOver, cssRgba, transformVisual } from "./phenomenaVisual";
+import { transformVisual } from "./phenomenaVisual";
 import {
   BOROSILICATE_3_3, P_ATM_PA, R_J_PER_MOL_K, SODA_LIME, damageStep, dryWallStepC, emberTest,
   hash32, innerWallTempC, bubbleRatePerS, jointKindFor, leakAreaMm2, sampleJoint, seededRandom,
@@ -177,6 +178,12 @@ export interface BenchItem {
    * 「把水倒进浓酸」这条真实且危险的路径就永远走不到。
    */
   addition_order?: "acid_into_water" | "water_into_acid";
+  /**
+   * 氧化还原已进行的真实秒数（015 阶段 C）。求解器是无状态的：它只按
+   * `f(t)=1−exp(−k·t)` 算「此刻转了多少」，不保存反应进度。时钟必须由前端记，
+   * 且用真实帧间隔累加——切走标签页再回来，反应该继续走多少就是多少。
+   */
+  redox_elapsed_s?: number;
   reagent?: ReagentOption;
   /** 固体试剂条目（solid_jar 持有） */
   solid?: SolidSpec;
@@ -860,6 +867,15 @@ export function gasJarBrimOf(item: BenchItem): number {
 export function itemFill(item: BenchItem): number {  return fillRatio({ volume_mL: item.volume_mL, tilt_deg: item.tilt_deg }, physicsGeometryOf(item));
 }
 
+/**
+ * 求解用光程 mm：液层高度（与液体网格裁剪同一口径，spec-015）。
+ * 半满的杯子颜色更浅不是氛围效果——A = ε·c·l 里的 l 就是这个数。
+ */
+export function pathMmOf(item: BenchItem): number {
+  return liquidHeightMm({ volume_mL: item.volume_mL, tilt_deg: item.tilt_deg },
+    physicsGeometryOf(item));
+}
+
 /** 广口瓶内腔截面积 × 装填高度 → 初始装粉质量 g（由瓶的 mm 尺寸与堆密度算，无写死克数）。 */
 export function jarFillMassG(spec: SolidSpec, apparatus: ApparatusOption[]): number {
   const ap = apparatus.find((a) => a.apparatus_id === "reagent_jar");
@@ -1415,19 +1431,6 @@ function mergePrecipitates(
     }
   }
   return out.filter((p) => p.mol > 1e-12);
-}
-
-/** 液体体色（求解派生）；无指令返回 null（无色透明，不虚构）。 */
-export function liquidColorOf(item: BenchItem): string | null {
-  const panel = useLab.getState().panelByContainer[item.instance_id];
-  if (panel?.phenomena?.length) {
-    const v = transformVisual(panel.phenomena);
-    if (v.liquid && v.liquid[3] > 0.01) {
-      const acc = v.overlays.reduce((a, o) => alphaOver(a, o), v.liquid);
-      return cssRgba(acc, 0.62);
-    }
-  }
-  return null;
 }
 
 export function visualOf(item: BenchItem) {
@@ -2441,6 +2444,12 @@ export const useLab = create<LabState>((set, get) => ({
     if (!vessel || vessel.contents.length === 0) return;
     // 先清零再请求：请求失败也不重放，否则同一笔热量会被反复计入
     set((s) => ({ pendingHeatJ: { ...s.pendingHeatJ, [vesselId]: 0 } }));
+    // 请求在途期间溶液组成可能已经变了（溶解还在推进、玩家又倒了一股）。
+    // 拿**数组引用**当版本号：dissolveStep/addMoles 每次都换新数组，
+    // 因此引用不变 ⇔ 这份 concentrated_substances 仍是当前组成。
+    // 不做这个判定，回来的是「发出请求那一刻」的旧组成，会把刚溶掉的盐写没
+    // （实测：0.66/1.76/3.52 g 三杯，第三杯的 Cu²⁺ 被回写成 1.21 mM）。
+    const sentContents = vessel.contents;
     try {
       const shape = shapeOf(vessel);
       const baseR = shape.kind === "box" ? shape.width_mm / 2 - shape.wall_mm : shape.width_mm / 2 - 1.5;
@@ -2452,6 +2461,8 @@ export const useLab = create<LabState>((set, get) => ({
           temperature_K: vessel.temperature_K, power_W: 0, dt_s: 0.25,
           exposed_area_m2: contactMm2 * 1e-6, env_temperature_K: ENV_TEMPERATURE_K,
           pressure_mmHg: 760, extra_heat_J: -q, timestamp_ms: Date.now(),
+          // 015：热结算顺带重算颜色，光程必须跟着当前液层走
+          path_mm: pathMmOf(vessel),
         }),
         signal: AbortSignal.timeout(12_000),
       });
@@ -2463,15 +2474,30 @@ export const useLab = create<LabState>((set, get) => ({
       if (!Number.isFinite(d.temperature_K)) throw new Error("热演化返回缺少 temperature_K");
       const panel = fromSpeciation(d.speciation);
       panel.phenomena = d.directives;
-      set((s) => ({
-        items: s.items.map((it) => it.instance_id === vesselId
-          ? { ...it, temperature_K: d.temperature_K,
-            contents: Array.isArray(d.concentrated_substances) ? d.concentrated_substances : it.contents }
-          : it),
-        panelByContainer: { ...s.panelByContainer, [vesselId]: panel },
-        speciationById: { ...s.speciationById, [vesselId]: d.speciation },
-        selectedPanel: s.selectedId === vesselId ? panel : s.selectedPanel,
-      }));
+      set((s) => {
+        const cur = s.items.find((it) => it.instance_id === vesselId);
+        // 组成已变：温度照收（那笔热是真实发生过的），但组成与现象作废——
+        // 旧解只描述「过去的这一杯」，写回去就是静默丢料。随后补一次正常求解。
+        const fresh = cur?.contents === sentContents;
+        if (!fresh) {
+          return {
+            items: s.items.map((it) => it.instance_id === vesselId
+              ? { ...it, temperature_K: d.temperature_K } : it),
+          };
+        }
+        return {
+          items: s.items.map((it) => it.instance_id === vesselId
+            ? { ...it, temperature_K: d.temperature_K,
+              contents: Array.isArray(d.concentrated_substances) ? d.concentrated_substances : it.contents }
+            : it),
+          panelByContainer: { ...s.panelByContainer, [vesselId]: panel },
+          speciationById: { ...s.speciationById, [vesselId]: d.speciation },
+          selectedPanel: s.selectedId === vesselId ? panel : s.selectedPanel,
+        };
+      });
+      if (get().items.find((it) => it.instance_id === vesselId)?.contents !== sentContents) {
+        void solveContainer(vesselId);
+      }
     } catch {
       // 热量结算失败不阻塞台面：把焦耳数记回去，下一轮再试
       set((s) => ({ pendingHeatJ: { ...s.pendingHeatJ, [vesselId]: (s.pendingHeatJ[vesselId] ?? 0) + q } }));
@@ -2571,6 +2597,8 @@ export const useLab = create<LabState>((set, get) => ({
           dt_s: dtS, exposed_area_m2: contactMm2 * 1e-6, env_temperature_K: ENV_TEMPERATURE_K,
           // 标准大气压（760 mmHg）；站点/海拔气压接入后改为运行时输入
           pressure_mmHg: 760, timestamp_ms: Date.now(),
+          // 015：沸腾蒸发会降低液层高度，颜色随之变浓——光程必须每拍上报
+          path_mm: pathMmOf(vessel),
         }),
         // 客户端超时兜底：网关 10 s 会断，但浏览器不设上限时若服务端卡死，
         // 定时器会一直挂着 inflight，加热永久停摆且没有任何提示。
@@ -3503,6 +3531,11 @@ export async function solveContainer(containerId: string): Promise<void> {
         present_phases: present,
         // 用这个容器最近一次被倒入时的真实方向（缺省才是酸入水）
         addition_order: target.addition_order ?? "acid_into_water",
+        // 015：溶液体色的光程 = 当前液层高度（半满与满杯颜色不同是物理必然）
+        path_mm: pathMmOf(target),
+        // 015 阶段 C：电子转移的进度由前端时钟给出，求解器据此算该时刻的转化分数。
+        // 缺省 0 = 刚加入还原剂的一瞬间，产物为 0（不凭空瞬移）。
+        reaction_time_s: target.redox_elapsed_s ?? 0,
       }),
     });
     if (!res.ok) throw new Error(`求解 HTTP ${res.status}`);

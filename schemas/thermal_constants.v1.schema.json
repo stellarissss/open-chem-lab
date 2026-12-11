@@ -5,77 +5,238 @@
   "description": "热演化与相变物理常数（物理层，与化学事实层分列）：Antoine 沸点-气压、蒸发潜热、比热容、标准压等，全部来源锚定、标为近似者明确标注。不进化学事实层、不冒充求解结果。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "constants_id", "constants", "source", "confidence", "review"],
+  "required": [
+    "schema_version",
+    "constants_id",
+    "constants",
+    "source",
+    "confidence",
+    "review"
+  ],
   "properties": {
-    "schema_version": { "const": "st.thermal_constants.v1" },
-    "constants_id": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9_]+$" },
-    "description": { "type": "string" },
+    "schema_version": {
+      "const": "st.thermal_constants.v1"
+    },
+    "constants_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "description": {
+      "type": "string"
+    },
     "constants": {
       "type": "object",
       "minProperties": 1,
-      "additionalProperties": { "$ref": "#/$defs/Constant" }
+      "additionalProperties": {
+        "$ref": "#/$defs/Constant"
+      }
     },
-    "source": { "$ref": "#/$defs/Source" },
-    "confidence": { "$ref": "#/$defs/Confidence" },
-    "review": { "$ref": "#/$defs/Review" },
-    "rule_revision": { "type": "integer", "minimum": 1, "default": 1 }
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "confidence": {
+      "$ref": "#/$defs/Confidence"
+    },
+    "review": {
+      "$ref": "#/$defs/Review"
+    },
+    "rule_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1
+    }
   },
   "$defs": {
     "Constant": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["source"],
+      "required": [
+        "source"
+      ],
       "anyOf": [
-        { "required": ["value", "units"] },
-        { "required": ["A", "B", "C", "convention"] }
+        {
+          "required": [
+            "value",
+            "units"
+          ]
+        },
+        {
+          "required": [
+            "A",
+            "B",
+            "C",
+            "convention"
+          ]
+        },
+        {
+          "required": [
+            "values"
+          ]
+        }
       ],
       "description": "标量常数用 value+units；方程常数（如 Antoine）用 A/B/C+convention，二者至少满足其一",
       "properties": {
-        "value": { "type": "number" },
-        "units": { "type": "string", "minLength": 1 },
-        "condition": { "type": "string", "description": "适用条件/温区/相态" },
-        "convention": { "type": "string", "description": "方程惯例（如 Antoine mmHg-°C），防常数与单位错配" },
-        "A": { "type": "number" },
-        "B": { "type": "number" },
-        "C": { "type": "number" },
-        "valid_T_C": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
-        "self_check": { "type": "string", "description": "自检样例（如 760mmHg→100°C）" },
-        "note": { "type": "string" },
-        "source": { "$ref": "#/$defs/Source" }
+        "value": {
+          "type": "number"
+        },
+        "units": {
+          "type": "string",
+          "minLength": 1
+        },
+        "condition": {
+          "type": "string",
+          "description": "适用条件/温区/相态"
+        },
+        "convention": {
+          "type": "string",
+          "description": "方程惯例（如 Antoine mmHg-°C），防常数与单位错配"
+        },
+        "A": {
+          "type": "number"
+        },
+        "B": {
+          "type": "number"
+        },
+        "C": {
+          "type": "number"
+        },
+        "valid_T_C": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "self_check": {
+          "type": "string",
+          "description": "自检样例（如 760mmHg→100°C）"
+        },
+        "note": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "values": {
+          "type": "object",
+          "description": "表型常数（如标准原子量表）：键为元素符号、值为数值。与标量/方程常数并列，三者至少满足其一。",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
       }
     },
     "Source": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "ref"],
+      "required": [
+        "kind",
+        "ref"
+      ],
       "properties": {
-        "kind": { "type": "string", "enum": ["authoritative_db", "official_doc", "literature", "cameo_fact", "computed", "asset_spec"] },
-        "ref": { "type": "string", "minLength": 1 },
-        "endpoint": { "type": ["string", "null"] },
-        "license": { "type": ["string", "null"] },
-        "version": { "type": ["string", "null"] },
-        "snapshot_date": { "type": ["string", "null"] },
-        "sha256": { "type": ["string", "null"] }
+        "kind": {
+          "type": "string",
+          "enum": [
+            "authoritative_db",
+            "official_doc",
+            "literature",
+            "cameo_fact",
+            "computed",
+            "asset_spec"
+          ]
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "endpoint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "license": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "snapshot_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
     "Confidence": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["level"],
+      "required": [
+        "level"
+      ],
       "properties": {
-        "level": { "type": "string", "enum": ["verified", "extracted", "crosschecked", "ml_guess"] },
-        "note": { "type": "string" }
+        "level": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "extracted",
+            "crosschecked",
+            "ml_guess"
+          ]
+        },
+        "note": {
+          "type": "string"
+        }
       }
     },
     "Review": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status"],
+      "required": [
+        "status"
+      ],
       "properties": {
-        "status": { "type": "string", "enum": ["signed_off", "pending", "rejected"] },
-        "reviewer": { "type": ["string", "null"] },
-        "date": { "type": ["string", "null"] },
-        "ai_crosscheck": { "type": ["string", "null"] }
+        "status": {
+          "type": "string",
+          "enum": [
+            "signed_off",
+            "pending",
+            "rejected"
+          ]
+        },
+        "reviewer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ai_crosscheck": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     }
   }

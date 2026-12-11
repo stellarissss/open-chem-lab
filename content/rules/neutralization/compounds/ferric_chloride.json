@@ -30,7 +30,15 @@
   },
   "presentation": {
     "appearance": "氯化铁水溶液（0.1 mol/L）",
-    "solution_color": "#b06a2c"
+    "solution_color": "#b06a2c",
+    "color_source": "band_model",
+    "color_species": [
+      "Fe+3",
+      "FeOH+2",
+      "Fe2(OH)2+4",
+      "Fe3(OH)4+5"
+    ],
+    "notes": "颜色来源（015）：黄棕色并非游离 Fe³⁺ 本身，而是水解产物的 LMCT 带——FeOH²⁺ 以及多核 Fe₂(OH)₂⁴⁺/Fe₃(OH)₄⁵⁺（minteq 在 pH 1.86 的 0.1 M 溶液里实际给出后两者 5.35/0.52 mM）。四条谱记录见 content/optics/species_spectra.json，色值由求解侧按物种浓度与光程推导，本卡不再给最终显示色。"
   },
   "reagent_solution": {
     "concentration_mol_L": 0.1,
@@ -55,6 +63,6 @@
     "date": "2026-12-05",
     "ai_crosscheck": null
   },
-  "rule_revision": 1,
+  "rule_revision": 2,
   "playable": true
 }

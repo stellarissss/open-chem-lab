@@ -72,7 +72,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, result)
             elif self.path == "/solve/phenomena":
                 spec = solver.solve(payload)
-                directives = phenomena.derive(spec, payload.get("timestamp_ms", 0))
+                # 015：溶液体色需要光程（= 当前液层高度 mm）。不给就不出颜色。
+                directives = phenomena.derive(
+                    spec, payload.get("timestamp_ms", 0),
+                    path_mm=payload.get("path_mm"))
                 self._send(200, directives)
             elif self.path == "/solve/heat":
                 heat = solver.solve_heat(
@@ -101,6 +104,8 @@ class Handler(BaseHTTPRequestHandler):
                     timestamp_ms=int(payload.get("timestamp_ms", 0)),
                     # 溶解/结晶热（正=放热）：由前端按焦耳数搬运，换算成温度在这里做
                     extra_heat_J=float(payload.get("extra_heat_J", 0.0)),
+                    # 光程跟着体积一起变：热蒸发改变液层高度，颜色必须同步
+                    path_mm=payload.get("path_mm"),
                 )
                 self._send(200, settled)
             elif self.path == "/solve/gas":

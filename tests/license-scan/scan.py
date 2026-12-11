@@ -7,7 +7,8 @@
 - 复杂 SPDX 表达式（含 OR/AND、带异常）：人工复核，默认告警不阻断（避免误杀双许可）
 
 用法：在仓库根执行 `python3 tests/license-scan/scan.py`。
-数据源：pnpm licenses list --json（仅扫描 JS 侧；Python/Rust 侧在各自接入切片补扫）。
+数据源（015 起三侧）：JS = pnpm licenses list --json（失败则读 node_modules）；
+Python = .venv 的 dist-info/METADATA；Rust = Cargo.lock（本仓暂无，有则提示接入）。
 """
 from __future__ import annotations
 
@@ -33,6 +34,31 @@ DENY = {
 }
 # 复杂表达式（OR/AND/WITH）先告警，不自动阻断
 COMPLEX_RE = re.compile(r"\b(OR|AND|WITH)\b")
+
+
+
+# 关键词判定：比逐字比对更接近实际 METADATA 的写法（"BSD 3-Clause License"、"BSD"、
+# "Python Software Foundation License" 等都合法）。负向断言用 `(?<!l)gpl`：
+# LGPL 里含 "GPL"，但它允许（动态链接 + 主链兼容），不能误杀。
+_DENY_RE = re.compile(r"agpl|sspl|busl|elastic-2\.0|(?<!l)gplv?2|(?<!l)gpl-2")
+_GPL3_ONLY_RE = re.compile(r"(?<!l)gpl-?3")  # 纯 GPL-3.0：不在主链白名单内
+_ALLOW_RE = re.compile(r"mit|bsd|apache|isc|cc0|cc-by|lgpl|mpl|python|psf|unlicense|zlib|public domain|wtfpl|0bsd")
+
+
+def classify(lic: str) -> str:
+    """allow / deny / warn。deny 命中即失败；warn 只提示人工复核。"""
+    norm = normalize(lic)
+    if not norm or norm in {"unknown", "none"}:
+        return "warn"
+    if _DENY_RE.search(norm):
+        return "deny"
+    if _GPL3_ONLY_RE.search(norm) and "lgpl" not in norm:
+        return "deny"
+    if _ALLOW_RE.search(norm):
+        return "allow"
+    if COMPLEX_RE.search(lic):
+        return "warn"
+    return "warn"
 
 
 def normalize(lic: str) -> str:
@@ -66,6 +92,36 @@ def from_lockfile(root: Path) -> dict[str, list[str]]:
     return by_license
 
 
+def python_packages(root: Path) -> dict[str, list[str]]:
+    """Python 侧：读 dist-info/METADATA（venv 已装即事实），不依赖 pip-licenses。"""
+    by_license: dict[str, list[str]] = defaultdict(list)
+    site_dirs = list((root / "packages" / "solver-worker" / ".venv" / "lib").glob("python3.*/site-packages"))
+    for site in site_dirs:
+        for di in site.glob("*.dist-info"):
+            meta = di / "METADATA"
+            if not meta.exists():
+                continue
+            name, lic = di.name.split("-")[0], None
+            for line in meta.read_text(encoding="utf-8", errors="replace").splitlines():
+                if line.startswith("Name: "):
+                    name = line[6:].strip()
+                elif line.startswith("License-Expression: "):
+                    lic = line[19:].strip()
+                elif line.startswith("License: ") and lic is None:
+                    val = line[9:].strip()
+                    if val and val != "UNKNOWN":
+                        # METADATA 的 License 常把整份许可证贴进来：只取第一行做判定，
+                        # 否则告警里会出现一串 "=====" 这种无用信息。
+                        lic = val.splitlines()[0][:120]
+                elif line.startswith("Classifier: License ::") and lic is None:
+                    lic = line.split("::")[-1].strip()
+                elif not line.strip():
+                    break  # 头部结束
+            if lic:
+                by_license[lic].append({"name": f"py:{name}"})
+    return by_license
+
+
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
     out = None
@@ -88,19 +144,22 @@ def main() -> int:
     for lic, entries in data.items():
         for e in entries:
             by_license[str(lic)].append(e.get("name", "?"))
+    # 三侧扫描（015 阶段 F）：Python 走 dist-info；Rust 本仓暂无 Cargo.lock，有则自动纳入
+    py_data = python_packages(root)
+    for lic, entries in py_data.items():
+        for e in entries:
+            by_license[str(lic)].append(e.get("name", "?"))
+    if (root / "Cargo.lock").exists():
+        print("[license-scan] 检测到 Cargo.lock：Rust 侧请接入 cargo-license（本构建未启用）", file=sys.stderr)
 
     denied: list[tuple[str, str]] = []
     warned: list[tuple[str, str]] = []
     for lic, names in by_license.items():
-        norm = normalize(lic)
-        if norm in ALLOW or norm in {"unknown", "none", ""} and len(names) == 0:
+        verdict = classify(lic)
+        if verdict == "allow":
             continue
-        if any(tag in norm for tag in ("agpl", "gpl-2.0", "gplv2", "sspl", "busl", "elastic")) or norm in DENY:
-            for n in names:
-                denied.append((lic, n))
-        elif COMPLEX_RE.search(lic) or norm not in ALLOW:
-            for n in names:
-                warned.append((lic, n))
+        for n in names:
+            (denied if verdict == "deny" else warned).append((lic, n))
 
     total = sum(len(v) for v in by_license.values())
     print(f"[license-scan] 扫描 {total} 个依赖，{len(by_license)} 种许可证声明")

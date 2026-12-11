@@ -34,7 +34,8 @@
   },
   "presentation": {
     "appearance": "银白色软金属；遇水反应比钠更剧烈，常伴紫色焰",
-    "solid_color": "#c6c9ce"
+    "solid_color": "#c6c9ce",
+    "color_source": "colorless"
   },
   "source": {
     "kind": "authoritative_db",

@@ -1,6 +1,62 @@
 // GENERATED from schemas/reaction_rule.v1.schema.json — DO NOT EDIT. Run pnpm build:types.
 
 /**
+ * 动力学分类（可选）。015 起 `law` 是枚举而不是自由字符串：让「没有明显变化」成为可解释的结论（none / unmodelled），而不是求解器沉默。`needs` 是激活前置条件，求解器据此判定是否激活。
+ */
+export type Kinetics = {
+  /**
+   * instant=瞬时平衡/计量终态（中和、沉淀、金属入水）；mass=对浓度/物质量的速率律；surface=受界面面积控制（溶解、金属腐蚀）；thermal=受温度/传热控制（热分解、闪沸）；catalytic=需催化剂（过氧化氢分解）；none=明确「此条件下不发生」；unmodelled=会反应但本切片不建模速率（诚实出口，不是缺陷）
+   */
+  law?: "instant" | "mass" | "surface" | "thermal" | "catalytic" | "none" | "unmodelled";
+  /**
+   * 激活前置条件。全部满足才激活；空数组=无条件。参数化条件用对象（kind + 阈值），无参数条件只写 kind。
+   */
+  needs?: {
+    kind: "heat_above_K" | "light" | "catalyst" | "ph_range" | "oxygen";
+    /**
+     * heat_above_K：激活温度下限
+     */
+    value_K?: number;
+    /**
+     * ph_range：下限（含）
+     */
+    min?: number;
+    /**
+     * ph_range：上限（含）
+     */
+    max?: number;
+    /**
+     * catalyst：催化剂 species_id 或 compound_id
+     */
+    species?: string;
+  }[];
+  /**
+   * 速率为教学量级/估算值时必须为 true，并给出 basis（隐藏不精确不可接受）
+   */
+  teaching?: boolean;
+  /**
+   * teaching=true 时必填：这个速率/量级是从哪来的（教材、文献、或「仅保证方向」的说明）
+   */
+  basis?: string;
+  /**
+   * Arrhenius 指前因子（law=mass/surface/thermal 时可选）
+   */
+  a_arrhenius?: number;
+  /**
+   * 活化能 kJ/mol
+   */
+  ea_kj_mol?: number;
+  /**
+   * 25°C 速率常数（单位随 law 而定，注明在 note）
+   */
+  rate_constant_25C?: number;
+  /**
+   * 动力学说明
+   */
+  note?: string;
+};
+
+/**
  * 条件化真实反应（核心事实层）。定量 equilibrium/kinetics/thermo + 适用条件 applicability + 数值护栏 numerics + 现象 effects + 来源/置信度/对拍/签核 完整。计量守恒、条件互斥（同一反应物集合+条件不得有两条 verified）、applicability 必填、ml_guess 禁用。参数变更走 rule_revision 禁原地覆盖。
  */
 export interface ReactionRule {
@@ -36,6 +92,7 @@ export interface ReactionRule {
    */
   rule_revision: number;
   endpoint?: Endpoint;
+  redox?: Redox;
 }
 /**
  * 反应计量。reactants/products 均为 species 计量映射，供计量守恒校验（RDKit/CI）
@@ -94,35 +151,6 @@ export interface Equilibrium {
    * 常数参考温度 K
    */
   temperature_K?: number;
-}
-/**
- * 动力学定量（可选；中和等快反应用平衡描述，慢反应填此节）
- */
-export interface Kinetics {
-  /**
-   * 速率方程表达式
-   */
-  rate_law?: string;
-  /**
-   * Arrhenius 指前因子
-   */
-  a_arrhenius?: number;
-  /**
-   * 活化能 kJ/mol
-   */
-  ea_kj_mol?: number;
-  /**
-   * 25°C 速率常数
-   */
-  rate_constant_25C?: number;
-  /**
-   * true=瞬时平衡，无需动力学积分（中和反应）
-   */
-  fast_equilibrium?: boolean;
-  /**
-   * 动力学说明
-   */
-  note?: string;
 }
 /**
  * 热效应（驱动温度变化现象，数值进 fact 层）
@@ -274,4 +302,41 @@ export interface Endpoint {
    * 气体在水中的溶解口径；H2 视为可忽略
    */
   gas_solubility?: "negligible" | "henry";
+}
+/**
+ * 电子转移的显式声明（015 阶段 C）。求解器据此把氧化剂的元素总量按速率定律转移给还原产物，再交给平衡网络分别求解两个价态——不让 PHREEQC 用隐式 pe 一步跳到全局 redox 终态（D-015-06）。只在 oxidant 与 reductant 同时存在于体系中时生效。
+ */
+export interface Redox {
+  /**
+   * 被还原的物种 id（species_id，如 Fe+3）；用于面板与现象派生
+   */
+  oxidant: string;
+  /**
+   * 氧化剂在 PHREEQC 元素总量中的键（如 Fe(3)）。求解器从该键扣减、从 product_element 增加，保证同一元素守恒
+   */
+  oxidant_element: string;
+  /**
+   * 还原剂 compound_id（如 ascorbic_acid）。该物质必须在卡上给 reducing_equivalents_per_mol，且不给 element_composition
+   */
+  reductant: string;
+  /**
+   * 还原产物物种 id（如 Fe+2）
+   */
+  product: string;
+  /**
+   * 产物在 PHREEQC 元素总量中的键（如 Fe(2)）
+   */
+  product_element: string;
+  /**
+   * 每摩尔还原剂转移的电子数（抗坏血酸 → 脱氢抗坏血酸为 2）
+   */
+  electrons_per_reductant: number;
+  /**
+   * 每摩尔氧化剂被还原所需电子数（Fe(III)→Fe(II) 为 1）
+   */
+  electrons_per_oxidant?: number;
+  /**
+   * 计量与建模边界说明
+   */
+  note?: string;
 }

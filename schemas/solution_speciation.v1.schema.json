@@ -139,6 +139,151 @@
     },
     "source": {
       "$ref": "#/$defs/Source"
+    },
+    "kinetics": {
+      "type": "array",
+      "description": "015：与本体系相关（反应物都在场）的规则的动力学状态。active=false 时必须给 reason——「为什么没反应」要能回答，而不是让玩家对着不动的杯子猜。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule_id",
+          "law",
+          "active",
+          "reason"
+        ],
+        "properties": {
+          "rule_id": {
+            "type": "string"
+          },
+          "law": {
+            "type": "string",
+            "enum": [
+              "instant",
+              "mass",
+              "surface",
+              "thermal",
+              "catalytic",
+              "none",
+              "unmodelled"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "complexity": {
+      "type": "object",
+      "description": "015：体系复杂度（可选、纯加法、semi_quantitative）。只作体系刻画，不作任务目标、不作引导层；缺失不影响 solved 出口。",
+      "additionalProperties": false,
+      "required": [
+        "species_richness",
+        "shannon_entropy",
+        "semi_quantitative"
+      ],
+      "properties": {
+        "species_richness": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "浓度 > 1e-9 mol/L 的物种数"
+        },
+        "shannon_entropy": {
+          "type": "number",
+          "minimum": 0,
+          "description": "-Σ p_i ln p_i（物种摩尔分数分布）"
+        },
+        "mass_index": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Σ w_i·M_i / Σ w_i（数均摩尔质量，越大体系越重）"
+        },
+        "mass_index_coverage": {
+          "type": "string",
+          "description": "能解析摩尔质量的物种占比（n/N）"
+        },
+        "semi_quantitative": {
+          "type": "boolean",
+          "const": true
+        }
+      }
+    },
+    "redox": {
+      "type": "array",
+      "description": "015 阶段 C：显式电子转移的如实记录。氧化态由输入与规则决定，求解器不做 pe 全局平衡（D-015-06）。`fraction` 是一阶定律 f=1−exp(−k·t) 在 reaction_time_s 处的值；`capacity_mmol_per_L` 是氧化剂与还原剂当量取小后的上限——两者相乘才是实际转移量。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule_id",
+          "law",
+          "oxidant",
+          "product",
+          "reductant",
+          "elapsed_s",
+          "fraction",
+          "capacity_mmol_per_L",
+          "converted_mmol_per_L"
+        ],
+        "properties": {
+          "rule_id": {
+            "type": "string"
+          },
+          "law": {
+            "type": "string",
+            "enum": [
+              "instant",
+              "mass",
+              "surface",
+              "thermal",
+              "catalytic",
+              "none",
+              "unmodelled"
+            ]
+          },
+          "oxidant": {
+            "type": "string",
+            "description": "被还原的物种 id"
+          },
+          "product": {
+            "type": "string",
+            "description": "还原产物物种 id"
+          },
+          "reductant": {
+            "type": "string",
+            "description": "还原剂 compound_id"
+          },
+          "elapsed_s": {
+            "type": "number",
+            "minimum": 0,
+            "description": "自加入还原剂起的真实秒数（前端时钟）"
+          },
+          "fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "该时刻的转化分数"
+          },
+          "capacity_mmol_per_L": {
+            "type": "number",
+            "minimum": 0,
+            "description": "受氧化剂/还原剂当量限制的最大可转移量"
+          },
+          "converted_mmol_per_L": {
+            "type": "number",
+            "minimum": 0,
+            "description": "本时刻实际转移量"
+          },
+          "teaching": {
+            "type": "boolean",
+            "description": "速率是否教学量级/估算值"
+          }
+        }
+      }
     }
   },
   "$defs": {

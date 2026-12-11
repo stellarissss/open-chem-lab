@@ -219,6 +219,7 @@ export default function BenchScene() {
     const lastSolid = new Map<string, number>();
     const lastSolve = new Map<string, number>();
     const lastHeat = new Map<string, number>();
+    const lastRedox = new Map<string, number>();
     let lastTick = performance.now();
     const id = window.setInterval(() => {
       const st = useLab.getState();
@@ -254,6 +255,31 @@ export default function BenchScene() {
         if (now - t < 1200) continue;
         lastSolve.set(item.instance_id, now);
         if (item.contents.length > 0) void solveContainer(item.instance_id);
+      }
+
+      // 氧化还原推进（015 阶段 C）：只在「上一次解回来确实有 redox 记录、且还没走完」时计时。
+      // 1 s 一次重解——f(t) 是解析式，重解只是把新分数交给平衡与颜色管线，
+      // 不做数值积分，所以不需要更密；每杯独立，互不拖累。
+      const nowRedox = performance.now();
+      for (const item of useLab.getState().items) {
+        const spec = useLab.getState().speciationById[item.instance_id];
+        const rd = spec?.redox?.[0];
+        if (!rd) { lastRedox.delete(item.instance_id); continue; }
+        const done = rd.fraction >= 0.995
+          || rd.capacity_mmol_per_L - rd.converted_mmol_per_L <= 1e-9;
+        if (done) { lastRedox.delete(item.instance_id); continue; }
+        const prev = lastRedox.get(item.instance_id);
+        if (prev === undefined) { lastRedox.set(item.instance_id, nowRedox); continue; }
+        if (nowRedox - prev < 1000) continue;
+        lastRedox.set(item.instance_id, nowRedox);
+        // 切走标签页再回来时不要一次跳几十秒：真实反应该继续走，但一步跨过整个
+        // 观感区间会让颜色「啪」地跳到底。封顶 5 s，多次 tick 追上真实进度。
+        const stepS = Math.min(5, Math.max(0.2, (nowRedox - prev) / 1000));
+        useLab.setState((s) => ({
+          items: s.items.map((it) => it.instance_id === item.instance_id
+            ? { ...it, redox_elapsed_s: (it.redox_elapsed_s ?? 0) + stepS } : it),
+        }));
+        void solveContainer(item.instance_id);
       }
     }, 250);
     return () => window.clearInterval(id);

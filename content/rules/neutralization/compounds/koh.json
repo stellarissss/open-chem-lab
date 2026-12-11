@@ -38,7 +38,8 @@
   "presentation": {
     "appearance": "白色固体，水溶液无色透明",
     "solution_color": "无色",
-    "notes": "俗称苛性钾"
+    "notes": "俗称苛性钾",
+    "color_source": "colorless"
   },
   "reagent_solution": {
     "concentration_mol_L": 0.1,

@@ -84,6 +84,76 @@ export interface SolutionSpeciation {
    */
   timestamp_ms?: number;
   source?: Source;
+  /**
+   * 015：与本体系相关（反应物都在场）的规则的动力学状态。active=false 时必须给 reason——「为什么没反应」要能回答，而不是让玩家对着不动的杯子猜。
+   */
+  kinetics?: {
+    rule_id: string;
+    law: "instant" | "mass" | "surface" | "thermal" | "catalytic" | "none" | "unmodelled";
+    active: boolean;
+    reason: string;
+  }[];
+  /**
+   * 015：体系复杂度（可选、纯加法、semi_quantitative）。只作体系刻画，不作任务目标、不作引导层；缺失不影响 solved 出口。
+   */
+  complexity?: {
+    /**
+     * 浓度 > 1e-9 mol/L 的物种数
+     */
+    species_richness: number;
+    /**
+     * -Σ p_i ln p_i（物种摩尔分数分布）
+     */
+    shannon_entropy: number;
+    /**
+     * Σ w_i·M_i / Σ w_i（数均摩尔质量，越大体系越重）
+     */
+    mass_index?: number;
+    /**
+     * 能解析摩尔质量的物种占比（n/N）
+     */
+    mass_index_coverage?: string;
+    semi_quantitative: true;
+  };
+  /**
+   * 015 阶段 C：显式电子转移的如实记录。氧化态由输入与规则决定，求解器不做 pe 全局平衡（D-015-06）。`fraction` 是一阶定律 f=1−exp(−k·t) 在 reaction_time_s 处的值；`capacity_mmol_per_L` 是氧化剂与还原剂当量取小后的上限——两者相乘才是实际转移量。
+   */
+  redox?: {
+    rule_id: string;
+    law: "instant" | "mass" | "surface" | "thermal" | "catalytic" | "none" | "unmodelled";
+    /**
+     * 被还原的物种 id
+     */
+    oxidant: string;
+    /**
+     * 还原产物物种 id
+     */
+    product: string;
+    /**
+     * 还原剂 compound_id
+     */
+    reductant: string;
+    /**
+     * 自加入还原剂起的真实秒数（前端时钟）
+     */
+    elapsed_s: number;
+    /**
+     * 该时刻的转化分数
+     */
+    fraction: number;
+    /**
+     * 受氧化剂/还原剂当量限制的最大可转移量
+     */
+    capacity_mmol_per_L: number;
+    /**
+     * 本时刻实际转移量
+     */
+    converted_mmol_per_L: number;
+    /**
+     * 速率是否教学量级/估算值
+     */
+    teaching?: boolean;
+  }[];
 }
 export interface SpeciesConcentration {
   /**

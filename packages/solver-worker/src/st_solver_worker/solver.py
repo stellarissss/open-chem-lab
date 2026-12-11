@@ -24,6 +24,8 @@ from typing import Any
 from phreeqpython import PhreeqPython
 import phreeqpython as _phreeqpython_pkg
 
+from . import complexity, constants, kinetics
+
 # 单位换算：输入浓度 mol/L → phreeqpython add_solution_simple 的 mmol（默认水 1L）
 _MMOL_PER_MOL_L = 1000.0
 # 活度模型适用域上限（D-003-06：稀区 Davies，浓区 pitzer）
@@ -45,6 +47,8 @@ _KEEP_SPECIES = {
     "Ag+", "AgCl", "AgCl2-", "AgCl3-2", "AgCl4-3", "Ag(NH3)+", "Ag(NH3)2+", "AgOH",
     "Ba+2", "BaSO4", "BaOH+",
     "Fe+3", "FeOH+2", "Fe(OH)2+", "Fe(OH)3", "Fe(OH)4-", "Fe2(OH)2+4", "Fe3(OH)4+5",
+    # 015 阶段 C：二价铁与其水解物（还原后的产物；不加则面板上看不到「铁去哪了」）
+    "Fe+2", "FeOH+", "Fe(OH)2", "Fe(OH)3-",
 }
 # 强酸/强碱的「净质子计量」：一分子该物质在完全解离时净给出的 H+ / OH- 数。
 # 不用元素反推（否则 NaCl 会同时命中 Na 与 Cl，被误判成强酸强碱对而凭空放热）。
@@ -56,6 +60,11 @@ _INDICATOR_IDS = {"methyl_orange", "phenolphthalein"}
 # 溶剂 compound_id：水是溶剂（化学计量基准 1kg 水本身），不贡献溶质元素，
 # 但贡献体积参与归一——加水稀释时溶质浓度被正确稀释。水作为特例走纯水温度路径。
 _SOLVENT_IDS = {"water"}
+# 氧化态键的形状：`Fe(3)` / `S(6)` / `N(+5)` 或裸元素 `Na`。
+# 解析基线库的 SOLUTION_MASTER_SPECIES 后，凡是有多个价态的**元素**都必须显式带价态——
+# 否则「总铁/总硫由求解器按 pe 分配」这道口子会重新打开（D-015-06）。
+_ELEMENT_KEY_RE = re.compile(r"^([A-Z][a-z]?)(?:\(([^)]+)\))?$")
+_MASTER_CACHE: dict[str, dict[str, set[str]]] = {}
 
 
 def _repo_root() -> Path:
@@ -217,8 +226,47 @@ def _snapshot(solution: Any) -> SolutionSnapshot:
     )
 
 
+def _zero_fill_valences(totals: dict[str, float],
+                        groups: dict[str, set[str]] | None) -> list[str]:
+    """给多价态元素补齐「其它价态 = 0」的输入行，关闭隐式 pe 分配。
+
+    为什么必须补：PHREEQC 只收到 `Fe(3) x` 时，仍会用默认 pe 在 Fe(II)/Fe(III) 之间
+    分配一点平衡量（实测 Fe+2 ≈ 1.5e-7 mol/L）。那不是数据给的价态，是求解器按 pe
+    猜的。而**同一元素有多个价态显式输入**时，PHREEQC 明确按输入分别求解、不做 redox
+    平衡（实测 `Fe(2) 0 + Fe(3) 10` → Fe+2 精确为 0，其余读数逐位不变）。
+    所以「补 0」不是加物质，是把「该价态为零」这句话显式说出来。
+
+    只补 master species 里真实存在的价态别名；裸名（`Fe` 本身）不补——它是库的
+    默认入口，补它等于重复给总量。库解析不出来（groups 为空）时不补，退化为旧行为。
+    """
+    if not groups:
+        return []
+    present: dict[str, set[str]] = {}
+    for key in totals:
+        m = _ELEMENT_KEY_RE.match(str(key))
+        if not m:
+            continue
+        present.setdefault(m.group(1), set()).add((m.group(2) or "").replace("+", ""))
+    lines: list[str] = []
+    for elem, vals in present.items():
+        aliases = groups.get(elem)
+        if not aliases or len(aliases) <= 1:
+            continue
+        for alias in sorted(aliases):
+            if not alias:
+                continue
+            norm = alias.replace("+", "")
+            if norm in vals:
+                continue
+            # 同一元素只补「尚未给出的价态」，否则同一物种会被写两次、
+            # 后一行 0 覆盖前一行总量（实测会把整杯铁算没，A_max 直接归零）。
+            lines.append(f"{elem}({alias}) 0")
+    return lines
+
+
 def _phreeqc_input(totals: dict[str, float], temp_C: float,
-                   phases: list[tuple[str, float]] | None = None) -> str:
+                   phases: list[tuple[str, float]] | None = None,
+                   valences: dict[str, set[str]] | None = None) -> str:
     """一组元素总量 → PHREEQC 输入。
 
     写法取 SOLUTION 而非 REACTION（phreeqpython 的 add_solution_simple 走 REACTION）：
@@ -234,6 +282,7 @@ def _phreeqc_input(totals: dict[str, float], temp_C: float,
     """
     lines = ["SOLUTION 1", f"-temp {temp_C}", "units mmol/kgw", "pH 7 charge"]
     lines += [f"{element} {mmol}" for element, mmol in totals.items()]
+    lines += _zero_fill_valences(totals, valences)
     valid = [(n, amt) for n, amt in (phases or []) if _PHASE_NAME_RE.match(n)]
     if valid:
         lines.append("EQUILIBRIUM_PHASES 1")
@@ -301,7 +350,7 @@ def _run_engine_full(totals: dict[str, float], temp_C: float, root: Path | None,
     with _ENGINE_LOCK:
         pp = make_phreeq(root, database=database, database_dir=database_dir)
         _reset_engine(pp)
-        pp.ip.run_string(_phreeqc_input(totals, temp_C, valid))
+        pp.ip.run_string(_phreeqc_input(totals, temp_C, valid, master_species(root)))
         # run_string 不抛异常，解析/收敛错误只落在错误串里；不查就会把上一次的溶液
         # 当成这次的结果返回（NaN 与「静默沿用旧值」都比报错更难查）。
         err = pp.ip.get_error_string()
@@ -370,6 +419,177 @@ def element_compositions(ruleset: dict[str, Any]) -> dict[str, dict[str, float]]
     return out
 
 
+def master_species(root: Path | None = None) -> dict[str, set[str]]:
+    """解析当前热力学库的 SOLUTION_MASTER_SPECIES：元素 → 已定义的价态集合。
+
+    只用于「价态是否显式声明」的门禁，不参与任何数值计算。之所以从库文件读而不是
+    在代码里写死一份多价态元素表：库换了（overlay/换库），门禁必须跟着换——
+    「哪些元素会通过 pe 自己分配价态」是库的属性，不是代码的属性。
+    """
+    db = database_info(root)
+    path = Path(db["directory"]) / str(db["name"])
+    key = str(path)
+    cached = _MASTER_CACHE.get(key)
+    if cached is not None:
+        return cached
+    groups: dict[str, set[str]] = {}
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        _MASTER_CACHE[key] = groups
+        return groups
+    inside = False
+    for raw in lines:
+        s = raw.strip()
+        if not inside:
+            if s.upper().startswith("SOLUTION_MASTER_SPECIES"):
+                inside = True
+            continue
+        if not s or s.startswith("#"):
+            continue
+        parts = s.split()
+        m = _ELEMENT_KEY_RE.match(parts[0])
+        if not m:
+            # 段内允许非元素行（如 `Alkalinity CO3-2 ...` 定义碱度基组）；
+            # 只有遇到下一个全大写关键字（SOLUTION_SPECIES / PHASES …）才结束本段。
+            if len(parts) == 1 and parts[0].replace("_", "").isalpha() and parts[0].isupper():
+                break
+            continue
+        if len(parts) < 2:
+            continue
+        groups.setdefault(m.group(1), set()).add(m.group(2) or "")
+    _MASTER_CACHE[key] = groups
+    return groups
+
+
+def valence_violation(compound_ids: list[str], ruleset: dict[str, Any],
+                      root: Path | None = None) -> tuple[str, str] | None:
+    """检查本次体系用到的物质是否把多价态元素的价态写清楚了。
+
+    返回 (compound_id, element_key) 或 None。裸写 `Cu` / `Fe` / `S` 时，PHREEQC 会
+    按库的默认 master species 或 pe 分配价态——那是求解器替玩家决定氧化态，
+    与 D-015-06 直接冲突。这里把「缺声明」变成显式拒绝，而不是静默猜一个。
+    """
+    groups = master_species(root)
+    multi = {e for e, vals in groups.items() if len(vals) > 1}
+    if not multi:
+        return None
+    table = element_compositions(ruleset)
+    wanted = set(compound_ids)
+    for cid, comp in table.items():
+        if cid not in wanted:
+            continue
+        for elem in comp:
+            m = _ELEMENT_KEY_RE.match(elem)
+            base = m.group(1) if m else elem
+            if base in multi and (m is None or not m.group(2)):
+                return cid, elem
+    return None
+
+
+def reductant_equivalents(ruleset: dict[str, Any]) -> dict[str, float]:
+    """还原剂索引：compound_id → 每摩尔转移的电子数。
+
+    数据驱动：卡上写了 `properties.reducing_equivalents_per_mol` 就是还原剂，
+    代码里不维护名单。这类物质**不给** element_composition——有机分子进 PHREEQC 的
+    碳/氮价态会被当成碳酸盐/硝酸盐，凭空制造出一个不存在的酸碱体系。
+    """
+    out: dict[str, float] = {}
+    for c in ruleset.get("compounds", []):
+        props = c.get("properties") or {}
+        eq = props.get("reducing_equivalents_per_mol")
+        try:
+            value = float(eq)
+        except (TypeError, ValueError):
+            continue
+        if value > 0:
+            out[str(c["compound_id"])] = value
+    return out
+
+
+def _redox_transfer(system: dict[str, Any], totals: dict[str, float],
+                    ruleset: dict[str, Any], total_volume_L: float
+                    ) -> list[dict[str, Any]]:
+    """按显式 redox 规则做价态转移（015 阶段 C）。
+
+    只搬同一元素的电子数：把 `oxidant_element` 的总量按一阶定律转给 `product_element`。
+    不引入还原剂的有机元素，也不让 PHREEQC 用 pe 重新分配两个价态——
+    实测「同时显式给出 Fe(2) 与 Fe(3)」时 PHREEQC 按输入各自独立求解，不做 redox 平衡，
+    这正是我们要的「氧化态由数据给」。
+
+    时间来自 `system.reaction_time_s`（前端按真实时钟累计，求解器无状态）。
+    缺省或 0 → 转化分数 0：刚倒进去的一瞬间还没有产物，符合物理直觉。
+    """
+    red_eq = reductant_equivalents(ruleset)
+    if not red_eq:
+        return []
+    raw = system.get("reaction_time_s")
+    try:
+        elapsed = float(raw)
+    except (TypeError, ValueError):
+        elapsed = 0.0
+    if elapsed != elapsed or elapsed < 0:  # NaN / 负值一律按「还没开始」
+        elapsed = 0.0
+    substances = system.get("substances") or []
+    reports: list[dict[str, Any]] = []
+    handled: set[str] = set()
+    for rule in ruleset.get("reaction_rules") or []:
+        rd = rule.get("redox")
+        if not isinstance(rd, dict):
+            continue
+        rule_id = str(rule.get("rule_id") or "")
+        if rule_id in handled:
+            # 同一规则出现两次（物化/overlay 合并事故）会转两次，直接违反守恒。
+            continue
+        handled.add(rule_id)
+        red_id = str(rd.get("reductant") or "")
+        if red_id not in red_eq:
+            continue
+        ox_key = str(rd.get("oxidant_element") or "")
+        pr_key = str(rd.get("product_element") or "")
+        if not ox_key or not pr_key:
+            continue
+        oxidant_mmol = float(totals.get(ox_key, 0.0) or 0.0)
+        if oxidant_mmol <= 1e-12:
+            continue
+        n_red_mol = sum(
+            float(s.get("concentration_mol_L", 0.0)) * float(s.get("volume_L", 1.0))
+            for s in substances if s.get("compound_id") == red_id)
+        if n_red_mol <= 0:
+            continue
+        e_red = float(rd.get("electrons_per_reductant") or 0.0)
+        e_ox = float(rd.get("electrons_per_oxidant") or 1.0)
+        if e_red <= 0 or e_ox <= 0:
+            continue
+        # 还原剂当量折成「每升可还原的氧化剂 mmol」：电子数比 × 摩尔数 / 总体积
+        red_equiv_mmol = n_red_mol * (e_red / e_ox) * _MMOL_PER_MOL_L / max(total_volume_L, 1e-12)
+        capacity = min(oxidant_mmol, red_equiv_mmol)
+        kin = rule.get("kinetics") or {}
+        try:
+            k = float(kin.get("rate_constant_25C") or 0.0)
+        except (TypeError, ValueError):
+            k = 0.0
+        fraction = 0.0 if k <= 0 or elapsed <= 0 else 1.0 - math.exp(-k * elapsed)
+        fraction = min(1.0, max(0.0, fraction))
+        converted = capacity * fraction
+        if converted > 0:
+            totals[ox_key] = oxidant_mmol - converted
+            totals[pr_key] = float(totals.get(pr_key, 0.0) or 0.0) + converted
+        reports.append({
+            "rule_id": rule.get("rule_id"),
+            "law": str(kin.get("law") or "mass"),
+            "oxidant": rd.get("oxidant"),
+            "product": rd.get("product"),
+            "reductant": red_id,
+            "elapsed_s": round(elapsed, 3),
+            "fraction": round(fraction, 6),
+            "capacity_mmol_per_L": round(capacity, 9),
+            "converted_mmol_per_L": round(max(0.0, converted), 9),
+            "teaching": bool(kin.get("teaching")),
+        })
+    return reports
+
+
 def _totals_for(substances: list[dict[str, Any]], ruleset: dict[str, Any]
                 ) -> tuple[dict[str, float], float, float]:
     """物质列表 → (元素总量 mmol/L, 总体积 L, 溶质质量 g/L)。
@@ -398,7 +618,11 @@ def _totals_for(substances: list[dict[str, Any]], ruleset: dict[str, Any]
         n_mol = conc * vol
         for element, coeff in element_map.get(cid, {}).items():
             totals[element] = totals.get(element, 0.0) + n_mol * coeff * _MMOL_PER_MOL_L / total_volume_L
-        solute_mass_g += n_mol * molar_mass.get(cid, 0.0)
+        # 只有 PHREEQC 认识的溶质才进「溶质质量」：它用于把 density 折回含水千克数，
+        # 而求解器给出的 density 不包含它不认识的组分（如有机还原剂）。
+        # 把这些质量算进去，会把 water_kg_per_L 压低、进而让全部浓度系统性偏低。
+        if cid in element_map:
+            solute_mass_g += n_mol * molar_mass.get(cid, 0.0)
     return totals, total_volume_L, solute_mass_g / total_volume_L
 
 
@@ -521,12 +745,25 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     # 指示剂虽无平衡元素，但属已签核可玩探针，允许通过（只进 indicators）。
     element_map = element_compositions(ruleset)
     playable = {c["compound_id"] for c in ruleset.get("compounds", []) if c.get("playable")}
+    red_eq = reductant_equivalents(ruleset)
     for sub in substances:
         cid = sub.get("compound_id")
-        allowed = cid in element_map or cid in _INDICATOR_IDS or cid in _SOLVENT_IDS
+        allowed = (cid in element_map or cid in _INDICATOR_IDS
+                   or cid in _SOLVENT_IDS or cid in red_eq)
         if cid not in playable or not allowed:
             return _empty_outcome(container_id, ruleset_version, "no_significant_change",
                                   reason=f"out-of-coverage: {cid}")
+
+    # 价态门禁（015 阶段 C）：多价态元素必须显式声明氧化态，否则拒绝求解。
+    # 只在「本体系用到的物质」上查——库里别的一张卡写得不清楚，不该让这杯水算不出来。
+    viol = valence_violation([str(s.get("compound_id")) for s in substances], ruleset, root)
+    if viol is not None:
+        bad_cid, bad_elem = viol
+        return _empty_outcome(
+            container_id, ruleset_version, "degraded", confidence=0.3,
+            reason=(f"valence-undeclared: {bad_cid} 把 {bad_elem} 写成裸元素；"
+                    f"多价态元素必须显式给出氧化态（如 Fe(3)/Fe(2)），"
+                    f"不让求解器按 pe 替玩家决定价态（D-015-06）"))
 
     # 实际加入的指示剂（痕量探针，供现象派生：只对加入的指示剂派生变色，倒什么看什么）
     indicators = [s["compound_id"] for s in substances
@@ -582,6 +819,11 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         for element, coeff in cards[name]["phase_composition"].items():
             per_L = mol / total_volume_L * coeff * _MMOL_PER_MOL_L
             totals[element] = max(0.0, totals.get(element, 0.0) - per_L)
+
+    # 电子转移（015 阶段 C）：只作用于**留在溶液里**的氧化剂——已经沉淀的铁不参与
+    # （固相还原是表面过程，本切片不建模）。转移发生在平衡求解之前，之后的 pH、
+    # 水解分配与颜色全部按新的 Fe(2)/Fe(3) 比例重新算，而不是在结果上做涂抹。
+    redox = _redox_transfer(system, totals, ruleset, total_volume_L)
 
     temp_C = temp_K - 273.15
     try:
@@ -674,12 +916,60 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     ph, ionic, density = snap.pH, snap.I, snap.density
     species = _species_rows(snap, solute_mass_per_L)
 
+    # 数值噪声清理（015 阶段 C）：EQUILIBRIUM_PHASES 内部会为满足相平衡与电中性做一次
+    # 再平衡，即使显式写了 `Fe(+2) 0`，仍会漏出 ~1.5e-7 mol/L 的 Fe(II)（占总量 1.5e-6）。
+    # 那不是玩家加的、也不是 redox 规则转的——按「该价态没有显式输入也没有显式转移
+    # = 它为零」的口径剔除。否则面板会显示「我没加还原剂，怎么冒出来二价铁」，
+    # 玩家只能猜是 bug。有显式输入（如 FeCl2）或规则确实转移了量时，totals 里就有
+    # 该价态键，一律保留。
+    for r in ruleset.get("reaction_rules") or []:
+        rd = r.get("redox")
+        if not isinstance(rd, dict):
+            continue
+        prod_key = str(rd.get("product_element") or "")
+        prod_sp = str(rd.get("product") or "")
+        if not prod_key or not prod_sp or prod_key in totals:
+            continue
+        species = [s for s in species
+                   if not (s["species_id"] == prod_sp
+                           and float(s.get("concentration_mol_L") or 0.0) < 1e-6)]
+
     # 错误操作后果：强酸+强碱混合的中和放热回写 temperature_K，
     # 使状态派生能产出 temperature_change 现象（"错误混合入求解"）。
     heat = neutralization_heat(substances, ruleset)
     final_temp_K = heat["final_temperature_K"] if heat["outcome"] == "solved" else temp_K
 
     db = database_info(root)
+
+    # 速率定律分类（015 阶段 B）：只对「反应物都在体系里」的规则判定，
+    # 缺反应物的规则不是「不激活」，而是根本不适用于这杯溶液——不进入结论清单。
+    present_species = {s["species_id"] for s in species
+                       if (s.get("concentration_mol_L") or 0) > 1e-6}
+    kin_ctx = {
+        "temperature_K": final_temp_K,
+        "ph": ph,
+        "species": present_species,
+        "catalysts": present_species,
+        "light": bool(system.get("light")),
+        "oxygen": bool(system.get("oxygen")),
+    }
+    # 适用性判定：普通规则要求「反应物物种都在体系里」；redox 规则的反应物含有机还原剂
+    # （它不是 PHREEQC 物种，永远不在 present_species 里），故改判「氧化剂在溶液里
+    # 且还原剂确实加入了」——两套判据，同一个分类器。
+    def _rule_applies(r: dict[str, Any]) -> bool:
+        if not r.get("kinetics"):
+            return False
+        rd = r.get("redox")
+        if isinstance(rd, dict):
+            ox = str(rd.get("oxidant") or "")
+            red = str(rd.get("reductant") or "")
+            return bool(ox and ox in present_species and red and red in red_eq
+                        and any(s.get("compound_id") == red for s in substances))
+        return set((r.get("reaction") or {}).get("reactants") or {}).issubset(present_species)
+
+    applicable = [r for r in ruleset.get("reaction_rules", []) if _rule_applies(r)]
+    kin_states = kinetics.classify(applicable, kin_ctx)
+    no_reaction = kinetics.no_reaction_verdict(kin_states)
     result: dict[str, Any] = {
         "schema_version": "st.solution_speciation.v1",
         "speciation_id": hashlib.sha256(
@@ -714,8 +1004,27 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
             "snapshot_date": "2026-11-22",
         },
     }
+    # 体系复杂度（015 阶段 D）：纯加法、半定量；算不出来就不给，不影响 solved 出口。
+    cx = complexity.compute(species)
+    if cx:
+        result["complexity"] = cx
+    if kin_states:
+        result["kinetics"] = kin_states
+    if redox:
+        # 价态转移的如实记录：转了多少、受谁限制、过了多久。前端据此决定还要不要继续推进。
+        result["redox"] = redox
+    if no_reaction:
+        # 「没有明显变化」是结论，不是失败：把原因写进出口，别让它变成沉默。
+        result["outcome"] = "no_significant_change"
+        result["reason"] = no_reaction
     if heat["outcome"] == "solved":
         result["physics_note"] = heat["hazard"]
+    # 请求时刻原样回传（schema 可选、类型 integer）：前端拿它当「面板版本号」判重绘。
+    # 缺了它面板时间戳恒为 undefined，台面只在体积/温度变化时才重刷——
+    # 颜色、沉淀、指示剂都会停在旧解上（实测：三杯硫酸铜里最深那杯屏上仍是清水）。
+    ts = system.get("timestamp_ms")
+    if isinstance(ts, int) and ts >= 0:
+        result["timestamp_ms"] = ts
     return result
 
 
@@ -723,8 +1032,8 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
 # 不用元素反推——NaCl 同时含 Na 与 Cl，按元素判会把它误当强酸强碱对而凭空放热。
 _STRONG_ACID_H = {"hcl": 1.0, "hno3": 1.0}
 _STRONG_BASE_OH = {"naoh": 1.0, "koh": 1.0}
-_WATER_CP = 4.184  # J/(g·K)
-_WATER_DENSITY_G_PER_L = 1000.0  # 1L 水 ≈ 1000 g（稀溶液近似）
+_WATER_CP = constants.WATER_CP_J_PER_G_K  # J/(g·K)，与 thermal.json 同源
+_WATER_DENSITY_G_PER_L = constants.WATER_DENSITY_G_PER_L  # 1L 水 ≈ 1000 g（稀溶液近似）
 # 浓硫酸：浓区热效应物质，不进稀区平衡求解。物性来自已签核物质卡。
 _CONC_ACID_ID = "sulfuric_acid_conc"
 _CONC_ACID_CONC_MOL_L = 18.4  # 约 98% 质量分数，ρ=1.84 g/mL
@@ -856,7 +1165,8 @@ def solve_heat(compound_ids: list[str] | None = None, ruleset: dict[str, Any] | 
 
 # ============================ 气相平衡（spec-011） ============================
 
-def _phreeqc_input_co2(totals: dict[str, float], temp_C: float, log_p_co2: float) -> str:
+def _phreeqc_input_co2(totals: dict[str, float], temp_C: float, log_p_co2: float,
+                       valences: dict[str, set[str]] | None = None) -> str:
     """带固定 CO₂ 分压的 SOLUTION 输入（EQUILIBRIUM_PHASES CO2(g)）。
 
     与 `_phreeqc_input` 的唯一差别是多了一行气相平衡：CO₂ 的溶解量由
@@ -864,6 +1174,7 @@ def _phreeqc_input_co2(totals: dict[str, float], temp_C: float, log_p_co2: float
     """
     lines = ["SOLUTION 1", f"-temp {temp_C}", "units mmol/kgw", "pH 7 charge"]
     lines += [f"{element} {mmol}" for element, mmol in totals.items()]
+    lines += _zero_fill_valences(totals, valences)
     lines += ["EQUILIBRIUM_PHASES 1", f"CO2(g) {log_p_co2:.6f} 10", "SAVE SOLUTION 1", "END"]
     return "\n".join(lines) + "\n"
 
@@ -874,7 +1185,7 @@ def _dissolved_c_mol_per_l(totals: dict[str, float], temp_C: float, root: Path |
     with _ENGINE_LOCK:
         pp = make_phreeq(root)
         _reset_engine(pp)
-        pp.ip.run_string(_phreeqc_input_co2(totals, temp_C, log_p_co2))
+        pp.ip.run_string(_phreeqc_input_co2(totals, temp_C, log_p_co2, master_species(root)))
         err = pp.ip.get_error_string()
         if err:
             raise RuntimeError(" ".join(str(err).split()))
@@ -922,10 +1233,10 @@ def solve_gas(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
 
     def residual(log_p: float) -> float:
         c_diss, _ = _dissolved_c_mol_per_l(totals, temp_C, root, solute_mass_per_L, log_p)
-        p_pa = 101325.0 * (10.0 ** log_p)
+        p_pa = constants.STANDARD_ATMOSPHERE_PA * (10.0 ** log_p)
         gas_mol = total_c_mol - c_diss * total_volume_L
         # 气相摩尔不能超过该压力下顶空能容纳的量：超过即压力应更高
-        return gas_mol - (p_pa * v_head_m3) / (8.314462618 * temp_K)
+        return gas_mol - (p_pa * v_head_m3) / (constants.GAS_CONSTANT_J_PER_MOL_K * temp_K)
 
     lo, hi = -8.0, 3.0
     f_lo, f_hi = residual(lo), residual(hi)
@@ -943,8 +1254,8 @@ def solve_gas(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     for _ in range(22):
         mid = (lo + hi) / 2
         c_diss, ph = _dissolved_c_mol_per_l(totals, temp_C, root, solute_mass_per_L, mid)
-        r = total_c_mol - c_diss * total_volume_L - (101325.0 * (10.0 ** mid) * v_head_m3) / (
-            8.314462618 * temp_K)
+        r = total_c_mol - c_diss * total_volume_L - (constants.STANDARD_ATMOSPHERE_PA * (10.0 ** mid) * v_head_m3) / (
+            constants.GAS_CONSTANT_J_PER_MOL_K * temp_K)
         it += 1
         if abs(r) < max(1e-9, total_c_mol * 1e-6):
             break
@@ -952,8 +1263,8 @@ def solve_gas(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
             lo = mid
         else:
             hi = mid
-    p_pa = 101325.0 * (10.0 ** mid)
-    n_gas = (p_pa * v_head_m3) / (8.314462618 * temp_K)
+    p_pa = constants.STANDARD_ATMOSPHERE_PA * (10.0 ** mid)
+    n_gas = (p_pa * v_head_m3) / (constants.GAS_CONSTANT_J_PER_MOL_K * temp_K)
     return {
         **base,
         "p_co2_kPa": p_pa / 1000.0,

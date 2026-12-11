@@ -35,6 +35,7 @@ SCHEMA_MAP = {
     "reaction_rule": "reaction_rule.v1.schema.json",
     "solution_speciation": "solution_speciation.v1.schema.json",
     "thermal_constants": "thermal_constants.v1.schema.json",
+    "species_spectra": "species_spectra.v1.schema.json",
 }
 
 errors: list[str] = []
@@ -78,7 +79,7 @@ def validate_instance(path: Path, validator, label: str) -> dict | None:
     return data
 
 
-def guard_compound(data: dict, path: Path) -> None:
+def guard_compound(data: dict, path: Path, spectra_ids: set[str] | None = None) -> None:
     conf = data.get("confidence", {}).get("level")
     review = data.get("review", {}).get("status")
     if conf == "ml_guess":
@@ -90,6 +91,26 @@ def guard_compound(data: dict, path: Path) -> None:
             fail(f"护栏拒绝 {path.name}: playable=true 但 review.status={review}（须 signed_off）")
     if data.get("rule_revision", 0) < 1:
         fail(f"护栏拒绝 {path.name}: rule_revision 须 >=1")
+
+    # 015：颜色来源可校验。声明有色却查不到谱 = 写了「这个杯子会变色」却没有数据，
+    # 这种卡以前会静默退回固定 hex——现在直接红。
+    pres = data.get("presentation") or {}
+    src = pres.get("color_source")
+    if src in ("spectrum", "band_model", "from_color"):
+        ids = pres.get("color_species") or []
+        if not ids:
+            fail(f"护栏拒绝 {path.name}: color_source={src} 但未给 color_species")
+        if spectra_ids is not None:
+            for sid in ids:
+                if sid not in spectra_ids:
+                    fail(f"护栏拒绝 {path.name}: color_species={sid!r} 在 "
+                         f"content/optics/species_spectra.json 无记录")
+    # 指示剂两态若声明了物种 id，碱式必须有谱（酸式允许无色 → 允许缺记录）
+    ind = pres.get("indicator") or {}
+    if ind.get("species_base") and spectra_ids is not None:
+        if ind["species_base"] not in spectra_ids:
+            fail(f"护栏拒绝 {path.name}: indicator.species_base="
+                 f"{ind['species_base']!r} 无谱记录")
 
 
 def guard_apparatus(data: dict, path: Path) -> None:
@@ -210,6 +231,22 @@ def main() -> int:
     checked = defaultdict(int)
     seen_rules: dict = {}
 
+    # 015 光学数据层：先校验谱表，再拿它的物种集合校验物质卡的 color_source。
+    spectra_ids: set[str] = set()
+    spectra_path = root / "content" / "optics" / "species_spectra.json"
+    if not spectra_path.exists():
+        fail("缺少 content/optics/species_spectra.json（015 颜色数据层）")
+    else:
+        spectra = validate_instance(spectra_path, validators["species_spectra"],
+                                    str(spectra_path.relative_to(root)))
+        if spectra is not None:
+            checked["species_spectra"] += 1
+            for rec in spectra.get("records", []):
+                sid = rec.get("species_id")
+                if sid in spectra_ids:
+                    fail(f"谱表重复 species_id: {sid}")
+                spectra_ids.add(sid)
+
     for path in sorted(rules_dir.rglob("*.json")):
         rel = path.relative_to(root)
         # 由目录判断类型：compounds/ 下为 compound，apparatus/ 下为 apparatus，
@@ -231,7 +268,7 @@ def main() -> int:
             continue
         checked[kind] += 1
         if kind == "compound":
-            guard_compound(data, path)
+            guard_compound(data, path, spectra_ids)
         elif kind == "apparatus":
             guard_apparatus(data, path)
         elif kind == "reaction_rule":

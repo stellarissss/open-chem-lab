@@ -866,9 +866,16 @@ export class LabStage {
       const covStamp = coverage > 0.002 ? coverage.toFixed(2) : "";
       // 固相显示色也进签名：AgCl 见光由白转灰紫，色变必须能推动重绘（熟化/光敏是连续量）
       const colorStamp = (item.precipitates ?? []).map((pp) => pp.color).join(",");
-      const signature = `${(item.volume_mL ?? 0).toFixed(2)}|${(item.temperature_K ?? 0).toFixed(2)}|${panelStamp}|${panel?.phenomena?.length ?? 0}|${covStamp}|${colorStamp}`;
+      // 视觉状态本身进签名：求解是异步的，体积/温度常常在解回来之前就已经稳定，
+      // 只靠 volume|temperature|面板时间戳判重绘会把「色变」丢在门外
+      // （实测：三杯硫酸铜里最深那杯屏上仍是清水，直到玩家再倒一点水才刷新）。
+      const vis = visualOf(item);
+      const visStamp = vis
+        ? `${vis.liquid?.join(",") ?? "-"}|${vis.colloid?.amount.toFixed(2) ?? ""}|${vis.precipitate?.amount.toFixed(2) ?? ""}|${vis.layers.length}|${vis.bubbles.toFixed(2)}`
+        : "-";
+      const signature = `${(item.volume_mL ?? 0).toFixed(2)}|${(item.temperature_K ?? 0).toFixed(2)}|${panelStamp}|${panel?.phenomena?.length ?? 0}|${covStamp}|${colorStamp}|${visStamp}`;
       if (signature !== rt.signature) {
-        rt.visual = visualOf(item);
+        rt.visual = vis;
         rt.signature = signature;
         // 浑浊的颜色以**容器里实际固相**为准（含陈化后的显示色），而不是指令里的初始色：
         // 否则 AgCl 在杯里变灰紫了，悬浮液的乳光还停在白色。

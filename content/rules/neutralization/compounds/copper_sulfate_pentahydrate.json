@@ -69,8 +69,8 @@
     "diffusivity_m2_s": 7.2e-10,
     "diffusivity_note": "试剂级五水硫酸铜为较大晶体（Sauter 粒径约 0.25 mm）",
     "element_composition": {
-      "Cu": 1,
-      "S(6)": 1
+      "S(6)": 1,
+      "Cu(2)": 1
     }
   },
   "safety": {
@@ -87,7 +87,11 @@
     "appearance": "深蓝色斜方晶体",
     "solid_color": "#2f6fb5",
     "solution_color": "#2f6fb5",
-    "notes": "溶解度表按**无水物**计（HSDB 惯例），卡片摩尔质量按五水合物 249.68 g/mol；换算：1 g 五水合物 = 0.639 g 无水物。溶解吸热明显（约 +11 kJ/mol 五水合物），溶于水温度会下降。"
+    "notes": "溶解度表按**无水物**计（HSDB 惯例），卡片摩尔质量按五水合物 249.68 g/mol；换算：1 g 五水合物 = 0.639 g 无水物。溶解吸热明显（约 +11 kJ/mol 五水合物），溶于水温度会下降。 颜色来源（015）：Cu²⁺ 水合离子的 d–d 吸收（800 nm，ε≈12）。谱数据见 content/optics/species_spectra.json，色值由求解侧按物种浓度与光程推导，本卡不再给最终显示色。",
+    "color_source": "band_model",
+    "color_species": [
+      "Cu+2"
+    ]
   },
   "source": {
     "kind": "authoritative_db",
@@ -108,6 +112,6 @@
     "date": "2026-12-01",
     "ai_crosscheck": "content/ai-crosscheck/solubility/copper_sulfate_pentahydrate.json"
   },
-  "rule_revision": 2,
+  "rule_revision": 3,
   "playable": true
 }

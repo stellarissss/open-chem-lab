@@ -1,0 +1,310 @@
+{
+  "schema_version": "st.species_spectra.v1",
+  "spectra_version": "2026-12-11.1",
+  "solvent": "water",
+  "temperature_K": 298.15,
+  "notes": "谱带线型统一为波长域高斯：ε(λ)=εmax·exp(-4ln2·((λ-λmax)/FWHM)²)。选高斯而非洛伦兹：洛伦兹长尾会让浓高锰酸钾在 700 nm 仍近乎全透（渲染成亮红），与实测不符；高斯在峰位/半高宽两点上与文献谱图一致，尾部偏保守——这是 band_model 的已知近似，记录里标 approximate。积分区间 360–780 nm @1 nm（CIE 1931 2° + D65，由 colour-science 提供）。无色物种不建记录：无谱即 ε≡0。 2026-12-11：每条记录加 assignment（元素+价态归属），供 tools/visual-resolve.py 做确定性判定——颜色归属由数据给，不由 id 字符串猜。",
+  "records": [
+    {
+      "species_id": "Cu+2",
+      "method": "band_model",
+      "confidence": "approximate",
+      "bands": [
+        {
+          "lambda_max_nm": 800,
+          "epsilon_max": 12.1,
+          "fwhm_nm": 300
+        }
+      ],
+      "source": {
+        "kind": "literature",
+        "ref": "应用光学《一种基于光衰减法的溶液浓度测量方法》引文献值 ε(800 nm)=12.116 L·mol⁻¹·cm⁻¹（实测拟合 12.904）；BenchChem hexaaquacopper(II)：[Cu(H2O)6]2+ λmax≈800–812 nm、ε≈12",
+        "endpoint": "http://www.yygx.net/cn/article/id/bb0e6431-75a1-48cf-976a-6269fea267a8",
+        "license": null,
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "note": "d–d 跃迁极弱（ε 约 12），但吸收包络从 550 nm 一路延伸到 1200 nm，故稀溶液呈淡青蓝、厚液层才显深蓝——这是 Beer–Lambert 的自然结果，不是配色。半高宽 300 nm 由谱图量级取定（±25%）。",
+      "assignment": {
+        "auto_match": true,
+        "elements": [
+          "Cu"
+        ],
+        "oxidation_states": {
+          "Cu": 2
+        }
+      }
+    },
+    {
+      "species_id": "Fe+3",
+      "method": "band_model",
+      "confidence": "approximate",
+      "bands": [
+        {
+          "lambda_max_nm": 500,
+          "epsilon_max": 0.12,
+          "fwhm_nm": 160
+        }
+      ],
+      "source": {
+        "kind": "literature",
+        "ref": "Fe(H2O)6³⁺ 为高自旋 d⁵，d–d 跃迁自旋与 Laporte 双重禁阻，ε≈0.01–0.1；见铁(III) 水解 UV-Vis 研究（ScienceDirect, Spectrochim. Acta A 2007）与配位化学教材",
+        "endpoint": "https://www.sciencedirect.com/science/article/pii/S0009254107004962",
+        "license": null,
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "note": "游离 Fe³⁺ 本身近无色；氯化铁溶液的黄棕色来自水解产物 FeOH²⁺ 的配体→金属电荷转移（见 FeOH+2 记录）。保留本条是为了让「加酸抑制水解 → 黄色变浅」由数据自然涌现，而不是写死在代码里。",
+      "assignment": {
+        "auto_match": true,
+        "elements": [
+          "Fe"
+        ],
+        "oxidation_states": {
+          "Fe": 3
+        }
+      }
+    },
+    {
+      "species_id": "FeOH+2",
+      "method": "band_model",
+      "confidence": "approximate",
+      "bands": [
+        {
+          "lambda_max_nm": 313,
+          "epsilon_max": 1000,
+          "fwhm_nm": 85
+        }
+      ],
+      "source": {
+        "kind": "literature",
+        "ref": "FeOH²⁺ 的 LMCT 带位于 300–350 nm、ε 10³–10⁴（全允许跃迁）；Coppel (1957) 实测 400 nm 处 ε(FeOH²⁺)=53.8、ε(FeCl²⁺)=127、ε(Fe³⁺ aq)=0.499 L·mol⁻¹·cm⁻¹——「不到 1 % 的 FeOH²⁺ 抵得上其余 99 % 的吸光」。带宽由这两个数反解：高斯 ε(400)/ε(313)=53.8/1000 ⇒ FWHM≈85 nm",
+        "endpoint": "https://www.sciencedirect.com/science/article/pii/S0009254107004962",
+        "license": null,
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "note": "εmax 取量级中值 10³；带宽 85 nm 由 Coppel (1957) 的 ε(400 nm)=53.8 与 ε(313 nm)≈10³ 反解。曾用 140 nm「让溶液显黄」，结果 480–520 nm 仍强吸收，0.1 M FeCl₃ 渲染成黄绿色（实测 #f5f568）——把一条 UV 带硬拉宽换色相是错的，可见区的黄棕应由多核水解产物承担（见 Fe2(OH)2+4 / Fe3(OH)4+5）。",
+      "assignment": {
+        "auto_match": true,
+        "elements": [
+          "Fe"
+        ],
+        "oxidation_states": {
+          "Fe": 3
+        }
+      }
+    },
+    {
+      "species_id": "Fe2(OH)2+4",
+      "method": "band_model",
+      "confidence": "estimated",
+      "bands": [
+        {
+          "lambda_max_nm": 313,
+          "epsilon_max": 2000,
+          "fwhm_nm": 85
+        },
+        {
+          "lambda_max_nm": 450,
+          "epsilon_max": 80,
+          "fwhm_nm": 150
+        }
+      ],
+      "source": {
+        "kind": "computed",
+        "ref": "LMCT 发色团计数法：每个 Fe–OH 键是一个发色团，二聚体两条 Fe–OH ⇒ 313 nm 带 ε 取 FeOH²⁺ 的 2 倍；可见带位置取自「氯化铁水溶液在 430–470 nm 有宽而中强的吸收，归属水解生成的多核物种」（BenchChem FeCl3·6H2O UV-Vis 技术资料），ε 量级由 0.1 M FeCl₃ 实测色深（黄棕）反标定，属 estimated",
+        "endpoint": "https://www.benchchem.com/pdf/Spectroscopic_Properties_of_Iron_III_Chloride_Hexahydrate_An_In_depth_Technical_Guide.pdf",
+        "license": null,
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "note": "只服务 Fe(III) 水解簇合物的可见色。minteq 在 0.1 M FeCl₃ / pH 1.86 下给出 Fe2(OH)2⁴⁺ ≈ 5.4 mM（占总铁 11 %），是黄棕色不可忽略的来源；不给这条记录，溶液只剩 FeOH²⁺ 的 UV 尾巴，渲染成近白（实测 #f3f3ea）。ε 属估算，不用于任何定量比色。",
+      "assignment": {
+        "auto_match": true,
+        "elements": [
+          "Fe"
+        ],
+        "oxidation_states": {
+          "Fe": 3
+        }
+      }
+    },
+    {
+      "species_id": "Fe3(OH)4+5",
+      "method": "band_model",
+      "confidence": "estimated",
+      "bands": [
+        {
+          "lambda_max_nm": 313,
+          "epsilon_max": 4000,
+          "fwhm_nm": 85
+        },
+        {
+          "lambda_max_nm": 450,
+          "epsilon_max": 160,
+          "fwhm_nm": 150
+        }
+      ],
+      "source": {
+        "kind": "computed",
+        "ref": "同上发色团计数法：三聚体四条 Fe–OH ⇒ 313 nm 带 ε 取 FeOH²⁺ 的 4 倍；可见带按同一比例放大",
+        "endpoint": "https://www.benchchem.com/pdf/Spectroscopic_Properties_of_Iron_III_Chloride_Hexahydrate_An_In_depth_Technical_Guide.pdf",
+        "license": null,
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "note": "浓度通常比二聚体低一个量级（0.1 M FeCl₃ 下 ≈ 0.5 mM），保留它是为了让「酸度改变水解分布 → 颜色变浅」由物种浓度自然涌现，而不是在表现层写 if。",
+      "assignment": {
+        "auto_match": true,
+        "elements": [
+          "Fe"
+        ],
+        "oxidation_states": {
+          "Fe": 3
+        }
+      }
+    },
+    {
+      "species_id": "Fe+2",
+      "method": "band_model",
+      "confidence": "approximate",
+      "bands": [
+        {
+          "lambda_max_nm": 950,
+          "epsilon_max": 1.2,
+          "fwhm_nm": 300
+        }
+      ],
+      "source": {
+        "kind": "literature",
+        "ref": "[Fe(H2O)6]²⁺ 的 d–d 带位于近红外（约 950 nm）、ε 为单数字（Laporte 禁阻），可见区几乎不吸收",
+        "endpoint": null,
+        "license": null,
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "note": "Fe²⁺ 溶液近无色：真实硫酸亚铁溶液的淡绿来自微量氧化生成的 Fe³⁺，不是 Fe²⁺ 自身的颜色。本记录按此物理事实建模，不给 Fe²⁺ 编造可见区吸收——「无色物种不造色」。",
+      "assignment": {
+        "auto_match": true,
+        "elements": [
+          "Fe"
+        ],
+        "oxidation_states": {
+          "Fe": 2
+        }
+      }
+    },
+    {
+      "species_id": "MnO4-",
+      "method": "band_model",
+      "confidence": "approximate",
+      "bands": [
+        {
+          "lambda_max_nm": 525,
+          "epsilon_max": 2260,
+          "fwhm_nm": 105
+        }
+      ],
+      "source": {
+        "kind": "literature",
+        "ref": "Zaafarany (2015) 实测 ε(525 nm)=2250±25；JASMI (2012) 实测 ε(526)=2279、ε(546)=2192；两源一致，取 2260",
+        "endpoint": "https://pdfs.semanticscholar.org/ff47/3e337780d390c02bc907188c3defd15444b7.pdf",
+        "license": null,
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "note": "可见区双峰（525/546 nm）合并为单带；半高宽 105 nm 由谱图取定。浓溶液（A>4）呈深紫近黑，是吸收带宽覆盖整个绿区的必然结果。",
+      "assignment": {
+        "auto_match": true,
+        "elements": [
+          "Mn"
+        ],
+        "oxidation_states": {
+          "Mn": 7
+        }
+      }
+    },
+    {
+      "species_id": "phenolphthalein_base",
+      "method": "band_model",
+      "confidence": "approximate",
+      "bands": [
+        {
+          "lambda_max_nm": 553,
+          "epsilon_max": 23100,
+          "fwhm_nm": 75
+        }
+      ],
+      "source": {
+        "kind": "official_doc",
+        "ref": "Merck 1.07233 规格：λmax 551–554 nm（pH 9.8 缓冲），A(1%/1cm)=700–750；M=318.32 → ε=725×31.832≈2.31×10⁴",
+        "endpoint": "https://products.lab-suppliers.com/product/phenolphthalein-indicator-25g",
+        "license": null,
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "note": "碱式（二价阴离子）为显色态；酸式无色，不建记录。半高宽 75 nm 由谱图取定（含 500–530 nm 肩部）。",
+      "assignment": {
+        "auto_match": false,
+        "indicators": [
+          "phenolphthalein"
+        ]
+      }
+    },
+    {
+      "species_id": "methyl_orange_acid",
+      "method": "band_model",
+      "confidence": "approximate",
+      "bands": [
+        {
+          "lambda_max_nm": 502,
+          "epsilon_max": 36000,
+          "fwhm_nm": 110
+        }
+      ],
+      "source": {
+        "kind": "official_doc",
+        "ref": "Scharlab 甲基橙规格：λ1=501–504 nm（pH 3.1），A(1%/1cm)=1050–1150；M=327.34 → ε=1100×32.734≈3.6×10⁴",
+        "endpoint": "https://www.scharlab.com/in/en/chemicals/indicators/methyl_orange_c_i_13025_indicator_for_analysis_expertq_r_acs_7095",
+        "license": null,
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "note": "酸式（阳离子 HIn⁺）为红色态。与碱式的峰位只差 33 nm，混色因此走「红→橙→黄」而不是灰——光谱域加权的直接结果。",
+      "assignment": {
+        "auto_match": false,
+        "indicators": [
+          "methyl_orange"
+        ]
+      }
+    },
+    {
+      "species_id": "methyl_orange_base",
+      "method": "band_model",
+      "confidence": "approximate",
+      "bands": [
+        {
+          "lambda_max_nm": 469,
+          "epsilon_max": 26200,
+          "fwhm_nm": 90
+        }
+      ],
+      "source": {
+        "kind": "official_doc",
+        "ref": "Scharlab 甲基橙规格：λ2=467–471 nm（pH 4.4），A(1%/1cm)=750–850；M=327.34 → ε=800×32.734≈2.62×10⁴",
+        "endpoint": "https://www.scharlab.com/in/en/chemicals/indicators/methyl_orange_c_i_13025_indicator_for_analysis_expertq_r_acs_7095",
+        "license": null,
+        "snapshot_date": "2026-12-06",
+        "sha256": null
+      },
+      "note": "碱式（阴离子 In⁻）为黄色态。",
+      "assignment": {
+        "auto_match": false,
+        "indicators": [
+          "methyl_orange"
+        ]
+      }
+    }
+  ]
+}

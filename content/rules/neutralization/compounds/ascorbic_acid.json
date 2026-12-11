@@ -1,0 +1,55 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "ascorbic_acid",
+  "names": {
+    "zh": "抗坏血酸",
+    "en": "ascorbic acid",
+    "common": "维生素 C"
+  },
+  "formula": "C6H8O6",
+  "cas_number": "50-81-7",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 176.12,
+    "reference_temp_K": 298.15,
+    "phase": "liquid",
+    "reducing_equivalents_per_mol": 2
+  },
+  "safety": {
+    "ghs_codes": [
+      "H319"
+    ],
+    "signal_word": "warning",
+    "hazard_notes": "浓溶液对眼有刺激性；食品级还原剂，无急性毒性风险"
+  },
+  "presentation": {
+    "appearance": "抗坏血酸水溶液（0.1 mol/L，无色透明）",
+    "color_source": "colorless",
+    "notes": "有机还原剂：主库 minteq.dat 不含其解离与络合条目，故整卡不进 PHREEQC 平衡（不给 element_composition，避免把有机碳当作碳酸盐）。它只以 reducing_equivalents_per_mol 提供「能转移多少电子」的计量，电子转移写在 reaction_rule 的 redox 块里。"
+  },
+  "reagent_solution": {
+    "concentration_mol_L": 0.1,
+    "source": "实验室常规 0.1 mol/L 现配溶液（25 °C 溶解度约 33 g/100 mL，0.1 M 远未饱和）"
+  },
+  "source": {
+    "kind": "literature",
+    "ref": "Merck Index 15th（抗坏血酸 C6H8O6、M=176.12、CAS 50-81-7）；抗坏血酸/脱氢抗坏血酸标准电极电位 +0.08 V（vs SHE, pH 7），两电子两质子转移",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "Merck 15th",
+    "snapshot_date": "2026-12-06",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "分子式、摩尔质量、CAS 为权威值；还原当量 2 e⁻/mol 由抗坏血酸→脱氢抗坏血酸的两电子氧化给出。不建模其 pKa 4.17 的酸碱解离与质子收支，属教学近似，已在 redox 规则的 basis 中声明。"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-11",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

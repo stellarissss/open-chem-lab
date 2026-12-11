@@ -30,7 +30,8 @@
   },
   "presentation": {
     "appearance": "氯化铝水溶液（0.1 mol/L，无色至微黄）",
-    "solution_color": "#eef2f4"
+    "solution_color": "#eef2f4",
+    "color_source": "colorless"
   },
   "reagent_solution": {
     "concentration_mol_L": 0.1,

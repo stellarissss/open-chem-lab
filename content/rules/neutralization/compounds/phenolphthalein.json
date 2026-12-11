@@ -22,8 +22,16 @@
       "pka": 9.1,
       "acid_color": "colorless",
       "base_color": "pink",
-      "note": "变色范围 pH 8.2–10.0：低于 8.2 无色，高于 10.0 粉红；中间按 Henderson–Hasselbalch 连续混色。强碱 pH>12 褪为无色（超出本切片范围）。来源：中科大化学实验中心指示剂表、Bates(1964)。"
-    }
+      "note": "变色范围 pH 8.2–10.0：低于 8.2 无色，高于 10.0 粉红；中间按 Henderson–Hasselbalch 连续混色。强碱 pH>12 褪为无色（超出本切片范围）。来源：中科大化学实验中心指示剂表、Bates(1964)。 015：两态按 HH 分率折算为物种浓度（标称探针浓度 1×10⁻⁵ mol/L，约 3 滴 0.1% 溶液 / 50 mL），在吸收谱上加权后走同一条 Beer–Lambert 管线；sRGB 空间插值会发灰，已废弃。",
+      "species_acid": "phenolphthalein_acid",
+      "species_base": "phenolphthalein_base",
+      "probe_concentration_mol_L": 1e-05
+    },
+    "color_source": "band_model",
+    "color_species": [
+      "phenolphthalein_base"
+    ],
+    "notes": "颜色来源（015）：酚酞碱式二价阴离子的 553 nm 吸收带；酸式无色。谱数据见 content/optics/species_spectra.json，色值由求解侧按物种浓度与光程推导，本卡不再给最终显示色。"
   },
   "reagent_solution": {
     "concentration_mol_L": 0.001,

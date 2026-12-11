@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stellarissss.github.io/open-chem-lab/schemas/species_spectra.v1.schema.json",
+  "title": "SpeciesSpectra",
+  "description": "物种级吸收光谱数据层（015）。溶液颜色由「物种 × 浓度 × 光程」经 Beer–Lambert 推导：光谱挂物种（Cu+2 / Fe+3 / MnO4- / 指示剂酸碱两态），不挂化合物卡。三级数据质量同一条引擎：measured（实测谱）> band_model（λmax/εmax/FWHM）> from_color（参考色反推）。无色物种不需要记录——无谱即无色。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "spectra_version",
+    "solvent",
+    "records"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "st.species_spectra.v1"
+    },
+    "spectra_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "数据层版本（进求解缓存键；改谱即换版本）"
+    },
+    "solvent": {
+      "type": "string",
+      "minLength": 1,
+      "description": "谱数据对应的溶剂（本切片只有 water）；溶剂不同则谱不同，不得混用"
+    },
+    "temperature_K": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "default": 298.15,
+      "description": "谱数据的参考温度 K"
+    },
+    "notes": {
+      "type": "string",
+      "description": "数据层整体说明（谱带线型、换算口径、已知限制）"
+    },
+    "records": {
+      "type": "array",
+      "description": "每个显色物种一条；同物种不得重复",
+      "items": {
+        "$ref": "#/$defs/SpectrumRecord"
+      }
+    }
+  },
+  "$defs": {
+    "SpectrumRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "species_id",
+        "method",
+        "confidence",
+        "source",
+        "assignment"
+      ],
+      "properties": {
+        "species_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "物种 ID，须与求解出口 species[].species_id 一致（如 Cu+2）；指示剂两态用派生 id（methyl_orange_acid / methyl_orange_base）"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "measured",
+            "band_model",
+            "from_color"
+          ],
+          "description": "数据精度分级：measured=实测谱（points）；band_model=峰位/消光系数/半高宽；from_color=由参考色反推的等效谱带"
+        },
+        "confidence": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "approximate",
+            "estimated"
+          ],
+          "description": "verified=实测谱经签核；approximate=峰位/ε 有文献锚点、带宽为量级估计；estimated=仅由外观色反推"
+        },
+        "points": {
+          "type": "array",
+          "minItems": 3,
+          "description": "实测谱采样点 [[波长 nm, 摩尔吸光系数 L·mol⁻¹·cm⁻¹], …]，按波长升序；method=measured 时必填",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "bands": {
+          "type": "array",
+          "minItems": 1,
+          "description": "谱带参数（method=band_model / from_color 时必填）。同一物种可有多带（如 LMCT + d-d）。",
+          "items": {
+            "$ref": "#/$defs/Band"
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "note": {
+          "type": "string",
+          "description": "取值说明与已知限制（如「可见区近无色」「带宽为谱图量级估计」）"
+        },
+        "assignment": {
+          "$ref": "#/$defs/Assignment"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "measured"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "points"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "enum": [
+                  "band_model",
+                  "from_color"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "bands"
+            ]
+          }
+        }
+      ]
+    },
+    "Band": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lambda_max_nm",
+        "epsilon_max",
+        "fwhm_nm"
+      ],
+      "properties": {
+        "lambda_max_nm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "吸收峰位 nm"
+        },
+        "epsilon_max": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "峰位摩尔吸光系数 L·mol⁻¹·cm⁻¹"
+        },
+        "fwhm_nm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "半高全宽 nm（谱带线型为波长域高斯，见 notes）"
+        }
+      }
+    },
+    "Source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "ref"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "authoritative_db",
+            "official_doc",
+            "literature",
+            "computed"
+          ]
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "文献/数据库标识（作者年份卷页或 DOI）"
+        },
+        "endpoint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "取数页面/DOI 链接"
+        },
+        "license": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "数据许可（无数值许可时填 null 并在 note 说明只引用数值事实）"
+        },
+        "snapshot_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "取数日期 ISO-8601"
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "快照哈希（有落盘快照时填）"
+        }
+      }
+    },
+    "Assignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "显色归属（015 机制）：这条谱属于哪些元素、哪个氧化态。判定器据此把化合物卡的 element_composition 映射到显色物种——不由代码从 species_id 字符串猜价态（Fe+2 与 FeOH+2 都是「Fe」，靠 id 猜必错）。",
+      "required": [
+        "auto_match"
+      ],
+      "properties": {
+        "auto_match": {
+          "type": "boolean",
+          "description": "是否参与自动判定。有机指示剂（酚酞/甲基橙）无元素式意义，置 false，由卡上的 color_species 显式引用。"
+        },
+        "elements": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "显色核心元素（不含 H/O——水解与水合会引入它们，不能作为区分依据）。auto_match=true 时必填。"
+        },
+        "oxidation_states": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "元素 → 氧化态。多价态元素（Fe/Mn/Cu/S/N/Cr…）必填：Fe+2 与 Fe+3 的谱不能在判定时混为一谈。"
+        },
+        "indicators": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "归属的指示剂 compound_id（auto_match=false 时用于台账追溯）。"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "auto_match": {
+                "const": true
+              }
+            },
+            "required": [
+              "auto_match"
+            ]
+          },
+          "then": {
+            "required": [
+              "elements"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

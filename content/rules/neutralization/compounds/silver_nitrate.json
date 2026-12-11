@@ -29,7 +29,8 @@
   },
   "presentation": {
     "appearance": "硝酸银水溶液（0.1 mol/L）",
-    "solution_color": "无色"
+    "solution_color": "无色",
+    "color_source": "colorless"
   },
   "reagent_solution": {
     "concentration_mol_L": 0.1,

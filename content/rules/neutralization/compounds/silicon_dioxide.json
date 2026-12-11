@@ -33,7 +33,8 @@
   },
   "presentation": {
     "appearance": "白色/浅灰色砂粒；难溶于水与酸（氢氟酸除外）",
-    "solid_color": "#e8e5dc"
+    "solid_color": "#e8e5dc",
+    "color_source": "colorless"
   },
   "source": {
     "kind": "authoritative_db",
