@@ -15,12 +15,12 @@
     {
       "compound_id": "ferric_chloride",
       "reason": "estimated-spectrum",
-      "status": "pending",
-      "verdict": null,
-      "reviewer": null,
-      "date": null,
+      "status": "agreed",
+      "verdict": "agree",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
       "agent_note": "多核水解物 Fe2(OH)2+4（450 nm, ε=80）与 Fe3(OH)4+5（450 nm, ε=160）的可见带为 estimated：位置由 LMCT 化学类推、强度按多核铁簇量级估算，无实测 ε。它们是 0.1 M FeCl₃ 黄棕的主要来源（minteq 给出 5.35 / 0.52 mM），若剔除则氯化铁只剩很淡的黄色。待核：这两条 estimated 带是否允许进可玩库（当前已进，confidence 如实标 estimated）。",
-      "resolution": null
+      "resolution": "保留 Fe2(OH)2+4 / Fe3(OH)4+5 两条 estimated 带：它们是多核水解物的真实来源，剔除会让 0.1 M FeCl₃ 只剩很淡的黄色；confidence 保持 estimated，不冒充实测。用户 2026-12-11 裁决：保留。"
     },
     {
       "compound_id": "copper_sulfate_pentahydrate",
@@ -41,6 +41,16 @@
       "date": "2026-12-06",
       "agent_note": "碱式 553 nm 带，0.1 M NaOH + 0.2 mL 指示剂 / 120 mL 实测 RGB [222,134,255]、A_max 1.06，黄金截图 28 目视紫红。",
       "resolution": "无。"
+    },
+    {
+      "compound_id": "iron_sulfate_heptahydrate",
+      "reason": "spectrum-weak",
+      "status": "pending",
+      "verdict": null,
+      "reviewer": null,
+      "date": null,
+      "agent_note": "Fe²⁺ 弱吸收（950 nm d–d 带，可见区 ε≈0.5），0.1 M 溶液按物理近无色淡青；与 ferrous_chloride 同物种、同结论，引用其 2026-12-11 裁决。七水硫酸亚铁的实际观感为淡青绿，差异来自结晶水/微量 Fe³⁺，本卡按溶液本体色处理。",
+      "resolution": null
     }
   ]
 }

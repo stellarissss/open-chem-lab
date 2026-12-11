@@ -732,6 +732,8 @@ def build_card(c: dict[str, Any], raw: dict[str, Any], phases: dict[str, dict[st
         # 晶体密度只影响「沉淀体积分数」的表现量；候选表给了才写，没给就沿用求解侧默认
         if c.get("crystal_density_g_ml"):
             card["properties"]["crystal_density_g_ml"] = float(c["crystal_density_g_ml"])
+            if c.get("density_source"):
+                card["confidence"]["note"] += f" 晶密度：{c['density_source']}。"
         # 溶解产气（碳酸盐遇酸放 CO₂）：引擎按卡声明记账，不在代码里写死物质
         if c.get("dissolution_gas"):
             card["properties"]["dissolution_gas"] = dict(c["dissolution_gas"])

@@ -242,7 +242,7 @@ A(λ) = Σ ε_s(λ)·c_s·l   →   T(λ) = 10^-A(λ)   →   XYZ   →   表现
 
 **实现状态（spec-015 阶段 A 已落地）**：`packages/solver-worker/src/st_solver_worker/colorimetry.py`（常数即上表，代码注释与本节同源）；数据层 `content/optics/species_spectra.json`（8 条，逐条 `source.ref/snapshot_date`）；协议 `liquid_change.physics.{rgb,absorbance_max,path_mm,color_method}`；回归 `tests/optics`（Beer–Lambert 线性/加和、光程单调、无色零数据、谱表契约、色域合法）。`presentation.solution_color` 已降级为 `from_color` 的种子，不再是有色溶液最终显示色。
 
-**颜色归属谁来定**：不是逐个物质问人，而是由「元素 + 价态 + 谱表 assignment」经 `tools/visual-resolve.py` 确定性判定，规程见 `docs/arch/visual-data.md`。判定器对全库 33 张卡给出 `declared/expected/status`，级别只降不升；只有 `estimated` 谱、首次出现的弱吸收物种、权威源互相冲突三类进人工队列（`content/visual-audit/ledger.json`）。
+**颜色归属谁来定**：不是逐个物质问人，而是由「元素 + 价态 + 谱表 assignment」经 `tools/visual-resolve.py` 确定性判定，规程见 `docs/arch/visual-data.md`。判定器对全库 53 张卡给出 `declared/expected/status`，级别只降不升；只有 `estimated` 谱、首次出现的弱吸收物种、权威源互相冲突三类进人工队列（`content/visual-audit/ledger.json`）。
 
 ---
 

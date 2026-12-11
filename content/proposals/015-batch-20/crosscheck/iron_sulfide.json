@@ -74,7 +74,7 @@
       "元素本身有显色谱（Fe+2），但固相难溶，溶液体色按无色处理；固体外观走 solid_color"
     ]
   },
-  "purpose": "FeSO₄ + Na₂S 的黑色沉淀；加盐酸放出 H₂S——「黑色沉淀 + 臭鸡蛋味」的经典组合",
+  "purpose": "FeSO₄ + Na₂S 的黑色沉淀（无定形 FeS）；溶解度较大（约 85% 析出）；加盐酸可溶解，H₂S 逸出未建模",
   "sources": {
     "pubchem": "content/proposals/015-batch-20/raw/iron_sulfide.json",
     "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"

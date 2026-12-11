@@ -74,7 +74,7 @@
       "元素本身有显色谱（Cu+2），但固相难溶，溶液体色按无色处理；固体外观走 solid_color"
     ]
   },
-  "purpose": "Cu(NO₃)₂ + Na₂S 的黑色沉淀；Ksp 极小，即使强酸也不易溶解——「沉淀完全」的极端例",
+  "purpose": "CuCl₂ + Na₂S 的黑色沉淀（Covellite）；Ksp 极小，沉淀近乎完全——「沉淀完全」的极端例",
   "sources": {
     "pubchem": "content/proposals/015-batch-20/raw/copper_sulfide.json",
     "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"

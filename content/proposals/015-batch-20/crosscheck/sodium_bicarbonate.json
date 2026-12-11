@@ -57,7 +57,7 @@
     "basis": "no-spectrum-for-elements",
     "notes": []
   },
-  "purpose": "碳酸氢钠：遇酸放出 CO₂（气泡），是「气体生成」最常用的可玩试剂；也用于缓冲与总碱度实验",
+  "purpose": "碳酸氢钠：遇酸生成 H₂CO₃，pH 3.83（封闭体系弱酸公式可复算）；CO₂ 从液相冒泡未建模，本批只锁 pH",
   "sources": {
     "pubchem": "content/proposals/015-batch-20/raw/sodium_bicarbonate.json",
     "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"

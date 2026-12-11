@@ -193,7 +193,7 @@
 
 ## 状态
 
-**进行中**（2026-12-11 更新）
+**已完成**（2026-12-11；遗留 1 项：KMnO₄ 黄金截图待采集）
 
 | 阶段 | 状态 | 证据 |
 |---|---|---|
@@ -203,5 +203,5 @@
 | D · 复杂度 | ✅ 完成 | `tests/complexity` 通过 |
 | E · 装置口径 | ✅ 完成 | `tests/device-physics/constants.test.mjs` 38 条断言通过 |
 | F · 合规 | ✅ 完成 | 266 依赖扫描通过；U⊆D 19 条 + 自测变红 |
-| G · 规模 | 🟡 待签核 | 流水线 `tools/batch-intake.py` 八段（plan/fetch/facts/extract/crosscheck/golden/report/promote）已跑通 20 物种批次：准入 20/20、对拍 20/20（液体 8 项/固体 11 项，含分子式×原子量独立复算与 log K 逐字对拍）、黄金用例 12/12；产物 `content/proposals/015-batch-20/{candidates,signoff,manifest,golden}.json` + `cards/`/`crosscheck/`（含逐文件 sha256）。**待用户逐项签核后 promote**（decision 只能人填）。流程文档 `docs/arch/material-intake.md` |
-| H · 收尾 | 🟡 进行中 | 死代码已删；01/02/entities/decisions/04 已回写；新增 `docs/arch/visual-data.md`（D-015-14）与 `docs/arch/material-intake.md`（已登记 docmap、01 §七 路由）|
+| G · 规模 | ✅ 完成（2026-12-11） | `tools/batch-intake.py` 八段流水线跑通 20 物种批次：准入 20/20、对拍 20/20（液体 8 项/固体 11 项）、黄金用例 13/13；用户批量签核后 promote，货架 30 种瓶装试剂、15 种沉淀产物；`content/proposals/015-batch-20/` 留候选表、草稿卡、对拍记录、黄金用例、签核表与逐文件 sha256；基线 `db-overlay` 与 28 条既有黄金用例保持绿。流程文档 `arch/material-intake.md` |
+| H · 收尾 | ✅ 完成 | 死代码已删；01/02/entities/decisions/04 已回写；新增 `arch/visual-data.md`（D-015-14）与 `arch/material-intake.md`；`docs:check` 28 份文档 / 63 条决策全绿。遗留：KMnO₄ 黄金截图待采集（试剂已上架，截图脚本需重跑）|

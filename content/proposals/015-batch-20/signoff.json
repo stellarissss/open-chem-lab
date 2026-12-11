@@ -38,10 +38,10 @@
         "ok": true,
         "covered": false
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "potassium_dichromate",
@@ -61,10 +61,10 @@
         "ok": true,
         "covered": false
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "iron_sulfate_heptahydrate",
@@ -89,10 +89,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "nickel_sulfate_hexahydrate",
@@ -117,10 +117,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "copper_chloride_dihydrate",
@@ -149,10 +149,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "zinc_sulfate_heptahydrate",
@@ -185,10 +185,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "lead_nitrate",
@@ -213,10 +213,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "potassium_iodide",
@@ -241,10 +241,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "sodium_sulfide_nonahydrate",
@@ -277,10 +277,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "sodium_fluoride",
@@ -305,10 +305,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "ammonium_chloride",
@@ -333,10 +333,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "sodium_bicarbonate",
@@ -361,10 +361,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "nickel_hydroxide",
@@ -389,10 +389,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "zinc_hydroxide",
@@ -417,10 +417,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "lead_iodide",
@@ -445,10 +445,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "barium_carbonate",
@@ -473,10 +473,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "zinc_sulfide",
@@ -501,10 +501,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "copper_sulfide",
@@ -529,10 +529,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "iron_sulfide",
@@ -557,10 +557,10 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     },
     {
       "compound_id": "calcium_fluoride",
@@ -585,10 +585,12 @@
         "ok": true,
         "covered": true
       },
-      "decision": "pending",
-      "reviewer": null,
-      "date": null,
-      "note": ""
+      "decision": "approved",
+      "reviewer": "stellarisssa (user)",
+      "date": "2026-12-11",
+      "note": "2026-12-11 批量签核（AskUserQuestion：全部批准上架）"
     }
-  ]
+  ],
+  "reviewer": "stellarisssa (user)",
+  "signed_on": "2026-12-11"
 }

@@ -72,7 +72,7 @@
     "basis": "insoluble-solid",
     "notes": []
   },
-  "purpose": "BaCl₂ + Na₂CO₃ 的白色沉淀；遇盐酸溶解并放出 CO₂——碳酸盐「沉淀—酸溶—产气」的完整闭环",
+  "purpose": "BaCl₂ + Na₂CO₃ 的白色沉淀；遇盐酸溶解并放出 CO₂（0.5 mmol 固相 → 0.5 mmol CO₂）——碳酸盐「沉淀—酸溶—产气」的完整闭环",
   "sources": {
     "pubchem": "content/proposals/015-batch-20/raw/barium_carbonate.json",
     "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"

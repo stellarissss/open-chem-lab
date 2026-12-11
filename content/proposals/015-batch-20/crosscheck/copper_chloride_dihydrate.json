@@ -68,7 +68,7 @@
     "basis": "matched:Cu+2(band_model)",
     "notes": []
   },
-  "purpose": "蓝色铜盐（氯离子无氧化性）：与 Na₂S 生成 CuS 黑色沉淀、与 NaOH 生成 Cu(OH)₂ 蓝白沉淀、与过量氨水生成深蓝铜氨络合物",
+  "purpose": "蓝绿色铜盐（氯离子无氧化性）：与 Na₂S 生成 CuS 黑色沉淀、与 NaOH 生成 Cu(OH)₂ 蓝白沉淀；选氯盐而非硝酸盐，因硝酸根会在平衡模型里氧化 S(−2)",
   "sources": {
     "pubchem": "content/proposals/015-batch-20/raw/copper_chloride_dihydrate.json",
     "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"

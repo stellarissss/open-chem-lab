@@ -1,0 +1,64 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "iron_sulfate_heptahydrate",
+  "names": {
+    "zh": "七水合硫酸亚铁",
+    "en": "iron(II) sulfate heptahydrate"
+  },
+  "formula": "FeSO4·7H2O",
+  "cas_number": "7782-63-0",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 278.02,
+    "reference_temp_K": 298.15,
+    "phase": "liquid",
+    "element_composition": {
+      "Fe(2)": 1,
+      "S(6)": 1
+    },
+    "strong_electrolyte": true
+  },
+  "safety": {
+    "ghs_codes": [
+      "H302",
+      "H315",
+      "H319",
+      "H402"
+    ],
+    "signal_word": "warning",
+    "hazard_notes": "按 PubChem GHS 分类（PubChem CID 62662（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+  },
+  "presentation": {
+    "appearance": "极淡青绿色溶液（0.1 mol/L，新配；久置氧化转黄棕）",
+    "color_source": "spectrum",
+    "solution_color": "极淡青绿色",
+    "color_species": [
+      "Fe+2"
+    ]
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "PubChem CID 62662（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 62662 property/MolecularWeight（快照 raw/iron_sulfate_heptahydrate.json）+ 分子式×IUPAC 原子量复算",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "PubChem 2026 / minteq 2016",
+    "snapshot_date": "2026-12-11",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 2 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-11",
+    "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/iron_sulfate_heptahydrate.json"
+  },
+  "rule_revision": 1,
+  "playable": true,
+  "reagent_solution": {
+    "concentration_mol_L": 0.1,
+    "source": "实验室常规 0.1 mol/L 硫酸亚铁（临用新配，加铁屑防氧化）"
+  }
+}

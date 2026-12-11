@@ -57,7 +57,7 @@
     "basis": "no-spectrum-for-elements",
     "notes": []
   },
-  "purpose": "氟离子源：与 Ca²⁺ 生成 CaF₂ 白色沉淀（萤石），验证 F⁻ 的定性检验",
+  "purpose": "氟离子源：与 Ca²⁺ 生成 CaF₂ 白色沉淀（萤石），F⁻ 的定性检验",
   "sources": {
     "pubchem": "content/proposals/015-batch-20/raw/sodium_fluoride.json",
     "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"

@@ -57,7 +57,7 @@
     "basis": "no-spectrum-for-elements",
     "notes": []
   },
-  "purpose": "铵盐：与强碱加热放出 NH₃（气体检验的正例），也是缓冲体系与弱酸性的入门试剂",
+  "purpose": "铵盐：与 NaOH 等摩尔生成 0.05 M NH₃·H₂O，pH 10.98（弱碱公式可独立复算）；NH₃ 从液相逸出未建模",
   "sources": {
     "pubchem": "content/proposals/015-batch-20/raw/ammonium_chloride.json",
     "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"

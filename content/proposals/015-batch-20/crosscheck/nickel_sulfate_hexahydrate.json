@@ -68,7 +68,7 @@
     "basis": "matched:Ni+2(band_model)",
     "notes": []
   },
-  "purpose": "绿色二价镍试剂：与 NaOH 生成 Ni(OH)₂ 绿色沉淀（不溶于过量碱，区别于 Zn/Al），是「两性氢氧化物」对照实验的一半。已知缺口：主库无 NiS 相，与 Na₂S 共存时模型给出 Ni(OH)₂ 而非 NiS（下一批补 overlay）",
+  "purpose": "绿色二价镍试剂：与 NaOH 生成 Ni(OH)₂ 绿色沉淀，不溶于过量碱——与 Zn(OH)₂ 的两性形成对照",
   "sources": {
     "pubchem": "content/proposals/015-batch-20/raw/nickel_sulfate_hexahydrate.json",
     "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"

@@ -70,7 +70,7 @@
       "可见区峰值 ε=0.49 L·mol⁻¹·cm⁻¹（780 nm），低于可辨阈值 1；按物理近无色，但弱吸收真实存在，声明须为 spectrum"
     ]
   },
-  "purpose": "亚铁试剂：与 KMnO₄/K₂Cr₂O₇ 的 redox 演示的另一半；也用于与 Na₂S 生成 FeS 黑色沉淀",
+  "purpose": "浅绿色亚铁试剂：Fe²⁺ 的来源，与 Na₂S 生成 FeS 黑色沉淀；也是抗坏血酸还原 Fe³⁺ 实验的对照物（Fe²⁺ 本身不再被还原）",
   "sources": {
     "pubchem": "content/proposals/015-batch-20/raw/iron_sulfate_heptahydrate.json",
     "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"

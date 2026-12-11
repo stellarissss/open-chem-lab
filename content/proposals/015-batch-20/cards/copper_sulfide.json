@@ -26,7 +26,8 @@
     "d50_mm": 0.01,
     "insoluble": true,
     "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
-    "solubility": "极难溶：Ksp ≈ 8×10⁻³⁷（25 °C）；不溶于稀盐酸，溶于热硝酸"
+    "solubility": "极难溶：Ksp ≈ 8×10⁻³⁷（25 °C）；不溶于稀盐酸，溶于热硝酸",
+    "crystal_density_g_ml": 4.6
   },
   "safety": {
     "ghs_codes": [],
@@ -49,7 +50,7 @@
   },
   "confidence": {
     "level": "verified",
-    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 5 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 基线相 ΔH = 24.01（kcal/mol 原值，未换算，仅记录）。"
+    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 5 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 基线相 ΔH = 24.01（kcal/mol 原值，未换算，仅记录）。 晶密度：mindat Covellite SG 4.6–4.76。"
   },
   "review": {
     "status": "pending",

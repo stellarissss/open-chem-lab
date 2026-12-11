@@ -270,6 +270,74 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "ammonium_chloride",
+      "names": {
+        "zh": "氯化铵",
+        "en": "ammonium chloride"
+      },
+      "formula": "NH4Cl",
+      "cas_number": "12125-02-9",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 53.49,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "N(-3)": 1,
+          "Cl": 1
+        },
+        "strong_electrolyte": true
+      },
+      "safety": {
+        "ghs_codes": [
+          "H302",
+          "H316",
+          "H319",
+          "H320",
+          "H335",
+          "H361",
+          "H371",
+          "H372",
+          "H401",
+          "H402",
+          "H411"
+        ],
+        "signal_word": "warning",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 25517（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "无色溶液（0.1 mol/L，弱酸性 pH≈5）",
+        "color_source": "colorless",
+        "solution_color": "无色"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 25517（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 25517 property/MolecularWeight（快照 raw/ammonium_chloride.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 5 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/ammonium_chloride.json"
+      },
+      "rule_revision": 1,
+      "playable": true,
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 氯化铵"
+      }
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "aragonite",
       "names": {
         "zh": "文石（碳酸钙）",
@@ -409,6 +477,81 @@
         "reviewer": "stellarisssa (user)",
         "date": "2026-12-11",
         "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "barium_carbonate",
+      "names": {
+        "zh": "碳酸钡",
+        "en": "barium carbonate"
+      },
+      "formula": "BaCO3",
+      "cas_number": "513-77-9",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 197.34,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "element_composition": {
+          "Ba": 1,
+          "C(4)": 1
+        },
+        "precipitate": true,
+        "phase_name": "Witherite",
+        "phase_composition": {
+          "Ba": 1,
+          "C(4)": 1
+        },
+        "log_k": -8.585,
+        "d50_mm": 0.01,
+        "insoluble": true,
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
+        "solubility": "难溶：Ksp≈5.1×10⁻⁹（25 °C）；溶于稀盐酸、硝酸（放出 CO₂）",
+        "crystal_density_g_ml": 4.286,
+        "dissolution_gas": {
+          "compound_id": "co2",
+          "mol_per_mol": 1
+        }
+      },
+      "safety": {
+        "ghs_codes": [
+          "H301",
+          "H302",
+          "H332",
+          "H335",
+          "H361",
+          "H370",
+          "H372"
+        ],
+        "signal_word": "warning",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 10563（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "白色细粉沉淀",
+        "color_source": "colorless",
+        "solid_color": "#f5f4ef"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 10563（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 10563 property/MolecularWeight（快照 raw/barium_carbonate.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 2 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 基线相 ΔH = 0.36（kcal/mol 原值，未换算，仅记录）。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/barium_carbonate.json"
       },
       "rule_revision": 1,
       "playable": true
@@ -675,6 +818,73 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "calcium_fluoride",
+      "names": {
+        "zh": "氟化钙",
+        "en": "calcium fluoride"
+      },
+      "formula": "CaF2",
+      "cas_number": "7789-75-5",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 78.07,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "element_composition": {
+          "Ca": 1,
+          "F": 2
+        },
+        "precipitate": true,
+        "phase_name": "Fluorite",
+        "phase_composition": {
+          "Ca": 1,
+          "F": 2
+        },
+        "log_k": -10.96,
+        "d50_mm": 0.01,
+        "insoluble": true,
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
+        "solubility": "难溶：18 °C 0.0015 g/100 mL 水；Ksp ≈ 3.5×10⁻¹¹",
+        "crystal_density_g_ml": 3.18
+      },
+      "safety": {
+        "ghs_codes": [
+          "H315",
+          "H319",
+          "H335"
+        ],
+        "signal_word": "warning",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 84512（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "白色细微沉淀",
+        "color_source": "colorless",
+        "solid_color": "#fbfbf7"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 84512（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 84512 property/MolecularWeight（快照 raw/calcium_fluoride.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 1 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 基线相 ΔH = 4.71（kcal/mol 原值，未换算，仅记录）。 晶密度：Fluorite 密度 3.18 g/cm³（mindat/CRC）。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/calcium_fluoride.json"
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "calcium_sulfate_dihydrate",
       "names": {
         "zh": "二水合硫酸钙",
@@ -760,6 +970,71 @@
       },
       "rule_revision": 2,
       "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "copper_chloride_dihydrate",
+      "names": {
+        "zh": "二水合氯化铜",
+        "en": "copper(II) chloride dihydrate"
+      },
+      "formula": "CuCl2·2H2O",
+      "cas_number": "13933-17-0",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 170.48,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Cu(2)": 1,
+          "Cl": 2
+        },
+        "strong_electrolyte": true
+      },
+      "safety": {
+        "ghs_codes": [
+          "H302",
+          "H312",
+          "H315",
+          "H318",
+          "H410"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "按供应商 SDS / GESTIS（Sigma-Aldrich 31286、V000348；Dräger GESTIS EC 231-210-2）：H302+H312 吞咽/皮肤接触有害、H315 皮肤刺激、H318 严重眼损伤、H410 对水生生物毒性极高；GHS05/07/09，信号词 Danger。PubChem CID 61482 主记录无 GHS 段（PUG-View 该节缺失），故安全信息取同物质（EC 231-210-2）的 SDS 与 GESTIS，未跨物质借用。"
+      },
+      "presentation": {
+        "appearance": "蓝绿色溶液（0.1 mol/L）",
+        "color_source": "band_model",
+        "solution_color": "蓝绿色",
+        "color_species": [
+          "Cu+2"
+        ]
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 61482（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 61482 property/MolecularWeight（快照 raw/copper_chloride_dihydrate.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 3 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/copper_chloride_dihydrate.json"
+      },
+      "rule_revision": 1,
+      "playable": true,
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 氯化铜；选氯盐而非硝酸盐：实测硝酸根会在平衡模型里把 S(-2) 氧化成 SO4²⁻，使 CuS 做不出来（真实动力学上沉淀远快于该氧化，模型不含动力学）"
+      }
     },
     {
       "schema_version": "st.compound.v1",
@@ -936,6 +1211,69 @@
         "ai_crosscheck": "content/ai-crosscheck/solubility/copper_sulfate_pentahydrate.json"
       },
       "rule_revision": 3,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "copper_sulfide",
+      "names": {
+        "zh": "硫化铜",
+        "en": "copper(II) sulfide"
+      },
+      "formula": "CuS",
+      "cas_number": "1317-40-4",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 95.61,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "element_composition": {
+          "Cu(2)": 1,
+          "S(-2)": 1
+        },
+        "precipitate": true,
+        "phase_name": "Covellite",
+        "phase_composition": {
+          "Cu(2)": 1,
+          "S(-2)": 1
+        },
+        "log_k": -23.038,
+        "d50_mm": 0.01,
+        "insoluble": true,
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
+        "solubility": "极难溶：Ksp ≈ 8×10⁻³⁷（25 °C）；不溶于稀盐酸，溶于热硝酸",
+        "crystal_density_g_ml": 4.6
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "Sigma-Aldrich SDS 450820 与 Strem 29-2969 均判「非危险物质/CLP 不分类」；部分供应商（ChemScene、Chiralen）按可吸入细粉标 H317/H334/H411。本卡按主 SDS 取未分类，操作按粉尘防护（P280）。PubChem CID 14831 无 GHS 段。"
+      },
+      "presentation": {
+        "appearance": "黑色无定形沉淀",
+        "color_source": "colorless",
+        "solid_color": "#1c1c1e"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 165914（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 165914 property/MolecularWeight（快照 raw/copper_sulfide.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 5 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 基线相 ΔH = 24.01（kcal/mol 原值，未换算，仅记录）。 晶密度：mindat Covellite SG 4.6–4.76。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/copper_sulfide.json"
+      },
+      "rule_revision": 1,
       "playable": true
     },
     {
@@ -1272,6 +1610,133 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "iron_sulfate_heptahydrate",
+      "names": {
+        "zh": "七水合硫酸亚铁",
+        "en": "iron(II) sulfate heptahydrate"
+      },
+      "formula": "FeSO4·7H2O",
+      "cas_number": "7782-63-0",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 278.02,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Fe(2)": 1,
+          "S(6)": 1
+        },
+        "strong_electrolyte": true
+      },
+      "safety": {
+        "ghs_codes": [
+          "H302",
+          "H315",
+          "H319",
+          "H402"
+        ],
+        "signal_word": "warning",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 62662（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "极淡青绿色溶液（0.1 mol/L，新配；久置氧化转黄棕）",
+        "color_source": "spectrum",
+        "solution_color": "极淡青绿色",
+        "color_species": [
+          "Fe+2"
+        ]
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 62662（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 62662 property/MolecularWeight（快照 raw/iron_sulfate_heptahydrate.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 2 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/iron_sulfate_heptahydrate.json"
+      },
+      "rule_revision": 1,
+      "playable": true,
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 硫酸亚铁（临用新配，加铁屑防氧化）"
+      }
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "iron_sulfide",
+      "names": {
+        "zh": "硫化亚铁",
+        "en": "iron(II) sulfide"
+      },
+      "formula": "FeS",
+      "cas_number": "1317-37-9",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 87.91,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "element_composition": {
+          "Fe(2)": 1,
+          "S(-2)": 1
+        },
+        "precipitate": true,
+        "phase_name": "FeS(ppt)",
+        "phase_composition": {
+          "Fe(2)": 1,
+          "S(-2)": 1
+        },
+        "log_k": -3.915,
+        "d50_mm": 0.01,
+        "insoluble": true,
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
+        "solubility": "难溶：Ksp(FeS, 无定形) ≈ 6×10⁻¹⁸（25 °C）；溶于稀盐酸放 H₂S",
+        "crystal_density_g_ml": 4.84
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "PubChem/ECHA C&L：Not Classified（232/271 家企业报告未达危害标准）。硫化亚铁遇酸放 H₂S，操作需通风——这是过程风险，不是物质本身的 GHS 分类。"
+      },
+      "presentation": {
+        "appearance": "黑色无定形沉淀",
+        "color_source": "colorless",
+        "solid_color": "#17181a"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 14828（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 14828 property/MolecularWeight（快照 raw/iron_sulfide.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 3 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 基线相 ΔH = -0.0（kcal/mol 原值，未换算，仅记录）。 晶密度：FeS 密度 4.84 g/cm³（CRC/Wikipedia；无定形沉淀按同一固相量级）。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/iron_sulfide.json"
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "koh",
       "names": {
         "zh": "氢氧化钾",
@@ -1338,6 +1803,153 @@
       },
       "rule_revision": 2,
       "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "lead_iodide",
+      "names": {
+        "zh": "碘化铅",
+        "en": "lead(II) iodide"
+      },
+      "formula": "PbI2",
+      "cas_number": "10101-63-0",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 461.0,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "element_composition": {
+          "Pb": 1,
+          "I": 2
+        },
+        "precipitate": true,
+        "phase_name": "PbI2",
+        "phase_composition": {
+          "Pb": 1,
+          "I": 2
+        },
+        "log_k": -8.07,
+        "d50_mm": 0.02,
+        "insoluble": true,
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
+        "solubility": "难溶：20 °C 约 0.06 g/100 mL 水；溶于 KI（生成 PbI₄²⁻）与浓乙酸钠",
+        "crystal_density_g_ml": 6.16
+      },
+      "safety": {
+        "ghs_codes": [
+          "H302",
+          "H332",
+          "H351",
+          "H360",
+          "H370",
+          "H372",
+          "H373",
+          "H400",
+          "H410"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 24931（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "金黄色六方片状晶体/沉淀",
+        "color_source": "colorless",
+        "solid_color": "#e8b418"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 24931（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 24931 property/MolecularWeight（快照 raw/lead_iodide.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 2 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 基线相 ΔH = 15.16（kcal/mol 原值，未换算，仅记录）。 晶密度：PbI₂ 密度 6.16 g/cm³（CRC Handbook 90th）。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/lead_iodide.json"
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "lead_nitrate",
+      "names": {
+        "zh": "硝酸铅",
+        "en": "lead(II) nitrate"
+      },
+      "formula": "Pb(NO3)2",
+      "cas_number": "10099-74-8",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 331.0,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Pb": 1,
+          "N(5)": 2
+        },
+        "strong_electrolyte": true
+      },
+      "safety": {
+        "ghs_codes": [
+          "H272",
+          "H302",
+          "H315",
+          "H317",
+          "H318",
+          "H319",
+          "H332",
+          "H341",
+          "H350",
+          "H351",
+          "H360",
+          "H362",
+          "H370",
+          "H372",
+          "H373",
+          "H400",
+          "H410"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 24924（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "无色溶液（0.05 mol/L）",
+        "color_source": "colorless",
+        "solution_color": "无色"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 24924（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 24924 property/MolecularWeight（快照 raw/lead_nitrate.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 1 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/lead_nitrate.json"
+      },
+      "rule_revision": 1,
+      "playable": true,
+      "reagent_solution": {
+        "concentration_mol_L": 0.05,
+        "source": "实验室常规 0.05 mol/L 硝酸铅（剧毒，仅瓶装取用）"
+      }
     },
     {
       "schema_version": "st.compound.v1",
@@ -1534,6 +2146,157 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "nickel_hydroxide",
+      "names": {
+        "zh": "氢氧化镍",
+        "en": "nickel(II) hydroxide"
+      },
+      "formula": "Ni(OH)2",
+      "cas_number": "12054-48-7",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 92.708,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "element_composition": {
+          "Ni": 1
+        },
+        "precipitate": true,
+        "phase_name": "Ni(OH)2",
+        "phase_composition": {
+          "Ni": 1
+        },
+        "log_k": 10.8,
+        "d50_mm": 0.02,
+        "insoluble": true,
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
+        "solubility": "难溶：Ksp(Ni(OH)₂) ≈ 5.5×10⁻¹⁸（25 °C）；不溶于过量 NaOH，溶于氨水与稀酸",
+        "crystal_density_g_ml": 4.1
+      },
+      "safety": {
+        "ghs_codes": [
+          "H302",
+          "H315",
+          "H317",
+          "H330",
+          "H332",
+          "H334",
+          "H341",
+          "H350",
+          "H350i",
+          "H360",
+          "H360D",
+          "H372",
+          "H400",
+          "H410"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 61534（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "苹果绿色胶状沉淀",
+        "color_source": "colorless",
+        "solid_color": "#5fae5a"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 61534（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 61534 property/MolecularWeight（快照 raw/nickel_hydroxide.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 1 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 基线相 ΔH = 30.45（kcal/mol 原值，未换算，仅记录）。 晶密度：Ni(OH)₂ 密度 4.10 g/cm³（theophrastite，mindat/CRC；实测 4.00）。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/nickel_hydroxide.json"
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "nickel_sulfate_hexahydrate",
+      "names": {
+        "zh": "六水合硫酸镍",
+        "en": "nickel(II) sulfate hexahydrate"
+      },
+      "formula": "NiSO4·6H2O",
+      "cas_number": "10101-97-0",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 262.85,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Ni": 1,
+          "S(6)": 1
+        },
+        "strong_electrolyte": true
+      },
+      "safety": {
+        "ghs_codes": [
+          "H301",
+          "H302",
+          "H315",
+          "H317",
+          "H332",
+          "H334",
+          "H341",
+          "H350",
+          "H350i",
+          "H360",
+          "H360D",
+          "H372",
+          "H373",
+          "H400",
+          "H410"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 5284429（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "绿色溶液（0.1 mol/L）",
+        "color_source": "band_model",
+        "solution_color": "绿色",
+        "color_species": [
+          "Ni+2"
+        ]
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 5284429（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 5284429 property/MolecularWeight（快照 raw/nickel_sulfate_hexahydrate.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/nickel_sulfate_hexahydrate.json"
+      },
+      "rule_revision": 1,
+      "playable": true,
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 硫酸镍"
+      }
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "phenolphthalein",
       "names": {
         "zh": "酚酞",
@@ -1596,6 +2359,154 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "potassium_dichromate",
+      "names": {
+        "zh": "重铬酸钾",
+        "en": "potassium dichromate"
+      },
+      "formula": "K2Cr2O7",
+      "cas_number": "7778-50-9",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 294.18,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "K": 2,
+          "Cr(6)": 2
+        },
+        "strong_electrolyte": true
+      },
+      "safety": {
+        "ghs_codes": [
+          "H272",
+          "H300",
+          "H301",
+          "H310",
+          "H311",
+          "H312",
+          "H314",
+          "H317",
+          "H318",
+          "H330",
+          "H334",
+          "H340",
+          "H350",
+          "H360",
+          "H370",
+          "H372",
+          "H400",
+          "H410"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 24502（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "橙色溶液（0.05 mol/L）",
+        "color_source": "band_model",
+        "solution_color": "橙色",
+        "color_species": [
+          "Cr2O7-2"
+        ]
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 24502（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 24502 property/MolecularWeight（快照 raw/potassium_dichromate.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/potassium_dichromate.json"
+      },
+      "rule_revision": 1,
+      "playable": true,
+      "reagent_solution": {
+        "concentration_mol_L": 0.05,
+        "source": "实验室常规 0.05 mol/L 重铬酸钾标准液"
+      }
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "potassium_iodide",
+      "names": {
+        "zh": "碘化钾",
+        "en": "potassium iodide"
+      },
+      "formula": "KI",
+      "cas_number": "7681-11-0",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 166.0028,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "K": 1,
+          "I": 1
+        },
+        "strong_electrolyte": true
+      },
+      "safety": {
+        "ghs_codes": [
+          "H302",
+          "H315",
+          "H317",
+          "H319",
+          "H320",
+          "H334",
+          "H360",
+          "H361",
+          "H362",
+          "H370",
+          "H372",
+          "H373",
+          "H411"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 4875（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "无色溶液（0.1 mol/L）",
+        "color_source": "colorless",
+        "solution_color": "无色"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 4875（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 4875 property/MolecularWeight（快照 raw/potassium_iodide.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 2 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/potassium_iodide.json"
+      },
+      "rule_revision": 1,
+      "playable": true,
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 碘化钾"
+      }
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "potassium_metal",
       "names": {
         "zh": "钾",
@@ -1654,6 +2565,79 @@
       },
       "rule_revision": 1,
       "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "potassium_permanganate",
+      "names": {
+        "zh": "高锰酸钾",
+        "en": "potassium permanganate"
+      },
+      "formula": "KMnO4",
+      "cas_number": "7722-64-7",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 158.034,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "K": 1,
+          "Mn(7)": 1
+        },
+        "strong_electrolyte": true
+      },
+      "safety": {
+        "ghs_codes": [
+          "H272",
+          "H302",
+          "H314",
+          "H318",
+          "H335",
+          "H341",
+          "H361",
+          "H361d",
+          "H370",
+          "H372",
+          "H373",
+          "H400",
+          "H410"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 516875（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "深紫色溶液（0.02 mol/L，试剂级 KMnO₄ 溶于水）",
+        "color_source": "band_model",
+        "solution_color": "深紫色",
+        "color_species": [
+          "MnO4-"
+        ]
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 516875（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 516875 property/MolecularWeight（快照 raw/potassium_permanganate.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/potassium_permanganate.json"
+      },
+      "rule_revision": 1,
+      "playable": true,
+      "reagent_solution": {
+        "concentration_mol_L": 0.02,
+        "source": "实验室常规 0.02 mol/L 滴定用 KMnO₄；浓度取 0.02 而非 0.1，使 45 mm 光程下 A_max≈2.4 不超量程"
+      }
     },
     {
       "schema_version": "st.compound.v1",
@@ -1841,6 +2825,62 @@
       },
       "rule_revision": 1,
       "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "sodium_bicarbonate",
+      "names": {
+        "zh": "碳酸氢钠",
+        "en": "sodium bicarbonate"
+      },
+      "formula": "NaHCO3",
+      "cas_number": "144-55-8",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 84.007,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Na": 1,
+          "C(4)": 1
+        },
+        "strong_electrolyte": true
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "PubChem/ECHA C&L：Not Classified（非危险物质）。受热或遇酸放 CO₂，密闭容器内注意泄压。"
+      },
+      "presentation": {
+        "appearance": "无色溶液（0.1 mol/L，pH≈8.3）",
+        "color_source": "colorless",
+        "solution_color": "无色"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 516892（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 516892 property/MolecularWeight（快照 raw/sodium_bicarbonate.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 1 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/sodium_bicarbonate.json"
+      },
+      "rule_revision": 1,
+      "playable": true,
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 碳酸氢钠"
+      }
     },
     {
       "schema_version": "st.compound.v1",
@@ -2063,6 +3103,75 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "sodium_fluoride",
+      "names": {
+        "zh": "氟化钠",
+        "en": "sodium fluoride"
+      },
+      "formula": "NaF",
+      "cas_number": "7681-49-4",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 41.9881724,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Na": 1,
+          "F": 1
+        },
+        "strong_electrolyte": true
+      },
+      "safety": {
+        "ghs_codes": [
+          "H301",
+          "H314",
+          "H315",
+          "H318",
+          "H319",
+          "H341",
+          "H361",
+          "H370",
+          "H372",
+          "H373",
+          "H402",
+          "H412"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 5235（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "无色溶液（0.1 mol/L）",
+        "color_source": "colorless",
+        "solution_color": "无色"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 5235（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 5235 property/MolecularWeight（快照 raw/sodium_fluoride.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 3 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/sodium_fluoride.json"
+      },
+      "rule_revision": 1,
+      "playable": true,
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 氟化钠（塑料瓶，腐蚀玻璃）"
+      }
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "sodium_metal",
       "names": {
         "zh": "钠",
@@ -2177,6 +3286,69 @@
       },
       "rule_revision": 1,
       "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "sodium_sulfide_nonahydrate",
+      "names": {
+        "zh": "九水合硫化钠",
+        "en": "sodium sulfide nonahydrate"
+      },
+      "formula": "Na2S·9H2O",
+      "cas_number": "1313-84-4",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 240.19,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Na": 2,
+          "S(-2)": 1
+        },
+        "strong_electrolyte": true
+      },
+      "safety": {
+        "ghs_codes": [
+          "H301",
+          "H302",
+          "H311",
+          "H314",
+          "H318",
+          "H400"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 73972（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "无色溶液（0.1 mol/L，有硫化氢气味）",
+        "color_source": "colorless",
+        "solution_color": "无色"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 73972（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 73972 property/MolecularWeight（快照 raw/sodium_sulfide_nonahydrate.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 1 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/sodium_sulfide_nonahydrate.json"
+      },
+      "rule_revision": 1,
+      "playable": true,
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 硫化钠（新配，通风柜内取用）"
+      }
     },
     {
       "schema_version": "st.compound.v1",
@@ -2301,6 +3473,202 @@
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
       "rule_revision": 2,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "zinc_hydroxide",
+      "names": {
+        "zh": "氢氧化锌",
+        "en": "zinc hydroxide"
+      },
+      "formula": "Zn(OH)2",
+      "cas_number": "20427-58-1",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 99.4,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "element_composition": {
+          "Zn": 1
+        },
+        "precipitate": true,
+        "phase_name": "Zn(OH)2(A)",
+        "phase_composition": {
+          "Zn": 1
+        },
+        "log_k": 12.45,
+        "d50_mm": 0.02,
+        "insoluble": true,
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
+        "solubility": "难溶：Ksp ≈ 3×10⁻¹⁷（25 °C，随晶型而异）；两性，溶于过量 NaOH 与氨水",
+        "crystal_density_g_ml": 3.05
+      },
+      "safety": {
+        "ghs_codes": [
+          "H315",
+          "H319",
+          "H400",
+          "H410",
+          "H411"
+        ],
+        "signal_word": "warning",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 9812759（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "白色胶状沉淀",
+        "color_source": "colorless",
+        "solid_color": "#f4f6f4"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 9812759（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 9812759 property/MolecularWeight（快照 raw/zinc_hydroxide.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 基线相 ΔH = -0.0（kcal/mol 原值，未换算，仅记录）。 晶密度：Zn(OH)₂ 密度 3.05 g/cm³（CRC Handbook 90th）。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/zinc_hydroxide.json"
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "zinc_sulfate_heptahydrate",
+      "names": {
+        "zh": "七水合硫酸锌",
+        "en": "zinc sulfate heptahydrate"
+      },
+      "formula": "ZnSO4·7H2O",
+      "cas_number": "7446-20-0",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 287.6,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "element_composition": {
+          "Zn": 1,
+          "S(6)": 1
+        },
+        "strong_electrolyte": true
+      },
+      "safety": {
+        "ghs_codes": [
+          "H302",
+          "H315",
+          "H316",
+          "H318",
+          "H319",
+          "H335",
+          "H371",
+          "H400",
+          "H410"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "按 PubChem GHS 分类（PubChem CID 62640（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+      },
+      "presentation": {
+        "appearance": "无色溶液（0.1 mol/L）",
+        "color_source": "colorless",
+        "solution_color": "无色"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 62640（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 62640 property/MolecularWeight（快照 raw/zinc_sulfate_heptahydrate.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 1 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/zinc_sulfate_heptahydrate.json"
+      },
+      "rule_revision": 1,
+      "playable": true,
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 硫酸锌"
+      }
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "zinc_sulfide",
+      "names": {
+        "zh": "硫化锌",
+        "en": "zinc sulfide"
+      },
+      "formula": "ZnS",
+      "cas_number": "1314-98-3",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 97.4,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "element_composition": {
+          "Zn": 1,
+          "S(-2)": 1
+        },
+        "precipitate": true,
+        "phase_name": "Sphalerite",
+        "phase_composition": {
+          "Zn": 1,
+          "S(-2)": 1
+        },
+        "log_k": -11.618,
+        "d50_mm": 0.01,
+        "insoluble": true,
+        "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
+        "solubility": "难溶：Ksp ≈ 2×10⁻²⁵（25 °C，闪锌矿）；溶于稀矿酸放 H₂S",
+        "crystal_density_g_ml": 4.04
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "PubChem/ECHA C&L：Not Classified。硫化锌遇酸放 H₂S，操作需通风。"
+      },
+      "presentation": {
+        "appearance": "白色沉淀（闪锌矿型）",
+        "color_source": "colorless",
+        "solid_color": "#f7f7f2"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "PubChem CID 9833931（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 9833931 property/MolecularWeight（快照 raw/zinc_sulfide.json）+ 分子式×IUPAC 原子量复算",
+        "endpoint": null,
+        "license": "public domain",
+        "version": "PubChem 2026 / minteq 2016",
+        "snapshot_date": "2026-12-11",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 1 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 基线相 ΔH = 8.25（kcal/mol 原值，未换算，仅记录）。 晶密度：Sphalerite 密度 4.04 g/cm³（CRC/Holleman；天然 3.9–4.2）。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-11",
+        "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/zinc_sulfide.json"
+      },
+      "rule_revision": 1,
       "playable": true
     }
   ],
@@ -4174,41 +5542,42 @@
         },
         "atomic_weights_g_per_mol": {
           "values": {
-            "H": 1.008,
-            "B": 10.81,
-            "C": 12.011,
-            "N": 14.007,
-            "O": 15.999,
-            "F": 18.998,
-            "Na": 22.99,
-            "Mg": 24.305,
-            "Al": 26.982,
-            "Si": 28.085,
-            "P": 30.974,
-            "S": 32.06,
-            "Cl": 35.45,
-            "K": 39.098,
-            "Ca": 40.078,
-            "Cr": 51.996,
-            "Mn": 54.938,
-            "Fe": 55.845,
-            "Co": 58.933,
-            "Ni": 58.693,
-            "Cu": 63.546,
-            "Zn": 65.38,
-            "Br": 79.904,
-            "Sr": 87.62,
             "Ag": 107.868,
-            "Cd": 112.414,
+            "Al": 26.982,
+            "B": 10.81,
             "Ba": 137.327,
-            "Pb": 207.2
+            "Br": 79.904,
+            "C": 12.011,
+            "Ca": 40.078,
+            "Cd": 112.414,
+            "Cl": 35.45,
+            "Co": 58.933,
+            "Cr": 51.996,
+            "Cu": 63.546,
+            "F": 18.998,
+            "Fe": 55.845,
+            "H": 1.008,
+            "I": 126.904,
+            "K": 39.098,
+            "Mg": 24.305,
+            "Mn": 54.938,
+            "N": 14.007,
+            "Na": 22.99,
+            "Ni": 58.693,
+            "O": 15.999,
+            "P": 30.974,
+            "Pb": 207.2,
+            "S": 32.06,
+            "Si": 28.085,
+            "Sr": 87.62,
+            "Zn": 65.38
           },
-          "note": "只用于体系复杂度 mass_index（物种摩尔质量）与少量换算；不参与平衡计算。",
+          "note": "只用于体系复杂度 mass_index（物种摩尔质量）、批次入库的摩尔质量对拍与少量换算；不参与平衡计算。2026-12-11 增补 I（126.904，CIAAW conventional atomic weight），碘化物入库所需。",
           "source": {
             "kind": "authoritative_db",
             "ref": "IUPAC 2021 标准原子量（conventional atomic weights, CIAAW）",
             "endpoint": "https://www.ciaaw.org/atomic-weights.htm",
-            "snapshot_date": "2026-12-06"
+            "snapshot_date": "2026-12-11"
           }
         }
       },
@@ -4859,5 +6228,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "10487b14d94cf7692f9b42d510f1bc62dfb1f72a4e096ce421d3bd3d2e077e39"
+  "ruleset_sha256": "5b7895a6cb41623bf42b2e5a3e909bd82e94ccdc67c06bcaee35728795f99541"
 }

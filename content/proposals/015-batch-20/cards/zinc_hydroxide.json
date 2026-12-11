@@ -24,7 +24,8 @@
     "d50_mm": 0.02,
     "insoluble": true,
     "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
-    "solubility": "难溶：Ksp ≈ 3×10⁻¹⁷（25 °C，随晶型而异）；两性，溶于过量 NaOH 与氨水"
+    "solubility": "难溶：Ksp ≈ 3×10⁻¹⁷（25 °C，随晶型而异）；两性，溶于过量 NaOH 与氨水",
+    "crystal_density_g_ml": 3.05
   },
   "safety": {
     "ghs_codes": [
@@ -53,7 +54,7 @@
   },
   "confidence": {
     "level": "verified",
-    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 基线相 ΔH = -0.0（kcal/mol 原值，未换算，仅记录）。"
+    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 基线相 ΔH = -0.0（kcal/mol 原值，未换算，仅记录）。 晶密度：Zn(OH)₂ 密度 3.05 g/cm³（CRC Handbook 90th）。"
   },
   "review": {
     "status": "pending",

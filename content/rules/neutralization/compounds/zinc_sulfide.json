@@ -1,0 +1,63 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "zinc_sulfide",
+  "names": {
+    "zh": "硫化锌",
+    "en": "zinc sulfide"
+  },
+  "formula": "ZnS",
+  "cas_number": "1314-98-3",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 97.4,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "element_composition": {
+      "Zn": 1,
+      "S(-2)": 1
+    },
+    "precipitate": true,
+    "phase_name": "Sphalerite",
+    "phase_composition": {
+      "Zn": 1,
+      "S(-2)": 1
+    },
+    "log_k": -11.618,
+    "d50_mm": 0.01,
+    "insoluble": true,
+    "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
+    "solubility": "难溶：Ksp ≈ 2×10⁻²⁵（25 °C，闪锌矿）；溶于稀矿酸放 H₂S",
+    "crystal_density_g_ml": 4.04
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "PubChem/ECHA C&L：Not Classified。硫化锌遇酸放 H₂S，操作需通风。"
+  },
+  "presentation": {
+    "appearance": "白色沉淀（闪锌矿型）",
+    "color_source": "colorless",
+    "solid_color": "#f7f7f2"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "PubChem CID 9833931（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 9833931 property/MolecularWeight（快照 raw/zinc_sulfide.json）+ 分子式×IUPAC 原子量复算",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "PubChem 2026 / minteq 2016",
+    "snapshot_date": "2026-12-11",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 1 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 基线相 ΔH = 8.25（kcal/mol 原值，未换算，仅记录）。 晶密度：Sphalerite 密度 4.04 g/cm³（CRC/Holleman；天然 3.9–4.2）。"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-11",
+    "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/zinc_sulfide.json"
+  },
+  "rule_revision": 1,
+  "playable": true
+}

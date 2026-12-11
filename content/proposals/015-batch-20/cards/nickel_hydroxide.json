@@ -24,7 +24,8 @@
     "d50_mm": 0.02,
     "insoluble": true,
     "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
-    "solubility": "难溶：Ksp(Ni(OH)₂) ≈ 5.5×10⁻¹⁸（25 °C）；不溶于过量 NaOH，溶于氨水与稀酸"
+    "solubility": "难溶：Ksp(Ni(OH)₂) ≈ 5.5×10⁻¹⁸（25 °C）；不溶于过量 NaOH，溶于氨水与稀酸",
+    "crystal_density_g_ml": 4.1
   },
   "safety": {
     "ghs_codes": [
@@ -62,7 +63,7 @@
   },
   "confidence": {
     "level": "verified",
-    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 1 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 基线相 ΔH = 30.45（kcal/mol 原值，未换算，仅记录）。"
+    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 1 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 基线相 ΔH = 30.45（kcal/mol 原值，未换算，仅记录）。 晶密度：Ni(OH)₂ 密度 4.10 g/cm³（theophrastite，mindat/CRC；实测 4.00）。"
   },
   "review": {
     "status": "pending",

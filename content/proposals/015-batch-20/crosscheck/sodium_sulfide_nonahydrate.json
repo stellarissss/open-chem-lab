@@ -57,7 +57,7 @@
     "basis": "no-spectrum-for-elements",
     "notes": []
   },
-  "purpose": "硫化物沉淀剂：与 Cu²⁺/Pb²⁺/Zn²⁺ 分别生成黑/黑/白硫化物，一次对比三种溶度积",
+  "purpose": "硫化物沉淀剂：与 Cu²⁺/Zn²⁺/Fe²⁺ 分别生成黑/白/黑硫化物；强碱性，pH 迭代需从高初值起步",
   "sources": {
     "pubchem": "content/proposals/015-batch-20/raw/sodium_sulfide_nonahydrate.json",
     "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"

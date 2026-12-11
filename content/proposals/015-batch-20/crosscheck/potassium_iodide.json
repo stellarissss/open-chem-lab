@@ -57,7 +57,7 @@
     "basis": "no-spectrum-for-elements",
     "notes": []
   },
-  "purpose": "无色碘化钾：与 Pb²⁺ 生成 PbI₂ 金黄沉淀、与 Ag⁺ 生成 AgI 黄沉淀；I⁻ 也是温和还原剂",
+  "purpose": "无色碘化钾：与 Pb²⁺ 生成 PbI₂ 金黄沉淀；I⁻ 也是温和还原剂（本批未接线具体反应）",
   "sources": {
     "pubchem": "content/proposals/015-batch-20/raw/potassium_iodide.json",
     "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"

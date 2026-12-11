@@ -72,7 +72,7 @@
     "basis": "insoluble-solid",
     "notes": []
   },
-  "purpose": "Pb(NO₃)₂ + KI 的金黄色沉淀（「黄金雨」）；加热溶解、冷却析出片状晶体，是再结晶演示",
+  "purpose": "Pb(NO₃)₂ + KI 的金黄色沉淀（「黄金雨」）；溶解度由 Ksp=10⁻⁸·⁰⁷ 决定（实测析出 0.238/0.25 mmol）",
   "sources": {
     "pubchem": "content/proposals/015-batch-20/raw/lead_iodide.json",
     "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"

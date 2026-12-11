@@ -68,7 +68,7 @@
     "basis": "matched:MnO4-(band_model)",
     "notes": []
   },
-  "purpose": "强氧化剂：酸性介质中氧化 Fe²⁺/H₂O₂/Cl⁻，紫色随 Mn(VII)→Mn(II) 褪去；与还原剂共存时颜色变化是全批最直观的 redox 演示",
+  "purpose": "强氧化剂与紫红色显色剂：MnO₄⁻ 的吸收谱直接决定溶液颜色（0.1 M 呈深紫红）；与还原剂的 redox 反应本批未接线（现有 redox 规则只有 Fe³⁺+抗坏血酸），只作显色/氧化剂本体",
   "sources": {
     "pubchem": "content/proposals/015-batch-20/raw/potassium_permanganate.json",
     "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"

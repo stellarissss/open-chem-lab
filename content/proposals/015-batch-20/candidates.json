@@ -881,7 +881,9 @@
           "SOL IN AMMONIUM HYDROXIDE, ACIDS",
           "0.013 G/100 CC COLD WATER"
         ]
-      }
+      },
+      "crystal_density_g_ml": 4.1,
+      "density_source": "Ni(OH)₂ 密度 4.10 g/cm³（theophrastite，mindat/CRC；实测 4.00）"
     },
     {
       "compound_id": "zinc_hydroxide",
@@ -937,7 +939,9 @@
         "molecular_weight": "99.4",
         "color_form": [],
         "solubility_raw": []
-      }
+      },
+      "crystal_density_g_ml": 3.05,
+      "density_source": "Zn(OH)₂ 密度 3.05 g/cm³（CRC Handbook 90th）"
     },
     {
       "compound_id": "lead_iodide",
@@ -1007,7 +1011,9 @@
           "Sol in concd solns of alkali iodides; freely sol in soln of sodium thiosulfate; sol in 200 parts cold, 90 parts hot aniline; insol in alcohol or cold HCl.",
           "Water (g/100 cu cm) 0.076 at 20 °C"
         ]
-      }
+      },
+      "crystal_density_g_ml": 6.16,
+      "density_source": "PbI₂ 密度 6.16 g/cm³（CRC Handbook 90th）"
     },
     {
       "compound_id": "barium_carbonate",
@@ -1143,7 +1149,9 @@
       },
       "hazard_notes": "PubChem/ECHA C&L：Not Classified。硫化锌遇酸放 H₂S，操作需通风。",
       "ghs_codes": [],
-      "signal_word": "none"
+      "signal_word": "none",
+      "crystal_density_g_ml": 4.04,
+      "density_source": "Sphalerite 密度 4.04 g/cm³（CRC/Holleman；天然 3.9–4.2）"
     },
     {
       "compound_id": "copper_sulfide",
@@ -1204,7 +1212,9 @@
       },
       "hazard_notes": "Sigma-Aldrich SDS 450820 与 Strem 29-2969 均判「非危险物质/CLP 不分类」；部分供应商（ChemScene、Chiralen）按可吸入细粉标 H317/H334/H411。本卡按主 SDS 取未分类，操作按粉尘防护（P280）。PubChem CID 14831 无 GHS 段。",
       "ghs_codes": [],
-      "signal_word": "none"
+      "signal_word": "none",
+      "crystal_density_g_ml": 4.6,
+      "density_source": "mindat Covellite SG 4.6–4.76"
     },
     {
       "compound_id": "iron_sulfide",
@@ -1263,7 +1273,9 @@
       },
       "hazard_notes": "PubChem/ECHA C&L：Not Classified（232/271 家企业报告未达危害标准）。硫化亚铁遇酸放 H₂S，操作需通风——这是过程风险，不是物质本身的 GHS 分类。",
       "ghs_codes": [],
-      "signal_word": "none"
+      "signal_word": "none",
+      "crystal_density_g_ml": 4.84,
+      "density_source": "FeS 密度 4.84 g/cm³（CRC/Wikipedia；无定形沉淀按同一固相量级）"
     },
     {
       "compound_id": "calcium_fluoride",
@@ -1330,7 +1342,9 @@
           "0.0017 g/100 g water @ 25 °C",
           "Solubility in water at 20 °C: none"
         ]
-      }
+      },
+      "crystal_density_g_ml": 3.18,
+      "density_source": "Fluorite 密度 3.18 g/cm³（mindat/CRC）"
     }
   ],
   "golden_cases": [

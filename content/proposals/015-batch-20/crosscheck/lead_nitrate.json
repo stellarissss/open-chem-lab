@@ -57,7 +57,7 @@
     "basis": "no-spectrum-for-elements",
     "notes": []
   },
-  "purpose": "无色铅盐：与 KI 生成金黄色 PbI₂（经典「黄金雨」，也是本批 PbI₂ 的唯一来源）。限制：不能与硫化物同杯——硝酸根在平衡模型里会把 S(-2) 氧化成 SO4²⁻（实测 Pb(NO3)2+Na2S 不产生 PbS），真实中沉淀远快于该氧化，模型无动力学；故硫化铅留待下一批（需沉淀规则或乙酸铅 + 伪元素电荷支持）",
+  "purpose": "无色铅盐：与 KI 生成金黄色 PbI₂（本批 PbI₂ 的唯一来源）。限制：不能与硫化物同杯——硝酸根会在平衡模型里把 S(−2) 氧化成 SO₄²⁻；硫化铅留待乙酸铅路线（下一批）",
   "sources": {
     "pubchem": "content/proposals/015-batch-20/raw/lead_nitrate.json",
     "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"
