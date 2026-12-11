@@ -1,0 +1,2007 @@
+{
+  "query": "nickel(II) sulfate hexahydrate",
+  "cid": 5284429,
+  "properties": {
+    "PropertyTable": {
+      "Properties": [
+        {
+          "CID": 5284429,
+          "MolecularFormula": "H12NiO10S",
+          "MolecularWeight": "262.85",
+          "IUPACName": "nickel(2+);sulfate;hexahydrate"
+        }
+      ]
+    }
+  },
+  "registry_numbers": {
+    "InformationList": {
+      "Information": [
+        {
+          "CID": 5284429,
+          "RN": [
+            "10101-97-0"
+          ]
+        }
+      ]
+    }
+  },
+  "views": {
+    "ghs": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 5284429,
+        "RecordTitle": "Nickel sulfate hexahydrate",
+        "Section": [
+          {
+            "TOCHeading": "Safety and Hazards",
+            "Description": "Information on safety and hazards for this compound, including safety/hazards properties, reactivity, incompatibilities, management techniques, first aid treatments, and more.  For toxicity and related information, please see the Toxicity section.",
+            "Section": [
+              {
+                "TOCHeading": "Hazards Identification",
+                "Description": "This section identifies the hazards of the chemical presented on the safety data sheet (SDS) and the appropriate warning information associated with those hazards.  The information in this section includes, but are not limited to, the hazard classification of the chemical, signal word, pictograms, hazard statements and precautionary statements.",
+                "URL": "https://www.osha.gov/sites/default/files/publications/OSHA3514.pdf",
+                "Section": [
+                  {
+                    "TOCHeading": "GHS Classification",
+                    "Description": "GHS (Globally Harmonized System of Classification and Labelling of Chemicals) is a United Nations system to identify hazardous chemicals and to inform users about these hazards. GHS has been adopted by many countries around the world and is now also used as the basis for international and national transport regulations for dangerous goods. The GHS hazard statements, class categories, pictograms, signal words, and the precautionary statements can be found on the PubChem GHS page.",
+                    "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/",
+                    "DisplayControls": {
+                      "CreateTable": {
+                        "FromInformationIn": "ThisSection",
+                        "NumberOfColumns": 2,
+                        "ColumnContents": [
+                          "Name",
+                          "Value"
+                        ]
+                      },
+                      "ShowAtMost": 1
+                    },
+                    "Information": [
+                      {
+                        "ReferenceNumber": 10,
+                        "Name": "Note",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "This chemical does not meet GHS hazard criteria for 0.6% (2  of 326) of reports.",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 80,
+                                  "Type": "Italics"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 10,
+                        "Name": "Pictogram(s)",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "          ",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Irritant"
+                                },
+                                {
+                                  "Start": 1,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Health Hazard"
+                                },
+                                {
+                                  "Start": 2,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS09.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Environmental Hazard"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 10,
+                        "Name": "Signal",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Danger",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 10,
+                        "Name": "GHS Hazard Statements",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "H302+H332 (54.9%): Harmful if swallowed or if inhaled [Warning Acute toxicity, oral; acute toxicity, inhalation]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H302+H332"
+                                },
+                                {
+                                  "Start": 55,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H302 (96%): Harmful if swallowed [Warning Acute toxicity, oral]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H302"
+                                },
+                                {
+                                  "Start": 34,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H315 (98.8%): Causes skin irritation [Warning Skin corrosion/irritation]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H315"
+                                },
+                                {
+                                  "Start": 38,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H317 (93.6%): May cause an allergic skin reaction [Warning Sensitization, Skin]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H317"
+                                },
+                                {
+                                  "Start": 51,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H332 (98.8%): Harmful if inhaled [Warning Acute toxicity, inhalation]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H332"
+                                },
+                                {
+                                  "Start": 34,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H334 (99.1%): May cause allergy or asthma symptoms or breathing difficulties if inhaled [Danger Sensitization, respiratory]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H334"
+                                },
+                                {
+                                  "Start": 89,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H341 (99.1%): Suspected of causing genetic defects [Warning Germ cell mutagenicity]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H341"
+                                },
+                                {
+                                  "Start": 52,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H350 (54.6%): May cause cancer [Danger Carcinogenicity]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H350"
+                                },
+                                {
+                                  "Start": 32,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H350i (50.3%): May cause cancer by inhalation [Danger Carcinogenicity]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 5,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H350i"
+                                },
+                                {
+                                  "Start": 47,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H360 (54.6%): May damage fertility or the unborn child [Danger Reproductive toxicity]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H360"
+                                },
+                                {
+                                  "Start": 56,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H360D (55.2%): May damage the unborn child [Danger Reproductive toxicity]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 5,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H360D"
+                                },
+                                {
+                                  "Start": 44,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H372 (99.1%): Causes damage to organs through prolonged or repeated exposure [Danger Specific target organ toxicity, repeated exposure]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H372"
+                                },
+                                {
+                                  "Start": 78,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H400 (98.8%): Very toxic to aquatic life [Warning Hazardous to the aquatic environment, acute hazard]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H400"
+                                },
+                                {
+                                  "Start": 42,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H410 (99.1%): Very toxic to aquatic life with long lasting effects [Warning Hazardous to the aquatic environment, long-term hazard]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H410"
+                                },
+                                {
+                                  "Start": 68,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 10,
+                        "Name": "Precautionary Statement Codes",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "P203, P233, P260, P261, P264, P270, P271, P272, P273, P280, P284, P301+P317, P302+P352, P304+P340, P317, P318, P319, P321, P330, P332+P317, P333+P317, P342+P316, P362+P364, P391, P403, P405, and P501 (click each P-code to see the statement)",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P203"
+                                },
+                                {
+                                  "Start": 6,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P233"
+                                },
+                                {
+                                  "Start": 12,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P260"
+                                },
+                                {
+                                  "Start": 18,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P261"
+                                },
+                                {
+                                  "Start": 24,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                                },
+                                {
+                                  "Start": 30,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                                },
+                                {
+                                  "Start": 36,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P271"
+                                },
+                                {
+                                  "Start": 42,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P272"
+                                },
+                                {
+                                  "Start": 48,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P273"
+                                },
+                                {
+                                  "Start": 54,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P280"
+                                },
+                                {
+                                  "Start": 60,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P284"
+                                },
+                                {
+                                  "Start": 66,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P317"
+                                },
+                                {
+                                  "Start": 77,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P302+P352"
+                                },
+                                {
+                                  "Start": 88,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P304+P340"
+                                },
+                                {
+                                  "Start": 99,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P317"
+                                },
+                                {
+                                  "Start": 105,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P318"
+                                },
+                                {
+                                  "Start": 111,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P319"
+                                },
+                                {
+                                  "Start": 117,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P321"
+                                },
+                                {
+                                  "Start": 123,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                                },
+                                {
+                                  "Start": 129,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P332+P317"
+                                },
+                                {
+                                  "Start": 140,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P333+P317"
+                                },
+                                {
+                                  "Start": 151,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P342+P316"
+                                },
+                                {
+                                  "Start": 162,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P362+P364"
+                                },
+                                {
+                                  "Start": 173,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P391"
+                                },
+                                {
+                                  "Start": 179,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P403"
+                                },
+                                {
+                                  "Start": 185,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P405"
+                                },
+                                {
+                                  "Start": 195,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 10,
+                        "Name": "ECHA C&L Notifications Summary",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Aggregated GHS information provided per 326 reports by companies from 25 notifications to the ECHA C&L Inventory. Each notification may be associated with multiple companies.",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 178,
+                                  "Type": "Italics"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "Reported as not meeting GHS hazard criteria per 2 of 326 reports by companies.",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 78,
+                                  "Type": "Italics"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "There are 24 notifications provided by 324 of 326 reports by companies with hazard statement code(s).",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 101,
+                                  "Type": "Italics"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "Information may vary between notifications depending on impurities, additives, and other factors. The percentage value in parenthesis indicates the notified classification ratio from companies that provide hazard codes. Only hazard codes with percentage values above 10% are shown. For more detailed information, please visit  ECHA C&L website.",
+                              "Markup": [
+                                {
+                                  "Start": 327,
+                                  "Length": 20,
+                                  "URL": "https://chem.echa.europa.eu/substance-search?searchText=600-152-3"
+                                },
+                                {
+                                  "Start": 0,
+                                  "Length": 348,
+                                  "Type": "Italics"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 17,
+                        "Name": "Pictogram(s)",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "          ",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS06.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Acute Toxic"
+                                },
+                                {
+                                  "Start": 1,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Irritant"
+                                },
+                                {
+                                  "Start": 2,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Health Hazard"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 17,
+                        "Name": "Signal",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Danger",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 17,
+                        "Name": "GHS Hazard Statements",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "H301: Toxic if swallowed [Danger Acute toxicity, oral]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H301"
+                                },
+                                {
+                                  "Start": 26,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H317: May cause an allergic skin reaction [Warning Sensitization, Skin]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H317"
+                                },
+                                {
+                                  "Start": 43,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H334: May cause allergy or asthma symptoms or breathing difficulties if inhaled [Danger Sensitization, respiratory]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H334"
+                                },
+                                {
+                                  "Start": 81,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H350: May cause cancer [Danger Carcinogenicity]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H350"
+                                },
+                                {
+                                  "Start": 24,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H372: Causes damage to organs through prolonged or repeated exposure [Danger Specific target organ toxicity, repeated exposure]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H372"
+                                },
+                                {
+                                  "Start": 70,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H373: May causes damage to organs through prolonged or repeated exposure [Warning Specific target organ toxicity, repeated exposure]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H373"
+                                },
+                                {
+                                  "Start": 74,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 17,
+                        "Name": "Precautionary Statement Codes",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "P203, P233, P260, P261, P264, P270, P271, P272, P280, P284, P301+P316, P302+P352, P304+P340, P318, P319, P321, P330, P333+P317, P342+P316, P362+P364, P403, P405, and P501 (click each P-code to see the statement)",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P203"
+                                },
+                                {
+                                  "Start": 6,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P233"
+                                },
+                                {
+                                  "Start": 12,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P260"
+                                },
+                                {
+                                  "Start": 18,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P261"
+                                },
+                                {
+                                  "Start": 24,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                                },
+                                {
+                                  "Start": 30,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                                },
+                                {
+                                  "Start": 36,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P271"
+                                },
+                                {
+                                  "Start": 42,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P272"
+                                },
+                                {
+                                  "Start": 48,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P280"
+                                },
+                                {
+                                  "Start": 54,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P284"
+                                },
+                                {
+                                  "Start": 60,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P316"
+                                },
+                                {
+                                  "Start": 71,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P302+P352"
+                                },
+                                {
+                                  "Start": 82,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P304+P340"
+                                },
+                                {
+                                  "Start": 93,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P318"
+                                },
+                                {
+                                  "Start": 99,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P319"
+                                },
+                                {
+                                  "Start": 105,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P321"
+                                },
+                                {
+                                  "Start": 111,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                                },
+                                {
+                                  "Start": 117,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P333+P317"
+                                },
+                                {
+                                  "Start": 128,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P342+P316"
+                                },
+                                {
+                                  "Start": 139,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P362+P364"
+                                },
+                                {
+                                  "Start": 150,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P403"
+                                },
+                                {
+                                  "Start": 156,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P405"
+                                },
+                                {
+                                  "Start": 166,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 10,
+            "SourceName": "European Chemicals Agency (ECHA)",
+            "SourceID": "132495",
+            "Name": "nickel(2+);sulfate;hexahydrate (EC: 600-152-3)",
+            "Description": "The information provided here is aggregated from the \"Notified classification and labelling\" from ECHA's C&L Inventory. Read more: https://echa.europa.eu/information-on-chemicals/cl-inventory-database",
+            "URL": "https://chem.echa.europa.eu/substance-search?searchText=600-152-3",
+            "LicenseNote": "Use of the information, documents and data from the ECHA website is subject to the terms and conditions of this Legal Notice, and subject to other binding limitations provided for under applicable law, the information, documents and data made available on the ECHA website may be reproduced, distributed and/or used, totally or in part, for non-commercial purposes provided that ECHA is acknowledged as the source: \"Source: European Chemicals Agency, http://echa.europa.eu/\". Such acknowledgement must be included in each copy of the material. ECHA permits and encourages organisations and individuals to create links to the ECHA website under the following cumulative conditions: Links can only be made to webpages that provide a link to the Legal Notice page.",
+            "LicenseURL": "https://echa.europa.eu/web/guest/legal-notice",
+            "ANID": 1889975,
+            "SortOrder": 3326
+          },
+          {
+            "ReferenceNumber": 17,
+            "SourceName": "NITE-CMC",
+            "SourceID": "25A0072",
+            "Name": "Nickel sulfate hexahydrate - FY2013 (New/original classication)",
+            "Description": "The chemical classification in this section was conducted by the Chemical Management Center (CMC) of Japan National Institute of Technology and Evaluation (NITE) in accordance with GHS Classification Guidance for the Japanese Government, and is intended to provide a reference for preparing GHS labelling and SDS for users.",
+            "URL": "https://www.chem-info.nite.go.jp/chem/english/ghs/13-mhlw-0070e.html",
+            "LicenseURL": "https://www.chem-info.nite.go.jp/en/chem/chrip/chrip_search/html/condUse.html",
+            "ANID": 2264296,
+            "SortOrder": 2013
+          }
+        ]
+      }
+    },
+    "color_form": null,
+    "solubility": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 5284429,
+        "RecordTitle": "Nickel sulfate hexahydrate",
+        "Section": [
+          {
+            "TOCHeading": "Chemical and Physical Properties",
+            "Description": "Various chemical and physical properties that are experimentally determined for this compound.  See also the Safety and Hazard Properties section (if available), which has additional properties pertinent to chemical safety and hazards.",
+            "Section": [
+              {
+                "TOCHeading": "Experimental Properties",
+                "Description": "Various experimentally determined properties for this compound.  See also the Safety and Hazard Properties section (if available), which has additional properties pertinent to chemical safety and hazards.",
+                "Section": [
+                  {
+                    "TOCHeading": "Solubility",
+                    "Description": "The solubility of a substance is the amount of that substance that will dissolve in a given amount of solvent. The default solvent is water, if not indicated.",
+                    "URL": "https://chem.libretexts.org/Courses/Purdue/Purdue%3A_Chem_26505%3A_Organic_Chemistry_I_(Lipton)/Chapter_4._Intermolecular_Forces_and_Physical_Properties/4.4_Solubility",
+                    "Information": [
+                      {
+                        "ReferenceNumber": 1,
+                        "Reference": [
+                          "National Toxicology Program, Institute of Environmental Health Sciences, National Institutes of Health (NTP). 1992. National Toxicology Program Chemical Repository Database. Research Triangle Park, North Carolina."
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "National Toxicology Program, Institute of Environmental Health Sciences, National Institutes of Health (NTP). 1992. National Toxicology Program Chemical Repository Database. Research Triangle Park, North Carolina.",
+                            "Matched": {
+                              "PCLID": 900163266,
+                              "Citation": "National Toxicology Program, Institute of Environmental Health Sciences, National Institutes of Health (NTP). 1992. National Toxicology Program Chemical Repository Database. Research Triangle Park, North Carolina."
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "greater than or equal to 100 mg/mL at 68 °F (NTP, 1992)"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 1,
+            "SourceName": "CAMEO Chemicals",
+            "SourceID": "20735",
+            "Name": "NICKEL SULFATE HEXAHYDRATE",
+            "Description": "CAMEO Chemicals is a chemical database designed for people who are involved in hazardous material incident response and planning. CAMEO Chemicals contains a library with thousands of datasheets containing response-related information and recommendations for hazardous materials that are commonly transported, used, or stored in the United States. CAMEO Chemicals was developed by the National Oceanic and Atmospheric Administration's Office of Response and Restoration in partnership with the Environmental Protection Agency's Office of Emergency Management.",
+            "URL": "https://cameochemicals.noaa.gov/chemical/20735",
+            "LicenseNote": "CAMEO Chemicals and all other CAMEO products are available at no charge to those organizations and individuals (recipients) responsible for the safe handling of chemicals. However, some of the chemical data itself is subject to the copyright restrictions of the companies or organizations that provided the data.",
+            "LicenseURL": "https://cameochemicals.noaa.gov/help/reference/terms_and_conditions.htm?d_f=false",
+            "ANID": 759799
+          }
+        ]
+      }
+    },
+    "cas": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 5284429,
+        "RecordTitle": "Nickel sulfate hexahydrate",
+        "Section": [
+          {
+            "TOCHeading": "Names and Identifiers",
+            "Description": "Chemical names, synonyms, identifiers, and descriptors.",
+            "Section": [
+              {
+                "TOCHeading": "Other Identifiers",
+                "Description": "Other identifiers assigned to this chemical.",
+                "Section": [
+                  {
+                    "TOCHeading": "CAS",
+                    "Description": "A CAS Registry Number (also called CAS RN or CAS Number) is a proprietary registry number assigned by the Chemical Abstracts Service (CAS) division of the American Chemical Society (ACS).  It is a numeric identifier that can contain up to 10 digits, divided by hyphens into three parts.",
+                    "URL": "https://www.cas.org/cas-data/cas-registry",
+                    "DisplayControls": {
+                      "ShowAtMost": 2
+                    },
+                    "Information": [
+                      {
+                        "ReferenceNumber": 1,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-97-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 6,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-97-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 7,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-97-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 11,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-97-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 13,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-97-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 16,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-97-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 18,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-97-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 20,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-97-0"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 1,
+            "SourceName": "CAMEO Chemicals",
+            "SourceID": "20735",
+            "Name": "NICKEL SULFATE HEXAHYDRATE",
+            "Description": "CAMEO Chemicals is a chemical database designed for people who are involved in hazardous material incident response and planning. CAMEO Chemicals contains a library with thousands of datasheets containing response-related information and recommendations for hazardous materials that are commonly transported, used, or stored in the United States. CAMEO Chemicals was developed by the National Oceanic and Atmospheric Administration's Office of Response and Restoration in partnership with the Environmental Protection Agency's Office of Emergency Management.",
+            "URL": "https://cameochemicals.noaa.gov/chemical/20735",
+            "LicenseNote": "CAMEO Chemicals and all other CAMEO products are available at no charge to those organizations and individuals (recipients) responsible for the safe handling of chemicals. However, some of the chemical data itself is subject to the copyright restrictions of the companies or organizations that provided the data.",
+            "LicenseURL": "https://cameochemicals.noaa.gov/help/reference/terms_and_conditions.htm?d_f=false",
+            "ANID": 759799
+          },
+          {
+            "ReferenceNumber": 6,
+            "SourceName": "EPA Chemical Data Reporting (CDR)",
+            "SourceID": "63f944006acca2ec47ab0037feb1c241",
+            "Name": "Sulfuric acid, nickel(2+) salt (1:1), hexahydrate",
+            "Description": "The non-confidential content of the EPA Chemical Data Reporting.",
+            "URL": "https://www.epa.gov/chemical-data-reporting",
+            "LicenseNote": "The U.S. Government retains a nonexclusive, royalty-free license to publish or reproduce these documents, or allow others to do so, for U.S. Government purposes. These documents may be freely distributed and used for non-commercial, scientific and educational purposes.",
+            "LicenseURL": "https://www.epa.gov/web-policies-and-procedures/epa-disclaimers#copyright",
+            "ANID": 56720350
+          },
+          {
+            "ReferenceNumber": 7,
+            "SourceName": "EPA DSSTox",
+            "SourceID": "DTXSID7020928",
+            "Name": "Nickel(II) sulfate hexahydrate",
+            "Description": "DSSTox provides a high quality public chemistry resource for supporting improved predictive toxicology.",
+            "URL": "https://comptox.epa.gov/dashboard/DTXSID7020928",
+            "LicenseURL": "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources",
+            "ANID": 1149372
+          },
+          {
+            "ReferenceNumber": 11,
+            "SourceName": "European Chemicals Agency (ECHA)",
+            "SourceID": "600-152-3",
+            "Name": "nickel(2+);sulfate;hexahydrate",
+            "Description": "The European Chemicals Agency (ECHA) is an agency of the European Union which is the driving force among regulatory authorities in implementing the EU's groundbreaking chemicals legislation for the benefit of human health and the environment as well as for innovation and competitiveness.",
+            "URL": "https://chem.echa.europa.eu/100.133.070",
+            "LicenseNote": "Use of the information, documents and data from the ECHA website is subject to the terms and conditions of this Legal Notice, and subject to other binding limitations provided for under applicable law, the information, documents and data made available on the ECHA website may be reproduced, distributed and/or used, totally or in part, for non-commercial purposes provided that ECHA is acknowledged as the source: \"Source: European Chemicals Agency, http://echa.europa.eu/\". Such acknowledgement must be included in each copy of the material. ECHA permits and encourages organisations and individuals to create links to the ECHA website under the following cumulative conditions: Links can only be made to webpages that provide a link to the Legal Notice page.",
+            "LicenseURL": "https://echa.europa.eu/web/guest/legal-notice",
+            "ANID": 2087700
+          },
+          {
+            "ReferenceNumber": 13,
+            "SourceName": "FDA Global Substance Registration System (GSRS)",
+            "SourceID": "JC9WZ4FK68",
+            "Name": "NICKEL SULFATE HEXAHYDRATE",
+            "Description": "The FDA Global Substance Registration System (GSRS) enables the efficient and accurate exchange of information on what substances are in regulated products. Instead of relying on names, which vary across regulatory domains, countries, and regions, the GSRS knowledge base makes it possible for substances to be defined by standardized, scientific descriptions.",
+            "URL": "https://gsrs.ncats.nih.gov/ginas/app/beta/substances/JC9WZ4FK68",
+            "LicenseNote": "Unless otherwise noted, the contents of the FDA website (www.fda.gov), both text and graphics, are not copyrighted. They are in the public domain and may be republished, reprinted and otherwise used freely by anyone without the need to obtain permission from FDA. Credit to the U.S. Food and Drug Administration as the source is appreciated but not required.",
+            "LicenseURL": "https://www.fda.gov/about-fda/about-website/website-policies#linking",
+            "ANID": 5791701
+          },
+          {
+            "ReferenceNumber": 16,
+            "SourceName": "New Zealand Environmental Protection Authority (EPA)",
+            "SourceID": "1397461d70fe39832da0ef9731edbe75",
+            "Name": "Nickel (II) sulphate, hexahydrate",
+            "Description": "The New Zealand Environmental Protection Authority is a government agency for regulating activities that affect Aotearoa New Zealand's environment.",
+            "URL": "https://www.epa.govt.nz/industry-areas/hazardous-substances/guidance-for-importers-and-manufacturers/hazardous-substances-databases/",
+            "LicenseNote": "This work is licensed under the Creative Commons Attribution-ShareAlike 4.0 International licence.",
+            "LicenseURL": "https://www.epa.govt.nz/about-this-site/general-copyright-statement/",
+            "ANID": 37138606
+          },
+          {
+            "ReferenceNumber": 18,
+            "SourceName": "NJDOH RTK Hazardous Substance List",
+            "SourceID": "4058",
+            "Name": "nickel sulfate hexahydrate",
+            "Description": "New Jersey Department of Health, Right to Know Hazardous Substance List, read more: https://www.nj.gov/health/workplacehealthandsafety/right-to-know/hazardous-substances/",
+            "URL": "https://www.nj.gov/health/eoh/rtkweb/documents/fs/4058.pdf",
+            "LicenseURL": "https://www.nj.gov/nj/legal.html",
+            "ANID": 2271019
+          },
+          {
+            "ReferenceNumber": 20,
+            "SourceName": "PAC Chemical Database, U.S. Department of Energy",
+            "SourceID": "10101-97-0",
+            "Name": "Nickel sulfate hexahydrate; (Nickel(II) sulfate hexahydrate)",
+            "Description": "",
+            "URL": "https://emhub1.energy.gov/pacteel/search#10101-97-0",
+            "LicenseURL": "https://www.energy.gov/web-policies",
+            "ANID": 56700460
+          }
+        ]
+      }
+    }
+  },
+  "ghs": {
+    "Record": {
+      "RecordType": "CID",
+      "RecordNumber": 5284429,
+      "RecordTitle": "Nickel sulfate hexahydrate",
+      "Section": [
+        {
+          "TOCHeading": "Safety and Hazards",
+          "Description": "Information on safety and hazards for this compound, including safety/hazards properties, reactivity, incompatibilities, management techniques, first aid treatments, and more.  For toxicity and related information, please see the Toxicity section.",
+          "Section": [
+            {
+              "TOCHeading": "Hazards Identification",
+              "Description": "This section identifies the hazards of the chemical presented on the safety data sheet (SDS) and the appropriate warning information associated with those hazards.  The information in this section includes, but are not limited to, the hazard classification of the chemical, signal word, pictograms, hazard statements and precautionary statements.",
+              "URL": "https://www.osha.gov/sites/default/files/publications/OSHA3514.pdf",
+              "Section": [
+                {
+                  "TOCHeading": "GHS Classification",
+                  "Description": "GHS (Globally Harmonized System of Classification and Labelling of Chemicals) is a United Nations system to identify hazardous chemicals and to inform users about these hazards. GHS has been adopted by many countries around the world and is now also used as the basis for international and national transport regulations for dangerous goods. The GHS hazard statements, class categories, pictograms, signal words, and the precautionary statements can be found on the PubChem GHS page.",
+                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/",
+                  "DisplayControls": {
+                    "CreateTable": {
+                      "FromInformationIn": "ThisSection",
+                      "NumberOfColumns": 2,
+                      "ColumnContents": [
+                        "Name",
+                        "Value"
+                      ]
+                    },
+                    "ShowAtMost": 1
+                  },
+                  "Information": [
+                    {
+                      "ReferenceNumber": 10,
+                      "Name": "Note",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "This chemical does not meet GHS hazard criteria for 0.6% (2  of 326) of reports.",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 80,
+                                "Type": "Italics"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 10,
+                      "Name": "Pictogram(s)",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "          ",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+                                "Type": "Icon",
+                                "Extra": "Irritant"
+                              },
+                              {
+                                "Start": 1,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+                                "Type": "Icon",
+                                "Extra": "Health Hazard"
+                              },
+                              {
+                                "Start": 2,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS09.svg",
+                                "Type": "Icon",
+                                "Extra": "Environmental Hazard"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 10,
+                      "Name": "Signal",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "Danger",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 10,
+                      "Name": "GHS Hazard Statements",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "H302+H332 (54.9%): Harmful if swallowed or if inhaled [Warning Acute toxicity, oral; acute toxicity, inhalation]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H302+H332"
+                              },
+                              {
+                                "Start": 55,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H302 (96%): Harmful if swallowed [Warning Acute toxicity, oral]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H302"
+                              },
+                              {
+                                "Start": 34,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H315 (98.8%): Causes skin irritation [Warning Skin corrosion/irritation]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H315"
+                              },
+                              {
+                                "Start": 38,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H317 (93.6%): May cause an allergic skin reaction [Warning Sensitization, Skin]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H317"
+                              },
+                              {
+                                "Start": 51,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H332 (98.8%): Harmful if inhaled [Warning Acute toxicity, inhalation]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H332"
+                              },
+                              {
+                                "Start": 34,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H334 (99.1%): May cause allergy or asthma symptoms or breathing difficulties if inhaled [Danger Sensitization, respiratory]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H334"
+                              },
+                              {
+                                "Start": 89,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H341 (99.1%): Suspected of causing genetic defects [Warning Germ cell mutagenicity]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H341"
+                              },
+                              {
+                                "Start": 52,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H350 (54.6%): May cause cancer [Danger Carcinogenicity]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H350"
+                              },
+                              {
+                                "Start": 32,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H350i (50.3%): May cause cancer by inhalation [Danger Carcinogenicity]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 5,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H350i"
+                              },
+                              {
+                                "Start": 47,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H360 (54.6%): May damage fertility or the unborn child [Danger Reproductive toxicity]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H360"
+                              },
+                              {
+                                "Start": 56,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H360D (55.2%): May damage the unborn child [Danger Reproductive toxicity]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 5,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H360D"
+                              },
+                              {
+                                "Start": 44,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H372 (99.1%): Causes damage to organs through prolonged or repeated exposure [Danger Specific target organ toxicity, repeated exposure]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H372"
+                              },
+                              {
+                                "Start": 78,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H400 (98.8%): Very toxic to aquatic life [Warning Hazardous to the aquatic environment, acute hazard]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H400"
+                              },
+                              {
+                                "Start": 42,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H410 (99.1%): Very toxic to aquatic life with long lasting effects [Warning Hazardous to the aquatic environment, long-term hazard]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H410"
+                              },
+                              {
+                                "Start": 68,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 10,
+                      "Name": "Precautionary Statement Codes",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "P203, P233, P260, P261, P264, P270, P271, P272, P273, P280, P284, P301+P317, P302+P352, P304+P340, P317, P318, P319, P321, P330, P332+P317, P333+P317, P342+P316, P362+P364, P391, P403, P405, and P501 (click each P-code to see the statement)",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P203"
+                              },
+                              {
+                                "Start": 6,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P233"
+                              },
+                              {
+                                "Start": 12,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P260"
+                              },
+                              {
+                                "Start": 18,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P261"
+                              },
+                              {
+                                "Start": 24,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                              },
+                              {
+                                "Start": 30,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                              },
+                              {
+                                "Start": 36,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P271"
+                              },
+                              {
+                                "Start": 42,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P272"
+                              },
+                              {
+                                "Start": 48,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P273"
+                              },
+                              {
+                                "Start": 54,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P280"
+                              },
+                              {
+                                "Start": 60,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P284"
+                              },
+                              {
+                                "Start": 66,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P317"
+                              },
+                              {
+                                "Start": 77,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P302+P352"
+                              },
+                              {
+                                "Start": 88,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P304+P340"
+                              },
+                              {
+                                "Start": 99,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P317"
+                              },
+                              {
+                                "Start": 105,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P318"
+                              },
+                              {
+                                "Start": 111,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P319"
+                              },
+                              {
+                                "Start": 117,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P321"
+                              },
+                              {
+                                "Start": 123,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                              },
+                              {
+                                "Start": 129,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P332+P317"
+                              },
+                              {
+                                "Start": 140,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P333+P317"
+                              },
+                              {
+                                "Start": 151,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P342+P316"
+                              },
+                              {
+                                "Start": 162,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P362+P364"
+                              },
+                              {
+                                "Start": 173,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P391"
+                              },
+                              {
+                                "Start": 179,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P403"
+                              },
+                              {
+                                "Start": 185,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P405"
+                              },
+                              {
+                                "Start": 195,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 10,
+                      "Name": "ECHA C&L Notifications Summary",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "Aggregated GHS information provided per 326 reports by companies from 25 notifications to the ECHA C&L Inventory. Each notification may be associated with multiple companies.",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 178,
+                                "Type": "Italics"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "Reported as not meeting GHS hazard criteria per 2 of 326 reports by companies.",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 78,
+                                "Type": "Italics"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "There are 24 notifications provided by 324 of 326 reports by companies with hazard statement code(s).",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 101,
+                                "Type": "Italics"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "Information may vary between notifications depending on impurities, additives, and other factors. The percentage value in parenthesis indicates the notified classification ratio from companies that provide hazard codes. Only hazard codes with percentage values above 10% are shown. For more detailed information, please visit  ECHA C&L website.",
+                            "Markup": [
+                              {
+                                "Start": 327,
+                                "Length": 20,
+                                "URL": "https://chem.echa.europa.eu/substance-search?searchText=600-152-3"
+                              },
+                              {
+                                "Start": 0,
+                                "Length": 348,
+                                "Type": "Italics"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 17,
+                      "Name": "Pictogram(s)",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "          ",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS06.svg",
+                                "Type": "Icon",
+                                "Extra": "Acute Toxic"
+                              },
+                              {
+                                "Start": 1,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+                                "Type": "Icon",
+                                "Extra": "Irritant"
+                              },
+                              {
+                                "Start": 2,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+                                "Type": "Icon",
+                                "Extra": "Health Hazard"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 17,
+                      "Name": "Signal",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "Danger",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 17,
+                      "Name": "GHS Hazard Statements",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "H301: Toxic if swallowed [Danger Acute toxicity, oral]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H301"
+                              },
+                              {
+                                "Start": 26,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H317: May cause an allergic skin reaction [Warning Sensitization, Skin]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H317"
+                              },
+                              {
+                                "Start": 43,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H334: May cause allergy or asthma symptoms or breathing difficulties if inhaled [Danger Sensitization, respiratory]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H334"
+                              },
+                              {
+                                "Start": 81,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H350: May cause cancer [Danger Carcinogenicity]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H350"
+                              },
+                              {
+                                "Start": 24,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H372: Causes damage to organs through prolonged or repeated exposure [Danger Specific target organ toxicity, repeated exposure]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H372"
+                              },
+                              {
+                                "Start": 70,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H373: May causes damage to organs through prolonged or repeated exposure [Warning Specific target organ toxicity, repeated exposure]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H373"
+                              },
+                              {
+                                "Start": 74,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 17,
+                      "Name": "Precautionary Statement Codes",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "P203, P233, P260, P261, P264, P270, P271, P272, P280, P284, P301+P316, P302+P352, P304+P340, P318, P319, P321, P330, P333+P317, P342+P316, P362+P364, P403, P405, and P501 (click each P-code to see the statement)",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P203"
+                              },
+                              {
+                                "Start": 6,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P233"
+                              },
+                              {
+                                "Start": 12,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P260"
+                              },
+                              {
+                                "Start": 18,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P261"
+                              },
+                              {
+                                "Start": 24,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                              },
+                              {
+                                "Start": 30,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                              },
+                              {
+                                "Start": 36,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P271"
+                              },
+                              {
+                                "Start": 42,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P272"
+                              },
+                              {
+                                "Start": 48,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P280"
+                              },
+                              {
+                                "Start": 54,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P284"
+                              },
+                              {
+                                "Start": 60,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P316"
+                              },
+                              {
+                                "Start": 71,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P302+P352"
+                              },
+                              {
+                                "Start": 82,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P304+P340"
+                              },
+                              {
+                                "Start": 93,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P318"
+                              },
+                              {
+                                "Start": 99,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P319"
+                              },
+                              {
+                                "Start": 105,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P321"
+                              },
+                              {
+                                "Start": 111,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                              },
+                              {
+                                "Start": 117,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P333+P317"
+                              },
+                              {
+                                "Start": 128,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P342+P316"
+                              },
+                              {
+                                "Start": 139,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P362+P364"
+                              },
+                              {
+                                "Start": 150,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P403"
+                              },
+                              {
+                                "Start": 156,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P405"
+                              },
+                              {
+                                "Start": 166,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "Reference": [
+        {
+          "ReferenceNumber": 10,
+          "SourceName": "European Chemicals Agency (ECHA)",
+          "SourceID": "132495",
+          "Name": "nickel(2+);sulfate;hexahydrate (EC: 600-152-3)",
+          "Description": "The information provided here is aggregated from the \"Notified classification and labelling\" from ECHA's C&L Inventory. Read more: https://echa.europa.eu/information-on-chemicals/cl-inventory-database",
+          "URL": "https://chem.echa.europa.eu/substance-search?searchText=600-152-3",
+          "LicenseNote": "Use of the information, documents and data from the ECHA website is subject to the terms and conditions of this Legal Notice, and subject to other binding limitations provided for under applicable law, the information, documents and data made available on the ECHA website may be reproduced, distributed and/or used, totally or in part, for non-commercial purposes provided that ECHA is acknowledged as the source: \"Source: European Chemicals Agency, http://echa.europa.eu/\". Such acknowledgement must be included in each copy of the material. ECHA permits and encourages organisations and individuals to create links to the ECHA website under the following cumulative conditions: Links can only be made to webpages that provide a link to the Legal Notice page.",
+          "LicenseURL": "https://echa.europa.eu/web/guest/legal-notice",
+          "ANID": 1889975,
+          "SortOrder": 3326
+        },
+        {
+          "ReferenceNumber": 17,
+          "SourceName": "NITE-CMC",
+          "SourceID": "25A0072",
+          "Name": "Nickel sulfate hexahydrate - FY2013 (New/original classication)",
+          "Description": "The chemical classification in this section was conducted by the Chemical Management Center (CMC) of Japan National Institute of Technology and Evaluation (NITE) in accordance with GHS Classification Guidance for the Japanese Government, and is intended to provide a reference for preparing GHS labelling and SDS for users.",
+          "URL": "https://www.chem-info.nite.go.jp/chem/english/ghs/13-mhlw-0070e.html",
+          "LicenseURL": "https://www.chem-info.nite.go.jp/en/chem/chrip/chrip_search/html/condUse.html",
+          "ANID": 2264296,
+          "SortOrder": 2013
+        }
+      ]
+    }
+  },
+  "fetched_on": "2026-12-11",
+  "source": {
+    "name": "PubChem",
+    "endpoint": "https://pubchem.ncbi.nlm.nih.gov/rest",
+    "license": "public domain (US NIH)",
+    "cid": 5284429
+  }
+}

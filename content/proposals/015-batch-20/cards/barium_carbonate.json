@@ -1,0 +1,75 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "barium_carbonate",
+  "names": {
+    "zh": "碳酸钡",
+    "en": "barium carbonate"
+  },
+  "formula": "BaCO3",
+  "cas_number": "513-77-9",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 197.34,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "element_composition": {
+      "Ba": 1,
+      "C(4)": 1
+    },
+    "precipitate": true,
+    "phase_name": "Witherite",
+    "phase_composition": {
+      "Ba": 1,
+      "C(4)": 1
+    },
+    "log_k": -8.585,
+    "d50_mm": 0.01,
+    "insoluble": true,
+    "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
+    "solubility": "难溶：Ksp≈5.1×10⁻⁹（25 °C）；溶于稀盐酸、硝酸（放出 CO₂）",
+    "crystal_density_g_ml": 4.286,
+    "dissolution_gas": {
+      "compound_id": "co2",
+      "mol_per_mol": 1
+    }
+  },
+  "safety": {
+    "ghs_codes": [
+      "H301",
+      "H302",
+      "H332",
+      "H335",
+      "H361",
+      "H370",
+      "H372"
+    ],
+    "signal_word": "warning",
+    "hazard_notes": "按 PubChem GHS 分类（PubChem CID 10563（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+  },
+  "presentation": {
+    "appearance": "白色细粉沉淀",
+    "color_source": "colorless",
+    "solid_color": "#f5f4ef"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "PubChem CID 10563（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 10563 property/MolecularWeight（快照 raw/barium_carbonate.json）+ 分子式×IUPAC 原子量复算",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "PubChem 2026 / minteq 2016",
+    "snapshot_date": "2026-12-11",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 2 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 基线相 ΔH = 0.36（kcal/mol 原值，未换算，仅记录）。"
+  },
+  "review": {
+    "status": "pending",
+    "reviewer": null,
+    "date": null,
+    "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/barium_carbonate.json"
+  },
+  "rule_revision": 1,
+  "playable": true
+}

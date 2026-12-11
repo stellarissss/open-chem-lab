@@ -1,0 +1,65 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "copper_chloride_dihydrate",
+  "names": {
+    "zh": "二水合氯化铜",
+    "en": "copper(II) chloride dihydrate"
+  },
+  "formula": "CuCl2·2H2O",
+  "cas_number": "13933-17-0",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 170.48,
+    "reference_temp_K": 298.15,
+    "phase": "liquid",
+    "element_composition": {
+      "Cu(2)": 1,
+      "Cl": 2
+    },
+    "strong_electrolyte": true
+  },
+  "safety": {
+    "ghs_codes": [
+      "H302",
+      "H312",
+      "H315",
+      "H318",
+      "H410"
+    ],
+    "signal_word": "danger",
+    "hazard_notes": "按供应商 SDS / GESTIS（Sigma-Aldrich 31286、V000348；Dräger GESTIS EC 231-210-2）：H302+H312 吞咽/皮肤接触有害、H315 皮肤刺激、H318 严重眼损伤、H410 对水生生物毒性极高；GHS05/07/09，信号词 Danger。PubChem CID 61482 主记录无 GHS 段（PUG-View 该节缺失），故安全信息取同物质（EC 231-210-2）的 SDS 与 GESTIS，未跨物质借用。"
+  },
+  "presentation": {
+    "appearance": "蓝绿色溶液（0.1 mol/L）",
+    "color_source": "band_model",
+    "solution_color": "蓝绿色",
+    "color_species": [
+      "Cu+2"
+    ]
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "PubChem CID 61482（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 61482 property/MolecularWeight（快照 raw/copper_chloride_dihydrate.json）+ 分子式×IUPAC 原子量复算",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "PubChem 2026 / minteq 2016",
+    "snapshot_date": "2026-12-11",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 3 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+  },
+  "review": {
+    "status": "pending",
+    "reviewer": null,
+    "date": null,
+    "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/copper_chloride_dihydrate.json"
+  },
+  "rule_revision": 1,
+  "playable": true,
+  "reagent_solution": {
+    "concentration_mol_L": 0.1,
+    "source": "实验室常规 0.1 mol/L 氯化铜；选氯盐而非硝酸盐：实测硝酸根会在平衡模型里把 S(-2) 氧化成 SO4²⁻，使 CuS 做不出来（真实动力学上沉淀远快于该氧化，模型不含动力学）"
+  }
+}

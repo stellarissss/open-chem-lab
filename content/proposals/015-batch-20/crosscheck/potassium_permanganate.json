@@ -1,0 +1,76 @@
+{
+  "compound_id": "potassium_permanganate",
+  "generated_by": "tools/batch-intake.py crosscheck",
+  "date": "2026-12-11",
+  "ok": true,
+  "checks": [
+    {
+      "name": "schema_compound",
+      "ok": true,
+      "detail": "通过"
+    },
+    {
+      "name": "formula_pubchem",
+      "ok": true,
+      "detail": "PubChem KMnO4 vs 卡 KMnO4"
+    },
+    {
+      "name": "molar_mass",
+      "ok": true,
+      "detail": "复算 158.032（缺 无）vs 卡 158.034"
+    },
+    {
+      "name": "molar_mass_pubchem",
+      "ok": true,
+      "detail": "PubChem 158.034 vs 卡 158.034"
+    },
+    {
+      "name": "cas_format",
+      "ok": true,
+      "detail": "CAS 7722-64-7"
+    },
+    {
+      "name": "electroneutral",
+      "ok": true,
+      "detail": "Σ=0（Σ(计数×价态)）"
+    },
+    {
+      "name": "baseline_elements",
+      "ok": true,
+      "detail": "缺元素 无；裸多价态 无"
+    },
+    {
+      "name": "visual_resolve",
+      "ok": true,
+      "detail": "declared=band_model expected=band_model status=ok"
+    }
+  ],
+  "visual": {
+    "compound_id": "potassium_permanganate",
+    "declared": "band_model",
+    "cited_species": [
+      "MnO4-"
+    ],
+    "matched_species": [
+      {
+        "species_id": "MnO4-",
+        "method": "band_model",
+        "confidence": "approximate",
+        "visible_peak": 2259.432,
+        "at_nm": 524.0,
+        "cited": true
+      }
+    ],
+    "visible_epsilon_max": 2259.432,
+    "visible_lambda_nm": 524.0,
+    "expected": "band_model",
+    "status": "ok",
+    "basis": "matched:MnO4-(band_model)",
+    "notes": []
+  },
+  "purpose": "强氧化剂：酸性介质中氧化 Fe²⁺/H₂O₂/Cl⁻，紫色随 Mn(VII)→Mn(II) 褪去；与还原剂共存时颜色变化是全批最直观的 redox 演示",
+  "sources": {
+    "pubchem": "content/proposals/015-batch-20/raw/potassium_permanganate.json",
+    "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"
+  }
+}

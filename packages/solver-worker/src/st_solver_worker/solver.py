@@ -266,7 +266,8 @@ def _zero_fill_valences(totals: dict[str, float],
 
 def _phreeqc_input(totals: dict[str, float], temp_C: float,
                    phases: list[tuple[str, float]] | None = None,
-                   valences: dict[str, set[str]] | None = None) -> str:
+                   valences: dict[str, set[str]] | None = None,
+                   ph0: float = 7.0) -> str:
     """一组元素总量 → PHREEQC 输入。
 
     写法取 SOLUTION 而非 REACTION（phreeqpython 的 add_solution_simple 走 REACTION）：
@@ -280,7 +281,11 @@ def _phreeqc_input(totals: dict[str, float], temp_C: float,
     相量用 `SELECTED_OUTPUT`/`USER_PUNCH` 的 `EQUI("相名")` 读回——这是 PHREEQC 官方
     读取平衡相量的方式，比「用元素总量差反推」在多相共存时可靠。
     """
-    lines = ["SOLUTION 1", f"-temp {temp_C}", "units mmol/kgw", "pH 7 charge"]
+    # ph0 只是**迭代初值**，不是结果：`charge` 让 PHREEQC 用电中性反解真正的 pH。
+    # 但对强碱性体系（S(-2)、大量 NH3）从 7 出发会掉进不收敛区——实测 Na2S 22 mmol
+    # 从 pH 7 起步报 "S(-2) has not converged"，从 12 起步一次收敛。故由调用方给初值，
+    # 失败再换（_PH_BOOTSTRAP），而不是给某个元素写死特例。
+    lines = ["SOLUTION 1", f"-temp {temp_C}", "units mmol/kgw", f"pH {ph0:g} charge"]
     lines += [f"{element} {mmol}" for element, mmol in totals.items()]
     lines += _zero_fill_valences(totals, valences)
     valid = [(n, amt) for n, amt in (phases or []) if _PHASE_NAME_RE.match(n)]
@@ -337,7 +342,8 @@ def _empty_outcome(container_id: str, ruleset_version: str, outcome: str,
 def _run_engine_full(totals: dict[str, float], temp_C: float, root: Path | None,
                      solute_mass_per_L: float, database: str | None = None,
                      database_dir: Path | None = None,
-                     phases: list[tuple[str, float]] | None = None
+                     phases: list[tuple[str, float]] | None = None,
+                     ph0: float = 7.0
                      ) -> tuple[SolutionSnapshot, dict[str, float], dict[str, float], list[str]]:
     """一次平衡求解：返回（读数快照, 平衡相量 mol/kgw, SI, 本溶液相关相列表）。
 
@@ -350,7 +356,7 @@ def _run_engine_full(totals: dict[str, float], temp_C: float, root: Path | None,
     with _ENGINE_LOCK:
         pp = make_phreeq(root, database=database, database_dir=database_dir)
         _reset_engine(pp)
-        pp.ip.run_string(_phreeqc_input(totals, temp_C, valid, master_species(root)))
+        pp.ip.run_string(_phreeqc_input(totals, temp_C, valid, master_species(root), ph0))
         # run_string 不抛异常，解析/收敛错误只落在错误串里；不查就会把上一次的溶液
         # 当成这次的结果返回（NaN 与「静默沿用旧值」都比报错更难查）。
         err = pp.ip.get_error_string()
@@ -377,6 +383,29 @@ def _run_engine_full(totals: dict[str, float], temp_C: float, root: Path | None,
                     phase_si[name] = 0.0
         related = list(pp.ip.get_phases(number)) if number else []
         return snap, phase_mol, phase_si, related
+
+
+# pH 迭代初值序列（015 批次 G）：`charge` 会反解真正的 pH，这里只是起点。
+# 单一初值（7）对强碱性体系不收敛——实测 Na2S 22 mmol/kgw 从 7 起步失败、从 12 起步收敛。
+# 所以按「中性 → 强碱 → 酸性 → 弱碱」依次试，第一个收敛的即采用；全失败才降级。
+# 不按元素写特例：同一个元素在不同浓度下的最佳初值并不固定。
+_PH_BOOTSTRAP = (7.0, 12.0, 4.0, 10.0)
+
+
+def _run_engine_bootstrap(totals: dict[str, float], temp_C: float, root: Path | None,
+                          solute_mass_per_L: float,
+                          phases: list[tuple[str, float]] | None = None
+                          ) -> tuple[SolutionSnapshot, dict[str, float], dict[str, float], list[str], float]:
+    """依次尝试 `_PH_BOOTSTRAP` 的初值，返回（快照, 相量, SI, 相关相, 生效初值）。"""
+    last: Exception | None = None
+    for ph0 in _PH_BOOTSTRAP:
+        try:
+            snap, mol, si, rel = _run_engine_full(
+                totals, temp_C, root, solute_mass_per_L, phases=phases, ph0=ph0)
+            return snap, mol, si, rel, ph0
+        except Exception as exc:  # 记录最后一个错误；全失败时抛出，由调用方降级
+            last = exc
+    raise last or RuntimeError("pH bootstrap exhausted")
 
 
 def _run_engine(totals: dict[str, float], temp_C: float, root: Path | None,
@@ -830,7 +859,8 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         # 第一遍：不带沉淀相，拿到「该溶液实际相关的相」——只把卡上有的相当候选，
         # 不把全库塞进 EQUILIBRIUM_PHASES（也不必为此付两次求解的代价：
         # 基线体系相关相与卡无交集时直接采用这一遍的解）。
-        snap, _m0, _si0, related = _run_engine_full(totals, temp_C, root, solute_mass_per_L)
+        snap, _m0, _si0, related, ph_used = _run_engine_bootstrap(
+            totals, temp_C, root, solute_mass_per_L)
     except Exception as exc:  # 数值不收敛 → 诚实降级
         return _empty_outcome(container_id, ruleset_version, "degraded",
                               confidence=0.3, reason=f"non-convergence: {exc}")
@@ -849,7 +879,7 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     if candidates:
         phases = [(n, present.get(n, 0.0) / total_volume_L) for n in candidates]
         try:
-            snap, phase_mol, phase_si, _related2 = _run_engine_full(
+            snap, phase_mol, phase_si, _related2, ph_used = _run_engine_bootstrap(
                 totals, temp_C, root, solute_mass_per_L, phases=phases)
         except Exception as exc:
             return _empty_outcome(container_id, ruleset_version, "degraded",

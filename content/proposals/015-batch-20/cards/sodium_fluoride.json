@@ -1,0 +1,69 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "sodium_fluoride",
+  "names": {
+    "zh": "氟化钠",
+    "en": "sodium fluoride"
+  },
+  "formula": "NaF",
+  "cas_number": "7681-49-4",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 41.9881724,
+    "reference_temp_K": 298.15,
+    "phase": "liquid",
+    "element_composition": {
+      "Na": 1,
+      "F": 1
+    },
+    "strong_electrolyte": true
+  },
+  "safety": {
+    "ghs_codes": [
+      "H301",
+      "H314",
+      "H315",
+      "H318",
+      "H319",
+      "H341",
+      "H361",
+      "H370",
+      "H372",
+      "H373",
+      "H402",
+      "H412"
+    ],
+    "signal_word": "danger",
+    "hazard_notes": "按 PubChem GHS 分类（PubChem CID 5235（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+  },
+  "presentation": {
+    "appearance": "无色溶液（0.1 mol/L）",
+    "color_source": "colorless",
+    "solution_color": "无色"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "PubChem CID 5235（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 5235 property/MolecularWeight（快照 raw/sodium_fluoride.json）+ 分子式×IUPAC 原子量复算",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "PubChem 2026 / minteq 2016",
+    "snapshot_date": "2026-12-11",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 3 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+  },
+  "review": {
+    "status": "pending",
+    "reviewer": null,
+    "date": null,
+    "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/sodium_fluoride.json"
+  },
+  "rule_revision": 1,
+  "playable": true,
+  "reagent_solution": {
+    "concentration_mol_L": 0.1,
+    "source": "实验室常规 0.1 mol/L 氟化钠（塑料瓶，腐蚀玻璃）"
+  }
+}

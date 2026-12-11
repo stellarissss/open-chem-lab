@@ -1,0 +1,62 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "iron_sulfide",
+  "names": {
+    "zh": "硫化亚铁",
+    "en": "iron(II) sulfide"
+  },
+  "formula": "FeS",
+  "cas_number": "1317-37-9",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 87.91,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "element_composition": {
+      "Fe(2)": 1,
+      "S(-2)": 1
+    },
+    "precipitate": true,
+    "phase_name": "FeS(ppt)",
+    "phase_composition": {
+      "Fe(2)": 1,
+      "S(-2)": 1
+    },
+    "log_k": -3.915,
+    "d50_mm": 0.01,
+    "insoluble": true,
+    "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
+    "solubility": "难溶：Ksp(FeS, 无定形) ≈ 6×10⁻¹⁸（25 °C）；溶于稀盐酸放 H₂S"
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "PubChem/ECHA C&L：Not Classified（232/271 家企业报告未达危害标准）。硫化亚铁遇酸放 H₂S，操作需通风——这是过程风险，不是物质本身的 GHS 分类。"
+  },
+  "presentation": {
+    "appearance": "黑色无定形沉淀",
+    "color_source": "colorless",
+    "solid_color": "#17181a"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "PubChem CID 14828（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 14828 property/MolecularWeight（快照 raw/iron_sulfide.json）+ 分子式×IUPAC 原子量复算",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "PubChem 2026 / minteq 2016",
+    "snapshot_date": "2026-12-11",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 3 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 基线相 ΔH = -0.0（kcal/mol 原值，未换算，仅记录）。"
+  },
+  "review": {
+    "status": "pending",
+    "reviewer": null,
+    "date": null,
+    "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/iron_sulfide.json"
+  },
+  "rule_revision": 1,
+  "playable": true
+}

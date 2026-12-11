@@ -1,0 +1,140 @@
+{
+  "query": "copper(II) chloride dihydrate",
+  "cid": 61482,
+  "properties": {
+    "PropertyTable": {
+      "Properties": [
+        {
+          "CID": 61482,
+          "MolecularFormula": "Cl2CuH4O2",
+          "MolecularWeight": "170.48",
+          "IUPACName": "dichlorocopper;dihydrate"
+        }
+      ]
+    }
+  },
+  "registry_numbers": {
+    "InformationList": {
+      "Information": [
+        {
+          "CID": 61482,
+          "RN": [
+            "10125-13-0",
+            "1344-67-8",
+            "13933-17-0",
+            "15275-52-2"
+          ]
+        }
+      ]
+    }
+  },
+  "views": {
+    "ghs": null,
+    "color_form": null,
+    "solubility": null,
+    "cas": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 61482,
+        "RecordTitle": "Cupric chloride dihydrate",
+        "Section": [
+          {
+            "TOCHeading": "Names and Identifiers",
+            "Description": "Chemical names, synonyms, identifiers, and descriptors.",
+            "Section": [
+              {
+                "TOCHeading": "Other Identifiers",
+                "Description": "Other identifiers assigned to this chemical.",
+                "Section": [
+                  {
+                    "TOCHeading": "CAS",
+                    "Description": "A CAS Registry Number (also called CAS RN or CAS Number) is a proprietary registry number assigned by the Chemical Abstracts Service (CAS) division of the American Chemical Society (ACS).  It is a numeric identifier that can contain up to 10 digits, divided by hyphens into three parts.",
+                    "URL": "https://www.cas.org/cas-data/cas-registry",
+                    "DisplayControls": {
+                      "ShowAtMost": 2
+                    },
+                    "Information": [
+                      {
+                        "ReferenceNumber": 1,
+                        "URL": "https://commonchemistry.cas.org/detail?cas_rn=13933-17-0",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "13933-17-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 3,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10125-13-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 5,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10125-13-0"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 1,
+            "SourceName": "CAS Common Chemistry",
+            "SourceID": "13933-17-0",
+            "Name": "Copper, diaquadichloro-",
+            "Description": "CAS Common Chemistry is an open community resource for accessing chemical information. Nearly 500,000 chemical substances from CAS REGISTRY cover areas of community interest, including common and frequently regulated chemicals, and those relevant to high school and undergraduate chemistry classes. This chemical information, curated by our expert scientists, is provided in alignment with our mission as a division of the American Chemical Society.",
+            "URL": "https://commonchemistry.cas.org/detail?cas_rn=13933-17-0",
+            "LicenseNote": "The data from CAS Common Chemistry is provided under a CC-BY-NC 4.0 license, unless otherwise stated.",
+            "LicenseURL": "https://creativecommons.org/licenses/by-nc/4.0/",
+            "ANID": 12738851
+          },
+          {
+            "ReferenceNumber": 3,
+            "SourceName": "ChemIDplus",
+            "SourceID": "0010125130",
+            "Name": "Cupric chloride [USP]",
+            "Description": "ChemIDplus is a free, web search system that provides access to the structure and nomenclature authority files used for the identification of chemical substances cited in National Library of Medicine (NLM) databases, including the TOXNET system.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/substance/?source=chemidplus&sourceid=0010125130",
+            "LicenseURL": "https://www.nlm.nih.gov/copyright.html",
+            "IsToxnet": true,
+            "ANID": 827736
+          },
+          {
+            "ReferenceNumber": 5,
+            "SourceName": "EPA DSSTox",
+            "SourceID": "DTXSID1049564",
+            "Name": "Cupric chloride dihydrate",
+            "Description": "DSSTox provides a high quality public chemistry resource for supporting improved predictive toxicology.",
+            "URL": "https://comptox.epa.gov/dashboard/DTXSID1049564",
+            "LicenseURL": "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources",
+            "ANID": 1163775
+          }
+        ]
+      }
+    }
+  },
+  "ghs": null,
+  "fetched_on": "2026-12-11",
+  "source": {
+    "name": "PubChem",
+    "endpoint": "https://pubchem.ncbi.nlm.nih.gov/rest",
+    "license": "public domain (US NIH)",
+    "cid": 61482
+  }
+}

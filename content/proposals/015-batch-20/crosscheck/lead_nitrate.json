@@ -1,0 +1,65 @@
+{
+  "compound_id": "lead_nitrate",
+  "generated_by": "tools/batch-intake.py crosscheck",
+  "date": "2026-12-11",
+  "ok": true,
+  "checks": [
+    {
+      "name": "schema_compound",
+      "ok": true,
+      "detail": "通过"
+    },
+    {
+      "name": "formula_pubchem",
+      "ok": true,
+      "detail": "PubChem N2O6Pb vs 卡 Pb(NO3)2"
+    },
+    {
+      "name": "molar_mass",
+      "ok": true,
+      "detail": "复算 331.208（缺 无）vs 卡 331.0"
+    },
+    {
+      "name": "molar_mass_pubchem",
+      "ok": true,
+      "detail": "PubChem 331 vs 卡 331.0"
+    },
+    {
+      "name": "cas_format",
+      "ok": true,
+      "detail": "CAS 10099-74-8"
+    },
+    {
+      "name": "electroneutral",
+      "ok": true,
+      "detail": "Σ=0（Σ(计数×价态)）"
+    },
+    {
+      "name": "baseline_elements",
+      "ok": true,
+      "detail": "缺元素 无；裸多价态 无"
+    },
+    {
+      "name": "visual_resolve",
+      "ok": true,
+      "detail": "declared=colorless expected=colorless status=ok"
+    }
+  ],
+  "visual": {
+    "compound_id": "lead_nitrate",
+    "declared": "colorless",
+    "cited_species": [],
+    "matched_species": [],
+    "visible_epsilon_max": 0.0,
+    "visible_lambda_nm": null,
+    "expected": "colorless",
+    "status": "ok",
+    "basis": "no-spectrum-for-elements",
+    "notes": []
+  },
+  "purpose": "无色铅盐：与 KI 生成金黄色 PbI₂（经典「黄金雨」，也是本批 PbI₂ 的唯一来源）。限制：不能与硫化物同杯——硝酸根在平衡模型里会把 S(-2) 氧化成 SO4²⁻（实测 Pb(NO3)2+Na2S 不产生 PbS），真实中沉淀远快于该氧化，模型无动力学；故硫化铅留待下一批（需沉淀规则或乙酸铅 + 伪元素电荷支持）",
+  "sources": {
+    "pubchem": "content/proposals/015-batch-20/raw/lead_nitrate.json",
+    "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"
+  }
+}

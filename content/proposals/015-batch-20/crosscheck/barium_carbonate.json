@@ -1,0 +1,80 @@
+{
+  "compound_id": "barium_carbonate",
+  "generated_by": "tools/batch-intake.py crosscheck",
+  "date": "2026-12-11",
+  "ok": true,
+  "checks": [
+    {
+      "name": "schema_compound",
+      "ok": true,
+      "detail": "通过"
+    },
+    {
+      "name": "formula_pubchem",
+      "ok": true,
+      "detail": "PubChem CBaO3 vs 卡 BaCO3"
+    },
+    {
+      "name": "molar_mass",
+      "ok": true,
+      "detail": "复算 197.335（缺 无）vs 卡 197.34"
+    },
+    {
+      "name": "molar_mass_pubchem",
+      "ok": true,
+      "detail": "PubChem 197.34 vs 卡 197.34"
+    },
+    {
+      "name": "cas_format",
+      "ok": true,
+      "detail": "CAS 513-77-9"
+    },
+    {
+      "name": "electroneutral",
+      "ok": true,
+      "detail": "Σ=0（Σ(计数×价态)）"
+    },
+    {
+      "name": "baseline_elements",
+      "ok": true,
+      "detail": "缺元素 无；裸多价态 无"
+    },
+    {
+      "name": "phase_in_baseline",
+      "ok": true,
+      "detail": "相 Witherite 存在"
+    },
+    {
+      "name": "log_k_from_baseline",
+      "ok": true,
+      "detail": "基线 -8.585 vs 卡 -8.585"
+    },
+    {
+      "name": "phase_composition",
+      "ok": true,
+      "detail": "['Ba', 'C'] vs 分子式重元素 ['Ba', 'C']"
+    },
+    {
+      "name": "visual_resolve",
+      "ok": true,
+      "detail": "declared=colorless expected=colorless status=ok"
+    }
+  ],
+  "visual": {
+    "compound_id": "barium_carbonate",
+    "declared": "colorless",
+    "cited_species": [],
+    "matched_species": [],
+    "visible_epsilon_max": 0.0,
+    "visible_lambda_nm": null,
+    "expected": "colorless",
+    "status": "ok",
+    "basis": "insoluble-solid",
+    "notes": []
+  },
+  "purpose": "BaCl₂ + Na₂CO₃ 的白色沉淀；遇盐酸溶解并放出 CO₂——碳酸盐「沉淀—酸溶—产气」的完整闭环",
+  "sources": {
+    "pubchem": "content/proposals/015-batch-20/raw/barium_carbonate.json",
+    "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"
+  }
+}

@@ -1,0 +1,522 @@
+{
+  "query": "copper(II) sulfide",
+  "cid": 165914,
+  "properties": {
+    "PropertyTable": {
+      "Properties": [
+        {
+          "CID": 165914,
+          "MolecularFormula": "CuS",
+          "MolecularWeight": "95.61",
+          "IUPACName": "copper sulfide"
+        }
+      ]
+    }
+  },
+  "registry_numbers": {
+    "InformationList": {
+      "Information": [
+        {
+          "CID": 165914,
+          "RN": [
+            "11115-78-9",
+            "12054-07-8",
+            "1317-40-4",
+            "215-271-2",
+            "57446-10-3",
+            "62975-02-4",
+            "7758-98-7"
+          ]
+        }
+      ]
+    }
+  },
+  "views": {
+    "ghs": null,
+    "color_form": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 165914,
+        "RecordTitle": "Copper sulfide (CuS)",
+        "Section": [
+          {
+            "TOCHeading": "Chemical and Physical Properties",
+            "Description": "Various chemical and physical properties that are experimentally determined for this compound.  See also the Safety and Hazard Properties section (if available), which has additional properties pertinent to chemical safety and hazards.",
+            "Section": [
+              {
+                "TOCHeading": "Experimental Properties",
+                "Description": "Various experimentally determined properties for this compound.  See also the Safety and Hazard Properties section (if available), which has additional properties pertinent to chemical safety and hazards.",
+                "Section": [
+                  {
+                    "TOCHeading": "Color/Form",
+                    "Description": "Color is the aspect of any object that may be described in terms of hue, lightness, and saturation.",
+                    "URL": "https://www.britannica.com/science/color",
+                    "Information": [
+                      {
+                        "ReferenceNumber": 13,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "Lewis, R.J., Sr (Ed.). Hawley's Condensed Chemical  Dictionary. 13th ed. New York, NY: John Wiley & Sons, Inc.  1997., p. 302"
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "Lewis, R.J., Sr (Ed.). Hawley's Condensed Chemical  Dictionary. 13th ed. New York, NY: John Wiley & Sons, Inc.  1997., p. 302",
+                            "Matched": {
+                              "PCLID": 900020532,
+                              "Citation": "Lewis, R.J., Sr (Ed.). Hawley's Condensed Chemical  Dictionary. 13th ed. New York, NY: John Wiley & Sons, Inc.  1997., p. 302"
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Black powder or lumps"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 13,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "Lide, D.R. (ed.). CRC Handbook of Chemistry and Physics.  79th ed. Boca Raton, FL: CRC Press Inc., 1998-1999., p. 4-56"
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "Lide, D.R. (ed.). CRC Handbook of Chemistry and Physics.  79th ed. Boca Raton, FL: CRC Press Inc., 1998-1999., p. 4-56",
+                            "Matched": {
+                              "PCLID": 900096842,
+                              "Citation": "Lide, D.R. (ed.). CRC Handbook of Chemistry and Physics.  79th ed. Boca Raton, FL: CRC Press Inc., 1998-1999., p. 4-56"
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Black hexagonal crystals"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 13,
+            "SourceName": "Hazardous Substances Data Bank (HSDB)",
+            "SourceID": "5805",
+            "Name": "CUPRIC SULFIDE",
+            "Description": "The Hazardous Substances Data Bank (HSDB) is a toxicology database that focuses on the toxicology of potentially hazardous chemicals. It provides information on human exposure, industrial hygiene, emergency handling procedures, environmental fate, regulatory requirements, nanomaterials, and related areas. The information in HSDB has been assessed by a Scientific Review Panel.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/source/hsdb/5805",
+            "LicenseURL": "https://www.nlm.nih.gov/web_policies.html",
+            "IsToxnet": true,
+            "ANID": 3819
+          }
+        ]
+      }
+    },
+    "solubility": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 165914,
+        "RecordTitle": "Copper sulfide (CuS)",
+        "Section": [
+          {
+            "TOCHeading": "Chemical and Physical Properties",
+            "Description": "Various chemical and physical properties that are experimentally determined for this compound.  See also the Safety and Hazard Properties section (if available), which has additional properties pertinent to chemical safety and hazards.",
+            "Section": [
+              {
+                "TOCHeading": "Experimental Properties",
+                "Description": "Various experimentally determined properties for this compound.  See also the Safety and Hazard Properties section (if available), which has additional properties pertinent to chemical safety and hazards.",
+                "Section": [
+                  {
+                    "TOCHeading": "Solubility",
+                    "Description": "The solubility of a substance is the amount of that substance that will dissolve in a given amount of solvent. The default solvent is water, if not indicated.",
+                    "URL": "https://chem.libretexts.org/Courses/Purdue/Purdue%3A_Chem_26505%3A_Organic_Chemistry_I_(Lipton)/Chapter_4._Intermolecular_Forces_and_Physical_Properties/4.4_Solubility",
+                    "Information": [
+                      {
+                        "ReferenceNumber": 13,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "Weast, R.C. (ed.) Handbook of Chemistry and Physics, 68th ed. Boca Raton, Florida: CRC Press Inc., 1987-1988., p. B-90"
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "Weast, R.C. (ed.) Handbook of Chemistry and Physics, 68th ed. Boca Raton, Florida: CRC Press Inc., 1987-1988., p. B-90",
+                            "Matched": {
+                              "PCLID": 900117843,
+                              "Citation": "Weast, R.C. (ed.) Handbook of Chemistry and Physics, 68th ed. Boca Raton, Florida: CRC Press Inc., 1987-1988., p. B-90"
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "0.000033 G/100 CC WATER @ 18 °C.",
+                              "Markup": [
+                                {
+                                  "Start": 18,
+                                  "Length": 5,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/WATER",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-962"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 13,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "Lide, D.R. (ed.). CRC Handbook of Chemistry and Physics.  79th ed. Boca Raton, FL: CRC Press Inc., 1998-1999., p. 4-56"
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "Lide, D.R. (ed.). CRC Handbook of Chemistry and Physics.  79th ed. Boca Raton, FL: CRC Press Inc., 1998-1999., p. 4-56",
+                            "Matched": {
+                              "PCLID": 900096842,
+                              "Citation": "Lide, D.R. (ed.). CRC Handbook of Chemistry and Physics.  79th ed. Boca Raton, FL: CRC Press Inc., 1998-1999., p. 4-56"
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Insoluble in water, ethanol, dilute acids and alkaline solutions",
+                              "Markup": [
+                                {
+                                  "Start": 13,
+                                  "Length": 5,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/water",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-962"
+                                },
+                                {
+                                  "Start": 20,
+                                  "Length": 7,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/ethanol",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-702"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 13,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "Gerhartz, W. (exec ed.). Ullmann's Encyclopedia of Industrial Chemistry. 5th ed.Vol A1: Deerfield Beach, FL: VCH Publishers, 1985 to Present., p. VA7 (1986) 586"
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "Gerhartz, W. (exec ed.). Ullmann's Encyclopedia of Industrial Chemistry. 5th ed.Vol A1: Deerfield Beach, FL: VCH Publishers, 1985 to Present., p. VA7 (1986) 586",
+                            "Matched": {
+                              "PCLID": 900023318,
+                              "Citation": "Gerhartz, W. (exec ed.). Ullmann's Encyclopedia of Industrial Chemistry. 5th ed.Vol A1: Deerfield Beach, FL: VCH Publishers, 1985 to Present., p. VA7 (1986) 586"
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Virtually insoluble in water, but soluble in alkali cyanides and in aqueous ammonia solution with complex ion formation",
+                              "Markup": [
+                                {
+                                  "Start": 23,
+                                  "Length": 5,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/water",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-962"
+                                },
+                                {
+                                  "Start": 76,
+                                  "Length": 7,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/ammonia",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-222"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 13,
+            "SourceName": "Hazardous Substances Data Bank (HSDB)",
+            "SourceID": "5805",
+            "Name": "CUPRIC SULFIDE",
+            "Description": "The Hazardous Substances Data Bank (HSDB) is a toxicology database that focuses on the toxicology of potentially hazardous chemicals. It provides information on human exposure, industrial hygiene, emergency handling procedures, environmental fate, regulatory requirements, nanomaterials, and related areas. The information in HSDB has been assessed by a Scientific Review Panel.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/source/hsdb/5805",
+            "LicenseURL": "https://www.nlm.nih.gov/web_policies.html",
+            "IsToxnet": true,
+            "ANID": 3819
+          }
+        ]
+      }
+    },
+    "cas": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 165914,
+        "RecordTitle": "Copper sulfide (CuS)",
+        "Section": [
+          {
+            "TOCHeading": "Names and Identifiers",
+            "Description": "Chemical names, synonyms, identifiers, and descriptors.",
+            "Section": [
+              {
+                "TOCHeading": "Other Identifiers",
+                "Description": "Other identifiers assigned to this chemical.",
+                "Section": [
+                  {
+                    "TOCHeading": "CAS",
+                    "Description": "A CAS Registry Number (also called CAS RN or CAS Number) is a proprietary registry number assigned by the Chemical Abstracts Service (CAS) division of the American Chemical Society (ACS).  It is a numeric identifier that can contain up to 10 digits, divided by hyphens into three parts.",
+                    "URL": "https://www.cas.org/cas-data/cas-registry",
+                    "DisplayControls": {
+                      "ShowAtMost": 2
+                    },
+                    "Information": [
+                      {
+                        "ReferenceNumber": 1,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "1317-40-4"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 4,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "11115-78-9"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 5,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "12054-07-8"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 7,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "1317-40-4"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 8,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "1317-40-4"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 9,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "1317-40-4"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 11,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "1317-40-4"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 13,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "1317-40-4"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 14,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "1317-40-4"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 15,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "1317-40-4"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 1,
+            "SourceName": "Australian Industrial Chemicals Introduction Scheme (AICIS)",
+            "SourceID": "as_6382",
+            "Name": "Copper sulfide (CuS)",
+            "Description": "The Australian Industrial Chemicals Introduction Scheme (AICIS) helps protect the environment by finding out the risks of industrial chemicals and recommending ways to promote their safer use. They regulate chemicals (including polymers) that are manufactured or imported into Australia for an industrial use, such as in inks, paints, adhesives, solvents, cosmetics and personal care products, cleaning products, as well as in manufacturing, construction and mining applications.",
+            "URL": "https://services.industrialchemicals.gov.au/search-assessments/",
+            "LicenseURL": "https://www.industrialchemicals.gov.au/copyright",
+            "ANID": 39352069
+          },
+          {
+            "ReferenceNumber": 4,
+            "SourceName": "ChemIDplus",
+            "SourceID": "0011115789",
+            "Name": "Copper sulfide",
+            "Description": "ChemIDplus is a free, web search system that provides access to the structure and nomenclature authority files used for the identification of chemical substances cited in National Library of Medicine (NLM) databases, including the TOXNET system.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/substance/?source=chemidplus&sourceid=0011115789",
+            "LicenseURL": "https://www.nlm.nih.gov/copyright.html",
+            "IsToxnet": true,
+            "ANID": 830402
+          },
+          {
+            "ReferenceNumber": 5,
+            "SourceName": "ChemIDplus",
+            "SourceID": "0012054078",
+            "Name": "Copper sulfide (CuS2)",
+            "Description": "ChemIDplus is a free, web search system that provides access to the structure and nomenclature authority files used for the identification of chemical substances cited in National Library of Medicine (NLM) databases, including the TOXNET system.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/substance/?source=chemidplus&sourceid=0012054078",
+            "LicenseURL": "https://www.nlm.nih.gov/copyright.html",
+            "IsToxnet": true,
+            "ANID": 831274
+          },
+          {
+            "ReferenceNumber": 7,
+            "SourceName": "EPA Chemical Data Reporting (CDR)",
+            "SourceID": "fc506916fe7f620cd52888dc67051ca1",
+            "Name": "Copper sulfide (CuS)",
+            "Description": "The non-confidential content of the EPA Chemical Data Reporting.",
+            "URL": "https://www.epa.gov/chemical-data-reporting",
+            "LicenseNote": "The U.S. Government retains a nonexclusive, royalty-free license to publish or reproduce these documents, or allow others to do so, for U.S. Government purposes. These documents may be freely distributed and used for non-commercial, scientific and educational purposes.",
+            "LicenseURL": "https://www.epa.gov/web-policies-and-procedures/epa-disclaimers#copyright",
+            "ANID": 38386354
+          },
+          {
+            "ReferenceNumber": 8,
+            "SourceName": "EPA Chemicals under the TSCA",
+            "SourceID": "3c3f411b3ce822ab43e4735eefcd1d9e",
+            "Name": "Copper sulfide (CuS)",
+            "Description": "EPA Chemicals under the Toxic Substances Control Act (TSCA) collection contains information on chemicals and their regulations under TSCA.",
+            "URL": "https://www.epa.gov/chemicals-under-tsca",
+            "LicenseURL": "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources",
+            "ANID": 38395164
+          },
+          {
+            "ReferenceNumber": 9,
+            "SourceName": "EPA DSSTox",
+            "SourceID": "DTXSID0061666",
+            "Name": "Copper sulfide (CuS)",
+            "Description": "DSSTox provides a high quality public chemistry resource for supporting improved predictive toxicology.",
+            "URL": "https://comptox.epa.gov/dashboard/DTXSID0061666",
+            "LicenseURL": "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources",
+            "ANID": 1169652
+          },
+          {
+            "ReferenceNumber": 11,
+            "SourceName": "FDA Global Substance Registration System (GSRS)",
+            "SourceID": "KL4YU612X7",
+            "Name": "CUPRIC SULFIDE",
+            "Description": "The FDA Global Substance Registration System (GSRS) enables the efficient and accurate exchange of information on what substances are in regulated products. Instead of relying on names, which vary across regulatory domains, countries, and regions, the GSRS knowledge base makes it possible for substances to be defined by standardized, scientific descriptions.",
+            "URL": "https://gsrs.ncats.nih.gov/ginas/app/beta/substances/KL4YU612X7",
+            "LicenseNote": "Unless otherwise noted, the contents of the FDA website (www.fda.gov), both text and graphics, are not copyrighted. They are in the public domain and may be republished, reprinted and otherwise used freely by anyone without the need to obtain permission from FDA. Credit to the U.S. Food and Drug Administration as the source is appreciated but not required.",
+            "LicenseURL": "https://www.fda.gov/about-fda/about-website/website-policies#linking",
+            "ANID": 5789963
+          },
+          {
+            "ReferenceNumber": 13,
+            "SourceName": "Hazardous Substances Data Bank (HSDB)",
+            "SourceID": "5805",
+            "Name": "CUPRIC SULFIDE",
+            "Description": "The Hazardous Substances Data Bank (HSDB) is a toxicology database that focuses on the toxicology of potentially hazardous chemicals. It provides information on human exposure, industrial hygiene, emergency handling procedures, environmental fate, regulatory requirements, nanomaterials, and related areas. The information in HSDB has been assessed by a Scientific Review Panel.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/source/hsdb/5805",
+            "LicenseURL": "https://www.nlm.nih.gov/web_policies.html",
+            "IsToxnet": true,
+            "ANID": 3819
+          },
+          {
+            "ReferenceNumber": 14,
+            "SourceName": "New Zealand Environmental Protection Authority (EPA)",
+            "SourceID": "50ffbdb66fd8da7d03d48867c57f1f5d",
+            "Name": "Copper sulfide (CuS)",
+            "Description": "The New Zealand Environmental Protection Authority is a government agency for regulating activities that affect Aotearoa New Zealand's environment.",
+            "URL": "https://www.epa.govt.nz/industry-areas/hazardous-substances/guidance-for-importers-and-manufacturers/hazardous-substances-databases/",
+            "LicenseNote": "This work is licensed under the Creative Commons Attribution-ShareAlike 4.0 International licence.",
+            "LicenseURL": "https://www.epa.govt.nz/about-this-site/general-copyright-statement/",
+            "ANID": 37142668
+          },
+          {
+            "ReferenceNumber": 15,
+            "SourceName": "PAC Chemical Database, U.S. Department of Energy",
+            "SourceID": "1317-40-4",
+            "Name": "Copper(II) sulfide",
+            "Description": "",
+            "URL": "https://emhub1.energy.gov/pacteel/search#1317-40-4",
+            "LicenseURL": "https://www.energy.gov/web-policies",
+            "ANID": 56699233
+          }
+        ]
+      }
+    }
+  },
+  "ghs": null,
+  "fetched_on": "2026-12-11",
+  "source": {
+    "name": "PubChem",
+    "endpoint": "https://pubchem.ncbi.nlm.nih.gov/rest",
+    "license": "public domain (US NIH)",
+    "cid": 165914
+  }
+}

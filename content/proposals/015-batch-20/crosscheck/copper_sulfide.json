@@ -1,0 +1,82 @@
+{
+  "compound_id": "copper_sulfide",
+  "generated_by": "tools/batch-intake.py crosscheck",
+  "date": "2026-12-11",
+  "ok": true,
+  "checks": [
+    {
+      "name": "schema_compound",
+      "ok": true,
+      "detail": "通过"
+    },
+    {
+      "name": "formula_pubchem",
+      "ok": true,
+      "detail": "PubChem CuS vs 卡 CuS"
+    },
+    {
+      "name": "molar_mass",
+      "ok": true,
+      "detail": "复算 95.606（缺 无）vs 卡 95.61"
+    },
+    {
+      "name": "molar_mass_pubchem",
+      "ok": true,
+      "detail": "PubChem 95.61 vs 卡 95.61"
+    },
+    {
+      "name": "cas_format",
+      "ok": true,
+      "detail": "CAS 1317-40-4"
+    },
+    {
+      "name": "electroneutral",
+      "ok": true,
+      "detail": "Σ=0（Σ(计数×价态)）"
+    },
+    {
+      "name": "baseline_elements",
+      "ok": true,
+      "detail": "缺元素 无；裸多价态 无"
+    },
+    {
+      "name": "phase_in_baseline",
+      "ok": true,
+      "detail": "相 Covellite 存在"
+    },
+    {
+      "name": "log_k_from_baseline",
+      "ok": true,
+      "detail": "基线 -23.038 vs 卡 -23.038"
+    },
+    {
+      "name": "phase_composition",
+      "ok": true,
+      "detail": "['Cu', 'S'] vs 分子式重元素 ['Cu', 'S']"
+    },
+    {
+      "name": "visual_resolve",
+      "ok": true,
+      "detail": "declared=colorless expected=colorless status=ok"
+    }
+  ],
+  "visual": {
+    "compound_id": "copper_sulfide",
+    "declared": "colorless",
+    "cited_species": [],
+    "matched_species": [],
+    "visible_epsilon_max": 0.0,
+    "visible_lambda_nm": null,
+    "expected": "colorless",
+    "status": "ok",
+    "basis": "insoluble-solid",
+    "notes": [
+      "元素本身有显色谱（Cu+2），但固相难溶，溶液体色按无色处理；固体外观走 solid_color"
+    ]
+  },
+  "purpose": "Cu(NO₃)₂ + Na₂S 的黑色沉淀；Ksp 极小，即使强酸也不易溶解——「沉淀完全」的极端例",
+  "sources": {
+    "pubchem": "content/proposals/015-batch-20/raw/copper_sulfide.json",
+    "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"
+  }
+}

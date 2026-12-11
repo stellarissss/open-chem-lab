@@ -1,0 +1,74 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "lead_nitrate",
+  "names": {
+    "zh": "硝酸铅",
+    "en": "lead(II) nitrate"
+  },
+  "formula": "Pb(NO3)2",
+  "cas_number": "10099-74-8",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 331.0,
+    "reference_temp_K": 298.15,
+    "phase": "liquid",
+    "element_composition": {
+      "Pb": 1,
+      "N(5)": 2
+    },
+    "strong_electrolyte": true
+  },
+  "safety": {
+    "ghs_codes": [
+      "H272",
+      "H302",
+      "H315",
+      "H317",
+      "H318",
+      "H319",
+      "H332",
+      "H341",
+      "H350",
+      "H351",
+      "H360",
+      "H362",
+      "H370",
+      "H372",
+      "H373",
+      "H400",
+      "H410"
+    ],
+    "signal_word": "danger",
+    "hazard_notes": "按 PubChem GHS 分类（PubChem CID 24924（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+  },
+  "presentation": {
+    "appearance": "无色溶液（0.05 mol/L）",
+    "color_source": "colorless",
+    "solution_color": "无色"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "PubChem CID 24924（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 24924 property/MolecularWeight（快照 raw/lead_nitrate.json）+ 分子式×IUPAC 原子量复算",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "PubChem 2026 / minteq 2016",
+    "snapshot_date": "2026-12-11",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 1 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+  },
+  "review": {
+    "status": "pending",
+    "reviewer": null,
+    "date": null,
+    "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/lead_nitrate.json"
+  },
+  "rule_revision": 1,
+  "playable": true,
+  "reagent_solution": {
+    "concentration_mol_L": 0.05,
+    "source": "实验室常规 0.05 mol/L 硝酸铅（剧毒，仅瓶装取用）"
+  }
+}

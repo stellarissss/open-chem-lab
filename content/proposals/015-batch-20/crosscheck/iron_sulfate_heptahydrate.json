@@ -1,0 +1,78 @@
+{
+  "compound_id": "iron_sulfate_heptahydrate",
+  "generated_by": "tools/batch-intake.py crosscheck",
+  "date": "2026-12-11",
+  "ok": true,
+  "checks": [
+    {
+      "name": "schema_compound",
+      "ok": true,
+      "detail": "通过"
+    },
+    {
+      "name": "formula_pubchem",
+      "ok": true,
+      "detail": "PubChem FeH14O11S vs 卡 FeSO4·7H2O"
+    },
+    {
+      "name": "molar_mass",
+      "ok": true,
+      "detail": "复算 278.006（缺 无）vs 卡 278.02"
+    },
+    {
+      "name": "molar_mass_pubchem",
+      "ok": true,
+      "detail": "PubChem 278.02 vs 卡 278.02"
+    },
+    {
+      "name": "cas_format",
+      "ok": true,
+      "detail": "CAS 7782-63-0"
+    },
+    {
+      "name": "electroneutral",
+      "ok": true,
+      "detail": "Σ=0（Σ(计数×价态)）"
+    },
+    {
+      "name": "baseline_elements",
+      "ok": true,
+      "detail": "缺元素 无；裸多价态 无"
+    },
+    {
+      "name": "visual_resolve",
+      "ok": true,
+      "detail": "declared=spectrum expected=spectrum-weak status=ok"
+    }
+  ],
+  "visual": {
+    "compound_id": "iron_sulfate_heptahydrate",
+    "declared": "spectrum",
+    "cited_species": [
+      "Fe+2"
+    ],
+    "matched_species": [
+      {
+        "species_id": "Fe+2",
+        "method": "band_model",
+        "confidence": "approximate",
+        "visible_peak": 0.493,
+        "at_nm": 780.0,
+        "cited": true
+      }
+    ],
+    "visible_epsilon_max": 0.493,
+    "visible_lambda_nm": 780.0,
+    "expected": "spectrum-weak",
+    "status": "ok",
+    "basis": "matched:Fe+2(band_model)",
+    "notes": [
+      "可见区峰值 ε=0.49 L·mol⁻¹·cm⁻¹（780 nm），低于可辨阈值 1；按物理近无色，但弱吸收真实存在，声明须为 spectrum"
+    ]
+  },
+  "purpose": "亚铁试剂：与 KMnO₄/K₂Cr₂O₇ 的 redox 演示的另一半；也用于与 Na₂S 生成 FeS 黑色沉淀",
+  "sources": {
+    "pubchem": "content/proposals/015-batch-20/raw/iron_sulfate_heptahydrate.json",
+    "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"
+  }
+}

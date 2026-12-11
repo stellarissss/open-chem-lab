@@ -1,0 +1,590 @@
+{
+  "batch_id": "015-batch-20",
+  "generated_by": "tools/batch-intake.py report",
+  "generated_on": "2026-12-11",
+  "rule": "decision 只能由人填写：approved / rejected / deferred；promote 要求全 approved 且对拍全绿",
+  "golden": {
+    "total": 12,
+    "passed": 12,
+    "all_ok": true,
+    "uncovered": [],
+    "exempt": [
+      {
+        "compound_id": "potassium_permanganate",
+        "reason": "纯显色试剂：紫红色由 MnO4- 谱推导，验收见 tests/optics 与 04 §10.1 黄金截图（KMnO4），本批不作配方用例"
+      },
+      {
+        "compound_id": "potassium_dichromate",
+        "reason": "纯显色/氧化剂试剂：橙红色由 Cr2O7-2 谱推导，验收见 tests/optics；Cr(VI)→Cr(III) 的还原动力学不在 015 首批（只做 Fe(II)/Fe(III)）"
+      }
+    ]
+  },
+  "items": [
+    {
+      "compound_id": "potassium_permanganate",
+      "formula": "KMnO4",
+      "phase": "liquid",
+      "purpose": "强氧化剂：酸性介质中氧化 Fe²⁺/H₂O₂/Cl⁻，紫色随 Mn(VII)→Mn(II) 褪去；与还原剂共存时颜色变化是全批最直观的 redox 演示",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "band_model",
+        "expected": "band_model",
+        "status": "ok",
+        "basis": "matched:MnO4-(band_model)"
+      },
+      "golden": {
+        "cases": [],
+        "ok": true,
+        "covered": false
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "potassium_dichromate",
+      "formula": "K2Cr2O7",
+      "phase": "liquid",
+      "purpose": "橙色六价铬氧化剂：酸性下氧化 Fe²⁺，自身变 Cr³⁺（紫），橙→绿紫是经典滴定终点色变",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "band_model",
+        "expected": "band_model",
+        "status": "ok",
+        "basis": "matched:Cr2O7-2(band_model)"
+      },
+      "golden": {
+        "cases": [],
+        "ok": true,
+        "covered": false
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "iron_sulfate_heptahydrate",
+      "formula": "FeSO4·7H2O",
+      "phase": "liquid",
+      "purpose": "亚铁试剂：与 KMnO₄/K₂Cr₂O₇ 的 redox 演示的另一半；也用于与 Na₂S 生成 FeS 黑色沉淀",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "spectrum",
+        "expected": "spectrum-weak",
+        "status": "ok",
+        "basis": "matched:Fe+2(band_model)"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "fes_feso4_na2s",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "nickel_sulfate_hexahydrate",
+      "formula": "NiSO4·6H2O",
+      "phase": "liquid",
+      "purpose": "绿色二价镍试剂：与 NaOH 生成 Ni(OH)₂ 绿色沉淀（不溶于过量碱，区别于 Zn/Al），是「两性氢氧化物」对照实验的一半。已知缺口：主库无 NiS 相，与 Na₂S 共存时模型给出 Ni(OH)₂ 而非 NiS（下一批补 overlay）",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "band_model",
+        "expected": "band_model",
+        "status": "ok",
+        "basis": "matched:Ni+2(band_model)"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "ni_oh2_niSO4_naoh",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "copper_chloride_dihydrate",
+      "formula": "CuCl2·2H2O",
+      "phase": "liquid",
+      "purpose": "蓝色铜盐（氯离子无氧化性）：与 Na₂S 生成 CuS 黑色沉淀、与 NaOH 生成 Cu(OH)₂ 蓝白沉淀、与过量氨水生成深蓝铜氨络合物",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "band_model",
+        "expected": "band_model",
+        "status": "ok",
+        "basis": "matched:Cu+2(band_model)"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "covellite_cucl2_na2s",
+            "ok": true
+          },
+          {
+            "case_id": "cu_oh2_cucl2_naoh",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "zinc_sulfate_heptahydrate",
+      "formula": "ZnSO4·7H2O",
+      "phase": "liquid",
+      "purpose": "无色锌盐：与 NaOH 生成白色 Zn(OH)₂，过量碱中溶解成锌酸根——两性氢氧化物的正例（与 Ni(OH)₂ 对照）",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "no-spectrum-for-elements"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "sphalerite_znso4_na2s",
+            "ok": true
+          },
+          {
+            "case_id": "zn_oh2_znSO4_naoh",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "lead_nitrate",
+      "formula": "Pb(NO3)2",
+      "phase": "liquid",
+      "purpose": "无色铅盐：与 KI 生成金黄色 PbI₂（经典「黄金雨」，也是本批 PbI₂ 的唯一来源）。限制：不能与硫化物同杯——硝酸根在平衡模型里会把 S(-2) 氧化成 SO4²⁻（实测 Pb(NO3)2+Na2S 不产生 PbS），真实中沉淀远快于该氧化，模型无动力学；故硫化铅留待下一批（需沉淀规则或乙酸铅 + 伪元素电荷支持）",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "no-spectrum-for-elements"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "pbi2_lead_ki",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "potassium_iodide",
+      "formula": "KI",
+      "phase": "liquid",
+      "purpose": "无色碘化钾：与 Pb²⁺ 生成 PbI₂ 金黄沉淀、与 Ag⁺ 生成 AgI 黄沉淀；I⁻ 也是温和还原剂",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "no-spectrum-for-elements"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "pbi2_lead_ki",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "sodium_sulfide_nonahydrate",
+      "formula": "Na2S·9H2O",
+      "phase": "liquid",
+      "purpose": "硫化物沉淀剂：与 Cu²⁺/Pb²⁺/Zn²⁺ 分别生成黑/黑/白硫化物，一次对比三种溶度积",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "no-spectrum-for-elements"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "covellite_cucl2_na2s",
+            "ok": true
+          },
+          {
+            "case_id": "sphalerite_znso4_na2s",
+            "ok": true
+          },
+          {
+            "case_id": "fes_feso4_na2s",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "sodium_fluoride",
+      "formula": "NaF",
+      "phase": "liquid",
+      "purpose": "氟离子源：与 Ca²⁺ 生成 CaF₂ 白色沉淀（萤石），验证 F⁻ 的定性检验",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "no-spectrum-for-elements"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "fluorite_naf_cacl2",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "ammonium_chloride",
+      "formula": "NH4Cl",
+      "phase": "liquid",
+      "purpose": "铵盐：与强碱加热放出 NH₃（气体检验的正例），也是缓冲体系与弱酸性的入门试剂",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "no-spectrum-for-elements"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "ammonium_naoh_ph",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "sodium_bicarbonate",
+      "formula": "NaHCO3",
+      "phase": "liquid",
+      "purpose": "碳酸氢钠：遇酸放出 CO₂（气泡），是「气体生成」最常用的可玩试剂；也用于缓冲与总碱度实验",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "no-spectrum-for-elements"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "bicarbonate_hcl_ph",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "nickel_hydroxide",
+      "formula": "Ni(OH)2",
+      "phase": "solid",
+      "purpose": "NiSO₄ + NaOH 的绿色沉淀产物；不溶于过量 NaOH，用来与 Zn(OH)₂ 的两性对照",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "insoluble-solid"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "ni_oh2_niSO4_naoh",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "zinc_hydroxide",
+      "formula": "Zn(OH)2",
+      "phase": "solid",
+      "purpose": "ZnSO₄ + NaOH 的白色沉淀；过量碱中溶解为 Zn(OH)₄²⁻——两性氢氧化物的教科书正例",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "insoluble-solid"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "zn_oh2_znSO4_naoh",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "lead_iodide",
+      "formula": "PbI2",
+      "phase": "solid",
+      "purpose": "Pb(NO₃)₂ + KI 的金黄色沉淀（「黄金雨」）；加热溶解、冷却析出片状晶体，是再结晶演示",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "insoluble-solid"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "pbi2_lead_ki",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "barium_carbonate",
+      "formula": "BaCO3",
+      "phase": "solid",
+      "purpose": "BaCl₂ + Na₂CO₃ 的白色沉淀；遇盐酸溶解并放出 CO₂——碳酸盐「沉淀—酸溶—产气」的完整闭环",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "insoluble-solid"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "witherite_bacl2_na2co3",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "zinc_sulfide",
+      "formula": "ZnS",
+      "phase": "solid",
+      "purpose": "ZnSO₄ + Na₂S 的白色沉淀；与 CuS/PbS 的黑色对照，说明溶度积差别决定沉淀完全程度",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "insoluble-solid"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "sphalerite_znso4_na2s",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "copper_sulfide",
+      "formula": "CuS",
+      "phase": "solid",
+      "purpose": "Cu(NO₃)₂ + Na₂S 的黑色沉淀；Ksp 极小，即使强酸也不易溶解——「沉淀完全」的极端例",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "insoluble-solid"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "covellite_cucl2_na2s",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "iron_sulfide",
+      "formula": "FeS",
+      "phase": "solid",
+      "purpose": "FeSO₄ + Na₂S 的黑色沉淀；加盐酸放出 H₂S——「黑色沉淀 + 臭鸡蛋味」的经典组合",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "insoluble-solid"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "fes_feso4_na2s",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    },
+    {
+      "compound_id": "calcium_fluoride",
+      "formula": "CaF2",
+      "phase": "solid",
+      "purpose": "CaCl₂ + NaF 的白色沉淀（萤石）；F⁻ 定性检验的标准产物",
+      "crosscheck_ok": true,
+      "failed": [],
+      "visual": {
+        "declared": "colorless",
+        "expected": "colorless",
+        "status": "ok",
+        "basis": "insoluble-solid"
+      },
+      "golden": {
+        "cases": [
+          {
+            "case_id": "fluorite_naf_cacl2",
+            "ok": true
+          }
+        ],
+        "ok": true,
+        "covered": true
+      },
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "note": ""
+    }
+  ]
+}

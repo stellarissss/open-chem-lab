@@ -1,0 +1,2422 @@
+{
+  "query": "barium carbonate",
+  "cid": 10563,
+  "properties": {
+    "PropertyTable": {
+      "Properties": [
+        {
+          "CID": 10563,
+          "MolecularFormula": "CBaO3",
+          "MolecularWeight": "197.34",
+          "IUPACName": "barium(2+) carbonate"
+        }
+      ]
+    }
+  },
+  "registry_numbers": {
+    "InformationList": {
+      "Information": [
+        {
+          "CID": 10563,
+          "RN": [
+            "208-167-3",
+            "25070-31-9",
+            "513-77-9",
+            "51956-33-3"
+          ]
+        }
+      ]
+    }
+  },
+  "views": {
+    "ghs": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 10563,
+        "RecordTitle": "Barium Carbonate",
+        "Section": [
+          {
+            "TOCHeading": "Safety and Hazards",
+            "Description": "Information on safety and hazards for this compound, including safety/hazards properties, reactivity, incompatibilities, management techniques, first aid treatments, and more.  For toxicity and related information, please see the Toxicity section.",
+            "Section": [
+              {
+                "TOCHeading": "Hazards Identification",
+                "Description": "This section identifies the hazards of the chemical presented on the safety data sheet (SDS) and the appropriate warning information associated with those hazards.  The information in this section includes, but are not limited to, the hazard classification of the chemical, signal word, pictograms, hazard statements and precautionary statements.",
+                "URL": "https://www.osha.gov/sites/default/files/publications/OSHA3514.pdf",
+                "Section": [
+                  {
+                    "TOCHeading": "GHS Classification",
+                    "Description": "GHS (Globally Harmonized System of Classification and Labelling of Chemicals) is a United Nations system to identify hazardous chemicals and to inform users about these hazards. GHS has been adopted by many countries around the world and is now also used as the basis for international and national transport regulations for dangerous goods. The GHS hazard statements, class categories, pictograms, signal words, and the precautionary statements can be found on the PubChem GHS page.",
+                    "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/",
+                    "DisplayControls": {
+                      "CreateTable": {
+                        "FromInformationIn": "ThisSection",
+                        "NumberOfColumns": 2,
+                        "ColumnContents": [
+                          "Name",
+                          "Value"
+                        ]
+                      },
+                      "ShowAtMost": 1
+                    },
+                    "Information": [
+                      {
+                        "ReferenceNumber": 30,
+                        "Name": "Pictogram(s)",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "          ",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Irritant"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 30,
+                        "Name": "Signal",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Warning",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 30,
+                        "Name": "GHS Hazard Statements",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "H302: Harmful if swallowed [Warning Acute toxicity, oral]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H302"
+                                },
+                                {
+                                  "Start": 28,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 30,
+                        "Name": "Precautionary Statement Codes",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "P264, P270, P301+P317, P330, and P501 (click each P-code to see the statement)",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                                },
+                                {
+                                  "Start": 6,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                                },
+                                {
+                                  "Start": 12,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P317"
+                                },
+                                {
+                                  "Start": 23,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                                },
+                                {
+                                  "Start": 33,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 16,
+                        "Name": "Note",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "This chemical does not meet GHS hazard criteria for 8.9% (137  of 1535) of reports.",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 83,
+                                  "Type": "Italics"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 16,
+                        "Name": "Pictogram(s)",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "          ",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Irritant"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 16,
+                        "Name": "Signal",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Warning",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 16,
+                        "Name": "GHS Hazard Statements",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "H302 (91%): Harmful if swallowed [Warning Acute toxicity, oral]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H302"
+                                },
+                                {
+                                  "Start": 34,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H332 (29.1%): Harmful if inhaled [Warning Acute toxicity, inhalation]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H332"
+                                },
+                                {
+                                  "Start": 34,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 16,
+                        "Name": "Precautionary Statement Codes",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "P261, P264, P270, P271, P301+P317, P304+P340, P317, P330, and P501 (click each P-code to see the statement)",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P261"
+                                },
+                                {
+                                  "Start": 6,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                                },
+                                {
+                                  "Start": 12,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                                },
+                                {
+                                  "Start": 18,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P271"
+                                },
+                                {
+                                  "Start": 24,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P317"
+                                },
+                                {
+                                  "Start": 35,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P304+P340"
+                                },
+                                {
+                                  "Start": 46,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P317"
+                                },
+                                {
+                                  "Start": 52,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                                },
+                                {
+                                  "Start": 62,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 16,
+                        "Name": "ECHA C&L Notifications Summary",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Aggregated GHS information provided per 1535 reports by companies from 8 notifications to the ECHA C&L Inventory. Each notification may be associated with multiple companies.",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 178,
+                                  "Type": "Italics"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "Reported as not meeting GHS hazard criteria per 137 of 1535 reports by companies.",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 81,
+                                  "Type": "Italics"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "There are 7 notifications provided by 1398 of 1535 reports by companies with hazard statement code(s).",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 102,
+                                  "Type": "Italics"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "Information may vary between notifications depending on impurities, additives, and other factors. The percentage value in parenthesis indicates the notified classification ratio from companies that provide hazard codes. Only hazard codes with percentage values above 10% are shown. For more detailed information, please visit  ECHA C&L website.",
+                              "Markup": [
+                                {
+                                  "Start": 327,
+                                  "Length": 20,
+                                  "URL": "https://chem.echa.europa.eu/substance-search?searchText=208-167-3"
+                                },
+                                {
+                                  "Start": 0,
+                                  "Length": 348,
+                                  "Type": "Italics"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 28,
+                        "Name": "Pictogram(s)",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "          ",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS06.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Acute Toxic"
+                                },
+                                {
+                                  "Start": 1,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Irritant"
+                                },
+                                {
+                                  "Start": 2,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Health Hazard"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 28,
+                        "Name": "Signal",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Danger",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 28,
+                        "Name": "GHS Hazard Statements",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "H301: Toxic if swallowed [Danger Acute toxicity, oral]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H301"
+                                },
+                                {
+                                  "Start": 26,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H335: May cause respiratory irritation [Warning Specific target organ toxicity, single exposure; Respiratory tract irritation]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H335"
+                                },
+                                {
+                                  "Start": 40,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H370: Causes damage to organs [Danger Specific target organ toxicity, single exposure]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H370"
+                                },
+                                {
+                                  "Start": 31,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H372: Causes damage to organs through prolonged or repeated exposure [Danger Specific target organ toxicity, repeated exposure]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H372"
+                                },
+                                {
+                                  "Start": 70,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 28,
+                        "Name": "Precautionary Statement Codes",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "P260, P261, P264, P270, P271, P301+P316, P304+P340, P308+P316, P319, P321, P330, P403+P233, P405, and P501 (click each P-code to see the statement)",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P260"
+                                },
+                                {
+                                  "Start": 6,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P261"
+                                },
+                                {
+                                  "Start": 12,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                                },
+                                {
+                                  "Start": 18,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                                },
+                                {
+                                  "Start": 24,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P271"
+                                },
+                                {
+                                  "Start": 30,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P316"
+                                },
+                                {
+                                  "Start": 41,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P304+P340"
+                                },
+                                {
+                                  "Start": 52,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P308+P316"
+                                },
+                                {
+                                  "Start": 63,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P319"
+                                },
+                                {
+                                  "Start": 69,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P321"
+                                },
+                                {
+                                  "Start": 75,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                                },
+                                {
+                                  "Start": 81,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P403+P233"
+                                },
+                                {
+                                  "Start": 92,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P405"
+                                },
+                                {
+                                  "Start": 102,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 27,
+                        "Name": "Pictogram(s)",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "          ",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS06.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Acute Toxic"
+                                },
+                                {
+                                  "Start": 1,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Health Hazard"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 27,
+                        "Name": "Signal",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Danger",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 27,
+                        "Name": "GHS Hazard Statements",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "H301: Toxic if swallowed [Danger Acute toxicity, oral]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H301"
+                                },
+                                {
+                                  "Start": 26,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H361: Suspected of damaging fertility or the unborn child [Warning Reproductive toxicity]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H361"
+                                },
+                                {
+                                  "Start": 59,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H370: Causes damage to organs [Danger Specific target organ toxicity, single exposure]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H370"
+                                },
+                                {
+                                  "Start": 31,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 27,
+                        "Name": "Precautionary Statement Codes",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "P203, P260, P264, P270, P280, P301+P316, P308+P316, P318, P321, P330, P405, and P501 (click each P-code to see the statement)",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P203"
+                                },
+                                {
+                                  "Start": 6,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P260"
+                                },
+                                {
+                                  "Start": 12,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                                },
+                                {
+                                  "Start": 18,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                                },
+                                {
+                                  "Start": 24,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P280"
+                                },
+                                {
+                                  "Start": 30,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P316"
+                                },
+                                {
+                                  "Start": 41,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P308+P316"
+                                },
+                                {
+                                  "Start": 52,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P318"
+                                },
+                                {
+                                  "Start": 58,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P321"
+                                },
+                                {
+                                  "Start": 64,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                                },
+                                {
+                                  "Start": 70,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P405"
+                                },
+                                {
+                                  "Start": 80,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 21,
+                        "Name": "Pictogram(s)",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "          ",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Irritant"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 21,
+                        "Name": "Signal",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Warning",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 21,
+                        "Name": "GHS Hazard Statements",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "H302: Harmful if swallowed [Warning Acute toxicity, oral]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H302"
+                                },
+                                {
+                                  "Start": 28,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 21,
+                        "Name": "Precautionary Statement Codes",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "P264, P270, P301+P317, P330, and P501 (click each P-code to see the statement)",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                                },
+                                {
+                                  "Start": 6,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                                },
+                                {
+                                  "Start": 12,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P317"
+                                },
+                                {
+                                  "Start": 23,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                                },
+                                {
+                                  "Start": 33,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 30,
+            "SourceName": "Regulation (EC) No 1272/2008 of the European Parliament and of the Council",
+            "SourceID": "056-003-00-2",
+            "Name": "barium carbonate",
+            "Description": "Regulation (EC) No 1272/2008 of the European Parliament and of the Council of 16 December 2008 on classification, labelling and packaging of substances and mixtures.",
+            "URL": "https://eur-lex.europa.eu/eli/reg/2008/1272/oj",
+            "LicenseNote": "The copyright for the editorial content of this source, the summaries of EU legislation and the consolidated texts, which is owned by the EU, is licensed under the Creative Commons Attribution 4.0 International licence.",
+            "LicenseURL": "https://eur-lex.europa.eu/content/legal-notice/legal-notice.html",
+            "ANID": 392481,
+            "SortOrder": 100000
+          },
+          {
+            "ReferenceNumber": 16,
+            "SourceName": "European Chemicals Agency (ECHA)",
+            "SourceID": "73128",
+            "Name": "Barium carbonate (EC: 208-167-3)",
+            "Description": "The information provided here is aggregated from the \"Notified classification and labelling\" from ECHA's C&L Inventory. Read more: https://echa.europa.eu/information-on-chemicals/cl-inventory-database",
+            "URL": "https://chem.echa.europa.eu/substance-search?searchText=208-167-3",
+            "LicenseNote": "Use of the information, documents and data from the ECHA website is subject to the terms and conditions of this Legal Notice, and subject to other binding limitations provided for under applicable law, the information, documents and data made available on the ECHA website may be reproduced, distributed and/or used, totally or in part, for non-commercial purposes provided that ECHA is acknowledged as the source: \"Source: European Chemicals Agency, http://echa.europa.eu/\". Such acknowledgement must be included in each copy of the material. ECHA permits and encourages organisations and individuals to create links to the ECHA website under the following cumulative conditions: Links can only be made to webpages that provide a link to the Legal Notice page.",
+            "LicenseURL": "https://echa.europa.eu/web/guest/legal-notice",
+            "ANID": 1872726,
+            "SortOrder": 4535
+          },
+          {
+            "ReferenceNumber": 28,
+            "SourceName": "NITE-CMC",
+            "SourceID": "H26_B_077_R_031",
+            "Name": "Barium carbonate - FY2014 (Revised classification)",
+            "Description": "The chemical classification in this section was conducted by the Chemical Management Center (CMC) of Japan National Institute of Technology and Evaluation (NITE) in accordance with GHS Classification Guidance for the Japanese Government, and is intended to provide a reference for preparing GHS labelling and SDS for users.",
+            "URL": "https://www.chem-info.nite.go.jp/chem/english/ghs/14-mhlw-2077e.html",
+            "LicenseURL": "https://www.chem-info.nite.go.jp/en/chem/chrip/chrip_search/html/condUse.html",
+            "ANID": 39312346,
+            "SortOrder": 2014
+          },
+          {
+            "ReferenceNumber": 27,
+            "SourceName": "NITE-CMC",
+            "SourceID": "1332",
+            "Name": "Barium carbonate - FY2006 (New/original classication)",
+            "Description": "The chemical classification in this section was conducted by the Chemical Management Center (CMC) of Japan National Institute of Technology and Evaluation (NITE) in accordance with GHS Classification Guidance for the Japanese Government, and is intended to provide a reference for preparing GHS labelling and SDS for users.",
+            "URL": "https://www.chem-info.nite.go.jp/chem/english/ghs/06-imcg-1320e.html",
+            "LicenseURL": "https://www.chem-info.nite.go.jp/en/chem/chrip/chrip_search/html/condUse.html",
+            "ANID": 8787559,
+            "SortOrder": 2006
+          },
+          {
+            "ReferenceNumber": 21,
+            "SourceName": "Hazardous Chemical Information System (HCIS), Safe Work Australia",
+            "SourceID": "334",
+            "Name": "barium carbonate",
+            "Description": "The Hazardous Chemical Information System (HCIS) at the Safe Work Australia is a database of chemical classifications and workplace exposure standards. It allows users to find information on chemicals that have been classified in accordance with the GHS or which have an Australian Workplace Exposure Standard.",
+            "URL": "https://hcis-old.safeworkaustralia.gov.au/HazardousChemical/Details?chemicalID=334",
+            "ANID": 2279123,
+            "SortOrder": 10
+          }
+        ]
+      }
+    },
+    "color_form": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 10563,
+        "RecordTitle": "Barium Carbonate",
+        "Section": [
+          {
+            "TOCHeading": "Chemical and Physical Properties",
+            "Description": "Various chemical and physical properties that are experimentally determined for this compound.  See also the Safety and Hazard Properties section (if available), which has additional properties pertinent to chemical safety and hazards.",
+            "Section": [
+              {
+                "TOCHeading": "Experimental Properties",
+                "Description": "Various experimentally determined properties for this compound.  See also the Safety and Hazard Properties section (if available), which has additional properties pertinent to chemical safety and hazards.",
+                "Section": [
+                  {
+                    "TOCHeading": "Color/Form",
+                    "Description": "Color is the aspect of any object that may be described in terms of hue, lightness, and saturation.",
+                    "URL": "https://www.britannica.com/science/color",
+                    "Information": [
+                      {
+                        "ReferenceNumber": 22,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "O'Neil, M.J. (ed.). The Merck Index - An Encyclopedia of Chemicals, Drugs, and Biologicals. Whitehouse Station, NJ:  Merck and Co., Inc., 2006., p. 164"
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "O'Neil, M.J. (ed.). The Merck Index - An Encyclopedia of Chemicals, Drugs, and Biologicals. Whitehouse Station, NJ:  Merck and Co., Inc., 2006., p. 164",
+                            "Matched": {
+                              "PCLID": 900075794,
+                              "Citation": "O'Neil, M.J. (ed.). The Merck Index - An Encyclopedia of Chemicals, Drugs, and Biologicals. Whitehouse Station, NJ:  Merck and Co., Inc., 2006., p. 164"
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "White, heavy powder"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 22,
+            "SourceName": "Hazardous Substances Data Bank (HSDB)",
+            "SourceID": "950",
+            "Name": "Barium carbonate",
+            "Description": "The Hazardous Substances Data Bank (HSDB) is a toxicology database that focuses on the toxicology of potentially hazardous chemicals. It provides information on human exposure, industrial hygiene, emergency handling procedures, environmental fate, regulatory requirements, nanomaterials, and related areas. The information in HSDB has been assessed by a Scientific Review Panel.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/source/hsdb/950",
+            "LicenseURL": "https://www.nlm.nih.gov/web_policies.html",
+            "IsToxnet": true,
+            "ANID": 863
+          }
+        ]
+      }
+    },
+    "solubility": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 10563,
+        "RecordTitle": "Barium Carbonate",
+        "Section": [
+          {
+            "TOCHeading": "Chemical and Physical Properties",
+            "Description": "Various chemical and physical properties that are experimentally determined for this compound.  See also the Safety and Hazard Properties section (if available), which has additional properties pertinent to chemical safety and hazards.",
+            "Section": [
+              {
+                "TOCHeading": "Experimental Properties",
+                "Description": "Various experimentally determined properties for this compound.  See also the Safety and Hazard Properties section (if available), which has additional properties pertinent to chemical safety and hazards.",
+                "Section": [
+                  {
+                    "TOCHeading": "Solubility",
+                    "Description": "The solubility of a substance is the amount of that substance that will dissolve in a given amount of solvent. The default solvent is water, if not indicated.",
+                    "URL": "https://chem.libretexts.org/Courses/Purdue/Purdue%3A_Chem_26505%3A_Organic_Chemistry_I_(Lipton)/Chapter_4._Intermolecular_Forces_and_Physical_Properties/4.4_Solubility",
+                    "Information": [
+                      {
+                        "ReferenceNumber": 22,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "Lide, D.R. CRC Handbook of Chemistry and Physics 88TH    Edition 2007-2008. CRC Press, Taylor & Francis, Boca Raton,    FL 2007, p. 4-49"
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "Lide, D.R. CRC Handbook of Chemistry and Physics 88TH    Edition 2007-2008. CRC Press, Taylor & Francis, Boca Raton,    FL 2007, p. 4-49",
+                            "Matched": {
+                              "PCLID": 906291949,
+                              "Citation": "Lide, D.R. CRC Handbook of Chemistry and Physics 88TH    Edition 2007-2008. CRC Press, Taylor & Francis, Boca Raton,    FL 2007, p. 4-49"
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "In water, 0.0014 g/100 g at 20 °C",
+                              "Markup": [
+                                {
+                                  "Start": 3,
+                                  "Length": 5,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/water",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-962"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 22,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "O'Neil, M.J. (ed.). The Merck Index - An Encyclopedia of Chemicals, Drugs, and Biologicals. Whitehouse Station, NJ:  Merck and Co., Inc., 2006., p. 164"
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "O'Neil, M.J. (ed.). The Merck Index - An Encyclopedia of Chemicals, Drugs, and Biologicals. Whitehouse Station, NJ:  Merck and Co., Inc., 2006., p. 164",
+                            "Matched": {
+                              "PCLID": 900075794,
+                              "Citation": "O'Neil, M.J. (ed.). The Merck Index - An Encyclopedia of Chemicals, Drugs, and Biologicals. Whitehouse Station, NJ:  Merck and Co., Inc., 2006., p. 164"
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Slightly soluble (1:1000) in carbon dioxide-water; soluble in dilute hydrochloric acid, nitric acid or acetic acid; soluble in ammonium chloride or ammonium nitrate solutions",
+                              "Markup": [
+                                {
+                                  "Start": 29,
+                                  "Length": 14,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/carbon%20dioxide",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-280"
+                                },
+                                {
+                                  "Start": 44,
+                                  "Length": 5,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/water",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-962"
+                                },
+                                {
+                                  "Start": 69,
+                                  "Length": 17,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/hydrochloric%20acid",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-313"
+                                },
+                                {
+                                  "Start": 88,
+                                  "Length": 11,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/nitric%20acid",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-944"
+                                },
+                                {
+                                  "Start": 103,
+                                  "Length": 11,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/acetic%20acid",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-176"
+                                },
+                                {
+                                  "Start": 127,
+                                  "Length": 17,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/ammonium%20chloride",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-25517"
+                                },
+                                {
+                                  "Start": 148,
+                                  "Length": 16,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/ammonium%20nitrate",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-22985"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 22,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "Lewis, R.J. Sr.; Hawley's Condensed Chemical Dictionary 15th  Edition. John Wiley & Sons, Inc. New York, NY 2007., p. 122"
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "Lewis, R.J. Sr.; Hawley's Condensed Chemical Dictionary 15th  Edition. John Wiley & Sons, Inc. New York, NY 2007., p. 122",
+                            "Matched": {
+                              "PCLID": 900046550,
+                              "Citation": "Lewis, R.J. Sr.; Hawley's Condensed Chemical Dictionary 15th  Edition. John Wiley & Sons, Inc. New York, NY 2007., p. 122"
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Insoluble in sulfuric acid",
+                              "Markup": [
+                                {
+                                  "Start": 13,
+                                  "Length": 13,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/sulfuric%20acid",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-1118"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 22,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "Lewis, R.J. Sr. (ed) Sax's Dangerous Properties of Industrial Materials. 11th Edition. Wiley-Interscience, Wiley & Sons, Inc. Hoboken, NJ. 2004., p. 340"
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "Lewis, R.J. Sr. (ed) Sax's Dangerous Properties of Industrial Materials. 11th Edition. Wiley-Interscience, Wiley & Sons, Inc. Hoboken, NJ. 2004., p. 340",
+                            "Matched": {
+                              "PCLID": 906287468,
+                              "Citation": "Lewis, R.J. Sr. (ed) Sax's Dangerous Properties of Industrial Materials. 11th Edition. Wiley-Interscience, Wiley & Sons, Inc. Hoboken, NJ. 2004., p. 340"
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Insoluble in ethanol"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 23,
+                        "Name": "",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Solubility in water, g/100ml at 20 °C: 0.002 (very poor)",
+                              "Markup": [
+                                {
+                                  "Start": 14,
+                                  "Length": 5,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/water",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-962"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 22,
+            "SourceName": "Hazardous Substances Data Bank (HSDB)",
+            "SourceID": "950",
+            "Name": "Barium carbonate",
+            "Description": "The Hazardous Substances Data Bank (HSDB) is a toxicology database that focuses on the toxicology of potentially hazardous chemicals. It provides information on human exposure, industrial hygiene, emergency handling procedures, environmental fate, regulatory requirements, nanomaterials, and related areas. The information in HSDB has been assessed by a Scientific Review Panel.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/source/hsdb/950",
+            "LicenseURL": "https://www.nlm.nih.gov/web_policies.html",
+            "IsToxnet": true,
+            "ANID": 863
+          },
+          {
+            "ReferenceNumber": 23,
+            "SourceName": "ILO-WHO International Chemical Safety Cards (ICSCs)",
+            "SourceID": "0777",
+            "Name": "BARIUM CARBONATE",
+            "Description": "The International Chemical Safety Cards (ICSCs) are data sheets intended to provide essential safety and health information on chemicals in a clear and concise way. The primary aim of the Cards is to promote the safe use of chemicals in the workplace.",
+            "URL": "https://chemicalsafety.ilo.org/dyn/icsc/showcard.display?p_card_id=0777",
+            "LicenseNote": "Creative Commons CC BY 4.0",
+            "LicenseURL": "https://www.ilo.org/global/copyright/lang--en/index.htm",
+            "ANID": 2260657
+          }
+        ]
+      }
+    },
+    "cas": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 10563,
+        "RecordTitle": "Barium Carbonate",
+        "Section": [
+          {
+            "TOCHeading": "Names and Identifiers",
+            "Description": "Chemical names, synonyms, identifiers, and descriptors.",
+            "Section": [
+              {
+                "TOCHeading": "Other Identifiers",
+                "Description": "Other identifiers assigned to this chemical.",
+                "Section": [
+                  {
+                    "TOCHeading": "CAS",
+                    "Description": "A CAS Registry Number (also called CAS RN or CAS Number) is a proprietary registry number assigned by the Chemical Abstracts Service (CAS) division of the American Chemical Society (ACS).  It is a numeric identifier that can contain up to 10 digits, divided by hyphens into three parts.",
+                    "URL": "https://www.cas.org/cas-data/cas-registry",
+                    "DisplayControls": {
+                      "ShowAtMost": 2
+                    },
+                    "Information": [
+                      {
+                        "ReferenceNumber": 2,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "513-77-9"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 4,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "513-77-9"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 6,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "513-77-9"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 7,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "25070-31-9"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 12,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "513-77-9"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 13,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "513-77-9"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 14,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "513-77-9"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 17,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "513-77-9"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 18,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "513-77-9"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 22,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "513-77-9"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 23,
+                        "Name": "",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "513-77-9"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 26,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "513-77-9"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 29,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "513-77-9"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 2,
+            "SourceName": "Australian Industrial Chemicals Introduction Scheme (AICIS)",
+            "SourceID": "as_4616",
+            "Name": "Carbonic acid, barium salt (1:1)",
+            "Description": "The Australian Industrial Chemicals Introduction Scheme (AICIS) helps protect the environment by finding out the risks of industrial chemicals and recommending ways to promote their safer use. They regulate chemicals (including polymers) that are manufactured or imported into Australia for an industrial use, such as in inks, paints, adhesives, solvents, cosmetics and personal care products, cleaning products, as well as in manufacturing, construction and mining applications.",
+            "URL": "https://services.industrialchemicals.gov.au/search-assessments/",
+            "LicenseURL": "https://www.industrialchemicals.gov.au/copyright",
+            "ANID": 39364429
+          },
+          {
+            "ReferenceNumber": 4,
+            "SourceName": "CAMEO Chemicals",
+            "SourceID": "8302",
+            "Name": "BARIUM CARBONATE",
+            "Description": "CAMEO Chemicals is a chemical database designed for people who are involved in hazardous material incident response and planning. CAMEO Chemicals contains a library with thousands of datasheets containing response-related information and recommendations for hazardous materials that are commonly transported, used, or stored in the United States. CAMEO Chemicals was developed by the National Oceanic and Atmospheric Administration's Office of Response and Restoration in partnership with the Environmental Protection Agency's Office of Emergency Management.",
+            "URL": "https://cameochemicals.noaa.gov/chemical/8302",
+            "LicenseNote": "CAMEO Chemicals and all other CAMEO products are available at no charge to those organizations and individuals (recipients) responsible for the safe handling of chemicals. However, some of the chemical data itself is subject to the copyright restrictions of the companies or organizations that provided the data.",
+            "LicenseURL": "https://cameochemicals.noaa.gov/help/reference/terms_and_conditions.htm?d_f=false",
+            "ANID": 756850
+          },
+          {
+            "ReferenceNumber": 6,
+            "SourceName": "ChemIDplus",
+            "SourceID": "0000513779",
+            "Name": "Barium carbonate",
+            "Description": "ChemIDplus is a free, web search system that provides access to the structure and nomenclature authority files used for the identification of chemical substances cited in National Library of Medicine (NLM) databases, including the TOXNET system.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/substance/?source=chemidplus&sourceid=0000513779",
+            "LicenseURL": "https://www.nlm.nih.gov/copyright.html",
+            "IsToxnet": true,
+            "ANID": 772562
+          },
+          {
+            "ReferenceNumber": 7,
+            "SourceName": "ChemIDplus",
+            "SourceID": "0025070319",
+            "Name": "Carbonic acid, barium salt",
+            "Description": "ChemIDplus is a free, web search system that provides access to the structure and nomenclature authority files used for the identification of chemical substances cited in National Library of Medicine (NLM) databases, including the TOXNET system.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/substance/?source=chemidplus&sourceid=0025070319",
+            "LicenseURL": "https://www.nlm.nih.gov/copyright.html",
+            "IsToxnet": true,
+            "ANID": 868182
+          },
+          {
+            "ReferenceNumber": 12,
+            "SourceName": "EPA Chemical Data Reporting (CDR)",
+            "SourceID": "41b7768664abf8b9510c3dc5d5ad00a8",
+            "Name": "Carbonic acid, barium salt (1:1)",
+            "Description": "The non-confidential content of the EPA Chemical Data Reporting.",
+            "URL": "https://www.epa.gov/chemical-data-reporting",
+            "LicenseNote": "The U.S. Government retains a nonexclusive, royalty-free license to publish or reproduce these documents, or allow others to do so, for U.S. Government purposes. These documents may be freely distributed and used for non-commercial, scientific and educational purposes.",
+            "LicenseURL": "https://www.epa.gov/web-policies-and-procedures/epa-disclaimers#copyright",
+            "ANID": 38381347
+          },
+          {
+            "ReferenceNumber": 13,
+            "SourceName": "EPA Chemicals under the TSCA",
+            "SourceID": "62793bc0c9b91421c60aea5dd76fe5e0",
+            "Name": "Carbonic acid, barium salt (1:1)",
+            "Description": "EPA Chemicals under the Toxic Substances Control Act (TSCA) collection contains information on chemicals and their regulations under TSCA.",
+            "URL": "https://www.epa.gov/chemicals-under-tsca",
+            "LicenseURL": "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources",
+            "ANID": 38391527
+          },
+          {
+            "ReferenceNumber": 14,
+            "SourceName": "EPA DSSTox",
+            "SourceID": "DTXSID1029623",
+            "Name": "Carbonic acid, barium salt (1:1)",
+            "Description": "DSSTox provides a high quality public chemistry resource for supporting improved predictive toxicology.",
+            "URL": "https://comptox.epa.gov/dashboard/DTXSID1029623",
+            "LicenseURL": "https://www.epa.gov/privacy/privacy-act-laws-policies-and-resources",
+            "ANID": 1155578
+          },
+          {
+            "ReferenceNumber": 17,
+            "SourceName": "European Chemicals Agency (ECHA)",
+            "SourceID": "208-167-3",
+            "Name": "Barium carbonate",
+            "Description": "The European Chemicals Agency (ECHA) is an agency of the European Union which is the driving force among regulatory authorities in implementing the EU's groundbreaking chemicals legislation for the benefit of human health and the environment as well as for innovation and competitiveness.",
+            "URL": "https://chem.echa.europa.eu/100.007.426",
+            "LicenseNote": "Use of the information, documents and data from the ECHA website is subject to the terms and conditions of this Legal Notice, and subject to other binding limitations provided for under applicable law, the information, documents and data made available on the ECHA website may be reproduced, distributed and/or used, totally or in part, for non-commercial purposes provided that ECHA is acknowledged as the source: \"Source: European Chemicals Agency, http://echa.europa.eu/\". Such acknowledgement must be included in each copy of the material. ECHA permits and encourages organisations and individuals to create links to the ECHA website under the following cumulative conditions: Links can only be made to webpages that provide a link to the Legal Notice page.",
+            "LicenseURL": "https://echa.europa.eu/web/guest/legal-notice",
+            "ANID": 1979005
+          },
+          {
+            "ReferenceNumber": 18,
+            "SourceName": "FDA Global Substance Registration System (GSRS)",
+            "SourceID": "6P669D8HQ8",
+            "Name": "BARIUM CARBONATE",
+            "Description": "The FDA Global Substance Registration System (GSRS) enables the efficient and accurate exchange of information on what substances are in regulated products. Instead of relying on names, which vary across regulatory domains, countries, and regions, the GSRS knowledge base makes it possible for substances to be defined by standardized, scientific descriptions.",
+            "URL": "https://gsrs.ncats.nih.gov/ginas/app/beta/substances/6P669D8HQ8",
+            "LicenseNote": "Unless otherwise noted, the contents of the FDA website (www.fda.gov), both text and graphics, are not copyrighted. They are in the public domain and may be republished, reprinted and otherwise used freely by anyone without the need to obtain permission from FDA. Credit to the U.S. Food and Drug Administration as the source is appreciated but not required.",
+            "LicenseURL": "https://www.fda.gov/about-fda/about-website/website-policies#linking",
+            "ANID": 5826242
+          },
+          {
+            "ReferenceNumber": 22,
+            "SourceName": "Hazardous Substances Data Bank (HSDB)",
+            "SourceID": "950",
+            "Name": "Barium carbonate",
+            "Description": "The Hazardous Substances Data Bank (HSDB) is a toxicology database that focuses on the toxicology of potentially hazardous chemicals. It provides information on human exposure, industrial hygiene, emergency handling procedures, environmental fate, regulatory requirements, nanomaterials, and related areas. The information in HSDB has been assessed by a Scientific Review Panel.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/source/hsdb/950",
+            "LicenseURL": "https://www.nlm.nih.gov/web_policies.html",
+            "IsToxnet": true,
+            "ANID": 863
+          },
+          {
+            "ReferenceNumber": 23,
+            "SourceName": "ILO-WHO International Chemical Safety Cards (ICSCs)",
+            "SourceID": "0777",
+            "Name": "BARIUM CARBONATE",
+            "Description": "The International Chemical Safety Cards (ICSCs) are data sheets intended to provide essential safety and health information on chemicals in a clear and concise way. The primary aim of the Cards is to promote the safe use of chemicals in the workplace.",
+            "URL": "https://chemicalsafety.ilo.org/dyn/icsc/showcard.display?p_card_id=0777",
+            "LicenseNote": "Creative Commons CC BY 4.0",
+            "LicenseURL": "https://www.ilo.org/global/copyright/lang--en/index.htm",
+            "ANID": 2260657
+          },
+          {
+            "ReferenceNumber": 26,
+            "SourceName": "New Zealand Environmental Protection Authority (EPA)",
+            "SourceID": "2f1ce54f10e5f14d1ac29bf4ac899dbb",
+            "Name": "Barium carbonate",
+            "Description": "The New Zealand Environmental Protection Authority is a government agency for regulating activities that affect Aotearoa New Zealand's environment.",
+            "URL": "https://www.epa.govt.nz/industry-areas/hazardous-substances/guidance-for-importers-and-manufacturers/hazardous-substances-databases/",
+            "LicenseNote": "This work is licensed under the Creative Commons Attribution-ShareAlike 4.0 International licence.",
+            "LicenseURL": "https://www.epa.govt.nz/about-this-site/general-copyright-statement/",
+            "ANID": 37153203
+          },
+          {
+            "ReferenceNumber": 29,
+            "SourceName": "PAC Chemical Database, U.S. Department of Energy",
+            "SourceID": "513-77-9",
+            "Name": "Barium carbonate",
+            "Description": "",
+            "URL": "https://emhub1.energy.gov/pacteel/search#513-77-9",
+            "LicenseURL": "https://www.energy.gov/web-policies",
+            "ANID": 56698740
+          }
+        ]
+      }
+    }
+  },
+  "ghs": {
+    "Record": {
+      "RecordType": "CID",
+      "RecordNumber": 10563,
+      "RecordTitle": "Barium Carbonate",
+      "Section": [
+        {
+          "TOCHeading": "Safety and Hazards",
+          "Description": "Information on safety and hazards for this compound, including safety/hazards properties, reactivity, incompatibilities, management techniques, first aid treatments, and more.  For toxicity and related information, please see the Toxicity section.",
+          "Section": [
+            {
+              "TOCHeading": "Hazards Identification",
+              "Description": "This section identifies the hazards of the chemical presented on the safety data sheet (SDS) and the appropriate warning information associated with those hazards.  The information in this section includes, but are not limited to, the hazard classification of the chemical, signal word, pictograms, hazard statements and precautionary statements.",
+              "URL": "https://www.osha.gov/sites/default/files/publications/OSHA3514.pdf",
+              "Section": [
+                {
+                  "TOCHeading": "GHS Classification",
+                  "Description": "GHS (Globally Harmonized System of Classification and Labelling of Chemicals) is a United Nations system to identify hazardous chemicals and to inform users about these hazards. GHS has been adopted by many countries around the world and is now also used as the basis for international and national transport regulations for dangerous goods. The GHS hazard statements, class categories, pictograms, signal words, and the precautionary statements can be found on the PubChem GHS page.",
+                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/",
+                  "DisplayControls": {
+                    "CreateTable": {
+                      "FromInformationIn": "ThisSection",
+                      "NumberOfColumns": 2,
+                      "ColumnContents": [
+                        "Name",
+                        "Value"
+                      ]
+                    },
+                    "ShowAtMost": 1
+                  },
+                  "Information": [
+                    {
+                      "ReferenceNumber": 30,
+                      "Name": "Pictogram(s)",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "          ",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+                                "Type": "Icon",
+                                "Extra": "Irritant"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 30,
+                      "Name": "Signal",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "Warning",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 30,
+                      "Name": "GHS Hazard Statements",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "H302: Harmful if swallowed [Warning Acute toxicity, oral]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H302"
+                              },
+                              {
+                                "Start": 28,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 30,
+                      "Name": "Precautionary Statement Codes",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "P264, P270, P301+P317, P330, and P501 (click each P-code to see the statement)",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                              },
+                              {
+                                "Start": 6,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                              },
+                              {
+                                "Start": 12,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P317"
+                              },
+                              {
+                                "Start": 23,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                              },
+                              {
+                                "Start": 33,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 16,
+                      "Name": "Note",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "This chemical does not meet GHS hazard criteria for 8.9% (137  of 1535) of reports.",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 83,
+                                "Type": "Italics"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 16,
+                      "Name": "Pictogram(s)",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "          ",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+                                "Type": "Icon",
+                                "Extra": "Irritant"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 16,
+                      "Name": "Signal",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "Warning",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 16,
+                      "Name": "GHS Hazard Statements",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "H302 (91%): Harmful if swallowed [Warning Acute toxicity, oral]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H302"
+                              },
+                              {
+                                "Start": 34,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H332 (29.1%): Harmful if inhaled [Warning Acute toxicity, inhalation]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H332"
+                              },
+                              {
+                                "Start": 34,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 16,
+                      "Name": "Precautionary Statement Codes",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "P261, P264, P270, P271, P301+P317, P304+P340, P317, P330, and P501 (click each P-code to see the statement)",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P261"
+                              },
+                              {
+                                "Start": 6,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                              },
+                              {
+                                "Start": 12,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                              },
+                              {
+                                "Start": 18,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P271"
+                              },
+                              {
+                                "Start": 24,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P317"
+                              },
+                              {
+                                "Start": 35,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P304+P340"
+                              },
+                              {
+                                "Start": 46,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P317"
+                              },
+                              {
+                                "Start": 52,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                              },
+                              {
+                                "Start": 62,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 16,
+                      "Name": "ECHA C&L Notifications Summary",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "Aggregated GHS information provided per 1535 reports by companies from 8 notifications to the ECHA C&L Inventory. Each notification may be associated with multiple companies.",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 178,
+                                "Type": "Italics"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "Reported as not meeting GHS hazard criteria per 137 of 1535 reports by companies.",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 81,
+                                "Type": "Italics"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "There are 7 notifications provided by 1398 of 1535 reports by companies with hazard statement code(s).",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 102,
+                                "Type": "Italics"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "Information may vary between notifications depending on impurities, additives, and other factors. The percentage value in parenthesis indicates the notified classification ratio from companies that provide hazard codes. Only hazard codes with percentage values above 10% are shown. For more detailed information, please visit  ECHA C&L website.",
+                            "Markup": [
+                              {
+                                "Start": 327,
+                                "Length": 20,
+                                "URL": "https://chem.echa.europa.eu/substance-search?searchText=208-167-3"
+                              },
+                              {
+                                "Start": 0,
+                                "Length": 348,
+                                "Type": "Italics"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 28,
+                      "Name": "Pictogram(s)",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "          ",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS06.svg",
+                                "Type": "Icon",
+                                "Extra": "Acute Toxic"
+                              },
+                              {
+                                "Start": 1,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+                                "Type": "Icon",
+                                "Extra": "Irritant"
+                              },
+                              {
+                                "Start": 2,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+                                "Type": "Icon",
+                                "Extra": "Health Hazard"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 28,
+                      "Name": "Signal",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "Danger",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 28,
+                      "Name": "GHS Hazard Statements",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "H301: Toxic if swallowed [Danger Acute toxicity, oral]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H301"
+                              },
+                              {
+                                "Start": 26,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H335: May cause respiratory irritation [Warning Specific target organ toxicity, single exposure; Respiratory tract irritation]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H335"
+                              },
+                              {
+                                "Start": 40,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H370: Causes damage to organs [Danger Specific target organ toxicity, single exposure]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H370"
+                              },
+                              {
+                                "Start": 31,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H372: Causes damage to organs through prolonged or repeated exposure [Danger Specific target organ toxicity, repeated exposure]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H372"
+                              },
+                              {
+                                "Start": 70,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 28,
+                      "Name": "Precautionary Statement Codes",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "P260, P261, P264, P270, P271, P301+P316, P304+P340, P308+P316, P319, P321, P330, P403+P233, P405, and P501 (click each P-code to see the statement)",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P260"
+                              },
+                              {
+                                "Start": 6,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P261"
+                              },
+                              {
+                                "Start": 12,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                              },
+                              {
+                                "Start": 18,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                              },
+                              {
+                                "Start": 24,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P271"
+                              },
+                              {
+                                "Start": 30,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P316"
+                              },
+                              {
+                                "Start": 41,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P304+P340"
+                              },
+                              {
+                                "Start": 52,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P308+P316"
+                              },
+                              {
+                                "Start": 63,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P319"
+                              },
+                              {
+                                "Start": 69,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P321"
+                              },
+                              {
+                                "Start": 75,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                              },
+                              {
+                                "Start": 81,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P403+P233"
+                              },
+                              {
+                                "Start": 92,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P405"
+                              },
+                              {
+                                "Start": 102,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 27,
+                      "Name": "Pictogram(s)",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "          ",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS06.svg",
+                                "Type": "Icon",
+                                "Extra": "Acute Toxic"
+                              },
+                              {
+                                "Start": 1,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+                                "Type": "Icon",
+                                "Extra": "Health Hazard"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 27,
+                      "Name": "Signal",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "Danger",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 27,
+                      "Name": "GHS Hazard Statements",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "H301: Toxic if swallowed [Danger Acute toxicity, oral]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H301"
+                              },
+                              {
+                                "Start": 26,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H361: Suspected of damaging fertility or the unborn child [Warning Reproductive toxicity]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H361"
+                              },
+                              {
+                                "Start": 59,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H370: Causes damage to organs [Danger Specific target organ toxicity, single exposure]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H370"
+                              },
+                              {
+                                "Start": 31,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 27,
+                      "Name": "Precautionary Statement Codes",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "P203, P260, P264, P270, P280, P301+P316, P308+P316, P318, P321, P330, P405, and P501 (click each P-code to see the statement)",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P203"
+                              },
+                              {
+                                "Start": 6,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P260"
+                              },
+                              {
+                                "Start": 12,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                              },
+                              {
+                                "Start": 18,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                              },
+                              {
+                                "Start": 24,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P280"
+                              },
+                              {
+                                "Start": 30,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P316"
+                              },
+                              {
+                                "Start": 41,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P308+P316"
+                              },
+                              {
+                                "Start": 52,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P318"
+                              },
+                              {
+                                "Start": 58,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P321"
+                              },
+                              {
+                                "Start": 64,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                              },
+                              {
+                                "Start": 70,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P405"
+                              },
+                              {
+                                "Start": 80,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 21,
+                      "Name": "Pictogram(s)",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "          ",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+                                "Type": "Icon",
+                                "Extra": "Irritant"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 21,
+                      "Name": "Signal",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "Warning",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 21,
+                      "Name": "GHS Hazard Statements",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "H302: Harmful if swallowed [Warning Acute toxicity, oral]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H302"
+                              },
+                              {
+                                "Start": 28,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 21,
+                      "Name": "Precautionary Statement Codes",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "P264, P270, P301+P317, P330, and P501 (click each P-code to see the statement)",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                              },
+                              {
+                                "Start": 6,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                              },
+                              {
+                                "Start": 12,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P317"
+                              },
+                              {
+                                "Start": 23,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                              },
+                              {
+                                "Start": 33,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "Reference": [
+        {
+          "ReferenceNumber": 30,
+          "SourceName": "Regulation (EC) No 1272/2008 of the European Parliament and of the Council",
+          "SourceID": "056-003-00-2",
+          "Name": "barium carbonate",
+          "Description": "Regulation (EC) No 1272/2008 of the European Parliament and of the Council of 16 December 2008 on classification, labelling and packaging of substances and mixtures.",
+          "URL": "https://eur-lex.europa.eu/eli/reg/2008/1272/oj",
+          "LicenseNote": "The copyright for the editorial content of this source, the summaries of EU legislation and the consolidated texts, which is owned by the EU, is licensed under the Creative Commons Attribution 4.0 International licence.",
+          "LicenseURL": "https://eur-lex.europa.eu/content/legal-notice/legal-notice.html",
+          "ANID": 392481,
+          "SortOrder": 100000
+        },
+        {
+          "ReferenceNumber": 16,
+          "SourceName": "European Chemicals Agency (ECHA)",
+          "SourceID": "73128",
+          "Name": "Barium carbonate (EC: 208-167-3)",
+          "Description": "The information provided here is aggregated from the \"Notified classification and labelling\" from ECHA's C&L Inventory. Read more: https://echa.europa.eu/information-on-chemicals/cl-inventory-database",
+          "URL": "https://chem.echa.europa.eu/substance-search?searchText=208-167-3",
+          "LicenseNote": "Use of the information, documents and data from the ECHA website is subject to the terms and conditions of this Legal Notice, and subject to other binding limitations provided for under applicable law, the information, documents and data made available on the ECHA website may be reproduced, distributed and/or used, totally or in part, for non-commercial purposes provided that ECHA is acknowledged as the source: \"Source: European Chemicals Agency, http://echa.europa.eu/\". Such acknowledgement must be included in each copy of the material. ECHA permits and encourages organisations and individuals to create links to the ECHA website under the following cumulative conditions: Links can only be made to webpages that provide a link to the Legal Notice page.",
+          "LicenseURL": "https://echa.europa.eu/web/guest/legal-notice",
+          "ANID": 1872726,
+          "SortOrder": 4535
+        },
+        {
+          "ReferenceNumber": 28,
+          "SourceName": "NITE-CMC",
+          "SourceID": "H26_B_077_R_031",
+          "Name": "Barium carbonate - FY2014 (Revised classification)",
+          "Description": "The chemical classification in this section was conducted by the Chemical Management Center (CMC) of Japan National Institute of Technology and Evaluation (NITE) in accordance with GHS Classification Guidance for the Japanese Government, and is intended to provide a reference for preparing GHS labelling and SDS for users.",
+          "URL": "https://www.chem-info.nite.go.jp/chem/english/ghs/14-mhlw-2077e.html",
+          "LicenseURL": "https://www.chem-info.nite.go.jp/en/chem/chrip/chrip_search/html/condUse.html",
+          "ANID": 39312346,
+          "SortOrder": 2014
+        },
+        {
+          "ReferenceNumber": 27,
+          "SourceName": "NITE-CMC",
+          "SourceID": "1332",
+          "Name": "Barium carbonate - FY2006 (New/original classication)",
+          "Description": "The chemical classification in this section was conducted by the Chemical Management Center (CMC) of Japan National Institute of Technology and Evaluation (NITE) in accordance with GHS Classification Guidance for the Japanese Government, and is intended to provide a reference for preparing GHS labelling and SDS for users.",
+          "URL": "https://www.chem-info.nite.go.jp/chem/english/ghs/06-imcg-1320e.html",
+          "LicenseURL": "https://www.chem-info.nite.go.jp/en/chem/chrip/chrip_search/html/condUse.html",
+          "ANID": 8787559,
+          "SortOrder": 2006
+        },
+        {
+          "ReferenceNumber": 21,
+          "SourceName": "Hazardous Chemical Information System (HCIS), Safe Work Australia",
+          "SourceID": "334",
+          "Name": "barium carbonate",
+          "Description": "The Hazardous Chemical Information System (HCIS) at the Safe Work Australia is a database of chemical classifications and workplace exposure standards. It allows users to find information on chemicals that have been classified in accordance with the GHS or which have an Australian Workplace Exposure Standard.",
+          "URL": "https://hcis-old.safeworkaustralia.gov.au/HazardousChemical/Details?chemicalID=334",
+          "ANID": 2279123,
+          "SortOrder": 10
+        }
+      ]
+    }
+  },
+  "fetched_on": "2026-12-11",
+  "source": {
+    "name": "PubChem",
+    "endpoint": "https://pubchem.ncbi.nlm.nih.gov/rest",
+    "license": "public domain (US NIH)",
+    "cid": 10563
+  }
+}

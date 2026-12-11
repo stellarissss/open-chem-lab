@@ -1,0 +1,76 @@
+{
+  "compound_id": "copper_chloride_dihydrate",
+  "generated_by": "tools/batch-intake.py crosscheck",
+  "date": "2026-12-11",
+  "ok": true,
+  "checks": [
+    {
+      "name": "schema_compound",
+      "ok": true,
+      "detail": "通过"
+    },
+    {
+      "name": "formula_pubchem",
+      "ok": true,
+      "detail": "PubChem Cl2CuH4O2 vs 卡 CuCl2·2H2O"
+    },
+    {
+      "name": "molar_mass",
+      "ok": true,
+      "detail": "复算 170.476（缺 无）vs 卡 170.48"
+    },
+    {
+      "name": "molar_mass_pubchem",
+      "ok": true,
+      "detail": "PubChem 170.48 vs 卡 170.48"
+    },
+    {
+      "name": "cas_format",
+      "ok": true,
+      "detail": "CAS 13933-17-0"
+    },
+    {
+      "name": "electroneutral",
+      "ok": true,
+      "detail": "Σ=0（Σ(计数×价态)）"
+    },
+    {
+      "name": "baseline_elements",
+      "ok": true,
+      "detail": "缺元素 无；裸多价态 无"
+    },
+    {
+      "name": "visual_resolve",
+      "ok": true,
+      "detail": "declared=band_model expected=band_model status=ok"
+    }
+  ],
+  "visual": {
+    "compound_id": "copper_chloride_dihydrate",
+    "declared": "band_model",
+    "cited_species": [
+      "Cu+2"
+    ],
+    "matched_species": [
+      {
+        "species_id": "Cu+2",
+        "method": "band_model",
+        "confidence": "approximate",
+        "visible_peak": 11.952,
+        "at_nm": 780.0,
+        "cited": true
+      }
+    ],
+    "visible_epsilon_max": 11.952,
+    "visible_lambda_nm": 780.0,
+    "expected": "band_model",
+    "status": "ok",
+    "basis": "matched:Cu+2(band_model)",
+    "notes": []
+  },
+  "purpose": "蓝色铜盐（氯离子无氧化性）：与 Na₂S 生成 CuS 黑色沉淀、与 NaOH 生成 Cu(OH)₂ 蓝白沉淀、与过量氨水生成深蓝铜氨络合物",
+  "sources": {
+    "pubchem": "content/proposals/015-batch-20/raw/copper_chloride_dihydrate.json",
+    "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "compound_id": "zinc_sulfide",
+  "generated_by": "tools/batch-intake.py crosscheck",
+  "date": "2026-12-11",
+  "ok": true,
+  "checks": [
+    {
+      "name": "schema_compound",
+      "ok": true,
+      "detail": "通过"
+    },
+    {
+      "name": "formula_pubchem",
+      "ok": true,
+      "detail": "PubChem SZn vs 卡 ZnS"
+    },
+    {
+      "name": "molar_mass",
+      "ok": true,
+      "detail": "复算 97.440（缺 无）vs 卡 97.4"
+    },
+    {
+      "name": "molar_mass_pubchem",
+      "ok": true,
+      "detail": "PubChem 97.4 vs 卡 97.4"
+    },
+    {
+      "name": "cas_format",
+      "ok": true,
+      "detail": "CAS 1314-98-3"
+    },
+    {
+      "name": "electroneutral",
+      "ok": true,
+      "detail": "Σ=0（Σ(计数×价态)）"
+    },
+    {
+      "name": "baseline_elements",
+      "ok": true,
+      "detail": "缺元素 无；裸多价态 无"
+    },
+    {
+      "name": "phase_in_baseline",
+      "ok": true,
+      "detail": "相 Sphalerite 存在"
+    },
+    {
+      "name": "log_k_from_baseline",
+      "ok": true,
+      "detail": "基线 -11.618 vs 卡 -11.618"
+    },
+    {
+      "name": "phase_composition",
+      "ok": true,
+      "detail": "['S', 'Zn'] vs 分子式重元素 ['S', 'Zn']"
+    },
+    {
+      "name": "visual_resolve",
+      "ok": true,
+      "detail": "declared=colorless expected=colorless status=ok"
+    }
+  ],
+  "visual": {
+    "compound_id": "zinc_sulfide",
+    "declared": "colorless",
+    "cited_species": [],
+    "matched_species": [],
+    "visible_epsilon_max": 0.0,
+    "visible_lambda_nm": null,
+    "expected": "colorless",
+    "status": "ok",
+    "basis": "insoluble-solid",
+    "notes": []
+  },
+  "purpose": "ZnSO₄ + Na₂S 的白色沉淀；与 CuS/PbS 的黑色对照，说明溶度积差别决定沉淀完全程度",
+  "sources": {
+    "pubchem": "content/proposals/015-batch-20/raw/zinc_sulfide.json",
+    "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"
+  }
+}

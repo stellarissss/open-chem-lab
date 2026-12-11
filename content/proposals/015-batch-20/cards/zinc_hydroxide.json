@@ -1,0 +1,66 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "zinc_hydroxide",
+  "names": {
+    "zh": "氢氧化锌",
+    "en": "zinc hydroxide"
+  },
+  "formula": "Zn(OH)2",
+  "cas_number": "20427-58-1",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 99.4,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "element_composition": {
+      "Zn": 1
+    },
+    "precipitate": true,
+    "phase_name": "Zn(OH)2(A)",
+    "phase_composition": {
+      "Zn": 1
+    },
+    "log_k": 12.45,
+    "d50_mm": 0.02,
+    "insoluble": true,
+    "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）",
+    "solubility": "难溶：Ksp ≈ 3×10⁻¹⁷（25 °C，随晶型而异）；两性，溶于过量 NaOH 与氨水"
+  },
+  "safety": {
+    "ghs_codes": [
+      "H315",
+      "H319",
+      "H400",
+      "H410",
+      "H411"
+    ],
+    "signal_word": "warning",
+    "hazard_notes": "按 PubChem GHS 分类（PubChem CID 9812759（PUG-View，快照 2026-12-11））；试剂级操作按 SDS 执行。"
+  },
+  "presentation": {
+    "appearance": "白色胶状沉淀",
+    "color_source": "colorless",
+    "solid_color": "#f4f6f4"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "PubChem CID 9812759（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 9812759 property/MolecularWeight（快照 raw/zinc_hydroxide.json）+ 分子式×IUPAC 原子量复算",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "PubChem 2026 / minteq 2016",
+    "snapshot_date": "2026-12-11",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 基线相 ΔH = -0.0（kcal/mol 原值，未换算，仅记录）。"
+  },
+  "review": {
+    "status": "pending",
+    "reviewer": null,
+    "date": null,
+    "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/zinc_hydroxide.json"
+  },
+  "rule_revision": 1,
+  "playable": true
+}

@@ -1,0 +1,1660 @@
+{
+  "batch_id": "015-batch-20",
+  "created_on": "2026-12-11",
+  "spec": "docs/specs/spec-015-化学内核与观感物理补齐.md",
+  "stage": "G · 规模化产能流水线",
+  "target_count": 20,
+  "rule": "每个字段都要能回答「从哪来」。抽取器只落候选表里有的值；对拍器独立复算（分子式×原子量、电中性、基线库相与 log K）。缺来源的候选项由 plan 拒绝，不进抽取。",
+  "source_policy": {
+    "pubchem": "结构、分子式、摩尔质量、主 CAS（PUG-View `CAS` 字段，不取 xrefs/RN 首项——那里混着相关物质的号）、GHS、Color/Form、Solubility 原文；构建期抓取并落 raw/ 快照，运行时零网络",
+    "baseline_db": "元素是否在库、多价态是否显式、固相相名与 log K：一律读 PHREEQC minteq.dat 主库（overlay 之上），不写死",
+    "cross_source": "溶解度与外观另与 CRC Handbook / HSDB 的既有条目核对；两源冲突时不入池，记入 signoff 的 note 由人裁决"
+  },
+  "batch_note": "12 个试剂 + 8 个其标志性沉淀产物。产物与试剂成对，保证「倒进去真有反应」。试剂选择受一条实测约束：硝酸根在平衡模型里会氧化 S(-2)（真实中沉淀远快于该氧化），故铜用氯化铜、铁用硫酸亚铁；铅只保留碘化物路线，硫化物留待下一批。全部元素与相都在 minteq 主库内，本批不新建 overlay。",
+  "candidates": [
+    {
+      "compound_id": "potassium_permanganate",
+      "query": "potassium permanganate",
+      "expected_formula": "KMnO4",
+      "phase": "liquid",
+      "element_composition": {
+        "K": 1,
+        "Mn(7)": 1
+      },
+      "purpose": "强氧化剂：酸性介质中氧化 Fe²⁺/H₂O₂/Cl⁻，紫色随 Mn(VII)→Mn(II) 褪去；与还原剂共存时颜色变化是全批最直观的 redox 演示",
+      "appearance": "深紫色溶液（0.02 mol/L，试剂级 KMnO₄ 溶于水）",
+      "color_source": "band_model",
+      "color_species": [
+        "MnO4-"
+      ],
+      "reagent_solution": {
+        "concentration_mol_L": 0.02,
+        "source": "实验室常规 0.02 mol/L 滴定用 KMnO₄；浓度取 0.02 而非 0.1，使 45 mm 光程下 A_max≈2.4 不超量程"
+      },
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 516875 property/MolecularWeight（快照 raw/potassium_permanganate.json）+ 分子式×IUPAC 原子量复算",
+          "value": 158.034
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段（主记录自述）"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES Mn(7) = MnO4-"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification"
+        }
+      },
+      "names": {
+        "zh": "高锰酸钾",
+        "en": "potassium permanganate"
+      },
+      "formula": "KMnO4",
+      "cas_number": "7722-64-7",
+      "ghs_codes": [
+        "H272",
+        "H302",
+        "H314",
+        "H318",
+        "H335",
+        "H341",
+        "H361",
+        "H361d",
+        "H370",
+        "H372",
+        "H373",
+        "H400",
+        "H410"
+      ],
+      "signal_word": "danger",
+      "pubchem_facts": {
+        "cid": 516875,
+        "molecular_formula": "KMnO4",
+        "molecular_weight": "158.034",
+        "color_form": [
+          "Dark purple or bronze-like crystals; Almost opaque by transmitted light and of a blue metallic luster by reflected air.",
+          "Purple orthorhombic crystals",
+          "Bipyrimidal rhombic prisms"
+        ],
+        "solubility_raw": [
+          "Soluble in many organic solvents; also by concentrated acids with the liberation of oxygen.",
+          "Soluble in acetone and methanol",
+          "Soluble in acetic acid, trifluoroacetic acid, acetic anhydride, pyridine, benzonitrile, sulfolane.",
+          "In water, 6.40X10+4 mg/l @ 20 °C"
+        ]
+      },
+      "solution_color": "深紫色",
+      "golden_exempt": "纯显色试剂：紫红色由 MnO4- 谱推导，验收见 tests/optics 与 04 §10.1 黄金截图（KMnO4），本批不作配方用例"
+    },
+    {
+      "compound_id": "potassium_dichromate",
+      "query": "potassium dichromate",
+      "expected_formula": "K2Cr2O7",
+      "phase": "liquid",
+      "element_composition": {
+        "K": 2,
+        "Cr(6)": 2
+      },
+      "purpose": "橙色六价铬氧化剂：酸性下氧化 Fe²⁺，自身变 Cr³⁺（紫），橙→绿紫是经典滴定终点色变",
+      "appearance": "橙色溶液（0.05 mol/L）",
+      "color_source": "band_model",
+      "color_species": [
+        "Cr2O7-2"
+      ],
+      "reagent_solution": {
+        "concentration_mol_L": 0.05,
+        "source": "实验室常规 0.05 mol/L 重铬酸钾标准液"
+      },
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 24502 property/MolecularWeight（快照 raw/potassium_dichromate.json）+ 分子式×IUPAC 原子量复算",
+          "value": 294.18
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES Cr(6) = CrO4-2"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification（H350 致癌、H340 致突变）"
+        }
+      },
+      "names": {
+        "zh": "重铬酸钾",
+        "en": "potassium dichromate"
+      },
+      "formula": "K2Cr2O7",
+      "cas_number": "7778-50-9",
+      "ghs_codes": [
+        "H272",
+        "H300",
+        "H301",
+        "H310",
+        "H311",
+        "H312",
+        "H314",
+        "H317",
+        "H318",
+        "H330",
+        "H334",
+        "H340",
+        "H350",
+        "H360",
+        "H370",
+        "H372",
+        "H400",
+        "H410"
+      ],
+      "signal_word": "danger",
+      "pubchem_facts": {
+        "cid": 24502,
+        "molecular_formula": "Cr2K2O7",
+        "molecular_weight": "294.18",
+        "color_form": [
+          "Orange-red triclinic crystals",
+          "Bright orange-red crystals"
+        ],
+        "solubility_raw": [
+          "10 to 50 mg/mL at 68 °F (NTP, 1992)",
+          "In water, 45,000 mg/L at 25 °C",
+          "Solubility in water: 4.9 g/100 cc at 0 °C; 102 g/100 cc at 100 °C; insoluble in alcohol",
+          "Saturated aqueous solution contains 4.3% at 0 °C; 11.7% at 20 °C; 20.9% at 40 °C; 50.2% at 100 °C"
+        ]
+      },
+      "solution_color": "橙色",
+      "golden_exempt": "纯显色/氧化剂试剂：橙红色由 Cr2O7-2 谱推导，验收见 tests/optics；Cr(VI)→Cr(III) 的还原动力学不在 015 首批（只做 Fe(II)/Fe(III)）"
+    },
+    {
+      "compound_id": "iron_sulfate_heptahydrate",
+      "query": "iron(II) sulfate heptahydrate",
+      "expected_formula": "FeSO4·7H2O",
+      "phase": "liquid",
+      "element_composition": {
+        "Fe(2)": 1,
+        "S(6)": 1
+      },
+      "purpose": "亚铁试剂：与 KMnO₄/K₂Cr₂O₇ 的 redox 演示的另一半；也用于与 Na₂S 生成 FeS 黑色沉淀",
+      "appearance": "极淡青绿色溶液（0.1 mol/L，新配；久置氧化转黄棕）",
+      "color_source": "spectrum",
+      "color_species": [
+        "Fe+2"
+      ],
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 硫酸亚铁（临用新配，加铁屑防氧化）"
+      },
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 62662 property/MolecularWeight（快照 raw/iron_sulfate_heptahydrate.json）+ 分子式×IUPAC 原子量复算",
+          "value": 278.02
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES Fe(+2)；水合水不计入元素计量"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification"
+        }
+      },
+      "names": {
+        "zh": "七水合硫酸亚铁",
+        "en": "iron(II) sulfate heptahydrate"
+      },
+      "formula": "FeSO4·7H2O",
+      "cas_number": "7782-63-0",
+      "crosscheck_note": "PubChem 该记录另列 2 个 CAS：10028-21-4、15491-23-3",
+      "ghs_codes": [
+        "H302",
+        "H315",
+        "H319",
+        "H402"
+      ],
+      "signal_word": "warning",
+      "pubchem_facts": {
+        "cid": 62662,
+        "molecular_formula": "FeH14O11S",
+        "molecular_weight": "278.02",
+        "color_form": [],
+        "solubility_raw": []
+      },
+      "solution_color": "极淡青绿色"
+    },
+    {
+      "compound_id": "nickel_sulfate_hexahydrate",
+      "query": "nickel(II) sulfate hexahydrate",
+      "expected_formula": "NiSO4·6H2O",
+      "phase": "liquid",
+      "element_composition": {
+        "Ni": 1,
+        "S(6)": 1
+      },
+      "purpose": "绿色二价镍试剂：与 NaOH 生成 Ni(OH)₂ 绿色沉淀（不溶于过量碱，区别于 Zn/Al），是「两性氢氧化物」对照实验的一半。已知缺口：主库无 NiS 相，与 Na₂S 共存时模型给出 Ni(OH)₂ 而非 NiS（下一批补 overlay）",
+      "appearance": "绿色溶液（0.1 mol/L）",
+      "color_source": "band_model",
+      "color_species": [
+        "Ni+2"
+      ],
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 硫酸镍"
+      },
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 5284429 property/MolecularWeight（快照 raw/nickel_sulfate_hexahydrate.json）+ 分子式×IUPAC 原子量复算",
+          "value": 262.85
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES Ni+2"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification（H317 皮肤致敏、H350 致癌）"
+        }
+      },
+      "names": {
+        "zh": "六水合硫酸镍",
+        "en": "nickel(II) sulfate hexahydrate"
+      },
+      "formula": "NiSO4·6H2O",
+      "cas_number": "10101-97-0",
+      "ghs_codes": [
+        "H301",
+        "H302",
+        "H315",
+        "H317",
+        "H332",
+        "H334",
+        "H341",
+        "H350",
+        "H350i",
+        "H360",
+        "H360D",
+        "H372",
+        "H373",
+        "H400",
+        "H410"
+      ],
+      "signal_word": "danger",
+      "pubchem_facts": {
+        "cid": 5284429,
+        "molecular_formula": "H12NiO10S",
+        "molecular_weight": "262.85",
+        "color_form": [],
+        "solubility_raw": [
+          "greater than or equal to 100 mg/mL at 68 °F (NTP, 1992)"
+        ]
+      },
+      "solution_color": "绿色"
+    },
+    {
+      "compound_id": "copper_chloride_dihydrate",
+      "query": "copper(II) chloride dihydrate",
+      "expected_formula": "CuCl2·2H2O",
+      "phase": "liquid",
+      "element_composition": {
+        "Cu(2)": 1,
+        "Cl": 2
+      },
+      "purpose": "蓝色铜盐（氯离子无氧化性）：与 Na₂S 生成 CuS 黑色沉淀、与 NaOH 生成 Cu(OH)₂ 蓝白沉淀、与过量氨水生成深蓝铜氨络合物",
+      "appearance": "蓝绿色溶液（0.1 mol/L）",
+      "color_source": "band_model",
+      "color_species": [
+        "Cu+2"
+      ],
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 氯化铜；选氯盐而非硝酸盐：实测硝酸根会在平衡模型里把 S(-2) 氧化成 SO4²⁻，使 CuS 做不出来（真实动力学上沉淀远快于该氧化，模型不含动力学）"
+      },
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 61482 property/MolecularWeight（快照 raw/copper_chloride_dihydrate.json）+ 分子式×IUPAC 原子量复算",
+          "value": 170.48
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES Cu(2) = Cu+2；Cl- 为 -1"
+        },
+        "safety": {
+          "ref": "Sigma-Aldrich SDS（31286/V000348）+ Dräger GESTIS（EC 231-210-2）；PubChem CID 61482 无 GHS 段"
+        }
+      },
+      "names": {
+        "zh": "二水合氯化铜",
+        "en": "copper(II) chloride dihydrate"
+      },
+      "formula": "CuCl2·2H2O",
+      "solution_color": "蓝绿色",
+      "solubility": "易溶于水（20 °C 约 73 g/100 mL 无水盐）；溶液呈酸性",
+      "solubility_source": "CRC Handbook 90th（CuCl2 溶解度）；PubChem PUG-View Solubility",
+      "cas_number": "13933-17-0",
+      "crosscheck_note": "PubChem 该记录另列 3 个 CAS：10125-13-0、1344-67-8、15275-52-2",
+      "pubchem_facts": {
+        "cid": 61482,
+        "molecular_formula": "Cl2CuH4O2",
+        "molecular_weight": "170.48",
+        "color_form": [],
+        "solubility_raw": []
+      },
+      "ghs_codes": [
+        "H302",
+        "H312",
+        "H315",
+        "H318",
+        "H410"
+      ],
+      "signal_word": "danger",
+      "hazard_notes": "按供应商 SDS / GESTIS（Sigma-Aldrich 31286、V000348；Dräger GESTIS EC 231-210-2）：H302+H312 吞咽/皮肤接触有害、H315 皮肤刺激、H318 严重眼损伤、H410 对水生生物毒性极高；GHS05/07/09，信号词 Danger。PubChem CID 61482 主记录无 GHS 段（PUG-View 该节缺失），故安全信息取同物质（EC 231-210-2）的 SDS 与 GESTIS，未跨物质借用。"
+    },
+    {
+      "compound_id": "zinc_sulfate_heptahydrate",
+      "query": "zinc sulfate heptahydrate",
+      "expected_formula": "ZnSO4·7H2O",
+      "phase": "liquid",
+      "element_composition": {
+        "Zn": 1,
+        "S(6)": 1
+      },
+      "purpose": "无色锌盐：与 NaOH 生成白色 Zn(OH)₂，过量碱中溶解成锌酸根——两性氢氧化物的正例（与 Ni(OH)₂ 对照）",
+      "appearance": "无色溶液（0.1 mol/L）",
+      "color_source": "colorless",
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 硫酸锌"
+      },
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 62640 property/MolecularWeight（快照 raw/zinc_sulfate_heptahydrate.json）+ 分子式×IUPAC 原子量复算",
+          "value": 287.6
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES Zn+2"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification"
+        }
+      },
+      "names": {
+        "zh": "七水合硫酸锌",
+        "en": "zinc sulfate heptahydrate"
+      },
+      "formula": "ZnSO4·7H2O",
+      "cas_number": "7446-20-0",
+      "crosscheck_note": "PubChem 该记录另列 1 个 CAS：16788-42-4",
+      "ghs_codes": [
+        "H302",
+        "H315",
+        "H316",
+        "H318",
+        "H319",
+        "H335",
+        "H371",
+        "H400",
+        "H410"
+      ],
+      "signal_word": "danger",
+      "pubchem_facts": {
+        "cid": 62640,
+        "molecular_formula": "H14O11SZn",
+        "molecular_weight": "287.6",
+        "color_form": [],
+        "solubility_raw": [
+          "Solubility in water, g/100ml at 20 °C: 54"
+        ]
+      }
+    },
+    {
+      "compound_id": "lead_nitrate",
+      "query": "lead(II) nitrate",
+      "expected_formula": "Pb(NO3)2",
+      "phase": "liquid",
+      "element_composition": {
+        "Pb": 1,
+        "N(5)": 2
+      },
+      "purpose": "无色铅盐：与 KI 生成金黄色 PbI₂（经典「黄金雨」，也是本批 PbI₂ 的唯一来源）。限制：不能与硫化物同杯——硝酸根在平衡模型里会把 S(-2) 氧化成 SO4²⁻（实测 Pb(NO3)2+Na2S 不产生 PbS），真实中沉淀远快于该氧化，模型无动力学；故硫化铅留待下一批（需沉淀规则或乙酸铅 + 伪元素电荷支持）",
+      "appearance": "无色溶液（0.05 mol/L）",
+      "color_source": "colorless",
+      "reagent_solution": {
+        "concentration_mol_L": 0.05,
+        "source": "实验室常规 0.05 mol/L 硝酸铅（剧毒，仅瓶装取用）"
+      },
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 24924 property/MolecularWeight（快照 raw/lead_nitrate.json）+ 分子式×IUPAC 原子量复算",
+          "value": 331.0
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES Pb+2"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification（H360D 生殖毒性、H350 致癌）"
+        }
+      },
+      "names": {
+        "zh": "硝酸铅",
+        "en": "lead(II) nitrate"
+      },
+      "formula": "Pb(NO3)2",
+      "cas_number": "10099-74-8",
+      "crosscheck_note": "PubChem 该记录另列 1 个 CAS：18256-98-9",
+      "ghs_codes": [
+        "H272",
+        "H302",
+        "H315",
+        "H317",
+        "H318",
+        "H319",
+        "H332",
+        "H341",
+        "H350",
+        "H351",
+        "H360",
+        "H362",
+        "H370",
+        "H372",
+        "H373",
+        "H400",
+        "H410"
+      ],
+      "signal_word": "danger",
+      "pubchem_facts": {
+        "cid": 24924,
+        "molecular_formula": "N2O6Pb",
+        "molecular_weight": "331",
+        "color_form": [
+          "White or colorless translucent crystals",
+          "Colorless, cubic crystals"
+        ],
+        "solubility_raw": [
+          "Slightly soluble in ethanol",
+          "1 g in 2 mL cold water; 1 g in 0.75 mL boiling water; 1 g in 2500 mL absolute alcohol; 1 g in 75 mL absolute methanol; insol in concentrated nitric acid",
+          "37.65 g/100 cu cm water at 0 °C; 56.5 g/100 cu cm at 20 °C; 127 g/100 cu cm at 100 °C",
+          "59.7 g/100 cu cm of water at 25 °C"
+        ]
+      }
+    },
+    {
+      "compound_id": "potassium_iodide",
+      "query": "potassium iodide",
+      "expected_formula": "KI",
+      "phase": "liquid",
+      "element_composition": {
+        "K": 1,
+        "I": 1
+      },
+      "purpose": "无色碘化钾：与 Pb²⁺ 生成 PbI₂ 金黄沉淀、与 Ag⁺ 生成 AgI 黄沉淀；I⁻ 也是温和还原剂",
+      "appearance": "无色溶液（0.1 mol/L）",
+      "color_source": "colorless",
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 碘化钾"
+      },
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 4875 property/MolecularWeight（快照 raw/potassium_iodide.json）+ 分子式×IUPAC 原子量复算",
+          "value": 166.0028
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段（主记录；xrefs/RN 首项是相关物质的号，不采用）"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES I = I-"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification"
+        }
+      },
+      "names": {
+        "zh": "碘化钾",
+        "en": "potassium iodide"
+      },
+      "formula": "KI",
+      "cas_number": "7681-11-0",
+      "crosscheck_note": "PubChem 该记录另列 2 个 CAS：17455-13-9、7757-79-1",
+      "ghs_codes": [
+        "H302",
+        "H315",
+        "H317",
+        "H319",
+        "H320",
+        "H334",
+        "H360",
+        "H361",
+        "H362",
+        "H370",
+        "H372",
+        "H373",
+        "H411"
+      ],
+      "signal_word": "danger",
+      "pubchem_facts": {
+        "cid": 4875,
+        "molecular_formula": "IK",
+        "molecular_weight": "166.0028",
+        "color_form": [
+          "Colorless or white, cubical crystals, white granules, or powder",
+          "HEXAHEDRAL CRYSTALS, EITHER TRANSPARENT OR SOMEWHAT OPAQUE"
+        ],
+        "solubility_raw": [
+          "Slightly soluble in ethanol",
+          "148 g/100 g water at 25 °C",
+          "127.5 g sol in 100 cc water at 0 °C; 1.88 g sol in 100 cc alcohol at 25 °C; 1.31 g sol in 100 cc acetone at 25 °C; sol in ether, ammonia",
+          "1 gram dissolves in 0.7 mL water, 0.5 mL boiling water; 51 mL absolute ethanol; 22 mL alcohol; 8 mL methanol; 75 mL acetone; 2 mL glycerol; about 2.5 mL glycol"
+        ]
+      }
+    },
+    {
+      "compound_id": "sodium_sulfide_nonahydrate",
+      "query": "sodium sulfide nonahydrate",
+      "expected_formula": "Na2S·9H2O",
+      "phase": "liquid",
+      "element_composition": {
+        "Na": 2,
+        "S(-2)": 1
+      },
+      "purpose": "硫化物沉淀剂：与 Cu²⁺/Pb²⁺/Zn²⁺ 分别生成黑/黑/白硫化物，一次对比三种溶度积",
+      "appearance": "无色溶液（0.1 mol/L，有硫化氢气味）",
+      "color_source": "colorless",
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 硫化钠（新配，通风柜内取用）"
+      },
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 73972 property/MolecularWeight（快照 raw/sodium_sulfide_nonahydrate.json）+ 分子式×IUPAC 原子量复算",
+          "value": 240.19
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES S = S-2"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification（遇酸放 H₂S）"
+        }
+      },
+      "names": {
+        "zh": "九水合硫化钠",
+        "en": "sodium sulfide nonahydrate"
+      },
+      "formula": "Na2S·9H2O",
+      "cas_number": "1313-84-4",
+      "crosscheck_note": "PubChem 该记录另列 1 个 CAS：13226-16-9",
+      "ghs_codes": [
+        "H301",
+        "H302",
+        "H311",
+        "H314",
+        "H318",
+        "H400"
+      ],
+      "signal_word": "danger",
+      "pubchem_facts": {
+        "cid": 73972,
+        "molecular_formula": "H18Na2O9S",
+        "molecular_weight": "240.19",
+        "color_form": [],
+        "solubility_raw": []
+      }
+    },
+    {
+      "compound_id": "sodium_fluoride",
+      "query": "sodium fluoride",
+      "expected_formula": "NaF",
+      "phase": "liquid",
+      "element_composition": {
+        "Na": 1,
+        "F": 1
+      },
+      "purpose": "氟离子源：与 Ca²⁺ 生成 CaF₂ 白色沉淀（萤石），验证 F⁻ 的定性检验",
+      "appearance": "无色溶液（0.1 mol/L）",
+      "color_source": "colorless",
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 氟化钠（塑料瓶，腐蚀玻璃）"
+      },
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 5235 property/MolecularWeight（快照 raw/sodium_fluoride.json）+ 分子式×IUPAC 原子量复算",
+          "value": 41.9881724
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES F = F-"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification（H301 吞咽中毒）"
+        }
+      },
+      "names": {
+        "zh": "氟化钠",
+        "en": "sodium fluoride"
+      },
+      "formula": "NaF",
+      "cas_number": "7681-49-4",
+      "crosscheck_note": "PubChem 该记录另列 3 个 CAS：12314-64-6、22554-99-0、7783-37-1",
+      "ghs_codes": [
+        "H301",
+        "H314",
+        "H315",
+        "H318",
+        "H319",
+        "H341",
+        "H361",
+        "H370",
+        "H372",
+        "H373",
+        "H402",
+        "H412"
+      ],
+      "signal_word": "danger",
+      "pubchem_facts": {
+        "cid": 5235,
+        "molecular_formula": "FNa",
+        "molecular_weight": "41.9881724",
+        "color_form": [
+          "Colorless, cubic or tetragonal crystals",
+          "White powder or colorless crystals [Note: Pesticide grade is often dyed blue]."
+        ],
+        "solubility_raw": [
+          "10 to 50 mg/mL at 73 °F (NTP, 1992)",
+          "4g/100mL",
+          "Insoluble in alcohol",
+          "Solubility in water 4.0 g/100 ml water at 15 °C. Solubility in water 4.3 g/100 ml water at 25 °C. Solubility in water 5.0 g/100 ml water at 100 °C"
+        ]
+      }
+    },
+    {
+      "compound_id": "ammonium_chloride",
+      "query": "ammonium chloride",
+      "expected_formula": "NH4Cl",
+      "phase": "liquid",
+      "element_composition": {
+        "N(-3)": 1,
+        "Cl": 1
+      },
+      "purpose": "铵盐：与强碱加热放出 NH₃（气体检验的正例），也是缓冲体系与弱酸性的入门试剂",
+      "appearance": "无色溶液（0.1 mol/L，弱酸性 pH≈5）",
+      "color_source": "colorless",
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 氯化铵"
+      },
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 25517 property/MolecularWeight（快照 raw/ammonium_chloride.json）+ 分子式×IUPAC 原子量复算",
+          "value": 53.49
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES N(-3) = NH4+"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification"
+        }
+      },
+      "names": {
+        "zh": "氯化铵",
+        "en": "ammonium chloride"
+      },
+      "formula": "NH4Cl",
+      "cas_number": "12125-02-9",
+      "crosscheck_note": "PubChem 该记录另列 5 个 CAS：3458-72-8、39466-62-1、54450-56-5、89485-85-8",
+      "ghs_codes": [
+        "H302",
+        "H316",
+        "H319",
+        "H320",
+        "H335",
+        "H361",
+        "H371",
+        "H372",
+        "H401",
+        "H402",
+        "H411"
+      ],
+      "signal_word": "warning",
+      "pubchem_facts": {
+        "cid": 25517,
+        "molecular_formula": "ClH4N",
+        "molecular_weight": "53.49",
+        "color_form": [
+          "Colorless crystals or crystalline masses, or white, granular powder",
+          "Colorless cubic crystals",
+          "A white, fine or coarse, crystalline powder",
+          "Finely divided, ... white particulate dispersed in air. /Ammonium chloride fume/"
+        ],
+        "solubility_raw": [
+          "37 % (NIOSH, 2024)",
+          "Strongly endothermic; sublimes without melting; somewhat hygroscopic; tendency to cake; hydrochloric acid and sodium chloride decrease solubility in water",
+          "In water, 39.5 g/100 g water at 25 °C",
+          "Almost insoluble in acetone, ether, ethyl acetate; soluble in alcohol"
+        ]
+      }
+    },
+    {
+      "compound_id": "sodium_bicarbonate",
+      "query": "sodium bicarbonate",
+      "expected_formula": "NaHCO3",
+      "phase": "liquid",
+      "element_composition": {
+        "Na": 1,
+        "C(4)": 1
+      },
+      "purpose": "碳酸氢钠：遇酸放出 CO₂（气泡），是「气体生成」最常用的可玩试剂；也用于缓冲与总碱度实验",
+      "appearance": "无色溶液（0.1 mol/L，pH≈8.3）",
+      "color_source": "colorless",
+      "reagent_solution": {
+        "concentration_mol_L": 0.1,
+        "source": "实验室常规 0.1 mol/L 碳酸氢钠"
+      },
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 516892 property/MolecularWeight（快照 raw/sodium_bicarbonate.json）+ 分子式×IUPAC 原子量复算",
+          "value": 84.007
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES C = CO3-2（碳酸体系）"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification（无危害分类）（结论：Not Classified）"
+        }
+      },
+      "names": {
+        "zh": "碳酸氢钠",
+        "en": "sodium bicarbonate"
+      },
+      "formula": "NaHCO3",
+      "cas_number": "144-55-8",
+      "crosscheck_note": "PubChem 该记录另列 1 个 CAS：29136-18-3",
+      "pubchem_facts": {
+        "cid": 516892,
+        "molecular_formula": "CHNaO3",
+        "molecular_weight": "84.007",
+        "color_form": [
+          "White, monoclinic prisms",
+          "White crystalline powder or granules",
+          "White powder or crystalline lumps"
+        ],
+        "solubility_raw": [
+          "1 in 10 % at 77 °F (NTP, 1992)",
+          "Soluble in water. Insoluble in ethanol",
+          "In water, 10.3 g/100 g water at 25 °C",
+          "Soluble in 10 parts water at 25 °C; 12 parts water at about 18 °C"
+        ]
+      },
+      "hazard_notes": "PubChem/ECHA C&L：Not Classified（非危险物质）。受热或遇酸放 CO₂，密闭容器内注意泄压。",
+      "ghs_codes": [],
+      "signal_word": "none"
+    },
+    {
+      "compound_id": "nickel_hydroxide",
+      "query": "nickel(II) hydroxide",
+      "expected_formula": "Ni(OH)2",
+      "phase": "solid",
+      "element_composition": {
+        "Ni": 1
+      },
+      "phase_name": "Ni(OH)2",
+      "phase_composition": {
+        "Ni": 1
+      },
+      "purpose": "NiSO₄ + NaOH 的绿色沉淀产物；不溶于过量 NaOH，用来与 Zn(OH)₂ 的两性对照",
+      "appearance": "苹果绿色胶状沉淀",
+      "solid_color": "#5fae5a",
+      "color_source": "colorless",
+      "solubility": "难溶：Ksp(Ni(OH)₂) ≈ 5.5×10⁻¹⁸（25 °C）；不溶于过量 NaOH，溶于氨水与稀酸",
+      "solubility_source": "CRC Handbook 90th（Ksp）；PubChem Color/Form 与 Solubility 原文见 raw 快照",
+      "d50_mm": 0.02,
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 61534 property/MolecularWeight（快照 raw/nickel_hydroxide.json）+ 分子式×IUPAC 原子量复算",
+          "value": 92.708
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES Ni+2；O/H 由水提供"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification"
+        }
+      },
+      "names": {
+        "zh": "氢氧化镍",
+        "en": "nickel(II) hydroxide"
+      },
+      "formula": "Ni(OH)2",
+      "cas_number": "12054-48-7",
+      "crosscheck_note": "PubChem 该记录另列 1 个 CAS：11113-74-9",
+      "ghs_codes": [
+        "H302",
+        "H315",
+        "H317",
+        "H330",
+        "H332",
+        "H334",
+        "H341",
+        "H350",
+        "H350i",
+        "H360",
+        "H360D",
+        "H372",
+        "H400",
+        "H410"
+      ],
+      "signal_word": "danger",
+      "pubchem_facts": {
+        "cid": 61534,
+        "molecular_formula": "H2NiO2",
+        "molecular_weight": "92.708",
+        "color_form": [
+          "Black powder",
+          "Green crystals, hexagonal",
+          "Light green microcrystalline powder"
+        ],
+        "solubility_raw": [
+          "SOL IN DIL ACIDS, IN AMMONIA",
+          "SOL IN AMMONIUM HYDROXIDE, ACIDS",
+          "0.013 G/100 CC COLD WATER"
+        ]
+      }
+    },
+    {
+      "compound_id": "zinc_hydroxide",
+      "query": "zinc hydroxide",
+      "expected_formula": "Zn(OH)2",
+      "phase": "solid",
+      "element_composition": {
+        "Zn": 1
+      },
+      "phase_name": "Zn(OH)2(A)",
+      "phase_composition": {
+        "Zn": 1
+      },
+      "purpose": "ZnSO₄ + NaOH 的白色沉淀；过量碱中溶解为 Zn(OH)₄²⁻——两性氢氧化物的教科书正例",
+      "appearance": "白色胶状沉淀",
+      "solid_color": "#f4f6f4",
+      "color_source": "colorless",
+      "solubility": "难溶：Ksp ≈ 3×10⁻¹⁷（25 °C，随晶型而异）；两性，溶于过量 NaOH 与氨水",
+      "solubility_source": "CRC Handbook 90th（Ksp 范围，晶型差异已在 note 说明）",
+      "d50_mm": 0.02,
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 9812759 property/MolecularWeight（快照 raw/zinc_hydroxide.json）+ 分子式×IUPAC 原子量复算",
+          "value": 99.4
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES Zn+2"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification"
+        }
+      },
+      "names": {
+        "zh": "氢氧化锌",
+        "en": "zinc hydroxide"
+      },
+      "formula": "Zn(OH)2",
+      "cas_number": "20427-58-1",
+      "ghs_codes": [
+        "H315",
+        "H319",
+        "H400",
+        "H410",
+        "H411"
+      ],
+      "signal_word": "warning",
+      "pubchem_facts": {
+        "cid": 9812759,
+        "molecular_formula": "H2O2Zn",
+        "molecular_weight": "99.4",
+        "color_form": [],
+        "solubility_raw": []
+      }
+    },
+    {
+      "compound_id": "lead_iodide",
+      "query": "lead(II) iodide",
+      "expected_formula": "PbI2",
+      "phase": "solid",
+      "element_composition": {
+        "Pb": 1,
+        "I": 2
+      },
+      "phase_name": "PbI2",
+      "phase_composition": {
+        "Pb": 1,
+        "I": 2
+      },
+      "purpose": "Pb(NO₃)₂ + KI 的金黄色沉淀（「黄金雨」）；加热溶解、冷却析出片状晶体，是再结晶演示",
+      "appearance": "金黄色六方片状晶体/沉淀",
+      "solid_color": "#e8b418",
+      "color_source": "colorless",
+      "solubility": "难溶：20 °C 约 0.06 g/100 mL 水；溶于 KI（生成 PbI₄²⁻）与浓乙酸钠",
+      "solubility_source": "CRC Handbook 90th；PubChem Solubility 原文见 raw 快照",
+      "d50_mm": 0.02,
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 24931 property/MolecularWeight（快照 raw/lead_iodide.json）+ 分子式×IUPAC 原子量复算",
+          "value": 461.0
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat SOLUTION_MASTER_SPECIES Pb+2 与 I = I-"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification"
+        }
+      },
+      "names": {
+        "zh": "碘化铅",
+        "en": "lead(II) iodide"
+      },
+      "formula": "PbI2",
+      "cas_number": "10101-63-0",
+      "crosscheck_note": "PubChem 该记录另列 2 个 CAS：12684-19-4、13779-98-1",
+      "ghs_codes": [
+        "H302",
+        "H332",
+        "H351",
+        "H360",
+        "H370",
+        "H372",
+        "H373",
+        "H400",
+        "H410"
+      ],
+      "signal_word": "danger",
+      "pubchem_facts": {
+        "cid": 24931,
+        "molecular_formula": "I2Pb",
+        "molecular_weight": "461",
+        "color_form": [
+          "Yellow hexagonal crystals",
+          "Bright yellow powder"
+        ],
+        "solubility_raw": [
+          "Soluble in potassium iodide and concentrated sodium acetate solutions",
+          "Sol in concd solns of alkali iodides; freely sol in soln of sodium thiosulfate; sol in 200 parts cold, 90 parts hot aniline; insol in alcohol or cold HCl.",
+          "Water (g/100 cu cm) 0.076 at 20 °C"
+        ]
+      }
+    },
+    {
+      "compound_id": "barium_carbonate",
+      "query": "barium carbonate",
+      "expected_formula": "BaCO3",
+      "phase": "solid",
+      "element_composition": {
+        "Ba": 1,
+        "C(4)": 1
+      },
+      "phase_name": "Witherite",
+      "phase_composition": {
+        "Ba": 1,
+        "C(4)": 1
+      },
+      "purpose": "BaCl₂ + Na₂CO₃ 的白色沉淀；遇盐酸溶解并放出 CO₂——碳酸盐「沉淀—酸溶—产气」的完整闭环",
+      "appearance": "白色细粉沉淀",
+      "solid_color": "#f5f4ef",
+      "color_source": "colorless",
+      "solubility": "难溶：Ksp≈5.1×10⁻⁹（25 °C）；溶于稀盐酸、硝酸（放出 CO₂）",
+      "solubility_source": "CRC Handbook 90th（BaCO3 Ksp）；minteq PHASES: Witherite / BaCO3 = Ba+2 + CO3-2 / log_k -8.585",
+      "dissolution_gas": {
+        "compound_id": "co2",
+        "mol_per_mol": 1
+      },
+      "crystal_density_g_ml": 4.286,
+      "d50_mm": 0.01,
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 10563 property/MolecularWeight（快照 raw/barium_carbonate.json）+ 分子式×IUPAC 原子量复算",
+          "value": 197.34
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat PHASES: Witherite / BaCO3 = Ba+2 + CO3-2"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification"
+        }
+      },
+      "names": {
+        "zh": "碳酸钡",
+        "en": "barium carbonate"
+      },
+      "formula": "BaCO3",
+      "cas_number": "513-77-9",
+      "crosscheck_note": "PubChem 该记录另列 2 个 CAS：25070-31-9、51956-33-3",
+      "ghs_codes": [
+        "H301",
+        "H302",
+        "H332",
+        "H335",
+        "H361",
+        "H370",
+        "H372"
+      ],
+      "signal_word": "warning",
+      "pubchem_facts": {
+        "cid": 10563,
+        "molecular_formula": "CBaO3",
+        "molecular_weight": "197.34",
+        "color_form": [
+          "White, heavy powder"
+        ],
+        "solubility_raw": [
+          "In water, 0.0014 g/100 g at 20 °C",
+          "Slightly soluble (1:1000) in carbon dioxide-water; soluble in dilute hydrochloric acid, nitric acid or acetic acid; soluble in ammonium chloride or ammonium nitrate solutions",
+          "Insoluble in sulfuric acid",
+          "Insoluble in ethanol"
+        ]
+      }
+    },
+    {
+      "compound_id": "zinc_sulfide",
+      "query": "zinc sulfide",
+      "expected_formula": "ZnS",
+      "phase": "solid",
+      "element_composition": {
+        "Zn": 1,
+        "S(-2)": 1
+      },
+      "phase_name": "Sphalerite",
+      "phase_composition": {
+        "Zn": 1,
+        "S(-2)": 1
+      },
+      "purpose": "ZnSO₄ + Na₂S 的白色沉淀；与 CuS/PbS 的黑色对照，说明溶度积差别决定沉淀完全程度",
+      "appearance": "白色沉淀（闪锌矿型）",
+      "solid_color": "#f7f7f2",
+      "color_source": "colorless",
+      "solubility": "难溶：Ksp ≈ 2×10⁻²⁵（25 °C，闪锌矿）；溶于稀矿酸放 H₂S",
+      "solubility_source": "CRC Handbook 90th（Ksp，晶型差异见 note）",
+      "d50_mm": 0.01,
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 9833931 property/MolecularWeight（快照 raw/zinc_sulfide.json）+ 分子式×IUPAC 原子量复算",
+          "value": 97.4
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat PHASES: Sphalerite / ZnS + H+ = Zn+2 + HS-"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification（结论：Not Classified）"
+        }
+      },
+      "names": {
+        "zh": "硫化锌",
+        "en": "zinc sulfide"
+      },
+      "formula": "ZnS",
+      "cas_number": "1314-98-3",
+      "crosscheck_note": "PubChem 该记录另列 1 个 CAS：37187-67-0",
+      "pubchem_facts": {
+        "cid": 9833931,
+        "molecular_formula": "SZn",
+        "molecular_weight": "97.4",
+        "color_form": [
+          "Exists in two crystalline forms, alpha (wurtzite) and beta (sphalerite)",
+          "White hexagonal crystals /wurtzite/",
+          "Gray-white cubic crystals /sphalerite/",
+          "White to grayish-white or yellowish powder colorless cubic crystals"
+        ],
+        "solubility_raw": [
+          "Insol in alkalies; sol in dil mineral acids",
+          "0.00069 g/100 cc water at 18 °C (Alpha); 0.00065 g/100 cc water at 18 °C (Beta)",
+          "Solubility in water: none"
+        ]
+      },
+      "hazard_notes": "PubChem/ECHA C&L：Not Classified。硫化锌遇酸放 H₂S，操作需通风。",
+      "ghs_codes": [],
+      "signal_word": "none"
+    },
+    {
+      "compound_id": "copper_sulfide",
+      "query": "copper(II) sulfide",
+      "expected_formula": "CuS",
+      "phase": "solid",
+      "element_composition": {
+        "Cu(2)": 1,
+        "S(-2)": 1
+      },
+      "phase_name": "Covellite",
+      "phase_composition": {
+        "Cu(2)": 1,
+        "S(-2)": 1
+      },
+      "purpose": "Cu(NO₃)₂ + Na₂S 的黑色沉淀；Ksp 极小，即使强酸也不易溶解——「沉淀完全」的极端例",
+      "appearance": "黑色无定形沉淀",
+      "solid_color": "#1c1c1e",
+      "color_source": "colorless",
+      "solubility": "极难溶：Ksp ≈ 8×10⁻³⁷（25 °C）；不溶于稀盐酸，溶于热硝酸",
+      "solubility_source": "CRC Handbook 90th（Ksp）",
+      "d50_mm": 0.01,
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 165914 property/MolecularWeight（快照 raw/copper_sulfide.json）+ 分子式×IUPAC 原子量复算",
+          "value": 95.61
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat PHASES: Covellite / CuS + H+ = Cu+2 + HS-"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification（结论：Not Classified）"
+        }
+      },
+      "names": {
+        "zh": "硫化铜",
+        "en": "copper(II) sulfide"
+      },
+      "formula": "CuS",
+      "cas_number": "1317-40-4",
+      "crosscheck_note": "PubChem 该记录另列 5 个 CAS：11115-78-9、12054-07-8、57446-10-3、62975-02-4",
+      "pubchem_facts": {
+        "cid": 165914,
+        "molecular_formula": "CuS",
+        "molecular_weight": "95.61",
+        "color_form": [
+          "Black powder or lumps",
+          "Black hexagonal crystals"
+        ],
+        "solubility_raw": [
+          "0.000033 G/100 CC WATER @ 18 °C.",
+          "Insoluble in water, ethanol, dilute acids and alkaline solutions",
+          "Virtually insoluble in water, but soluble in alkali cyanides and in aqueous ammonia solution with complex ion formation"
+        ]
+      },
+      "hazard_notes": "Sigma-Aldrich SDS 450820 与 Strem 29-2969 均判「非危险物质/CLP 不分类」；部分供应商（ChemScene、Chiralen）按可吸入细粉标 H317/H334/H411。本卡按主 SDS 取未分类，操作按粉尘防护（P280）。PubChem CID 14831 无 GHS 段。",
+      "ghs_codes": [],
+      "signal_word": "none"
+    },
+    {
+      "compound_id": "iron_sulfide",
+      "query": "iron(II) sulfide",
+      "expected_formula": "FeS",
+      "phase": "solid",
+      "element_composition": {
+        "Fe(2)": 1,
+        "S(-2)": 1
+      },
+      "phase_name": "FeS(ppt)",
+      "phase_composition": {
+        "Fe(2)": 1,
+        "S(-2)": 1
+      },
+      "purpose": "FeSO₄ + Na₂S 的黑色沉淀；加盐酸放出 H₂S——「黑色沉淀 + 臭鸡蛋味」的经典组合",
+      "appearance": "黑色无定形沉淀",
+      "solid_color": "#17181a",
+      "color_source": "colorless",
+      "solubility": "难溶：Ksp(FeS, 无定形) ≈ 6×10⁻¹⁸（25 °C）；溶于稀盐酸放 H₂S",
+      "solubility_source": "CRC Handbook 90th（Ksp）；minteq PHASES: FeS(ppt) / FeS + H+ = Fe+2 + HS- / log_k -3.915",
+      "d50_mm": 0.01,
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 14828 property/MolecularWeight（快照 raw/iron_sulfide.json）+ 分子式×IUPAC 原子量复算",
+          "value": 87.91
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat PHASES: FeS(ppt) / FeS + H+ = Fe+2 + HS-"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification（结论：Not Classified）"
+        }
+      },
+      "names": {
+        "zh": "硫化亚铁",
+        "en": "iron(II) sulfide"
+      },
+      "formula": "FeS",
+      "cas_number": "1317-37-9",
+      "crosscheck_note": "PubChem 该记录另列 3 个 CAS：11126-12-8、12063-27-3、1317-96-0",
+      "pubchem_facts": {
+        "cid": 14828,
+        "molecular_formula": "FeS",
+        "molecular_weight": "87.91",
+        "color_form": [
+          "Colorless hexagonal crystals when pure; usually gray to brownish-black lumps, rods or granular powder; trimorphic with transition points @ 135 and 325 °C",
+          "Dark-brown or black metallic pieces, sticks, or granules"
+        ],
+        "solubility_raw": [
+          "0.00062 G/100 CC WATER AT 18 °C; INSOL IN NITRIC ACID; SOL IN ACIDS WITH EVOLUTION OF HYDROGEN SULFIDE"
+        ]
+      },
+      "hazard_notes": "PubChem/ECHA C&L：Not Classified（232/271 家企业报告未达危害标准）。硫化亚铁遇酸放 H₂S，操作需通风——这是过程风险，不是物质本身的 GHS 分类。",
+      "ghs_codes": [],
+      "signal_word": "none"
+    },
+    {
+      "compound_id": "calcium_fluoride",
+      "query": "calcium fluoride",
+      "expected_formula": "CaF2",
+      "phase": "solid",
+      "element_composition": {
+        "Ca": 1,
+        "F": 2
+      },
+      "phase_name": "Fluorite",
+      "phase_composition": {
+        "Ca": 1,
+        "F": 2
+      },
+      "purpose": "CaCl₂ + NaF 的白色沉淀（萤石）；F⁻ 定性检验的标准产物",
+      "appearance": "白色细微沉淀",
+      "solid_color": "#fbfbf7",
+      "color_source": "colorless",
+      "solubility": "难溶：18 °C 0.0015 g/100 mL 水；Ksp ≈ 3.5×10⁻¹¹",
+      "solubility_source": "CRC Handbook 90th；PubChem Solubility 原文见 raw 快照",
+      "d50_mm": 0.01,
+      "evidence": {
+        "molar_mass": {
+          "ref": "PubChem CID 84512 property/MolecularWeight（快照 raw/calcium_fluoride.json）+ 分子式×IUPAC 原子量复算",
+          "value": 78.07
+        },
+        "cas": {
+          "ref": "PubChem PUG-View `CAS` 字段"
+        },
+        "element_composition": {
+          "ref": "PHREEQC minteq.dat PHASES: Fluorite / CaF2 = Ca+2 + 2 F-"
+        },
+        "safety": {
+          "ref": "PubChem PUG-View GHS Classification"
+        }
+      },
+      "names": {
+        "zh": "氟化钙",
+        "en": "calcium fluoride"
+      },
+      "formula": "CaF2",
+      "cas_number": "7789-75-5",
+      "crosscheck_note": "PubChem 该记录另列 1 个 CAS：14542-23-5",
+      "ghs_codes": [
+        "H315",
+        "H319",
+        "H335"
+      ],
+      "signal_word": "warning",
+      "pubchem_facts": {
+        "cid": 84512,
+        "molecular_formula": "CaF2",
+        "molecular_weight": "78.07",
+        "color_form": [
+          "White powder or cubic crystals",
+          "White cubic crystals or powder",
+          "Fluorspar crystals are yellow, green, or purple",
+          "Pure form: colorless; Natural form: can vary from transparent and colorless to translucent and white, wine-yellow, green, greenish-blue, violet-blue, and sometimes blue, deep purple, bluish black, and brown"
+        ],
+        "solubility_raw": [
+          "0.0015 g/100 ml water at 18 °C; slightly sol in dil mineral acids",
+          "Slightly sol in acid.",
+          "0.0017 g/100 g water @ 25 °C",
+          "Solubility in water at 20 °C: none"
+        ]
+      }
+    }
+  ],
+  "golden_cases": [
+    {
+      "case_id": "covellite_cucl2_na2s",
+      "setup": "0.1 M CuCl₂ 5 mL + 0.1 M Na₂S 5 mL（Cu 与 S 各 0.5 mmol，1:1）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "copper_chloride_dihydrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "sodium_sulfide_nonahydrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
+        ]
+      },
+      "expect": {
+        "precipitates": [
+          {
+            "phase_name": "Covellite",
+            "mol": 0.0005
+          }
+        ]
+      },
+      "rule": "Cu²⁺ + S²⁻ = CuS(s)，Ksp≈10⁻³⁶（minteq Covellite log K −23.04 的写法含 H⁺/HS⁻），限量离子全部析出；黑色沉淀"
+    },
+    {
+      "case_id": "sphalerite_znso4_na2s",
+      "setup": "0.1 M ZnSO₄ 5 mL + 0.1 M Na₂S 5 mL（各 0.5 mmol，1:1）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "zinc_sulfate_heptahydrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "sodium_sulfide_nonahydrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
+        ]
+      },
+      "expect": {
+        "precipitates": [
+          {
+            "phase_name": "Sphalerite",
+            "mol": 0.0005
+          }
+        ]
+      },
+      "rule": "Zn²⁺ + S²⁻ = ZnS(s)（Sphalerite，log K −11.618）；白色沉淀"
+    },
+    {
+      "case_id": "fes_feso4_na2s",
+      "setup": "0.1 M FeSO₄ 5 mL + 0.1 M Na₂S 5 mL（各 0.5 mmol）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "iron_sulfate_heptahydrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "sodium_sulfide_nonahydrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
+        ]
+      },
+      "expect": {
+        "precipitates": [
+          {
+            "phase_name": "FeS(ppt)",
+            "min_mol": 0.0004,
+            "max_mol": 0.0005
+          }
+        ],
+        "note": "无定形 FeS 溶解度显著（log K −3.915），约 85% 析出、其余以 Fe²⁺/HS⁻ 平衡存在；只锁『大部分析出』这一可学习结论"
+      },
+      "rule": "Fe²⁺ + S²⁻ = FeS(s)；黑色沉淀，加酸放 H₂S"
+    },
+    {
+      "case_id": "pbi2_lead_ki",
+      "setup": "0.1 M Pb(NO₃)₂ 5 mL + 0.1 M KI 5 mL（Pb 0.5、I 0.5 mmol，I 限量）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "lead_nitrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "potassium_iodide",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
+        ]
+      },
+      "expect": {
+        "precipitates": [
+          {
+            "phase_name": "PbI2",
+            "mol": 0.000237
+          }
+        ]
+      },
+      "rule": "Pb²⁺ + 2I⁻ = PbI₂(s)，Ksp=10⁻⁸·⁰⁷；按 4x³=Ksp 独立算得溶解 0.013 mmol → 析出 0.237 mmol（金黄色沉淀）"
+    },
+    {
+      "case_id": "fluorite_naf_cacl2",
+      "setup": "0.1 M NaF 5 mL + 0.1 M CaCl₂ 5 mL（Ca 0.5、F 0.5 mmol，F 限量）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "sodium_fluoride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "calcium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
+        ]
+      },
+      "expect": {
+        "precipitates": [
+          {
+            "phase_name": "Fluorite",
+            "mol": 0.00025
+          }
+        ]
+      },
+      "rule": "Ca²⁺ + 2F⁻ = CaF₂(s)，Ksp≈3.9×10⁻¹¹；F 限量 → 0.25 mmol 析出"
+    },
+    {
+      "case_id": "ni_oh2_niSO4_naoh",
+      "setup": "0.1 M NiSO₄ 5 mL + 0.1 M NaOH 5 mL（OH 0.5 mmol，按 2:1 限量）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "nickel_sulfate_hexahydrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "naoh",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
+        ]
+      },
+      "expect": {
+        "precipitates": [
+          {
+            "phase_name": "Ni(OH)2",
+            "mol": 0.00025
+          }
+        ]
+      },
+      "rule": "Ni²⁺ + 2OH⁻ = Ni(OH)₂(s)，Ksp≈5.5×10⁻¹⁶；绿色沉淀"
+    },
+    {
+      "case_id": "zn_oh2_znSO4_naoh",
+      "setup": "0.1 M ZnSO₄ 5 mL + 0.1 M NaOH 5 mL（OH 限量）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "zinc_sulfate_heptahydrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "naoh",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
+        ]
+      },
+      "expect": {
+        "precipitates": [
+          {
+            "phase_name": "Zn(OH)2(A)",
+            "mol": 0.00025
+          }
+        ]
+      },
+      "rule": "Zn²⁺ + 2OH⁻ = Zn(OH)₂(s)（Zn(OH)2(A)，log K 12.45）；白色沉淀。注：本系统只有化学计量比的碱，未覆盖过量碱的锌酸根再溶（已知缺口）"
+    },
+    {
+      "case_id": "cu_oh2_cucl2_naoh",
+      "setup": "0.1 M CuCl₂ 5 mL + 0.1 M NaOH 5 mL（OH 限量）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "copper_chloride_dihydrate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "naoh",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
+        ]
+      },
+      "expect": {
+        "precipitates": [
+          {
+            "phase_name": "Cu(OH)2",
+            "mol": 0.00025
+          }
+        ]
+      },
+      "rule": "Cu²⁺ + 2OH⁻ = Cu(OH)₂(s)，Ksp≈2.2×10⁻²⁰；蓝白色沉淀"
+    },
+    {
+      "case_id": "ammonium_naoh_ph",
+      "setup": "0.1 M NH₄Cl 5 mL + 0.1 M NaOH 5 mL（等摩尔中和，生成 0.05 M NH₃）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "ammonium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "naoh",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
+        ]
+      },
+      "expect": {
+        "ph": 10.98,
+        "ph_tolerance": 0.12
+      },
+      "rule": "NH₄⁺ + OH⁻ → NH₃·H₂O；0.05 M NH₃ 的 pOH=½(pKb−lg c)=3.02 → pH 10.98（独立弱碱公式）。注：NH₃ 逸出未建模（已知缺口）"
+    },
+    {
+      "case_id": "bicarbonate_hcl_ph",
+      "setup": "0.1 M NaHCO₃ 5 mL + 0.1 M HCl 5 mL（等摩尔，生成 0.05 M H₂CO₃）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "sodium_bicarbonate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "hcl",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
+        ]
+      },
+      "expect": {
+        "ph": 3.83,
+        "ph_tolerance": 0.12
+      },
+      "rule": "HCO₃⁻ + H⁺ → H₂CO₃；封闭体系 [H⁺]=√(Ka₁·c)=1.5×10⁻⁴ → pH 3.83（Ka₁=4.3×10⁻⁷）。注：CO₂ 逸出未建模，故按封闭体系对拍（已知缺口）"
+    },
+    {
+      "case_id": "witherite_bacl2_na2co3",
+      "setup": "0.1 M BaCl₂ 5 mL + 0.1 M Na₂CO₃ 5 mL（各 0.5 mmol，1:1）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "barium_chloride",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          },
+          {
+            "compound_id": "sodium_carbonate",
+            "concentration_mol_L": 0.1,
+            "volume_L": 0.005
+          }
+        ]
+      },
+      "expect": {
+        "precipitates": [
+          {
+            "phase_name": "Witherite",
+            "mol": 0.0005
+          }
+        ]
+      },
+      "rule": "Ba²⁺ + CO₃²⁻ = BaCO₃(s)（Witherite，log K −8.585，Ksp≈5×10⁻⁹）；Ba(OH)₂ 可溶，无氢氧化物竞争，白色沉淀"
+    },
+    {
+      "case_id": "witherite_acid_dissolve_gas",
+      "setup": "杯底 0.5 mmol BaCO₃ + 0.2 M HCl 5 mL（1.0 mmol H⁺，恰好完全溶解）",
+      "solve_input": {
+        "substances": [
+          {
+            "compound_id": "hcl",
+            "concentration_mol_L": 0.2,
+            "volume_L": 0.005
+          }
+        ],
+        "present_phases": [
+          {
+            "phase_name": "Witherite",
+            "mol": 0.0005
+          }
+        ]
+      },
+      "expect": {
+        "absent_phases": [
+          "Witherite"
+        ],
+        "gas_release": [
+          {
+            "compound_id": "co2",
+            "mol": 0.0005
+          }
+        ]
+      },
+      "rule": "BaCO₃ + 2H⁺ → Ba²⁺ + CO₂↑ + H₂O；碳计量 1:1（0.5 mmol 固相 → 0.5 mmol CO₂）。走卡上 dissolution_gas 的既有通道，不新增代码"
+    }
+  ]
+}

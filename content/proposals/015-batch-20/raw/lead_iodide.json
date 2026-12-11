@@ -1,0 +1,1542 @@
+{
+  "query": "lead(II) iodide",
+  "cid": 24931,
+  "properties": {
+    "PropertyTable": {
+      "Properties": [
+        {
+          "CID": 24931,
+          "MolecularFormula": "I2Pb",
+          "MolecularWeight": "461",
+          "IUPACName": "diiodolead"
+        }
+      ]
+    }
+  },
+  "registry_numbers": {
+    "InformationList": {
+      "Information": [
+        {
+          "CID": 24931,
+          "RN": [
+            "10101-63-0",
+            "12684-19-4",
+            "13779-98-1",
+            "233-256-9"
+          ]
+        }
+      ]
+    }
+  },
+  "views": {
+    "ghs": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 24931,
+        "RecordTitle": "Lead iodide",
+        "Section": [
+          {
+            "TOCHeading": "Safety and Hazards",
+            "Description": "Information on safety and hazards for this compound, including safety/hazards properties, reactivity, incompatibilities, management techniques, first aid treatments, and more.  For toxicity and related information, please see the Toxicity section.",
+            "Section": [
+              {
+                "TOCHeading": "Hazards Identification",
+                "Description": "This section identifies the hazards of the chemical presented on the safety data sheet (SDS) and the appropriate warning information associated with those hazards.  The information in this section includes, but are not limited to, the hazard classification of the chemical, signal word, pictograms, hazard statements and precautionary statements.",
+                "URL": "https://www.osha.gov/sites/default/files/publications/OSHA3514.pdf",
+                "Section": [
+                  {
+                    "TOCHeading": "GHS Classification",
+                    "Description": "GHS (Globally Harmonized System of Classification and Labelling of Chemicals) is a United Nations system to identify hazardous chemicals and to inform users about these hazards. GHS has been adopted by many countries around the world and is now also used as the basis for international and national transport regulations for dangerous goods. The GHS hazard statements, class categories, pictograms, signal words, and the precautionary statements can be found on the PubChem GHS page.",
+                    "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/",
+                    "DisplayControls": {
+                      "CreateTable": {
+                        "FromInformationIn": "ThisSection",
+                        "NumberOfColumns": 2,
+                        "ColumnContents": [
+                          "Name",
+                          "Value"
+                        ]
+                      },
+                      "ShowAtMost": 1
+                    },
+                    "Information": [
+                      {
+                        "ReferenceNumber": 6,
+                        "Name": "Pictogram(s)",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "          ",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Irritant"
+                                },
+                                {
+                                  "Start": 1,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Health Hazard"
+                                },
+                                {
+                                  "Start": 2,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS09.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Environmental Hazard"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 6,
+                        "Name": "Signal",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Danger",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 6,
+                        "Name": "GHS Hazard Statements",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "H302 (95.8%): Harmful if swallowed [Warning Acute toxicity, oral]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H302"
+                                },
+                                {
+                                  "Start": 36,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H332 (95.8%): Harmful if inhaled [Warning Acute toxicity, inhalation]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H332"
+                                },
+                                {
+                                  "Start": 34,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H360 (97.9%): May damage fertility or the unborn child [Danger Reproductive toxicity]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H360"
+                                },
+                                {
+                                  "Start": 56,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H373 (100%): May causes damage to organs through prolonged or repeated exposure [Warning Specific target organ toxicity, repeated exposure]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H373"
+                                },
+                                {
+                                  "Start": 81,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H400 (100%): Very toxic to aquatic life [Warning Hazardous to the aquatic environment, acute hazard]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H400"
+                                },
+                                {
+                                  "Start": 41,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H410 (100%): Very toxic to aquatic life with long lasting effects [Warning Hazardous to the aquatic environment, long-term hazard]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H410"
+                                },
+                                {
+                                  "Start": 67,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 6,
+                        "Name": "Precautionary Statement Codes",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "P203, P260, P261, P264, P270, P271, P273, P280, P301+P317, P304+P340, P317, P318, P319, P330, P391, P405, and P501 (click each P-code to see the statement)",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P203"
+                                },
+                                {
+                                  "Start": 6,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P260"
+                                },
+                                {
+                                  "Start": 12,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P261"
+                                },
+                                {
+                                  "Start": 18,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                                },
+                                {
+                                  "Start": 24,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                                },
+                                {
+                                  "Start": 30,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P271"
+                                },
+                                {
+                                  "Start": 36,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P273"
+                                },
+                                {
+                                  "Start": 42,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P280"
+                                },
+                                {
+                                  "Start": 48,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P317"
+                                },
+                                {
+                                  "Start": 59,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P304+P340"
+                                },
+                                {
+                                  "Start": 70,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P317"
+                                },
+                                {
+                                  "Start": 76,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P318"
+                                },
+                                {
+                                  "Start": 82,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P319"
+                                },
+                                {
+                                  "Start": 88,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                                },
+                                {
+                                  "Start": 94,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P391"
+                                },
+                                {
+                                  "Start": 100,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P405"
+                                },
+                                {
+                                  "Start": 110,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 6,
+                        "Name": "ECHA C&L Notifications Summary",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Aggregated GHS information provided per 48 reports by companies from 7 notifications to the ECHA C&L Inventory. Each notification may be associated with multiple companies.",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 176,
+                                  "Type": "Italics"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "Information may vary between notifications depending on impurities, additives, and other factors. The percentage value in parenthesis indicates the notified classification ratio from companies that provide hazard codes. Only hazard codes with percentage values above 10% are shown. For more detailed information, please visit  ECHA C&L website.",
+                              "Markup": [
+                                {
+                                  "Start": 327,
+                                  "Length": 20,
+                                  "URL": "https://chem.echa.europa.eu/substance-search?searchText=233-256-9"
+                                },
+                                {
+                                  "Start": 0,
+                                  "Length": 348,
+                                  "Type": "Italics"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 13,
+                        "Name": "Pictogram(s)",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "          ",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 1,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+                                  "Type": "Icon",
+                                  "Extra": "Health Hazard"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 13,
+                        "Name": "Signal",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Danger",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 13,
+                        "Name": "GHS Hazard Statements",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "H351: Suspected of causing cancer [Warning Carcinogenicity]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H351"
+                                },
+                                {
+                                  "Start": 35,
+                                  "Length": 7,
+                                  "Type": "Color",
+                                  "Extra": "GHSWarning"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H360: May damage fertility or the unborn child [Danger Reproductive toxicity]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H360"
+                                },
+                                {
+                                  "Start": 48,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H370: Causes damage to organs [Danger Specific target organ toxicity, single exposure]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H370"
+                                },
+                                {
+                                  "Start": 31,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            },
+                            {
+                              "String": "H372: Causes damage to organs through prolonged or repeated exposure [Danger Specific target organ toxicity, repeated exposure]",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H372"
+                                },
+                                {
+                                  "Start": 70,
+                                  "Length": 6,
+                                  "Type": "Color",
+                                  "Extra": "GHSDanger"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 13,
+                        "Name": "Precautionary Statement Codes",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "P203, P260, P264, P270, P280, P308+P316, P318, P319, P321, P405, and P501 (click each P-code to see the statement)",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P203"
+                                },
+                                {
+                                  "Start": 6,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P260"
+                                },
+                                {
+                                  "Start": 12,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                                },
+                                {
+                                  "Start": 18,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                                },
+                                {
+                                  "Start": 24,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P280"
+                                },
+                                {
+                                  "Start": 30,
+                                  "Length": 9,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P308+P316"
+                                },
+                                {
+                                  "Start": 41,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P318"
+                                },
+                                {
+                                  "Start": 47,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P319"
+                                },
+                                {
+                                  "Start": 53,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P321"
+                                },
+                                {
+                                  "Start": 59,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P405"
+                                },
+                                {
+                                  "Start": 69,
+                                  "Length": 4,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 6,
+            "SourceName": "European Chemicals Agency (ECHA)",
+            "SourceID": "127513",
+            "Name": "Lead diiodide (EC: 233-256-9)",
+            "Description": "The information provided here is aggregated from the \"Notified classification and labelling\" from ECHA's C&L Inventory. Read more: https://echa.europa.eu/information-on-chemicals/cl-inventory-database",
+            "URL": "https://chem.echa.europa.eu/substance-search?searchText=233-256-9",
+            "LicenseNote": "Use of the information, documents and data from the ECHA website is subject to the terms and conditions of this Legal Notice, and subject to other binding limitations provided for under applicable law, the information, documents and data made available on the ECHA website may be reproduced, distributed and/or used, totally or in part, for non-commercial purposes provided that ECHA is acknowledged as the source: \"Source: European Chemicals Agency, http://echa.europa.eu/\". Such acknowledgement must be included in each copy of the material. ECHA permits and encourages organisations and individuals to create links to the ECHA website under the following cumulative conditions: Links can only be made to webpages that provide a link to the Legal Notice page.",
+            "LicenseURL": "https://echa.europa.eu/web/guest/legal-notice",
+            "ANID": 1888560,
+            "SortOrder": 3048
+          },
+          {
+            "ReferenceNumber": 13,
+            "SourceName": "NITE-CMC",
+            "SourceID": "304",
+            "Name": "Lead diiodide - FY2006 (New/original classication)",
+            "Description": "The chemical classification in this section was conducted by the Chemical Management Center (CMC) of Japan National Institute of Technology and Evaluation (NITE) in accordance with GHS Classification Guidance for the Japanese Government, and is intended to provide a reference for preparing GHS labelling and SDS for users.",
+            "URL": "https://www.chem-info.nite.go.jp/chem/english/ghs/06-imcg-0297e.html",
+            "LicenseURL": "https://www.chem-info.nite.go.jp/en/chem/chrip/chrip_search/html/condUse.html",
+            "ANID": 2265587,
+            "SortOrder": 2006
+          }
+        ]
+      }
+    },
+    "color_form": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 24931,
+        "RecordTitle": "Lead iodide",
+        "Section": [
+          {
+            "TOCHeading": "Chemical and Physical Properties",
+            "Description": "Various chemical and physical properties that are experimentally determined for this compound.  See also the Safety and Hazard Properties section (if available), which has additional properties pertinent to chemical safety and hazards.",
+            "Section": [
+              {
+                "TOCHeading": "Experimental Properties",
+                "Description": "Various experimentally determined properties for this compound.  See also the Safety and Hazard Properties section (if available), which has additional properties pertinent to chemical safety and hazards.",
+                "Section": [
+                  {
+                    "TOCHeading": "Color/Form",
+                    "Description": "Color is the aspect of any object that may be described in terms of hue, lightness, and saturation.",
+                    "URL": "https://www.britannica.com/science/color",
+                    "Information": [
+                      {
+                        "ReferenceNumber": 9,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "Carr DS et al; Kirk-Othmer Encyclopedia of Chemical Technology. (2001). NY, NY: John Wiley & Sons; Lead Compounds. Online Posting Date: June 18, 2004."
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "Carr DS et al; Kirk-Othmer Encyclopedia of Chemical Technology. (2001). NY, NY: John Wiley & Sons; Lead Compounds. Online Posting Date: June 18, 2004.",
+                            "Matched": {
+                              "PCLID": 906287251,
+                              "Citation": "Carr DS et al; Kirk-Othmer Encyclopedia of Chemical Technology. (2001). NY, NY: John Wiley & Sons; Lead Compounds. Online Posting Date: June 18, 2004."
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Yellow hexagonal crystals"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 9,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "O'Neil, M.J. (ed.). The Merck Index - An Encyclopedia of Chemicals, Drugs, and Biologicals. Whitehouse Station, NJ:  Merck and Co., Inc., 2006., p. 937"
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "O'Neil, M.J. (ed.). The Merck Index - An Encyclopedia of Chemicals, Drugs, and Biologicals. Whitehouse Station, NJ:  Merck and Co., Inc., 2006., p. 937",
+                            "Matched": {
+                              "PCLID": 900016039,
+                              "Citation": "O'Neil, M.J. (ed.). The Merck Index - An Encyclopedia of Chemicals, Drugs, and Biologicals. Whitehouse Station, NJ:  Merck and Co., Inc., 2006., p. 937"
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Bright yellow powder"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 9,
+            "SourceName": "Hazardous Substances Data Bank (HSDB)",
+            "SourceID": "636",
+            "Name": "LEAD IODIDE",
+            "Description": "The Hazardous Substances Data Bank (HSDB) is a toxicology database that focuses on the toxicology of potentially hazardous chemicals. It provides information on human exposure, industrial hygiene, emergency handling procedures, environmental fate, regulatory requirements, nanomaterials, and related areas. The information in HSDB has been assessed by a Scientific Review Panel.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/source/hsdb/636",
+            "LicenseURL": "https://www.nlm.nih.gov/web_policies.html",
+            "IsToxnet": true,
+            "ANID": 570
+          }
+        ]
+      }
+    },
+    "solubility": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 24931,
+        "RecordTitle": "Lead iodide",
+        "Section": [
+          {
+            "TOCHeading": "Chemical and Physical Properties",
+            "Description": "Various chemical and physical properties that are experimentally determined for this compound.  See also the Safety and Hazard Properties section (if available), which has additional properties pertinent to chemical safety and hazards.",
+            "Section": [
+              {
+                "TOCHeading": "Experimental Properties",
+                "Description": "Various experimentally determined properties for this compound.  See also the Safety and Hazard Properties section (if available), which has additional properties pertinent to chemical safety and hazards.",
+                "Section": [
+                  {
+                    "TOCHeading": "Solubility",
+                    "Description": "The solubility of a substance is the amount of that substance that will dissolve in a given amount of solvent. The default solvent is water, if not indicated.",
+                    "URL": "https://chem.libretexts.org/Courses/Purdue/Purdue%3A_Chem_26505%3A_Organic_Chemistry_I_(Lipton)/Chapter_4._Intermolecular_Forces_and_Physical_Properties/4.4_Solubility",
+                    "Information": [
+                      {
+                        "ReferenceNumber": 9,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "Lewis, R.J. Sr.; Hawley's Condensed Chemical Dictionary 15th  Edition. John Wiley & Sons, Inc. New York, NY 2007., p. 746"
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "Lewis, R.J. Sr.; Hawley's Condensed Chemical Dictionary 15th  Edition. John Wiley & Sons, Inc. New York, NY 2007., p. 746",
+                            "Matched": {
+                              "PCLID": 900036515,
+                              "Citation": "Lewis, R.J. Sr.; Hawley's Condensed Chemical Dictionary 15th  Edition. John Wiley & Sons, Inc. New York, NY 2007., p. 746"
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Soluble in potassium iodide and concentrated sodium acetate solutions",
+                              "Markup": [
+                                {
+                                  "Start": 11,
+                                  "Length": 16,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/potassium%20iodide",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-4875"
+                                },
+                                {
+                                  "Start": 45,
+                                  "Length": 14,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/sodium%20acetate",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-31372"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 9,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "O'Neil, M.J. (ed.). The Merck Index - An Encyclopedia of Chemicals, Drugs, and Biologicals. Whitehouse Station, NJ:  Merck and Co., Inc., 2006., p. 937"
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "O'Neil, M.J. (ed.). The Merck Index - An Encyclopedia of Chemicals, Drugs, and Biologicals. Whitehouse Station, NJ:  Merck and Co., Inc., 2006., p. 937",
+                            "Matched": {
+                              "PCLID": 900016039,
+                              "Citation": "O'Neil, M.J. (ed.). The Merck Index - An Encyclopedia of Chemicals, Drugs, and Biologicals. Whitehouse Station, NJ:  Merck and Co., Inc., 2006., p. 937"
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Sol in concd solns of alkali iodides; freely sol in soln of sodium thiosulfate; sol in 200 parts cold, 90 parts hot aniline; insol in alcohol or cold HCl.",
+                              "Markup": [
+                                {
+                                  "Start": 60,
+                                  "Length": 18,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/sodium%20thiosulfate",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-24477"
+                                },
+                                {
+                                  "Start": 116,
+                                  "Length": 7,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/aniline",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-6115"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 9,
+                        "Description": "PEER REVIEWED",
+                        "Reference": [
+                          "Lide, D.R. CRC Handbook of Chemistry and Physics 88TH    Edition 2007-2008. CRC Press, Taylor & Francis, Boca Raton,    FL 2007, p. 4-70"
+                        ],
+                        "ExtendedReference": [
+                          {
+                            "Citation": "Lide, D.R. CRC Handbook of Chemistry and Physics 88TH    Edition 2007-2008. CRC Press, Taylor & Francis, Boca Raton,    FL 2007, p. 4-70",
+                            "Matched": {
+                              "PCLID": 906272575,
+                              "Citation": "Lide, D.R. CRC Handbook of Chemistry and Physics 88TH    Edition 2007-2008. CRC Press, Taylor & Francis, Boca Raton,    FL 2007, p. 4-70"
+                            }
+                          }
+                        ],
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "Water (g/100 cu cm) 0.076 at 20 °C",
+                              "Markup": [
+                                {
+                                  "Start": 0,
+                                  "Length": 5,
+                                  "URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Water",
+                                  "Type": "PubChem Internal Link",
+                                  "Extra": "CID-962"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 9,
+            "SourceName": "Hazardous Substances Data Bank (HSDB)",
+            "SourceID": "636",
+            "Name": "LEAD IODIDE",
+            "Description": "The Hazardous Substances Data Bank (HSDB) is a toxicology database that focuses on the toxicology of potentially hazardous chemicals. It provides information on human exposure, industrial hygiene, emergency handling procedures, environmental fate, regulatory requirements, nanomaterials, and related areas. The information in HSDB has been assessed by a Scientific Review Panel.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/source/hsdb/636",
+            "LicenseURL": "https://www.nlm.nih.gov/web_policies.html",
+            "IsToxnet": true,
+            "ANID": 570
+          }
+        ]
+      }
+    },
+    "cas": {
+      "Record": {
+        "RecordType": "CID",
+        "RecordNumber": 24931,
+        "RecordTitle": "Lead iodide",
+        "Section": [
+          {
+            "TOCHeading": "Names and Identifiers",
+            "Description": "Chemical names, synonyms, identifiers, and descriptors.",
+            "Section": [
+              {
+                "TOCHeading": "Other Identifiers",
+                "Description": "Other identifiers assigned to this chemical.",
+                "Section": [
+                  {
+                    "TOCHeading": "CAS",
+                    "Description": "A CAS Registry Number (also called CAS RN or CAS Number) is a proprietary registry number assigned by the Chemical Abstracts Service (CAS) division of the American Chemical Society (ACS).  It is a numeric identifier that can contain up to 10 digits, divided by hyphens into three parts.",
+                    "URL": "https://www.cas.org/cas-data/cas-registry",
+                    "DisplayControls": {
+                      "ShowAtMost": 2
+                    },
+                    "Information": [
+                      {
+                        "ReferenceNumber": 1,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-63-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 2,
+                        "URL": "https://commonchemistry.cas.org/detail?cas_rn=10101-63-0",
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-63-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 3,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-63-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 7,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-63-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 9,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-63-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 11,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-63-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 14,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-63-0"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ReferenceNumber": 15,
+                        "Value": {
+                          "StringWithMarkup": [
+                            {
+                              "String": "10101-63-0"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Reference": [
+          {
+            "ReferenceNumber": 1,
+            "SourceName": "CAMEO Chemicals",
+            "SourceID": "3741",
+            "Name": "LEAD IODIDE",
+            "Description": "CAMEO Chemicals is a chemical database designed for people who are involved in hazardous material incident response and planning. CAMEO Chemicals contains a library with thousands of datasheets containing response-related information and recommendations for hazardous materials that are commonly transported, used, or stored in the United States. CAMEO Chemicals was developed by the National Oceanic and Atmospheric Administration's Office of Response and Restoration in partnership with the Environmental Protection Agency's Office of Emergency Management.",
+            "URL": "https://cameochemicals.noaa.gov/chemical/3741",
+            "LicenseNote": "CAMEO Chemicals and all other CAMEO products are available at no charge to those organizations and individuals (recipients) responsible for the safe handling of chemicals. However, some of the chemical data itself is subject to the copyright restrictions of the companies or organizations that provided the data.",
+            "LicenseURL": "https://cameochemicals.noaa.gov/help/reference/terms_and_conditions.htm?d_f=false",
+            "ANID": 759106
+          },
+          {
+            "ReferenceNumber": 2,
+            "SourceName": "CAS Common Chemistry",
+            "SourceID": "10101-63-0",
+            "Name": "Lead iodide (PbI2)",
+            "Description": "CAS Common Chemistry is an open community resource for accessing chemical information. Nearly 500,000 chemical substances from CAS REGISTRY cover areas of community interest, including common and frequently regulated chemicals, and those relevant to high school and undergraduate chemistry classes. This chemical information, curated by our expert scientists, is provided in alignment with our mission as a division of the American Chemical Society.",
+            "URL": "https://commonchemistry.cas.org/detail?cas_rn=10101-63-0",
+            "LicenseNote": "The data from CAS Common Chemistry is provided under a CC-BY-NC 4.0 license, unless otherwise stated.",
+            "LicenseURL": "https://creativecommons.org/licenses/by-nc/4.0/",
+            "ANID": 12889311
+          },
+          {
+            "ReferenceNumber": 3,
+            "SourceName": "ChemIDplus",
+            "SourceID": "0010101630",
+            "Name": "Lead iodide",
+            "Description": "ChemIDplus is a free, web search system that provides access to the structure and nomenclature authority files used for the identification of chemical substances cited in National Library of Medicine (NLM) databases, including the TOXNET system.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/substance/?source=chemidplus&sourceid=0010101630",
+            "LicenseURL": "https://www.nlm.nih.gov/copyright.html",
+            "IsToxnet": true,
+            "ANID": 827595
+          },
+          {
+            "ReferenceNumber": 7,
+            "SourceName": "European Chemicals Agency (ECHA)",
+            "SourceID": "233-256-9",
+            "Name": "Lead diiodide",
+            "Description": "The European Chemicals Agency (ECHA) is an agency of the European Union which is the driving force among regulatory authorities in implementing the EU's groundbreaking chemicals legislation for the benefit of human health and the environment as well as for innovation and competitiveness.",
+            "URL": "https://chem.echa.europa.eu/100.030.220",
+            "LicenseNote": "Use of the information, documents and data from the ECHA website is subject to the terms and conditions of this Legal Notice, and subject to other binding limitations provided for under applicable law, the information, documents and data made available on the ECHA website may be reproduced, distributed and/or used, totally or in part, for non-commercial purposes provided that ECHA is acknowledged as the source: \"Source: European Chemicals Agency, http://echa.europa.eu/\". Such acknowledgement must be included in each copy of the material. ECHA permits and encourages organisations and individuals to create links to the ECHA website under the following cumulative conditions: Links can only be made to webpages that provide a link to the Legal Notice page.",
+            "LicenseURL": "https://echa.europa.eu/web/guest/legal-notice",
+            "ANID": 2021392
+          },
+          {
+            "ReferenceNumber": 9,
+            "SourceName": "Hazardous Substances Data Bank (HSDB)",
+            "SourceID": "636",
+            "Name": "LEAD IODIDE",
+            "Description": "The Hazardous Substances Data Bank (HSDB) is a toxicology database that focuses on the toxicology of potentially hazardous chemicals. It provides information on human exposure, industrial hygiene, emergency handling procedures, environmental fate, regulatory requirements, nanomaterials, and related areas. The information in HSDB has been assessed by a Scientific Review Panel.",
+            "URL": "https://pubchem.ncbi.nlm.nih.gov/source/hsdb/636",
+            "LicenseURL": "https://www.nlm.nih.gov/web_policies.html",
+            "IsToxnet": true,
+            "ANID": 570
+          },
+          {
+            "ReferenceNumber": 11,
+            "SourceName": "New Zealand Environmental Protection Authority (EPA)",
+            "SourceID": "4e807d02440c65449f302ebe181e0bb6",
+            "Name": "Lead iodide",
+            "Description": "The New Zealand Environmental Protection Authority is a government agency for regulating activities that affect Aotearoa New Zealand's environment.",
+            "URL": "https://www.epa.govt.nz/industry-areas/hazardous-substances/guidance-for-importers-and-manufacturers/hazardous-substances-databases/",
+            "LicenseNote": "This work is licensed under the Creative Commons Attribution-ShareAlike 4.0 International licence.",
+            "LicenseURL": "https://www.epa.govt.nz/about-this-site/general-copyright-statement/",
+            "ANID": 37138602
+          },
+          {
+            "ReferenceNumber": 14,
+            "SourceName": "NJDOH RTK Hazardous Substance List",
+            "SourceID": "1107",
+            "Name": "lead iodide",
+            "Description": "New Jersey Department of Health, Right to Know Hazardous Substance List, read more: https://www.nj.gov/health/workplacehealthandsafety/right-to-know/hazardous-substances/",
+            "URL": "https://www.nj.gov/health/eoh/rtkweb/documents/fs/1107.pdf",
+            "LicenseURL": "https://www.nj.gov/nj/legal.html",
+            "ANID": 2269848
+          },
+          {
+            "ReferenceNumber": 15,
+            "SourceName": "PAC Chemical Database, U.S. Department of Energy",
+            "SourceID": "10101-63-0",
+            "Name": "Lead iodide",
+            "Description": "",
+            "URL": "https://emhub1.energy.gov/pacteel/search#10101-63-0",
+            "LicenseURL": "https://www.energy.gov/web-policies",
+            "ANID": 56700089
+          }
+        ]
+      }
+    }
+  },
+  "ghs": {
+    "Record": {
+      "RecordType": "CID",
+      "RecordNumber": 24931,
+      "RecordTitle": "Lead iodide",
+      "Section": [
+        {
+          "TOCHeading": "Safety and Hazards",
+          "Description": "Information on safety and hazards for this compound, including safety/hazards properties, reactivity, incompatibilities, management techniques, first aid treatments, and more.  For toxicity and related information, please see the Toxicity section.",
+          "Section": [
+            {
+              "TOCHeading": "Hazards Identification",
+              "Description": "This section identifies the hazards of the chemical presented on the safety data sheet (SDS) and the appropriate warning information associated with those hazards.  The information in this section includes, but are not limited to, the hazard classification of the chemical, signal word, pictograms, hazard statements and precautionary statements.",
+              "URL": "https://www.osha.gov/sites/default/files/publications/OSHA3514.pdf",
+              "Section": [
+                {
+                  "TOCHeading": "GHS Classification",
+                  "Description": "GHS (Globally Harmonized System of Classification and Labelling of Chemicals) is a United Nations system to identify hazardous chemicals and to inform users about these hazards. GHS has been adopted by many countries around the world and is now also used as the basis for international and national transport regulations for dangerous goods. The GHS hazard statements, class categories, pictograms, signal words, and the precautionary statements can be found on the PubChem GHS page.",
+                  "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/",
+                  "DisplayControls": {
+                    "CreateTable": {
+                      "FromInformationIn": "ThisSection",
+                      "NumberOfColumns": 2,
+                      "ColumnContents": [
+                        "Name",
+                        "Value"
+                      ]
+                    },
+                    "ShowAtMost": 1
+                  },
+                  "Information": [
+                    {
+                      "ReferenceNumber": 6,
+                      "Name": "Pictogram(s)",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "          ",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+                                "Type": "Icon",
+                                "Extra": "Irritant"
+                              },
+                              {
+                                "Start": 1,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+                                "Type": "Icon",
+                                "Extra": "Health Hazard"
+                              },
+                              {
+                                "Start": 2,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS09.svg",
+                                "Type": "Icon",
+                                "Extra": "Environmental Hazard"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 6,
+                      "Name": "Signal",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "Danger",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 6,
+                      "Name": "GHS Hazard Statements",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "H302 (95.8%): Harmful if swallowed [Warning Acute toxicity, oral]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H302"
+                              },
+                              {
+                                "Start": 36,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H332 (95.8%): Harmful if inhaled [Warning Acute toxicity, inhalation]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H332"
+                              },
+                              {
+                                "Start": 34,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H360 (97.9%): May damage fertility or the unborn child [Danger Reproductive toxicity]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H360"
+                              },
+                              {
+                                "Start": 56,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H373 (100%): May causes damage to organs through prolonged or repeated exposure [Warning Specific target organ toxicity, repeated exposure]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H373"
+                              },
+                              {
+                                "Start": 81,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H400 (100%): Very toxic to aquatic life [Warning Hazardous to the aquatic environment, acute hazard]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H400"
+                              },
+                              {
+                                "Start": 41,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H410 (100%): Very toxic to aquatic life with long lasting effects [Warning Hazardous to the aquatic environment, long-term hazard]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H410"
+                              },
+                              {
+                                "Start": 67,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 6,
+                      "Name": "Precautionary Statement Codes",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "P203, P260, P261, P264, P270, P271, P273, P280, P301+P317, P304+P340, P317, P318, P319, P330, P391, P405, and P501 (click each P-code to see the statement)",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P203"
+                              },
+                              {
+                                "Start": 6,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P260"
+                              },
+                              {
+                                "Start": 12,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P261"
+                              },
+                              {
+                                "Start": 18,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                              },
+                              {
+                                "Start": 24,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                              },
+                              {
+                                "Start": 30,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P271"
+                              },
+                              {
+                                "Start": 36,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P273"
+                              },
+                              {
+                                "Start": 42,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P280"
+                              },
+                              {
+                                "Start": 48,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P317"
+                              },
+                              {
+                                "Start": 59,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P304+P340"
+                              },
+                              {
+                                "Start": 70,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P317"
+                              },
+                              {
+                                "Start": 76,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P318"
+                              },
+                              {
+                                "Start": 82,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P319"
+                              },
+                              {
+                                "Start": 88,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+                              },
+                              {
+                                "Start": 94,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P391"
+                              },
+                              {
+                                "Start": 100,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P405"
+                              },
+                              {
+                                "Start": 110,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 6,
+                      "Name": "ECHA C&L Notifications Summary",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "Aggregated GHS information provided per 48 reports by companies from 7 notifications to the ECHA C&L Inventory. Each notification may be associated with multiple companies.",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 176,
+                                "Type": "Italics"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "Information may vary between notifications depending on impurities, additives, and other factors. The percentage value in parenthesis indicates the notified classification ratio from companies that provide hazard codes. Only hazard codes with percentage values above 10% are shown. For more detailed information, please visit  ECHA C&L website.",
+                            "Markup": [
+                              {
+                                "Start": 327,
+                                "Length": 20,
+                                "URL": "https://chem.echa.europa.eu/substance-search?searchText=233-256-9"
+                              },
+                              {
+                                "Start": 0,
+                                "Length": 348,
+                                "Type": "Italics"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 13,
+                      "Name": "Pictogram(s)",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "          ",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 1,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+                                "Type": "Icon",
+                                "Extra": "Health Hazard"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 13,
+                      "Name": "Signal",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "Danger",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 13,
+                      "Name": "GHS Hazard Statements",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "H351: Suspected of causing cancer [Warning Carcinogenicity]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H351"
+                              },
+                              {
+                                "Start": 35,
+                                "Length": 7,
+                                "Type": "Color",
+                                "Extra": "GHSWarning"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H360: May damage fertility or the unborn child [Danger Reproductive toxicity]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H360"
+                              },
+                              {
+                                "Start": 48,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H370: Causes damage to organs [Danger Specific target organ toxicity, single exposure]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H370"
+                              },
+                              {
+                                "Start": 31,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          },
+                          {
+                            "String": "H372: Causes damage to organs through prolonged or repeated exposure [Danger Specific target organ toxicity, repeated exposure]",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H372"
+                              },
+                              {
+                                "Start": 70,
+                                "Length": 6,
+                                "Type": "Color",
+                                "Extra": "GHSDanger"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ReferenceNumber": 13,
+                      "Name": "Precautionary Statement Codes",
+                      "Value": {
+                        "StringWithMarkup": [
+                          {
+                            "String": "P203, P260, P264, P270, P280, P308+P316, P318, P319, P321, P405, and P501 (click each P-code to see the statement)",
+                            "Markup": [
+                              {
+                                "Start": 0,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P203"
+                              },
+                              {
+                                "Start": 6,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P260"
+                              },
+                              {
+                                "Start": 12,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+                              },
+                              {
+                                "Start": 18,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+                              },
+                              {
+                                "Start": 24,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P280"
+                              },
+                              {
+                                "Start": 30,
+                                "Length": 9,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P308+P316"
+                              },
+                              {
+                                "Start": 41,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P318"
+                              },
+                              {
+                                "Start": 47,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P319"
+                              },
+                              {
+                                "Start": 53,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P321"
+                              },
+                              {
+                                "Start": 59,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P405"
+                              },
+                              {
+                                "Start": 69,
+                                "Length": 4,
+                                "URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "Reference": [
+        {
+          "ReferenceNumber": 6,
+          "SourceName": "European Chemicals Agency (ECHA)",
+          "SourceID": "127513",
+          "Name": "Lead diiodide (EC: 233-256-9)",
+          "Description": "The information provided here is aggregated from the \"Notified classification and labelling\" from ECHA's C&L Inventory. Read more: https://echa.europa.eu/information-on-chemicals/cl-inventory-database",
+          "URL": "https://chem.echa.europa.eu/substance-search?searchText=233-256-9",
+          "LicenseNote": "Use of the information, documents and data from the ECHA website is subject to the terms and conditions of this Legal Notice, and subject to other binding limitations provided for under applicable law, the information, documents and data made available on the ECHA website may be reproduced, distributed and/or used, totally or in part, for non-commercial purposes provided that ECHA is acknowledged as the source: \"Source: European Chemicals Agency, http://echa.europa.eu/\". Such acknowledgement must be included in each copy of the material. ECHA permits and encourages organisations and individuals to create links to the ECHA website under the following cumulative conditions: Links can only be made to webpages that provide a link to the Legal Notice page.",
+          "LicenseURL": "https://echa.europa.eu/web/guest/legal-notice",
+          "ANID": 1888560,
+          "SortOrder": 3048
+        },
+        {
+          "ReferenceNumber": 13,
+          "SourceName": "NITE-CMC",
+          "SourceID": "304",
+          "Name": "Lead diiodide - FY2006 (New/original classication)",
+          "Description": "The chemical classification in this section was conducted by the Chemical Management Center (CMC) of Japan National Institute of Technology and Evaluation (NITE) in accordance with GHS Classification Guidance for the Japanese Government, and is intended to provide a reference for preparing GHS labelling and SDS for users.",
+          "URL": "https://www.chem-info.nite.go.jp/chem/english/ghs/06-imcg-0297e.html",
+          "LicenseURL": "https://www.chem-info.nite.go.jp/en/chem/chrip/chrip_search/html/condUse.html",
+          "ANID": 2265587,
+          "SortOrder": 2006
+        }
+      ]
+    }
+  },
+  "fetched_on": "2026-12-11",
+  "source": {
+    "name": "PubChem",
+    "endpoint": "https://pubchem.ncbi.nlm.nih.gov/rest",
+    "license": "public domain (US NIH)",
+    "cid": 24931
+  }
+}

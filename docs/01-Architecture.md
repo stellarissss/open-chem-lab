@@ -101,6 +101,7 @@ pnpm Monorepo：`packages/{protocol, solver-worker, reaktoro-service, wasm-view,
 |---|---|---|
 | 新增/修改 schema、契约字段、枚举 | [`arch/entities.md`](arch/entities.md) | [`arch/gates.md`](arch/gates.md)、[`arch/engineering.md`](arch/engineering.md) |
 | 新增物质/器材（化合物卡、几何与材质） | [`arch/entities.md`](arch/entities.md)；物质加 [`decisions/precipitation.md`](decisions/precipitation.md)，器材加 [`04-Visual-Spec.md`](04-Visual-Spec.md) §三 | [`decisions/measurement.md`](decisions/measurement.md)、[`arch/overview.md`](arch/overview.md) |
+| 批量入库物质（≥20 个/批） | [`arch/material-intake.md`](arch/material-intake.md) | [`arch/visual-data.md`](arch/visual-data.md) §五、[`arch/database.md`](arch/database.md) |
 | 改求解数值、常数、平衡口径 | [`arch/stack.md`](arch/stack.md)、[`decisions/solver.md`](decisions/solver.md) | [`arch/entities.md`](arch/entities.md)、[`arch/database.md`](arch/database.md) |
 | 改沉淀/相平衡/晶型/熟化 | [`decisions/precipitation.md`](decisions/precipitation.md)、[`arch/stack.md`](arch/stack.md) | [`arch/entities.md`](arch/entities.md)、[`arch/database.md`](arch/database.md)、[`decisions/filtration.md`](decisions/filtration.md) |
 | 改溶液颜色/加物质颜色/调光谱 | [`decisions/optics.md`](decisions/optics.md)、[`04-Visual-Spec.md`](04-Visual-Spec.md) §5.3 | [`arch/entities.md`](arch/entities.md) |

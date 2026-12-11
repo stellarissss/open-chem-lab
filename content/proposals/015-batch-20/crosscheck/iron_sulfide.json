@@ -1,0 +1,82 @@
+{
+  "compound_id": "iron_sulfide",
+  "generated_by": "tools/batch-intake.py crosscheck",
+  "date": "2026-12-11",
+  "ok": true,
+  "checks": [
+    {
+      "name": "schema_compound",
+      "ok": true,
+      "detail": "通过"
+    },
+    {
+      "name": "formula_pubchem",
+      "ok": true,
+      "detail": "PubChem FeS vs 卡 FeS"
+    },
+    {
+      "name": "molar_mass",
+      "ok": true,
+      "detail": "复算 87.905（缺 无）vs 卡 87.91"
+    },
+    {
+      "name": "molar_mass_pubchem",
+      "ok": true,
+      "detail": "PubChem 87.91 vs 卡 87.91"
+    },
+    {
+      "name": "cas_format",
+      "ok": true,
+      "detail": "CAS 1317-37-9"
+    },
+    {
+      "name": "electroneutral",
+      "ok": true,
+      "detail": "Σ=0（Σ(计数×价态)）"
+    },
+    {
+      "name": "baseline_elements",
+      "ok": true,
+      "detail": "缺元素 无；裸多价态 无"
+    },
+    {
+      "name": "phase_in_baseline",
+      "ok": true,
+      "detail": "相 FeS(ppt) 存在"
+    },
+    {
+      "name": "log_k_from_baseline",
+      "ok": true,
+      "detail": "基线 -3.915 vs 卡 -3.915"
+    },
+    {
+      "name": "phase_composition",
+      "ok": true,
+      "detail": "['Fe', 'S'] vs 分子式重元素 ['Fe', 'S']"
+    },
+    {
+      "name": "visual_resolve",
+      "ok": true,
+      "detail": "declared=colorless expected=colorless status=ok"
+    }
+  ],
+  "visual": {
+    "compound_id": "iron_sulfide",
+    "declared": "colorless",
+    "cited_species": [],
+    "matched_species": [],
+    "visible_epsilon_max": 0.0,
+    "visible_lambda_nm": null,
+    "expected": "colorless",
+    "status": "ok",
+    "basis": "insoluble-solid",
+    "notes": [
+      "元素本身有显色谱（Fe+2），但固相难溶，溶液体色按无色处理；固体外观走 solid_color"
+    ]
+  },
+  "purpose": "FeSO₄ + Na₂S 的黑色沉淀；加盐酸放出 H₂S——「黑色沉淀 + 臭鸡蛋味」的经典组合",
+  "sources": {
+    "pubchem": "content/proposals/015-batch-20/raw/iron_sulfide.json",
+    "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"
+  }
+}

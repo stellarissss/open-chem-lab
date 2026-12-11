@@ -1,0 +1,56 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "sodium_bicarbonate",
+  "names": {
+    "zh": "碳酸氢钠",
+    "en": "sodium bicarbonate"
+  },
+  "formula": "NaHCO3",
+  "cas_number": "144-55-8",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 84.007,
+    "reference_temp_K": 298.15,
+    "phase": "liquid",
+    "element_composition": {
+      "Na": 1,
+      "C(4)": 1
+    },
+    "strong_electrolyte": true
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "PubChem/ECHA C&L：Not Classified（非危险物质）。受热或遇酸放 CO₂，密闭容器内注意泄压。"
+  },
+  "presentation": {
+    "appearance": "无色溶液（0.1 mol/L，pH≈8.3）",
+    "color_source": "colorless",
+    "solution_color": "无色"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "PubChem CID 516892（PUG-View，快照 2026-12-11）；PHREEQC minteq.dat.snapshot（元素计量与相）；PubChem CID 516892 property/MolecularWeight（快照 raw/sodium_bicarbonate.json）+ 分子式×IUPAC 原子量复算",
+    "endpoint": null,
+    "license": "public domain",
+    "version": "PubChem 2026 / minteq 2016",
+    "snapshot_date": "2026-12-11",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 1 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+  },
+  "review": {
+    "status": "pending",
+    "reviewer": null,
+    "date": null,
+    "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/sodium_bicarbonate.json"
+  },
+  "rule_revision": 1,
+  "playable": true,
+  "reagent_solution": {
+    "concentration_mol_L": 0.1,
+    "source": "实验室常规 0.1 mol/L 碳酸氢钠"
+  }
+}

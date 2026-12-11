@@ -1,0 +1,80 @@
+{
+  "compound_id": "lead_iodide",
+  "generated_by": "tools/batch-intake.py crosscheck",
+  "date": "2026-12-11",
+  "ok": true,
+  "checks": [
+    {
+      "name": "schema_compound",
+      "ok": true,
+      "detail": "通过"
+    },
+    {
+      "name": "formula_pubchem",
+      "ok": true,
+      "detail": "PubChem I2Pb vs 卡 PbI2"
+    },
+    {
+      "name": "molar_mass",
+      "ok": true,
+      "detail": "复算 461.008（缺 无）vs 卡 461.0"
+    },
+    {
+      "name": "molar_mass_pubchem",
+      "ok": true,
+      "detail": "PubChem 461 vs 卡 461.0"
+    },
+    {
+      "name": "cas_format",
+      "ok": true,
+      "detail": "CAS 10101-63-0"
+    },
+    {
+      "name": "electroneutral",
+      "ok": true,
+      "detail": "Σ=0（Σ(计数×价态)）"
+    },
+    {
+      "name": "baseline_elements",
+      "ok": true,
+      "detail": "缺元素 无；裸多价态 无"
+    },
+    {
+      "name": "phase_in_baseline",
+      "ok": true,
+      "detail": "相 PbI2 存在"
+    },
+    {
+      "name": "log_k_from_baseline",
+      "ok": true,
+      "detail": "基线 -8.07 vs 卡 -8.07"
+    },
+    {
+      "name": "phase_composition",
+      "ok": true,
+      "detail": "['I', 'Pb'] vs 分子式重元素 ['I', 'Pb']"
+    },
+    {
+      "name": "visual_resolve",
+      "ok": true,
+      "detail": "declared=colorless expected=colorless status=ok"
+    }
+  ],
+  "visual": {
+    "compound_id": "lead_iodide",
+    "declared": "colorless",
+    "cited_species": [],
+    "matched_species": [],
+    "visible_epsilon_max": 0.0,
+    "visible_lambda_nm": null,
+    "expected": "colorless",
+    "status": "ok",
+    "basis": "insoluble-solid",
+    "notes": []
+  },
+  "purpose": "Pb(NO₃)₂ + KI 的金黄色沉淀（「黄金雨」）；加热溶解、冷却析出片状晶体，是再结晶演示",
+  "sources": {
+    "pubchem": "content/proposals/015-batch-20/raw/lead_iodide.json",
+    "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat"
+  }
+}

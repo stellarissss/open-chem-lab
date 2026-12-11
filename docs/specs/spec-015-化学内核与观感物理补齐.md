@@ -203,5 +203,5 @@
 | D · 复杂度 | ✅ 完成 | `tests/complexity` 通过 |
 | E · 装置口径 | ✅ 完成 | `tests/device-physics/constants.test.mjs` 38 条断言通过 |
 | F · 合规 | ✅ 完成 | 266 依赖扫描通过；U⊆D 19 条 + 自测变红 |
-| G · 规模 | 🟡 部分 | 物质视觉的规模化入口已建：谱表 `assignment` + `tools/visual-resolve.py`（全库 33 卡确定性判定，级别只降不升）+ `tests/visual-pipeline`（含注入变红）+ 抽检台账；20 物种批次未跑 |
-| H · 收尾 | 🟡 进行中 | 死代码已删；01/02/entities/decisions/04 已回写；新增 `docs/arch/visual-data.md` 与 D-015-14 |
+| G · 规模 | 🟡 待签核 | 流水线 `tools/batch-intake.py` 八段（plan/fetch/facts/extract/crosscheck/golden/report/promote）已跑通 20 物种批次：准入 20/20、对拍 20/20（液体 8 项/固体 11 项，含分子式×原子量独立复算与 log K 逐字对拍）、黄金用例 12/12；产物 `content/proposals/015-batch-20/{candidates,signoff,manifest,golden}.json` + `cards/`/`crosscheck/`（含逐文件 sha256）。**待用户逐项签核后 promote**（decision 只能人填）。流程文档 `docs/arch/material-intake.md` |
+| H · 收尾 | 🟡 进行中 | 死代码已删；01/02/entities/decisions/04 已回写；新增 `docs/arch/visual-data.md`（D-015-14）与 `docs/arch/material-intake.md`（已登记 docmap、01 §七 路由）|
