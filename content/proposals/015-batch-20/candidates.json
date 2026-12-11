@@ -29,7 +29,7 @@
       ],
       "reagent_solution": {
         "concentration_mol_L": 0.02,
-        "source": "实验室常规 0.02 mol/L 滴定用 KMnO₄；浓度取 0.02 而非 0.1，使 45 mm 光程下 A_max≈2.4 不超量程"
+        "source": "实验室常规 0.02 mol/L 滴定用 KMnO₄（与 0.1 M 草酸/亚铁标定配套）。45 mm 光程下 A(525)≈200，肉眼是近黑深紫——这是真实观感；要看清紫红色需稀释到 ~1 mmol/L（A≈10）以下。（修正：此前写「A_max≈2.4」是把 2×10⁻⁴ M 的数值误贴到 0.02 M 上。）"
       },
       "evidence": {
         "molar_mass": {

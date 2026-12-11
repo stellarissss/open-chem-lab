@@ -4,7 +4,7 @@
   "baseline": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat",
   "baseline_sha256": "15b5d2b7b89924143f41d2500cefd1e90085a9f1299c7aa87eecaad28699bba9",
   "files": {
-    "cards/potassium_permanganate.json": "f6b697f509d661b61a2c7c626b4b4d136dc448ac67c67784ff1eafa30e369ac4",
+    "cards/potassium_permanganate.json": "2f0b5312600b440acad8202cd59fa5525035a92278e460b5cd4a4ccadb9f2980",
     "crosscheck/potassium_permanganate.json": "aab2d534f898f99dc33969a8bb40eec3b6a94d0d4f33ff0d7f644878edaa1d79",
     "cards/potassium_dichromate.json": "9d7e066bbc7fa4c444acda83ad16ea36ef0bb144fcbb4837bd202ba2c8f13b5b",
     "crosscheck/potassium_dichromate.json": "ed7db43f2d9406683cc7ae018d9a92be469bcdc3ea240c3aff3cc87110ddb84c",

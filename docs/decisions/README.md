@@ -12,6 +12,7 @@
 | [`D-015-07`](chemistry-kernel.md#D-015-07) | 复杂度指标只进诚实出口，不做引导层 |
 | [`D-015-12`](chemistry-kernel.md#D-015-12) | 多价态元素必须显式声明，缺失即拒绝；未声明的价态显式补零 |
 | [`D-015-13`](chemistry-kernel.md#D-015-13) | 有机还原剂不进平衡网络，只提供电子当量 |
+| [`D-015-15`](chemistry-kernel.md#D-015-15) | 出口物种由「本次输入的元素」决定，不设代码白名单 |
 
 ## docs/decisions/device-gas.md
 

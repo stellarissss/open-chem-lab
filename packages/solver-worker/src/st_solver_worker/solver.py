@@ -37,19 +37,67 @@ _PHASE_NAME_RE = re.compile(r"^[A-Za-z0-9()_:+\-. ]{1,60}$")
 # 元素计量不再在代码里维护（014）：每个 compound 卡带 properties.element_composition，
 # 求解器只从物化 ruleset 读取。曾经的 `_ELEMENTS_OF` 硬编码表是「化学事实埋进代码」，
 # 与 arch/entities.md「计量从事实层读取」相悖，也让新物质必须改代码才能进求解。
-# 关注物种（面板与现象派生只需要这些；其余留在求解内核里，不铺满推送体）。
-# 电荷守恒断言只统计以 + / - 结尾的单价物种，多价物种（Ca+2）不计入，故不破坏既有断言。
-_KEEP_SPECIES = {
-    "H+", "OH-", "Na+", "K+", "Cl-", "NO3-", "NH4+", "NH3", "Acetate", "HAc",
-    "Ca+2", "Cu+2", "CuOH+", "SO4-2", "HSO4-", "HCO3-", "CO3-2", "NaHCO3", "CaSO4", "CaCO3",
-    "H2CO3", "CO2",
-    # 014 沉淀体系：银、钡、铁的水合/络合物种（面板要看得到「银去哪了」）
-    "Ag+", "AgCl", "AgCl2-", "AgCl3-2", "AgCl4-3", "Ag(NH3)+", "Ag(NH3)2+", "AgOH",
-    "Ba+2", "BaSO4", "BaOH+",
-    "Fe+3", "FeOH+2", "Fe(OH)2+", "Fe(OH)3", "Fe(OH)4-", "Fe2(OH)2+4", "Fe3(OH)4+5",
-    # 015 阶段 C：二价铁与其水解物（还原后的产物；不加则面板上看不到「铁去哪了」）
-    "Fe+2", "FeOH+", "Fe(OH)2", "Fe(OH)3-",
-}
+#
+# 物种白名单同理（015 批次 G 修正）：原来是 30 个写死的名字，新增 MnO4-/Ni+2/PbI2 等
+# 物种后面板与颜色全都看不到——「加物质必须改代码」正是本切片要消灭的东西。
+# 现在按**本次输入涉及的元素的化学式匹配**决定保留哪些物种；只有名字不是化学式的
+# 有机伪物种（Acetate/HAc）仍需显式登记，水永远排除（溶剂，不是溶质）。
+_SPECIES_EXTRA = {"Acetate", "HAc"}
+_SPECIES_ALWAYS = {"H+", "OH-"}
+_SPECIES_NEVER = {"H2O", "H2", "O2", "N2"}  # 溶剂与溶解气体不是「溶质物种」，面板不铺
+_SPECIES_ELEMS_CACHE: dict[str, frozenset[str] | None] = {}
+
+
+def _species_elements(name: str) -> frozenset[str] | None:
+    """从 PHREEQC 物种名取元素集合（`Fe2(OH)2+4` → {Fe,O,H}）；不是化学式就返回 None。
+
+    只做「这是不是一个能解析的化学式」的判断，不做计量推断；电荷后缀（`+`/`-2`）先剥掉。
+    """
+    cached = _SPECIES_ELEMS_CACHE.get(name)
+    if cached is not None or name in _SPECIES_ELEMS_CACHE:
+        return cached
+    body = re.sub(r"[+-]\d*$", "", name)
+    if not re.fullmatch(r"(?:[A-Z][a-z]?|\(|\)|\d+)+", body):
+        _SPECIES_ELEMS_CACHE[name] = None
+        return None
+    stack: list[dict[str, int]] = [{}]
+    i = 0
+    while i < len(body):
+        ch = body[i]
+        if ch == "(":
+            stack.append({})
+            i += 1
+        elif ch == ")":
+            group = stack.pop()
+            i += 1
+            m = re.match(r"\d+", body[i:])
+            mult = int(m.group(0)) if m else 1
+            i += len(m.group(0)) if m else 0
+            for el, n in group.items():
+                stack[-1][el] = stack[-1].get(el, 0) + n * mult
+        else:
+            m = re.match(r"[A-Z][a-z]?", body[i:])
+            assert m is not None
+            el = m.group(0)
+            i += len(el)
+            m2 = re.match(r"\d+", body[i:])
+            n = int(m2.group(0)) if m2 else 1
+            i += len(m2.group(0)) if m2 else 0
+            stack[-1][el] = stack[-1].get(el, 0) + n
+    out = frozenset(stack[0])
+    _SPECIES_ELEMS_CACHE[name] = out
+    return out
+
+
+def _keep_species(name: str, elements: set[str] | None) -> bool:
+    if name in _SPECIES_NEVER:
+        return False
+    if name in _SPECIES_ALWAYS or name in _SPECIES_EXTRA:
+        return True
+    if elements is None:  # 老调用路径：退回「只给主量物种」，不让面板被络合物淹没
+        return False
+    els = _species_elements(name)
+    return bool(els) and bool(els & elements)
 # 强酸/强碱的「净质子计量」：一分子该物质在完全解离时净给出的 H+ / OH- 数。
 # 不用元素反推（否则 NaCl 会同时命中 Na 与 Cl，被误判成强酸强碱对而凭空放热）。
 _STRONG_ACID_H = {"hcl": 1.0, "hno3": 1.0}
@@ -417,7 +465,8 @@ def _run_engine(totals: dict[str, float], temp_C: float, root: Path | None,
     return snap
 
 
-def _species_rows(snap: SolutionSnapshot, solute_mass_per_L: float) -> list[dict[str, Any]]:
+def _species_rows(snap: SolutionSnapshot, solute_mass_per_L: float,
+                  elements: set[str] | None = None) -> list[dict[str, Any]]:
     """物种 mol/kgw → mol/L。
 
     每升溶液含水千克数由质量守恒直接给出：m_water_per_L = ρ − m_solute_per_L
@@ -425,16 +474,18 @@ def _species_rows(snap: SolutionSnapshot, solute_mass_per_L: float) -> list[dict
     写死 1.0 会让 5 mol/L 体系的浓度偏高一成。活度是量纲一量（γ·m/m°），原值输出。
     """
     water_kg_per_L = max(snap.density - solute_mass_per_L / 1000.0, 1e-3)
-    return [
-        {
-            "species_id": sp,
-            # phreeqpython 的 molality 以 mmol/kgw 给出（add_solution 的 units 口径）
-            "concentration_mol_L": snap.molality(sp) / 1000.0 * water_kg_per_L,
-            "activity": snap.activity(sp),
-        }
-        for sp in snap.species
-        if sp in _KEEP_SPECIES
-    ]
+    rows: list[dict[str, Any]] = []
+    for sp in snap.species:
+        if not _keep_species(sp, elements):
+            continue
+        # phreeqpython 的 molality 以 mmol/kgw 给出（add_solution 的 units 口径）
+        conc = snap.molality(sp) / 1000.0 * water_kg_per_L
+        # 与 complexity.species_richness 同一阈值（1e-9 mol/L）：低于它的物种是数值尾迹
+        # （实测 Pb(NO3)2+KI 会漏出 1e-38 的 NH4+），上面板只会变成噪声。
+        if conc < 1e-9:
+            continue
+        rows.append({"species_id": sp, "concentration_mol_L": conc, "activity": snap.activity(sp)})
+    return rows
 
 
 def element_compositions(ruleset: dict[str, Any]) -> dict[str, dict[str, float]]:
@@ -944,7 +995,10 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
                 reason=(f"ionic strength {snap.I:.3f} >= {_ACTIVITY_I_LIMIT} "
                         f"(Davies domain) and pitzer failed: {exc}"))
     ph, ionic, density = snap.pH, snap.I, snap.density
-    species = _species_rows(snap, solute_mass_per_L)
+    # 面板与颜色只看「玩家真的加进来的元素」的物种：从总量键剥掉价态得到元素集合。
+    # 这不是硬编码白名单，新增物质只要卡上有 element_composition 就自动可见。
+    solute_elements = {m.group(1) for k in totals if (m := _ELEMENT_KEY_RE.match(str(k)))} | {"H", "O"}
+    species = _species_rows(snap, solute_mass_per_L, solute_elements)
 
     # 数值噪声清理（015 阶段 C）：EQUILIBRIUM_PHASES 内部会为满足相平衡与电中性做一次
     # 再平衡，即使显式写了 `Fe(+2) 0`，仍会漏出 ~1.5e-7 mol/L 的 Fe(II)（占总量 1.5e-6）。
