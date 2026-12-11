@@ -286,6 +286,37 @@
         "变更分级",
         "验收"
       ]
+    },
+    {
+      "path": "docs/decisions/optics.md",
+      "title": "决策 · 溶液颜色与光谱",
+      "summary": "颜色挂物种、谱数据三级与映射分离、光程取液层、色度学复用",
+      "tags": [
+        "颜色",
+        "光谱",
+        "吸收",
+        "Beer-Lambert",
+        "CIE",
+        "sRGB",
+        "光程",
+        "色度",
+        "显色"
+      ]
+    },
+    {
+      "path": "docs/decisions/chemistry-kernel.md",
+      "title": "决策 · 化学动力学与体系状态",
+      "summary": "速率定律分类、氧化态不猜、复杂度指标只进诚实出口",
+      "tags": [
+        "速率",
+        "动力学",
+        "氧化还原",
+        "氧化态",
+        "redox",
+        "复杂度",
+        "熵",
+        "丰富度"
+      ]
     }
   ],
   "routes": [
@@ -413,6 +444,17 @@
     },
     {
       "paths": [
+        "content/optics/**",
+        "packages/solver-worker/src/st_solver_worker/colorimetry.py"
+      ],
+      "docs": [
+        "docs/decisions/optics.md",
+        "docs/04-Visual-Spec.md",
+        "docs/arch/entities.md"
+      ]
+    },
+    {
+      "paths": [
         "tests/bench-physics/**"
       ],
       "docs": [
@@ -433,7 +475,7 @@
   ],
   "budgets": {
     "AGENTS.md": 6144,
-    "docs/01-Architecture.md": 12288,
+    "docs/01-Architecture.md": 13312,
     "docs/arch/entities.md": 12288,
     "docs/decisions/device-seal.md": 12288,
     "docs/decisions/device-gas.md": 12288

@@ -81,7 +81,7 @@ flowchart LR
 
 ## 五、数据模型（全文见 [`arch/entities.md`](arch/entities.md)）
 
-权威链（逐层派生，不并列争夺「唯一」）：**数值层** `.dat` 快照 → **结构层** `schemas/` → **精校层** `content/rules/` → **运行层** `content/materialized/ruleset.json` → **投影层** `st.bench_snapshot.v1`。判定现状数字一律下沉到对应权威文件，不在文档复写。
+权威链（逐层派生，不并列争夺「唯一」）：**数值层** `.dat` 快照 → **结构层** `schemas/` → **精校层** `content/rules/`（化学）与 `content/optics/`（光谱） → **运行层** `content/materialized/ruleset.json` → **投影层** `st.bench_snapshot.v1`。判定现状数字一律下沉到对应权威文件，不在文档复写。
 
 现行实体（字段见 [`arch/entities.md`](arch/entities.md) §5.1）：`compound`、`apparatus`、`reaction_rule`、`thermal_constants`、`solution_speciation`、`phenomenon`、`bench_world`、`operation_event`、`container_state`、`device_graph`、`bench_snapshot`。
 
@@ -103,6 +103,8 @@ pnpm Monorepo：`packages/{protocol, solver-worker, reaktoro-service, wasm-view,
 | 新增物质/器材（化合物卡、几何与材质） | [`arch/entities.md`](arch/entities.md)；物质加 [`decisions/precipitation.md`](decisions/precipitation.md)，器材加 [`04-Visual-Spec.md`](04-Visual-Spec.md) §三 | [`decisions/measurement.md`](decisions/measurement.md)、[`arch/overview.md`](arch/overview.md) |
 | 改求解数值、常数、平衡口径 | [`arch/stack.md`](arch/stack.md)、[`decisions/solver.md`](decisions/solver.md) | [`arch/entities.md`](arch/entities.md)、[`arch/database.md`](arch/database.md) |
 | 改沉淀/相平衡/晶型/熟化 | [`decisions/precipitation.md`](decisions/precipitation.md)、[`arch/stack.md`](arch/stack.md) | [`arch/entities.md`](arch/entities.md)、[`arch/database.md`](arch/database.md)、[`decisions/filtration.md`](decisions/filtration.md) |
+| 改溶液颜色/加物质颜色/调光谱 | [`decisions/optics.md`](decisions/optics.md)、[`04-Visual-Spec.md`](04-Visual-Spec.md) §5.3 | [`arch/entities.md`](arch/entities.md) |
+| 改反应速率/动力学/氧化还原 | [`decisions/chemistry-kernel.md`](decisions/chemistry-kernel.md) | [`arch/stack.md`](arch/stack.md)、[`decisions/solver.md`](decisions/solver.md) |
 | 改称量/溶解/逐滴/天平/探头 | [`decisions/measurement.md`](decisions/measurement.md) | [`arch/entities.md`](arch/entities.md) |
 | 改装置/密封/漏气/塞飞/热震 | [`decisions/device-seal.md`](decisions/device-seal.md) | [`arch/physics.md`](arch/physics.md)、[`decisions/device-gas.md`](decisions/device-gas.md) |
 | 改集气/水封/倒吸/产气 | [`decisions/device-gas.md`](decisions/device-gas.md) | [`arch/physics.md`](arch/physics.md) |
@@ -124,6 +126,7 @@ pnpm Monorepo：`packages/{protocol, solver-worker, reaktoro-service, wasm-view,
 4. **许可证边界**：主代码 LGPL-3.0；AGPL/GPLv2-only 严格隔离；CC-BY-SA 数据独立仓；LPPL 只取编译输出物。
 5. **Reaktoro LGPL-2.1 §6/§4 义务**：独立微服务、动态链接、可替换、显著声明、附全文；进程隔离不免除义务。
 6. **前后端常驻、双平台兼容**；废弃断网可玩。
-7. **不重复造轮子**：动手前先搜开源成品与官方文档；困难/法律/坐标类问题先查证再给方案。
+7. **颜色由物理推导**：溶液颜色来自「物种 × 浓度 × 光程」，不手工定值、不按 pH 插值；无色物种不造色。
+8. **不重复造轮子**：动手前先搜开源成品与官方文档；困难/法律/坐标类问题先查证再给方案。
 
 > 验证与门禁清单、对外口径、已知限制分别见 [`arch/gates.md`](arch/gates.md)、[`arch/positioning.md`](arch/positioning.md)。

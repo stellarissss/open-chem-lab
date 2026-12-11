@@ -3,6 +3,14 @@
 > 由 `python3 tools/docs-query.py index` 从各决策文件的 `### D-切片-序号` 派生。
 > 检索用 `pnpm docs:find <词>`；引用格式 `D-014-03`（门禁校验存在性）。
 
+## docs/decisions/chemistry-kernel.md
+
+| ID | 决定 |
+|---|---|
+| [`D-015-05`](chemistry-kernel.md#D-015-05) | 反应速率必须声明类型，`none` 是一等公民 |
+| [`D-015-06`](chemistry-kernel.md#D-015-06) | 氧化态由数据给，求解器不猜 |
+| [`D-015-07`](chemistry-kernel.md#D-015-07) | 复杂度指标只进诚实出口，不做引导层 |
+
 ## docs/decisions/device-gas.md
 
 | ID | 决定 |
@@ -56,6 +64,15 @@
 | [`D-010-06`](measurement.md#D-010-06) | 加入方向由倾倒内容判定、不由前端声明 |
 | [`D-010-07`](measurement.md#D-010-07) | 插入型器材是竖直占位、探头尖端在杆底 |
 | [`D-010-08`](measurement.md#D-010-08) | 水量按「每 100 g 水」的溶解度口径折算、不按 `water` 条目体积 |
+
+## docs/decisions/optics.md
+
+| ID | 决定 |
+|---|---|
+| [`D-015-01`](optics.md#D-015-01) | 颜色挂在物种上，不挂在化合物卡上 |
+| [`D-015-02`](optics.md#D-015-02) | 谱数据分三级，物理值与观感映射分离 |
+| [`D-015-03`](optics.md#D-015-03) | 光程取实际液层高度，不用固定 1 cm |
+| [`D-015-04`](optics.md#D-015-04) | 色度学复用 colour-science，不自研色彩矩阵 |
 
 ## docs/decisions/precipitation.md
 

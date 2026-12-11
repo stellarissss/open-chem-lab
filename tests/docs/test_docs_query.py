@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -43,14 +44,22 @@ r = run("find", "量子隧穿效应")
 ok("find 零命中非零退出", r.returncode == 1, f"rc={r.returncode}")
 ok("find 零命中给出指引", "没有授权" in r.stdout or "无授权" in r.stdout, r.stdout[:200])
 
-# 4) 索引新鲜度：README 与决策文件一致
+# 4) 索引新鲜度：README 由决策文件派生，且重复生成不再变化（幂等）
+#    严格「与 HEAD 一致」由 CI 的 git diff --exit-code 把关——本地刚生成、尚未提交时
+#    工作区必然与 HEAD 不同，用它做断言会把正常开发状态误判为失同步。
 r = run("index")
 ok("index 生成成功", r.returncode == 0, r.stderr[:200])
-r2 = subprocess.run(
-    ["git", "-C", str(ROOT), "diff", "--quiet", "--", "docs/decisions/README.md"],
-    capture_output=True,
-)
-ok("决策索引与文件同步", r2.returncode == 0, "docs/decisions/README.md 与决策文件不一致")
+readme = ROOT / "docs" / "decisions" / "README.md"
+first = readme.read_text(encoding="utf-8")
+r = run("index")
+ok("index 幂等", readme.read_text(encoding="utf-8") == first, "重复生成产生了不同内容")
+dec_ids = set()
+for f in (ROOT / "docs" / "decisions").glob("*.md"):
+    if f.name == "README.md":
+        continue
+    dec_ids |= set(re.findall(r"D-\d{3}-\d{2}", f.read_text(encoding="utf-8")))
+missing = [i for i in dec_ids if i not in first]
+ok("索引覆盖全部决策", not missing, f"缺 {missing[:5]}")
 
 # 5) 纯函数：档案节解析
 spec = importlib.util.spec_from_file_location("docs_query", TOOL)

@@ -26,14 +26,14 @@
 | `reaction_rule` | 条件化真实反应（核心） | `equilibrium`/`kinetics`/`thermo`(定量)、`applicability`、`numerics`、`effects`、`source`/`confidence`/`ai_crosscheck`、`data_class` |
 | `thermal_constants` | 热演化与相变物理常数（`st.thermal_constants.v1`，物理层，与化学事实层分列、来源锚定） | `constants`（`antoine_water` A/B/C+convention、`water_cp`、`water_enthalpy_vaporization`、`heat_loss_coeff` 等，auth 源 NIST/IAPWS；标为近似者明确标注） |
 | `solution_speciation` | 每容器隐藏化学态（不可见反应也真实发生） | `species[]`、`ph`、`ionic_strength`、`temperature_K`、`equilibria`、`hidden_reactions`、`outcome`（三态出口）、`confidence`、`indicators`（实际加入的指示剂，供现象派生）、`physics_note`；**014 纯加法出口**（既有 `solved` 出口逐位不变）：`precipitates[]`（在场固相：`compound_id`/`phase_name`/`mol`/`delta_mol`/`saturation_index`/`color`/`d50_mm`/`crystal_density_g_ml`，由 `EQUILIBRIUM_PHASES` 相量读出，代码不手算 Ksp）、`gas_release[]`（固相溶解按卡计量释放的气体，`carbon_mol` 单列元素总量）、`database`（本次求解所用基线+扩展层 `baseline`/`overlay_version`/`db_ver`/`source_sha256`，进缓存键） |
-| `phenomenon` | 现象类别注册表（`st.phenomenon.v1` 指令）：协议预留 12 类，当前实装 4 类（见第一节能力现状表） | `type`、`trigger`（可观测状态触发器）、`关联物理量` |
+| `phenomenon` | 现象类别注册表（`st.phenomenon.v1` 指令）：协议预留 12 类，当前实装 5 类（`color_change`/`precipitate`/`gas_bubble`/`temperature_change`/`splash`）（见第一节能力现状表） | `type`、`trigger`（可观测状态触发器）、`关联物理量` |
 | `bench_world` | 自由台面世界状态（`st.bench_world.v1`）：器材/试剂瓶统一实例、位置/倾角/内容，前端权威 | `apparatus_instances[]`、`bench_bounds`、`ruleset_version` |
 | `operation_event` | 操作原语事件（`st.operation_event.v1`）：取放/倾倒/倾角/称量/加固体/逐滴/搅拌/点火/灭火，物理量由操作产生无预设配比 | `event_id`、`op_type`、`source/target_instance_id`、`payload`（含 `mass_g`/`tare_g`/`drop_count`/`stir_rate_rad_s`/`power_W`）、`timestamp_ms`；坐标 `position_mm` 为正立面 `{x, z}`（台面左右 + 纵深），`y` 由支撑面派生 |
 | `container_state` | 容器实时状态 WS 定向推送（`st.container_state.v1`）：按 `container_id` 定向、替换旧全局广播 | `container_id`、`speciation`、`directives[]`、`solve_latency_ms`、`solver_version` |
-| `device_graph` | 装置连接图（`st.device_graph.v1`，011 起现行）：**摆放与连接正交**——`bench_world` 管 x/z 位置，本实体管图拓扑与逐口物理 | `ports[]`（`port_id`/`instance_id`/`kind`/`inner_dia_mm`）、`joints[]`（`type`/`seal_quality`/`leak_area_mm2`/`insert_depth_mm`/`coax_offset_mm`/`size_fit`/`wetted`/`clamped`）、`vessels[]`（`headspace_mL`/`pressure_gauge_kPa`/`gas{air,co2,h2}`/`open`/`damage`）、`timestamp_ms`。承载「漏气 / 塞飞 / 炸裂」的物理状态；密封质量是随时间演化的量，需独立推送与内容寻址键，故不塞进 `bench_world` |
+| `device_graph` | 装置连接图（`st.device_graph.v1`，011 定义契约）：**摆放与连接正交**——`bench_world` 管 x/z 位置，本实体管图拓扑与逐口物理 | `ports[]`（`port_id`/`instance_id`/`kind`/`inner_dia_mm`）、`joints[]`（`type`/`seal_quality`/`leak_area_mm2`/`insert_depth_mm`/`coax_offset_mm`/`size_fit`/`wetted`/`clamped`）、`vessels[]`（`headspace_mL`/`pressure_gauge_kPa`/`gas{air,co2,h2}`/`open`/`damage`）、`timestamp_ms`。承载「漏气 / 塞飞 / 炸裂」的物理状态；密封质量是随时间演化的量，需独立推送与内容寻址键，故不塞进 `bench_world` |
 | `bench_snapshot` | 台面快照（`st.bench_snapshot.v1`，010 起取代旧实验报告）：**汇编投影，非事实层**，只记「此刻台面是什么」 | `snapshot_id`（内容寻址）、`containers[]`（含 `speciation` 引用与 `solids[]`）、`items[]`、`source_refs[]`；数值零加工、逐条回指上游 |
 
-**规划中实体（schemas/ 尚无对应文件）**：暂无。011 把 `device_graph` 从规划移入现行（见上表），此前列出的其余实体均已发布。
+**规划中实体（schemas/ 尚无对应文件）**：暂无。`device_graph` 的 schema 已发布，但当前没有生产端：011 的密封/漏气/压强由前端 `joints` 与 `devicePhysics` 纯函数层承担，图结构（多容器连通、串并联管路）尚未启用（见 spec-015 阶段 E）。011 把 `device_graph` 从规划移入现行（见上表），此前列出的其余实体均已发布。
 
 **三类数据分层**：`fact`（计量/热力学/动力学，零错签核）、`presentation`（颜色/焰色/外观，可夸张但标来源，不受零错红线）、`safety`（GHS/危害，严谨签核，驱动错误操作后果）。
 
