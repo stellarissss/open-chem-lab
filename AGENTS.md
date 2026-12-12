@@ -39,7 +39,7 @@
 
 ## 当前焦点
 
-**活跃：切片 015 阶段 I · 颜色与焰色机制完善**（[spec-015-化学内核与观感物理补齐.md](docs/specs/spec-015-化学内核与观感物理补齐.md)）：颜色从「物种吸收谱」推进到「发射谱线」——`content/optics/flame_lines.json` 登记原子线（NIST 电弧强度 + 上能级）与分子带，按 Boltzmann 换算到火焰温度后经同一套 CIE 管线出 sRGB；规则卡以 `endpoint.emission.elements` 引用元素，前端只查求解侧下发的焰色表，不持有「词 → hex」表。能力承接清单 `content/optics/capabilities-015.json` 把每条能力锁到落点。
+**活跃：切片 016 · 结晶与固相提纯（粗稿，待决策者裁决后细化）**（[spec-016-结晶与固相提纯.md](docs/specs/spec-016-结晶与固相提纯.md)）：把「固体从溶液里长出来」这条路接通——水合物计量根因修复、过饱和介稳与诱导期、晶种与刮壁、晶体生长与晶习、过滤洗涤收率闭环。015 已封存（A–I 全绿，2026-12-12）。
 
 - **现行口径**一律查 `01` → `arch/` → `decisions/`；已封存的 spec 只记录切片当时的边界，不代表现行形态。
 - **数据供给现状**：`content/optics/species_spectra.json` 多数记录为 `band_model`（文献峰位/ε 拟合），`MnO4-` 为 `measured`（10 nm 实测谱），`computed` 档通路已定义未接入——供给策略见 [`docs/decisions/optics.md`](docs/decisions/optics.md) D-015-16，谱形与明度分工见 D-015-18，焰色口径见 D-015-19。
