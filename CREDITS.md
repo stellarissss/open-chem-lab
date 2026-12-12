@@ -149,6 +149,14 @@
 
 > `colour-science` 与光谱数据均只用于「算颜色」，不影响任何平衡计算；`colour-science` 缺失时颜色链路降级为「无颜色指令」，杯子保持透明而不是发一条假色。
 
+### 结晶与成核参数（016）
+
+| 资产 | 许可 / 性质 | 取证方式 |
+|---|---|---|
+| `content/rules/neutralization/compounds/*.json` 的 `properties.nucleation`（`gamma_mJ_m2` / `sigma_star`） | 逐条 `gamma_source` + `level ∈ {measured, derived}`；**没有 estimated 参与定量验收** | `derived` 由 `tools/derive-nucleation.py` 用 **Mersmann 关联式** `γ = 0.414·k_B·T·(N_A·ρ_c/M)^(2/3)·ln(c_sol/c_eq)` 从溶解度曲线与晶体密度算出（Mersmann, *Crystallization Technology Handbook*, 2nd ed., 2001）；**Turnbull 关系** `γ = k·ΔH_fus/(N_A^{1/3}·V_m^{2/3})`（k=0.32；Turnbull & Fisher, *J. Chem. Phys.* 17, 71, 1949）作独立交叉校验，卡上 `gamma_crosscheck` 如实记录偏差（KNO₃ 用实测 3.0 mJ/m²，Mersmann 给 17.9，差 5.0 倍——高溶解度盐系统上 Mersmann 系统性偏高，如实留档不掩盖）。`measured` 值（如三水合醋酸钠 55.6 mJ/m²）取自 Wei & Ohsasa, *J. Cryst. Growth* 312, 2010，由 89 K 最大过冷度反推 |
+| `content/phase-diagrams/naoac-water.json` | 相图数值属**事实性数据**（液相线、共晶点 −18 ℃ @ 23.3 wt%、peritectic 58 ℃ @ 58.0 wt%），逐段带 `branch` 与来源 | 液相线按 `branch ∈ {ice, hydrate, anhydrous}` 分段；三水合物化学计量 60.28 wt% 与 58 ℃ 饱和溶解度 58.0 wt% **本就不同**（不一致熔化），两组数据都保留、各带口径标签，由相图连接而非人工对齐（D-016-02） |
+| 溶解度为 `g 无水物 / 100 g 水` 还是 `g 水合物` | 逐卡 `solubility_basis` 枚举 + `hydrate_waters`；门禁断言「水合物质量 ÷ 摩尔质量 → 无水物质量」的换算路径存在 | 旧实现拿「g 水合物」直接比无水物曲线，36 g 胆矾本应全溶却剩 13.36 g（37 % 系统性错误）。字段化 + 门禁后，同一错误无法再引入 |
+
 ## 11. 构建与诊断工具（不并入产品构建产物）
 
 | 工具 / 成品 | 许可证 | 用途 |
