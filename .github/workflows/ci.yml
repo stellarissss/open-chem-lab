@@ -51,6 +51,10 @@ jobs:
         run: python3 tests/schema-validate/validate.py
       - name: 光谱记录内容哈希（改谱必须重盖，防止静默改数）
         run: python3 tools/stamp-spectra.py --check
+      - name: 焰色谱线表内容哈希与 Boltzmann 复算（改线必须重盖，强度不得手填）
+        run: python3 tools/stamp-flame-lines.py --check
+      - name: 能力承接清单（每条能力有判据与落点，排除项必须给理由）
+        run: python3 tools/capability-check.py
       - name: 物质视觉判定（元素/价态/谱归属一致，级别只降不升）
         run: python3 tools/visual-resolve.py
       - name: 视觉判定回归（价态隔离、弱吸收、注入错误必红、抽检台账覆盖）
@@ -94,8 +98,11 @@ jobs:
       - name: 证据自证门禁（声称的对拍工具须真调用、期望值须标独立来源）
         run: python3 tests/evidence-check/check.py
 
-      - name: 溶液颜色物理门禁（Beer–Lambert 线性/加和、光程单调、无色零数据、色域合法）
+      - name: 溶液颜色物理门禁（Beer–Lambert 线性/加和、光程单调、无色零数据、色域合法、fixture 对拍、焰色观感）
         run: packages/solver-worker/.venv/bin/python tests/optics/test.py
+
+      - name: 颜色参考 fixture 与当前数据/独立算法一致（防手改基准）
+        run: packages/solver-worker/.venv/bin/python tools/gen-colour-fixture.py --check
 
       - name: 速率定律门禁（law 枚举、needs 判据、未知条件不激活、none 走合法出口）
         run: packages/solver-worker/.venv/bin/python tests/kinetics/test.py

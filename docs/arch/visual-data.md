@@ -69,4 +69,5 @@
 
 - 固体外观（粉末、晶体、瓶内）走 `presentation.solid_color`，是漫反射色，不进本管线；本管线只管**透射**的溶液体色。
 - 指示剂不按元素判定（有机分子，元素匹配会把任何含碳体系都判成有色），只认 `color_species` 显式引用。
+- **焰色不属于本判定器**：焰色由元素发射谱线给出（`content/optics/flame_lines.json` → `colorimetry.emission_color`），与溶液透射色、固体外观是三条独立的数据出口；判定器只回答「这杯溶液/这个固体是什么颜色」。
 - 谱表的 `confidence` 是数据置信，`presentation.color_source` 是使用级别；两者不得互相冒充。

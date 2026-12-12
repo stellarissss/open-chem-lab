@@ -145,6 +145,7 @@
 | 资产 | 许可 / 性质 | 取证方式 |
 |---|---|---|
 | `content/optics/species_spectra.json`（记录数与物种见该文件；**不在文档复写数量**） | 逐条 `source.ref + endpoint + license + snapshot_date + sha256`。数值属**事实性数据**，不复制图表；`license` 记录的是「以什么身份引用」（reference values / public domain / vendor specification / CC 系） | 每条记录带 `method` 四级（measured / computed / band_model / from_color）与 `confidence`（verified/approximate/estimated）；`sha256` 是记录内容哈希，由 `tools/stamp-spectra.py` 生成，`tests/optics` 校验一致 |
+| `content/optics/flame_lines.json`（元素与条目见该文件；**不在文档复写数量**） | 逐元素 `source.kind + ref + endpoint + license + snapshot_date + sha256`。原子线波长与电弧强度取自 [NIST Atomic Spectra Database / Handbook of Basic Atomic Spectroscopic Data](https://physics.nist.gov/PhysRefData/Handbook/)（US Government work，**public domain**）；分子带位置与发光体归属取参考书事实值——Pearse & Gaydon, *The Identification of Molecular Spectra*；Conkling & Mocella, *Chemistry of Pyrotechnics*（只引数值，不复制图表） | `relative_intensity` 由 `tools/stamp-flame-lines.py` 按 Boltzmann 因子从 `reference_temperature_K` 换算到 `flame_temperature_K` 后复算；`sha256` 是元素记录内容哈希，`tests/optics` 与 `validate:flame-hash` 校验一致 |
 
 > `colour-science` 与光谱数据均只用于「算颜色」，不影响任何平衡计算；`colour-science` 缺失时颜色链路降级为「无颜色指令」，杯子保持透明而不是发一条假色。
 

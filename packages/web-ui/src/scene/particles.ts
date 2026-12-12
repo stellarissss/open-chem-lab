@@ -172,8 +172,9 @@ export class SteamField {
 /**
  * 金属焰（钠/钾入水）：一簇在液面上跳动的火苗。
  *
- * 为什么单独做：焰色是**定性现象**（卡上 qualitative.flame），不是温度场的一部分。
- * 火焰的存在与颜色由状态层给（谁在反应、卡上写的什么颜色），这里只负责「看起来在烧」。
+ * 为什么单独做：焰色是**发射现象**，不是温度场的一部分。
+ * 火焰的存在由状态层给（谁在反应、产气多快），颜色由求解侧按该元素的发射谱线经 CIE
+ * 管线算出（与溶液色同一份匹配函数），这里只负责「看起来在烧」——不持有任何颜色常数。
  *
  * 造型与配色上的三个决定（都被截图验收打回过）：
  * 1. **不用加法混合**：这套画风的背景是米白墙面，加法混合在亮底上等于没加（250+50 仍是 255），
@@ -204,11 +205,13 @@ function flameGeometry(segments = 18): BufferGeometry {
   // 顶点色：底部橙红 → 中段金 → 尖端亮黄白（按高度插值，不依赖贴图）
   const pos = geo.getAttribute("position");
   const colors = new Float32Array(pos.count * 3);
+  // 顶点色只给**明度**梯度（焰根暗、焰尖亮），色相由材质色（= 发射色）乘上来。
+  // 若顶点色自带橙红，紫色焰会被乘成暗红——那等于在几何里写死了一个色相。
   const stops = [
-    { y: 0.00, c: new Color("#ff4d00") },
-    { y: 0.35, c: new Color("#ff8c12") },
-    { y: 0.70, c: new Color("#ffc247") },
-    { y: 1.00, c: new Color("#fff0b8") },
+    { y: 0.00, c: new Color("#9e9e9e") },
+    { y: 0.35, c: new Color("#c4c4c4") },
+    { y: 0.70, c: new Color("#e8e8e8") },
+    { y: 1.00, c: new Color("#ffffff") },
   ];
   const tmp = new Color();
   for (let i = 0; i < pos.count; i++) {
@@ -236,11 +239,13 @@ export class FlameJet {
   private intensity = 0;
 
   constructor() {
+    // toneMapped: false —— 焰是发光体，不是被照亮的表面。ACES 会把满亮度的橙压成奶粉色
+    // （实测钠焰 #ff8600 经 ACES 后 ≈ 三文鱼色），关掉后屏上颜色才等于发射色。
     this.outerMat = new MeshBasicMaterial({
-      vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: 2,
+      vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: 2, toneMapped: false,
     });
     this.innerMat = new MeshBasicMaterial({
-      color: new Color("#fff6cf"), transparent: true, opacity: 0, depthWrite: false, side: 2,
+      color: new Color("#fff6cf"), transparent: true, opacity: 0, depthWrite: false, side: 2, toneMapped: false,
     });
     this.outer = new Mesh(flameGeometry(18), this.outerMat);
     this.inner = new Mesh(flameGeometry(14), this.innerMat);
@@ -259,7 +264,7 @@ export class FlameJet {
 
   /**
    * @param dt 秒；@param intensity 0..1（产气强度）；@param scaleMm 焰的基准高度 mm
-   * @param yMm 焰根位置（液面）；@param color 卡上焰色的十六进制
+   * @param yMm 焰根位置（液面）；@param color 发射谱线算出的焰色（rgb 十六进制）
    */
   update(dt: number, intensity: number, scaleMm: number, yMm: number, color: string, timeS: number): void {
     // 起焰/收焰都不许瞬移：0.12 s 的时间常数，像真的点着和熄灭
@@ -277,10 +282,15 @@ export class FlameJet {
     // 焰根压在液面上 1 mm：火是从液面长出来的，不是浮在上面
     this.group.position.set(Math.sin(timeS * 3.1) * 0.8, yMm - 1, 0);
     const c = new Color(color);
-    // 外焰的颜色**完全来自顶点色**（橙红→亮黄）；材质色保持白，否则顶点色会被乘暗成一片橙。
-    // 只有紫色系（钾）的焰才整体偏色——卡上写 lilac 时它就该是淡紫的。
-    this.outerMat.color.set("#ffffff");
-    this.innerMat.color.copy(c).lerp(new Color("#ffffff"), 0.78);
+    // 发射色是「物理亮度」口径（_EMIT_WHITE 基准），直接画在米白墙前会读成一块暗褐色颜料。
+    // 显示时归一到满亮度（最大通道 = 1）：**只动亮度、不动色相**，与「色度只由谱线决定」一致。
+    const peak = Math.max(c.r, c.g, c.b);
+    if (peak > 0.02) c.multiplyScalar(1 / peak);
+    // 外焰 = 明度梯度（顶点灰）× 焰色；内焰 = 焰色向白提亮 3%。
+    // 注意：Color.lerp 走**线性空间**，向白提 0.3 会加进大量蓝，屏上变成三文鱼色而不是火焰，
+    // 所以只提 3%——「芯更白」靠光晕与强度，不靠把颜色洗淡。
+    this.outerMat.color.copy(c);
+    this.innerMat.color.copy(c).lerp(new Color("#ffffff"), 0.03);
     this.outerMat.opacity = 0.95 * this.intensity;
     this.innerMat.opacity = 0.92 * this.intensity;
     this.light.color.copy(c);

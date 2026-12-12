@@ -10,7 +10,7 @@
 
 ### 做
 
-**A. 溶液颜色：由物种光谱推导（本切片主线）**
+**A. 溶液颜色：由物种光谱推导**
 
 - **颜色数据挂物种，不挂化合物卡**。显色的是水合离子/络离子/分子（`Cu+2`、`Fe+3`、`MnO4-`、指示剂酸碱两态），不是「硫酸铜」这张化合物卡。新增数据层 `content/optics/species_spectra.json`：每条记录 = `species_id` + `solvent` + 谱（`[[λ_nm, ε], …]`）+ `method` + `confidence` + `source`（`endpoint/license/sha256/snapshot_date`）。
 - **三级数据质量，同一条引擎**（借鉴「通性 + 个性」：引擎统一，数据精度分级）：
@@ -95,9 +95,20 @@
 - 修正内容数据中残留的失效章节指针（已完成部分，剩余同类一并清）。
 - `04` §4.3「液体颜色不得出现在令牌表」与 §5.2 现行口径对齐。
 
+**I. 焰色：由发射谱线推导（阶段 I 主线）**
+
+- **焰色数据挂元素与发光体**。新增 `content/optics/flame_lines.json`（`st.flame_lines.v1`）：原子线记波长、半高宽、上能级、NIST 电弧强度；分子带（CuCl 445 / CuOH 520 / CaOH 622+554 / SrOH 660 / BaOH 520 nm）与原子线同等登记——铜蓝绿、钙橙红、锶猩红、钡绿的真正发光体是分子带，只登记原子线会算错色相。
+- **强度换算到火焰温度**：`I_flame = I_NIST·exp(−(E_k−E_ref)/k·(1/T_flame−1/T_NIST))`，`k=8.617333262e-5 eV/K`，`T_NIST=5000 K`、`T_flame=2000 K`，再元素内归一到 1000。`tools/stamp-flame-lines.py` 逐元素复算并校验内容指纹。
+- **发射积分不乘光源谱**：`XYZ = Σ[Σ_i I_i·g(λ;λ_i)]·x̄ dλ`，按 Y=1 归一，色域外向 D65 白点收敛；D65 只作 sRGB 参考白点。积分网格 0.01 nm（原子线半高宽 0.02 nm）。
+- **契约层**：`reaction_rule.v1` 的 `endpoint.emission.elements` 引用元素符号（卡内不内联谱线）；schema 校验 + 生成类型；内容门禁拒绝引用 `flame_lines.json` 未登记的元素。
+- **下发层**：求解侧 `GET /optics/flame-colors` → 网关 `GET /api/v1/optics/flame-colors` → 前端 `flameColors`；渲染层 `flameColorOf(elements, table)` 只查表，求解侧不可达时不点焰。FlameJet 顶点色改灰阶明度梯度，色相由材质乘焰色得到。
+- **可信链**：`tests/fixtures/optics/colour.json` 由独立于运行时的 `tools/gen-colour-fixture.py` 生成（不 import `colorimetry`），覆盖 8 条吸收 + 7 条发射；容差 `xyz_rel 2e-3`、`xy_abs 2e-3`。
+- **防丢失**：`content/optics/capabilities-015.json` 逐条登记能力（能力/理由/判据/落点），`tools/capability-check.py` 校验 implemented 有落点、scheduled 有下一步、excluded 有理由，三项颜色能力域必须 implemented。
+
 ### 不做
 
 - **不做**颜色管线的「相机级」物理渲染（BRDF、多次散射、荧光）；液体仍按体吸收 + 表现层映射。
+- **不做**焰色的自吸收、焰心/外焰温度分层与暗视觉响应：焰色只承诺主发光体与色相，能力清单以 `excluded` 登记。
 - **不做** `device_graph` 的图求解（保留契约，见 E）。
 - **不做** redox 的全元素覆盖：首批只做 Fe(II)/Fe(III) 一对，其余按需增量。
 - **不做**复杂度的可视化面板（指标进诚实出口即可，UI 留 M3）。
@@ -118,6 +129,10 @@
 | 9 | 许可证 U⊆D | 未登记依赖 → 红；登记 → 绿；三侧扫描均执行 |
 | 10 | 规模批次可追溯 | 20 物种批次产物齐全，基线解逐位不变 |
 | 11 | 视觉验收 | 4 张黄金截图 + `04` §10.2 检查清单勾选 + 帧时间在预算内 |
+| 12 | 焰色由发射谱线推导，渲染层无「词 → hex」表 | `tests/optics` 观感断言（Na 金黄 / Li 红 / Cu 蓝绿 / K 紫）；`GET /optics/flame-colors` 的 rgb 与 `emission_color` 逐元素一致；谱表外元素返回空 |
+| 13 | 原子线强度换算可复算 | `tools/stamp-flame-lines.py --check` 对 7 个元素逐条 Boltzmann 复算一致，指纹一致；入内容门禁 |
+| 14 | 吸收与发射两条积分路径各有独立对拍 | `tests/fixtures/optics/colour.json` 由独立生成器产出并入库可复现；对拍最大相对误差 < 2e-3；细网格与 1 nm 表同源 |
+| 15 | 能力零丢失 | `capability-check` 通过：8 条能力、implemented 落点均存在、C-01/C-02/C-03 均 implemented |
 
 ## 技术要点
 
@@ -134,7 +149,7 @@
 
 | 参考 | 用途 |
 |---|---|
-| `docs/decisions/optics.md` | 颜色挂物种（D-015-01）、分层谱与映射分离（D-015-02）、光程取液层（D-015-03） |
+| `docs/decisions/optics.md` | 颜色挂物种（D-015-01）、分层谱与映射分离（D-015-02）、光程取液层（D-015-03）、色相归谱明度归浓度（D-015-18）、色度口径与焰色（D-015-19） |
 | `docs/decisions/solver.md` | 三态出口（D-003-01…07）、活度模型适用域（D-003-06） |
 | `docs/decisions/precipitation.md` | 固相颜色与析出（D-014-01/02）、候选相筛选 |
 | `docs/arch/entities.md` §5.1 | `species`、`precipitates`、`presentation` 字段口径 |
@@ -191,9 +206,18 @@
 2. `01`/`entities`/`04`/`decisions`/`02` 回写。
 3. 黄金截图与检查清单归档。
 
+**阶段 I · 颜色与焰色机制完善**
+1. `schemas/flame_lines.v1` 与 `schemas/capability_ledger.v1`；`reaction_rule.v1` 加 `endpoint.emission`。
+2. `content/optics/flame_lines.json` 七元素（原子线 + 分子带）+ `tools/stamp-flame-lines.py` 指纹与复算。
+3. `colorimetry` 发射层：0.01 nm 网格、Boltzmann 换算、不乘光源谱、色域外向白点收敛。
+4. 规则卡声明 `emission.elements`、生成类型、内容门禁拒绝未登记元素。
+5. 求解侧 `/optics/flame-colors`、网关代理、前端 `flameColors` 与 `flameColorOf` 查表、FlameJet 灰阶顶点色。
+6. `tools/gen-colour-fixture.py` + `tests/fixtures/optics/colour.json` 对拍；焰色观感与数据契约断言。
+7. 能力清单与 `tools/capability-check.py` 门禁，三项新门禁入 CI。
+
 ## 状态
 
-**已完成**（2026-12-11，用户验收轮复验通过）
+**进行中**（阶段 I · 颜色与焰色机制完善，2026-12-12）
 
 | 阶段 | 状态 | 证据 |
 |---|---|---|
@@ -205,3 +229,4 @@
 | F · 合规 | ✅ 完成 | 266 依赖扫描通过；U⊆D 19 条 + 自测变红 |
 | G · 规模 | ✅ 完成（2026-12-11） | `tools/batch-intake.py` 八段流水线跑通 20 物种批次：准入 20/20、对拍 20/20（液体 8 项/固体 11 项）、黄金用例 13/13；用户批量签核后 promote，货架 30 种瓶装试剂、15 种沉淀产物；`content/proposals/015-batch-20/` 留候选表、草稿卡、对拍记录、黄金用例、签核表与逐文件 sha256；基线 `db-overlay` 与 28 条既有黄金用例保持绿。流程文档 `arch/material-intake.md` |
 | H · 收尾 | ✅ 完成 | 死代码已删；01/02/entities/decisions/04 已回写；新增 `arch/visual-data.md`（D-015-14）与 `arch/material-intake.md`；`docs:check` 全绿；`doc-hygiene`（单一状态 / 无过程痕迹 / §5.1 实体↔schema / AGENTS 焦点不回指已封存 spec / 04 引用截图必须存在）已入 `docs.yml` CI |
+| I · 颜色与焰色 | ✅ 实现 | `content/optics/flame_lines.json` 7 元素 20 条（原子线 + 分子带），`flame_lines_version 2026-12-12.1`；`stamp-flame-lines` 指纹与 Boltzmann 复算通过；`emission_color` 实测 Na `[181,95,0]` / Li `[234,0,76]` / Cu `[0,128,161]` / K `[200,0,230]`；`/optics/flame-colors` 与网关代理返回同值；独立 fixture 对拍 15 条、最大相对误差 6.84e-05（容差 2e-3）；能力清单 8 条（5 implemented / 3 excluded）；三项新门禁入 CI；18 号截图按新焰色重采（`capture.mjs` 不再覆盖 `capture-precip.mjs` 的 19/20） |

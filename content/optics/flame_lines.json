@@ -1,0 +1,342 @@
+{
+  "schema_version": "st.flame_lines.v1",
+  "flame_lines_version": "2026-12-12.1",
+  "reference_temperature_K": 5000,
+  "flame_temperature_K": 2000,
+  "notes": "焰色数据层：只登记「该元素在火焰中发出什么」，不登记「该元素是什么颜色」。原子线的 wavelength_nm/upper_energy_ev/nist_intensity 取自 NIST Handbook of Basic Atomic Spectroscopic Data 的 Strong Lines 表（持久线，电弧/火花条件，约 5000 K）；relative_intensity 由 nist_intensity 按 Boltzmann 因子从 5000 K 换算到 2000 K、再在同一元素内归一（最强发射体 = 1000），公式见 tools/stamp-flame-lines.py。分子带（CuCl/CuOH/CaOH/SrOH/BaOH）登记带系包络中心与半高宽，强度取空气-燃气焰的典型观感、标 estimated——带系相对强度随火焰 Cl/O 比与温度变化，只服务色相，不用于定量。火焰中自由原子与分子的比例（如钙大部分成 CaOH）已体现在表观强度里。积分区间 360–780 nm @0.01 nm；发射积分不乘光源谱（D65 只作 sRGB 参考白点），见 docs/decisions/optics.md D-015-19。",
+  "elements": [
+    {
+      "element": "Na",
+      "name_zh": "钠",
+      "source": {
+        "kind": "nist_handbook",
+        "ref": "NIST Handbook of Basic Atomic Spectroscopic Data — Strong Lines of Sodium (Na)",
+        "endpoint": "https://physics.nist.gov/PhysRefData/Handbook/Tables/sodiumtable2.htm",
+        "license": "public domain (US Government work)",
+        "snapshot_date": "2026-12-12",
+        "sha256": "59ec299125b9d28fd587eab5f269de04ce59493b6340d1594ba172b06e92875b"
+      },
+      "lines": [
+        {
+          "kind": "atomic",
+          "emitter": "Na I",
+          "wavelength_nm": 588.995,
+          "fwhm_nm": 0.02,
+          "upper_energy_ev": 2.1023,
+          "nist_intensity": 1000,
+          "relative_intensity": 1000,
+          "note": "3p ²P° → 3s ²S（D2 线）。钠焰的全部观感来自这条与下一条的双线"
+        },
+        {
+          "kind": "atomic",
+          "emitter": "Na I",
+          "wavelength_nm": 589.592,
+          "fwhm_nm": 0.02,
+          "upper_energy_ev": 2.1043,
+          "nist_intensity": 500,
+          "relative_intensity": 496.5,
+          "note": "3p ²P° → 3s ²S（D1 线）。与 D2 的 2:1 强度比由统计权重 2J+1 给出，是双线比的教学样本"
+        }
+      ]
+    },
+    {
+      "element": "Li",
+      "name_zh": "锂",
+      "source": {
+        "kind": "nist_handbook",
+        "ref": "NIST Handbook of Basic Atomic Spectroscopic Data — Strong Lines of Lithium (Li)",
+        "endpoint": "https://physics.nist.gov/PhysRefData/Handbook/Tables/lithiumtable2.htm",
+        "license": "public domain (US Government work)",
+        "snapshot_date": "2026-12-12",
+        "sha256": "e533db040c43c83a2327c8a6fb469ad9535200b16d179f06ef0679e654cf1992"
+      },
+      "lines": [
+        {
+          "kind": "atomic",
+          "emitter": "Li I",
+          "wavelength_nm": 670.78,
+          "fwhm_nm": 0.02,
+          "upper_energy_ev": 1.848,
+          "nist_intensity": 1000,
+          "relative_intensity": 1000,
+          "note": "2p ²P° → 2s ²S 共振双线（670.776/670.791 nm，1 nm 分辨率下并作一条）。670 nm 处视见函数 ȳ≈0.004，因此色相是深红而不是亮红——这是物理结论，不是调色"
+        }
+      ]
+    },
+    {
+      "element": "K",
+      "name_zh": "钾",
+      "source": {
+        "kind": "nist_handbook",
+        "ref": "NIST Handbook of Basic Atomic Spectroscopic Data — Strong Lines of Potassium (K)",
+        "endpoint": "https://physics.nist.gov/PhysRefData/Handbook/Tables/potassiumtable2.htm",
+        "license": "public domain (US Government work)",
+        "snapshot_date": "2026-12-12",
+        "sha256": "4f3c4622e8e2769d7ff76ca4a2f996a94354bad990ee988e8731664e6f705b24"
+      },
+      "lines": [
+        {
+          "kind": "atomic",
+          "emitter": "K I",
+          "wavelength_nm": 766.49,
+          "fwhm_nm": 0.02,
+          "upper_energy_ev": 1.617,
+          "nist_intensity": 1000,
+          "relative_intensity": 975.9,
+          "note": "4p ²P° → 4s ²S（D2）。766 nm 处的视见函数比 589 nm 低约 2×10⁴ 倍，这条线本身几乎不可见"
+        },
+        {
+          "kind": "atomic",
+          "emitter": "K I",
+          "wavelength_nm": 769.9,
+          "fwhm_nm": 0.02,
+          "upper_energy_ev": 1.61,
+          "nist_intensity": 1000,
+          "relative_intensity": 1000.0,
+          "note": "4p ²P° → 4s ²S（D1）"
+        },
+        {
+          "kind": "atomic",
+          "emitter": "K I",
+          "wavelength_nm": 404.41,
+          "fwhm_nm": 0.02,
+          "upper_energy_ev": 3.064,
+          "nist_intensity": 700,
+          "relative_intensity": 4.434,
+          "note": "5p ²P° → 4s ²S。上能级 3.06 eV，2000 K 下 Boltzmann 权重只有 4.5×10⁻⁴；但 766 nm 的 z̄≈0，这一丝紫光足以把混合色度推到紫红边界——钾焰「淡紫」的物理来源"
+        },
+        {
+          "kind": "atomic",
+          "emitter": "K I",
+          "wavelength_nm": 404.72,
+          "fwhm_nm": 0.02,
+          "upper_energy_ev": 3.067,
+          "nist_intensity": 700,
+          "relative_intensity": 4.387,
+          "note": "5p ²P° → 4s ²S（404.4/404.7 双线）"
+        }
+      ]
+    },
+    {
+      "element": "Cu",
+      "name_zh": "铜",
+      "source": {
+        "kind": "nist_handbook",
+        "ref": "NIST Handbook of Basic Atomic Spectroscopic Data — Strong Lines of Copper (Cu)",
+        "endpoint": "https://physics.nist.gov/PhysRefData/Handbook/Tables/coppertable2.htm",
+        "license": "public domain (US Government work)",
+        "snapshot_date": "2026-12-12",
+        "sha256": "5e394d09cac0a7ae208e5ef334f4ceac59c79903b68dd8b0e3e0871dc554884d"
+      },
+      "lines": [
+        {
+          "kind": "molecular_band",
+          "emitter": "CuCl",
+          "wavelength_nm": 445,
+          "fwhm_nm": 30,
+          "relative_intensity": 1000,
+          "source": {
+            "kind": "literature",
+            "ref": "Conkling & Mocella, Chemistry of Pyrotechnics (2nd ed.)：CuCl A¹Σ⁺–X¹Σ⁺ 带系 428–452 nm，是蓝焰的主发光体",
+            "endpoint": null,
+            "license": "reference values (facts, not copyrightable)",
+            "snapshot_date": "2026-12-12"
+          },
+          "note": "铜的蓝不来自原子线（Cu I 的 4p 上能级 3.82 eV，2000 K 下几乎不被激发），来自火焰中生成的 CuCl 分子带。带内振动结构在 30 nm 包络下并作连续带"
+        },
+        {
+          "kind": "molecular_band",
+          "emitter": "CuOH",
+          "wavelength_nm": 520,
+          "fwhm_nm": 45,
+          "relative_intensity": 700,
+          "source": {
+            "kind": "literature",
+            "ref": "Pearse & Gaydon, The Identification of Molecular Spectra：CuOH 绿带 525–555 nm；火焰光度计亦以 520 nm 带读铜",
+            "endpoint": null,
+            "license": "reference values (facts, not copyrightable)",
+            "snapshot_date": "2026-12-12"
+          },
+          "note": "同一火焰里 CuCl（蓝）与 CuOH（绿）共存，比例随 Cl/O 比变化，所以铜焰在蓝绿之间摆动。本记录取空气-燃气焰的典型比例"
+        },
+        {
+          "kind": "molecular_band",
+          "emitter": "CuO",
+          "wavelength_nm": 620,
+          "fwhm_nm": 50,
+          "relative_intensity": 150,
+          "source": {
+            "kind": "literature",
+            "ref": "Pearse & Gaydon, The Identification of Molecular Spectra：CuO 红带（火焰外缘富氧区）",
+            "endpoint": null,
+            "license": "reference values (facts, not copyrightable)",
+            "snapshot_date": "2026-12-12"
+          },
+          "note": "只在外焰富氧处出现；少量红带让蓝绿不至于偏青"
+        }
+      ]
+    },
+    {
+      "element": "Ca",
+      "name_zh": "钙",
+      "source": {
+        "kind": "nist_handbook",
+        "ref": "NIST Handbook of Basic Atomic Spectroscopic Data — Strong Lines of Calcium (Ca)",
+        "endpoint": "https://physics.nist.gov/PhysRefData/Handbook/Tables/calciumtable2.htm",
+        "license": "public domain (US Government work)",
+        "snapshot_date": "2026-12-12",
+        "sha256": "d2953b560389d3b2aaa3189d101d39675401b4e8dfb5cbd0e8ba1f990af27123"
+      },
+      "lines": [
+        {
+          "kind": "atomic",
+          "emitter": "Ca I",
+          "wavelength_nm": 422.67,
+          "fwhm_nm": 0.02,
+          "upper_energy_ev": 2.932,
+          "nist_intensity": 1000,
+          "relative_intensity": 300,
+          "note": "4s4p ¹P° → 4s² ¹S 共振线（紫）。表观强度取 NIST 的 0.3 倍：火焰中大部分钙以 CaOH 存在，自由 Ca 原子少"
+        },
+        {
+          "kind": "molecular_band",
+          "emitter": "CaOH",
+          "wavelength_nm": 622,
+          "fwhm_nm": 35,
+          "relative_intensity": 1000,
+          "source": {
+            "kind": "literature",
+            "ref": "Pearse & Gaydon, The Identification of Molecular Spectra：CaOH 橙带 622 nm；火焰光度计以 622 nm 带读钙",
+            "endpoint": null,
+            "license": "reference values (facts, not copyrightable)",
+            "snapshot_date": "2026-12-12"
+          },
+          "note": "钙焰的橙红主发光体"
+        },
+        {
+          "kind": "molecular_band",
+          "emitter": "CaOH",
+          "wavelength_nm": 554,
+          "fwhm_nm": 30,
+          "relative_intensity": 600,
+          "source": {
+            "kind": "literature",
+            "ref": "Pearse & Gaydon, The Identification of Molecular Spectra：CaOH 黄绿带 554 nm",
+            "endpoint": null,
+            "license": "reference values (facts, not copyrightable)",
+            "snapshot_date": "2026-12-12"
+          },
+          "note": "与 622 nm 带同属 CaOH，给橙红补一点黄绿"
+        }
+      ]
+    },
+    {
+      "element": "Sr",
+      "name_zh": "锶",
+      "source": {
+        "kind": "nist_handbook",
+        "ref": "NIST Handbook of Basic Atomic Spectroscopic Data — Strong Lines of Strontium (Sr)",
+        "endpoint": "https://physics.nist.gov/PhysRefData/Handbook/Tables/strontiumtable2.htm",
+        "license": "public domain (US Government work)",
+        "snapshot_date": "2026-12-12",
+        "sha256": "b362f59f8119e77a8aa52d2b61d3371ffff8a95dd68a97100cf6262f0d5e3fdd"
+      },
+      "lines": [
+        {
+          "kind": "atomic",
+          "emitter": "Sr I",
+          "wavelength_nm": 460.73,
+          "fwhm_nm": 0.02,
+          "upper_energy_ev": 2.69,
+          "nist_intensity": 1000,
+          "relative_intensity": 1000,
+          "note": "5s5p ¹P° → 5s² ¹S 共振线（蓝）。锶焰的红来自分子带，蓝线负责把纯红拉向猩红"
+        },
+        {
+          "kind": "atomic",
+          "emitter": "Sr I",
+          "wavelength_nm": 421.55,
+          "fwhm_nm": 0.02,
+          "upper_energy_ev": 2.94,
+          "nist_intensity": 700,
+          "relative_intensity": 293,
+          "note": "5s5p ¹P° → 5s4d ¹D"
+        },
+        {
+          "kind": "atomic",
+          "emitter": "Sr I",
+          "wavelength_nm": 407.77,
+          "fwhm_nm": 0.02,
+          "upper_energy_ev": 3.04,
+          "nist_intensity": 1000,
+          "relative_intensity": 295.6,
+          "note": "Sr II 共振线（407.8 nm），在火焰中由锶的电离产物给出"
+        },
+        {
+          "kind": "molecular_band",
+          "emitter": "SrOH",
+          "wavelength_nm": 660,
+          "fwhm_nm": 60,
+          "relative_intensity": 1500,
+          "source": {
+            "kind": "literature",
+            "ref": "Pearse & Gaydon, The Identification of Molecular Spectra：SrOH/SrCl 红带 606–686 nm",
+            "endpoint": null,
+            "license": "reference values (facts, not copyrightable)",
+            "snapshot_date": "2026-12-12"
+          },
+          "note": "锶焰的猩红主发光体；60 nm 包络覆盖 606–686 nm 的整片红带"
+        }
+      ]
+    },
+    {
+      "element": "Ba",
+      "name_zh": "钡",
+      "source": {
+        "kind": "nist_handbook",
+        "ref": "NIST Handbook of Basic Atomic Spectroscopic Data — Strong Lines of Barium (Ba)",
+        "endpoint": "https://physics.nist.gov/PhysRefData/Handbook/Tables/bariumtable2.htm",
+        "license": "public domain (US Government work)",
+        "snapshot_date": "2026-12-12",
+        "sha256": "119c1eb00eb3a79bf50fc948eca0af6ffc85907b1e61e0fa5a0a5886b997dc96"
+      },
+      "lines": [
+        {
+          "kind": "atomic",
+          "emitter": "Ba I",
+          "wavelength_nm": 553.55,
+          "fwhm_nm": 0.02,
+          "upper_energy_ev": 2.239,
+          "nist_intensity": 1000,
+          "relative_intensity": 1000,
+          "note": "6s6p ¹P° → 6s² ¹S 共振线（黄绿）。钡焰的主线"
+        },
+        {
+          "kind": "atomic",
+          "emitter": "Ba I",
+          "wavelength_nm": 577.77,
+          "fwhm_nm": 0.02,
+          "upper_energy_ev": 2.24,
+          "nist_intensity": 80,
+          "relative_intensity": 80,
+          "note": "6s6p ³P° → 6s²（577.8 nm）"
+        },
+        {
+          "kind": "molecular_band",
+          "emitter": "BaOH",
+          "wavelength_nm": 520,
+          "fwhm_nm": 45,
+          "relative_intensity": 100,
+          "source": {
+            "kind": "literature",
+            "ref": "Pearse & Gaydon, The Identification of Molecular Spectra：BaOH/BaCl 绿带 487–532 nm",
+            "endpoint": null,
+            "license": "reference values (facts, not copyrightable)",
+            "snapshot_date": "2026-12-12"
+          },
+          "note": "绿带把钡的黄绿拉向苹果绿；权重低于 553.5 nm 原子线，与钡在火焰中仍以自由原子为主的观测一致"
+        }
+      ]
+    }
+  ]
+}

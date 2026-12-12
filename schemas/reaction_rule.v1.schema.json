@@ -589,6 +589,25 @@
           ],
           "description": "气体在水中的溶解口径；H2 视为可忽略",
           "default": "negligible"
+        },
+        "emission": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "elements"
+          ],
+          "description": "结构化发射出口（015 阶段 I）：把「谁在发光」写成元素引用，谱线与强度在 content/optics/flame_lines.json 按元素登记。渲染层据此经色度管线取色；qualitative.flame 只保留为文案词，不再驱动颜色。",
+          "properties": {
+            "elements": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Z][a-z]?$"
+              },
+              "description": "发射体元素符号（Na/K/Li/Cu/Ca/Sr/Ba）。须在 flame_lines.json 有记录，否则门禁红——不许出现「卡上写了焰色、数据层没有」的空指针。"
+            }
+          }
         }
       }
     },

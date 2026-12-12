@@ -340,6 +340,8 @@ export interface EndpointRule {
     gas_product?: { compound_id: string; mol_per_extent: number };
     heat_kJ_per_extent: number;
     qualitative?: { rate?: string; flame?: string; note?: string };
+    /** 结构化发射出口：元素引用。颜色由色度管线按谱线算，本字段只说明「谁在发光」。 */
+    emission?: { elements: string[] };
     gas_solubility?: string;
   };
   thermo?: { delta_h_kj_mol?: number };
@@ -360,6 +362,8 @@ export interface LabState {
   compoundPhysics: Record<string, { molar_mass_g_mol?: number; density_g_ml?: number | null; crystal_density_g_ml?: number | null; phase?: string | null }>;
   apparatus: ApparatusOption[];
   rulesetVersion: string;
+  /** 元素 → 焰色 rgb（由求解侧色度管线按发射谱线算出；缺失 = 该元素无谱线，不点焰） */
+  flameColors: Record<string, number[]>;
   catalogLoaded: boolean;
   loadCatalog: () => Promise<void>;
 
@@ -602,23 +606,21 @@ function addPendingGas(id: string, gas: Partial<{ co2: number; h2: number }>): v
 }
 
 /**
- * 金属入水的焰色（定性现象，来自卡上的 qualitative.flame）。
- * 键是卡里的词（golden_yellow / lilac / violet），不是化合物——换一张卡就换一种颜色，
- * 前端不维护「钠=黄、钾=紫」的本地事实表。
+ * 焰色：只做「元素 → 已算好的 rgb」的查表，前端不维护任何颜色常数。
+ * 表由求解侧 `colorimetry.emission_color` 按 flame_lines.json 的发射谱线算出
+ * （与溶液色共用同一份 CIE 匹配函数与 sRGB 转换）。无谱线的元素不在这里，
+ * 因而不点焰——「没有数据就没有颜色」，不拿一个近似的 hex 顶上。
  */
-export function flameColorOf(name: string | undefined): string | null {
-  switch (name) {
-    case "golden_yellow": return "#ffb43a";
-    case "yellow": return "#ffc85a";
-    case "lilac":
-    case "violet":
-    case "purple": return "#b98cff";
-    case "brick_red":
-    case "red": return "#ff6a4d";
-    case "green": return "#7ce08a";
-    case "blue": return "#7fb2ff";
-    default: return null;
+export function flameColorOf(elements: string[] | undefined,
+                             table: Record<string, number[]>): string | null {
+  for (const el of elements ?? []) {
+    const rgb = table[el];
+    if (Array.isArray(rgb) && rgb.length === 3) {
+      return "#" + rgb.map((v) => Math.max(0, Math.min(255, Math.round(v)))
+        .toString(16).padStart(2, "0")).join("");
+    }
   }
+  return null;
 }
 
 /**
@@ -1460,7 +1462,8 @@ let pourStartVolumeMl = 0;
 let pourFunnelBottleId: string | null = null;
 
 export const useLab = create<LabState>((set, get) => ({
-  reagents: [], solids: [], precipitateSpecs: [], apparatus: [], rulesetVersion: "—", catalogLoaded: false,
+  reagents: [], solids: [], precipitateSpecs: [], apparatus: [], rulesetVersion: "—",
+  flameColors: {}, catalogLoaded: false,
   loadCatalog: async () => {
     if (get().catalogLoaded) return;
     try {
@@ -1476,6 +1479,19 @@ export const useLab = create<LabState>((set, get) => ({
         precipitateSpecs: data.precipitates ?? [], apparatus: data.apparatus,
         endpoints: data.endpoints ?? [], compoundPhysics: data.compound_physics ?? {},
         rulesetVersion: data.ruleset_version, catalogLoaded: true });
+      // 焰色是「元素 → 发射谱线经 CIE 管线算出的 rgb」，由求解侧提供；
+      // 拉不到就不点焰（诚实降级），绝不在前端补一张「词 → hex」表。
+      void fetch("/api/v1/optics/flame-colors")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((fc: { elements?: Record<string, { rgb?: number[] }> } | null) => {
+          if (!fc?.elements) return;
+          const table: Record<string, number[]> = {};
+          for (const [el, v] of Object.entries(fc.elements)) {
+            if (Array.isArray(v?.rgb) && v.rgb.length === 3) table[el] = v.rgb;
+          }
+          set({ flameColors: table });
+        })
+        .catch(() => { /* 求解侧不可达：保持空表 */ });
     } catch (err) {
       set({ error: err instanceof Error ? err.message : "目录读取失败" });
     }
@@ -2221,8 +2237,8 @@ export const useLab = create<LabState>((set, get) => ({
         cur = { ...cur, contents: res.contents, solids: res.solids, volume_mL: res.volume_mL };
         if (res.gasMol > 0) {
           madeH2.set(it.instance_id, (madeH2.get(it.instance_id) ?? 0) + res.gasMol);
-          // 焰色只在这张卡上写了 flame 时才点：钠金黄、钾淡紫，颜色本身来自卡上的词
-          const color = flameColorOf(rule.endpoint.qualitative?.flame);
+          // 焰色只在卡的 emission.elements 有谱线时才点：颜色由发射谱线算，卡上的词只作文案
+          const color = flameColorOf(rule.endpoint.emission?.elements, get().flameColors);
           if (color) {
             const flowMlS = (res.gasMol * 0.0245 * 1e6) / Math.max(0.02, dtS);
             // 产气越快，焰越旺；封顶 1。反应一停（没有新气）焰在 1.2 s 内收掉。

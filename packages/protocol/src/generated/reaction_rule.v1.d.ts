@@ -302,6 +302,17 @@ export interface Endpoint {
    * 气体在水中的溶解口径；H2 视为可忽略
    */
   gas_solubility?: "negligible" | "henry";
+  /**
+   * 结构化发射出口（015 阶段 I）：把「谁在发光」写成元素引用，谱线与强度在 content/optics/flame_lines.json 按元素登记。渲染层据此经色度管线取色；qualitative.flame 只保留为文案词，不再驱动颜色。
+   */
+  emission?: {
+    /**
+     * 发射体元素符号（Na/K/Li/Cu/Ca/Sr/Ba）。须在 flame_lines.json 有记录，否则门禁红——不许出现「卡上写了焰色、数据层没有」的空指针。
+     *
+     * @minItems 1
+     */
+    elements: [string, ...string[]];
+  };
 }
 /**
  * 电子转移的显式声明（015 阶段 C）。求解器据此把氧化剂的元素总量按速率定律转移给还原产物，再交给平衡网络分别求解两个价态——不让 PHREEQC 用隐式 pe 一步跳到全局 redox 终态（D-015-06）。只在 oxidant 与 reductant 同时存在于体系中时生效。

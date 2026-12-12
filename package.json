@@ -34,7 +34,10 @@
     "license:coverage": "python3 tests/license-scan/coverage.py",
     "validate:redox": "packages/solver-worker/.venv/bin/python tests/redox/test.py",
     "validate:visual": "python3 tools/visual-resolve.py && python3 tests/visual-pipeline/test.py",
-    "validate:spectra-hash": "python3 tools/stamp-spectra.py --check"
+    "validate:spectra-hash": "python3 tools/stamp-spectra.py --check",
+    "validate:flame-hash": "python3 tools/stamp-flame-lines.py --check",
+    "validate:fixture": "packages/solver-worker/.venv/bin/python tools/gen-colour-fixture.py --check",
+    "validate:capabilities": "python3 tools/capability-check.py"
   },
   "devDependencies": {
     "typescript": "5.9.3"

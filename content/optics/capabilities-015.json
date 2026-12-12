@@ -1,0 +1,99 @@
+{
+  "schema_version": "st.capability_ledger.v1",
+  "slice": "015-I（颜色与焰色机制完善）",
+  "notes": "规格四的落地：颜色能力域拆成逐条能力，每条给判据与落点。零落点的能力不得静默丢弃——要么标 scheduled 并写下一步，要么标 excluded 并写理由。本文件由 tools/capability-check.py 校验，CI 执行。",
+  "items": [
+    {
+      "id": "C-01",
+      "capability": "吸收光谱 → 溶液色：Beer–Lambert + CIE 1931/D65 + 表现层映射 → sRGB",
+      "why": "颜色由「物种 × 浓度 × 光程」推导，是「一切都是算出来的」的核心样本",
+      "criterion": "tests/optics 的浓度线性、光程线性、吸收加和、稀释单调、无色零数据；黄金截图 26–28/30",
+      "status": "implemented",
+      "landing": [
+        "packages/solver-worker/src/st_solver_worker/colorimetry.py",
+        "content/optics/species_spectra.json",
+        "tests/optics/test.py",
+        "tests/fixtures/optics/colour.json"
+      ]
+    },
+    {
+      "id": "C-02",
+      "capability": "发射谱线 → 焰色：原子线 + 分子带经同一 CIE 管线推导",
+      "why": "焰色和溶液色同属颜色现象；写死「词 → hex」等于在渲染层藏了一张事实表",
+      "criterion": "tests/optics 的焰色观感断言（Na 金黄 / Li 红 / Cu 蓝绿 / K 紫）、无谱线不出色、同源 CMFS；`GET /optics/flame-colors` 返回的 rgb 与 emission_color 一致",
+      "status": "implemented",
+      "landing": [
+        "content/optics/flame_lines.json",
+        "schemas/flame_lines.v1.schema.json",
+        "packages/solver-worker/src/st_solver_worker/colorimetry.py",
+        "packages/solver-worker/src/st_solver_worker/server.py",
+        "packages/gateway/src/index.ts",
+        "packages/web-ui/src/lab.ts",
+        "packages/web-ui/src/scene/particles.ts",
+        "schemas/reaction_rule.v1.schema.json"
+      ]
+    },
+    {
+      "id": "C-03",
+      "capability": "色度可信链：独立参考 fixture + 溯源契约 + 口径条目",
+      "why": "「算得对」要能被第二方法验证，不能只靠「看着像」",
+      "criterion": "tests/fixtures/optics/colour.json 由 tools/gen-colour-fixture.py 独立生成；tests/optics 对拍 XYZ/xy 在容差内；每条光谱记录四字段来源；optics.md D-015-19 口径条目",
+      "status": "implemented",
+      "landing": [
+        "tests/fixtures/optics/colour.json",
+        "tools/gen-colour-fixture.py",
+        "tools/stamp-flame-lines.py",
+        "tools/stamp-spectra.py",
+        "docs/decisions/optics.md"
+      ]
+    },
+    {
+      "id": "C-04",
+      "capability": "两条光谱展开路径：measured 逐点插值 / band_model 高斯带，各自被真实数据覆盖",
+      "why": "实测谱与带参数是不同精度的数据，引擎必须两条都能走通且如实标 confidence",
+      "criterion": "MnO4- 为 measured（10 nm 测点，端点补零到 460/630 nm）、其余为 band_model；tests/optics 对两条路径分别断言 ε(λ) 形状与 source 契约",
+      "status": "implemented",
+      "landing": [
+        "content/optics/species_spectra.json",
+        "packages/solver-worker/src/st_solver_worker/colorimetry.py",
+        "tests/optics/test.py"
+      ]
+    },
+    {
+      "id": "C-05",
+      "capability": "能力承接门禁：清单自身可执行，交接与验收都核验",
+      "why": "规格四要求「调研识别出的能力不得在传递中静默丢失」，靠人记必然丢",
+      "criterion": "tools/capability-check.py 校验每条 status/落点存在/排除理由；CI solver-validate 执行",
+      "status": "implemented",
+      "landing": [
+        "content/optics/capabilities-015.json",
+        "schemas/capability_ledger.v1.schema.json",
+        "tools/capability-check.py"
+      ]
+    },
+    {
+      "id": "C-06",
+      "capability": "相机级物理渲染：BRDF、多次散射、荧光",
+      "why": "属于长期视觉上限，但 2.5D 正交场景 + 体吸收已能表达实验室观感",
+      "criterion": "不在本切片验收",
+      "status": "excluded",
+      "reason": "本切片只做体吸收与薄发射体；BRDF/多次散射需要另一套渲染管线，收益与当前帧预算不匹配。015 的「不做」清单已登记。"
+    },
+    {
+      "id": "C-07",
+      "capability": "焰色的自吸收、火焰温度场分层、暗视觉（Purkinje）偏移",
+      "why": "真实火焰的亮度与色相随位置和亮度变化",
+      "criterion": "不在本切片验收",
+      "status": "excluded",
+      "reason": "需要火焰温度场与自吸收的二维解，且暗视觉会引入第二套视见函数、破坏「共用一份 CIE 表」的约束。当前按 CIE 1931 明视觉 + 薄发射体计算，边界写在 flame_lines.json 的 notes 与 D-015-19。"
+    },
+    {
+      "id": "C-08",
+      "capability": "单一数据源覆盖全部可玩物种的光谱",
+      "why": "1000+ 物种的谱数据供给",
+      "criterion": "不在本切片验收（覆盖度属开发进度）",
+      "status": "excluded",
+      "reason": "没有任何单一公开数据集覆盖全部水合离子与配合物；按 D-015-16 的分级供给策略（实测 / 计算 / 带模型 / 参考色反推）组合覆盖，覆盖度随产能增长，不承诺单一来源。"
+    }
+  ]
+}

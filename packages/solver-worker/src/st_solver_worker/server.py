@@ -10,6 +10,7 @@
     POST /solve/heat             → 错误操作后果（浓酸入水放热）
     POST /solve/thermal          → spec-009 热演化 tick（牛顿冷却/沸点/蒸发/温度入求解）
     POST /solve/bench-snapshot   → st.bench_snapshot.v1（台面快照汇编投影，数值零加工）
+    GET  /optics/flame-colors    → 元素 → 焰色 rgb（发射谱线经 CIE 管线算出）
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from . import bench_snapshot, phenomena, solver, thermal
+from . import bench_snapshot, colorimetry, phenomena, solver, thermal
 
 # 服务版本与全仓 package.json 对齐（0.1.0）；可由环境覆盖，供缓存键与排障核对。
 SERVICE_VERSION = os.environ.get("SERVICE_VERSION", "0.1.0")
@@ -56,6 +57,22 @@ class Handler(BaseHTTPRequestHandler):
                     "overlay_version": db["overlay_version"],
                     "db_ver": db["db_ver"],
                 },
+            })
+        elif self.path == "/optics/flame-colors":
+            # 焰色与溶液色共用同一份 CMFS/D65/sRGB 路径，只是输入换成发射谱线。
+            # 元素缺失 = 该元素没有谱线数据 → 前端不点焰（不拿近似 hex 顶上）。
+            if not colorimetry.available():
+                self._send(503, {"elements": {}, "error": "colour-science unavailable"})
+                return
+            db = colorimetry.load_flame_lines()
+            out = {}
+            for sym in db["elements"]:
+                color = colorimetry.emission_color([sym], db=db)
+                if color:
+                    out[sym] = {"rgb": color["rgb"], "xy": color["xy"]}
+            self._send(200, {
+                "flame_lines_version": db["version"],
+                "elements": out,
             })
         else:
             self._send(404, {"error": "not found"})

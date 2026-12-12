@@ -5,7 +5,7 @@
 因此必须满足 Beer–Lambert 的两条代数性质（浓度线性、光程线性）与一条叠加性质
 （多物种吸收相加）；无色必须有「零数据」出口，而不是编一个白色。
 
-六条断言组：
+七条断言组：
   1. 浓度线性：同一物种浓度翻倍，A(λ) 逐点翻倍；
   2. 光程线性：光程翻倍，A(λ) 逐点翻倍（且 mm→cm 换算正确）；
   3. 吸收加和：Cu²⁺ 与 MnO₄⁻ 同时存在时 A = 各自 A 之和（逐点）；
@@ -13,11 +13,14 @@
   5. 单调性：浓度↓ 或 光程↓ ⇒ A_max↓ 且显示亮度↑（观感方向与物理方向一致）；
   6. 谱表契约：method 与字段自洽、ε 非负、必有 source.ref、confidence 合法；
      以及色域合法（三个 0–255 整数，永不越界、永不 NaN）。
+  7. 可信链与发射：与独立实现生成的 fixture 对拍（吸收 + 发射）；焰色观感
+     （Na 金黄 / Li 红 / Cu 蓝绿 / K 紫）；无谱线元素不给颜色；发射与吸收同 CMFS。
 
 用法：packages/solver-worker/.venv/bin/python tests/optics/test.py [repo_root]
 """
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -202,10 +205,109 @@ def main() -> int:
     neg = colorimetry.absorbance({"Cu+2": -0.1}, 3.8, db=db)
     check(abs(neg[2]) < 1e-12, "负浓度不得产生负吸收（应由上游拦截，这里静默跳过）")
 
+    # ---------------------------------------------------------------- 7 可信链 + 发射
+    fx_path = REPO / "tests" / "fixtures" / "optics" / "colour.json"
+    check(fx_path.exists(), "缺少颜色参考 fixture（tests/fixtures/optics/colour.json）")
+    if fx_path.exists():
+        fx = json.loads(fx_path.read_text(encoding="utf-8"))
+        tol = fx["meta"]["tolerance"]
+        xyz_tol, xy_tol = float(tol["xyz_rel"]), float(tol["xy_abs"])
+        worst = 0.0
+        for case in fx["absorption"]:
+            A, used, _ = colorimetry.absorbance(case["concentrations"], case["path_mm"] / 10.0, db=db)
+            xyz = colorimetry.transmittance_to_xyz(A)
+            ref = np.array(case["xyz"], dtype=float)
+            err = float(np.max(np.abs(xyz - ref) / np.maximum(np.abs(ref), 1e-12)))
+            worst = max(worst, err)
+            check(err <= xyz_tol, f"fixture 对拍失败 {case['name']}: XYZ 相对误差 {err:.2e} > {xyz_tol}")
+            xy = np.array(case["xy"], dtype=float)
+            xy_got = np.array(colorimetry._colour()["colour"].XYZ_to_xy(xyz), dtype=float)
+            check(float(np.max(np.abs(xy_got - xy))) <= xy_tol,
+                  f"fixture 对拍失败 {case['name']}: xy 偏差 {np.max(np.abs(xy_got - xy)):.2e}")
+        print(f"[optics] fixture 吸收对拍 {len(fx['absorption'])} 条，最大 XYZ 相对误差 {worst:.2e}")
+
+        fdb = colorimetry.load_flame_lines(REPO)
+        check(bool(fdb["elements"]), "焰色谱线表为空")
+        for ref in fx["emission"]:
+            el = ref["element"]
+            check(el in fdb["elements"], f"fixture 引用了不存在的元素 {el}")
+            if el not in fdb["elements"]:
+                continue
+            xyz = colorimetry.emission_xyz(fdb["elements"][el]["lines"])
+            check(xyz is not None, f"{el}: 发射 XYZ 为空")
+            if xyz is None:
+                continue
+            ref_xyz = np.array(ref["xyz"], dtype=float)
+            err = float(np.max(np.abs(xyz - ref_xyz) / np.maximum(np.abs(ref_xyz), 1e-12)))
+            check(err <= xyz_tol, f"焰色 fixture 对拍失败 {el}: XYZ 相对误差 {err:.2e} > {xyz_tol}")
+            xy_got = np.array(colorimetry._colour()["colour"].XYZ_to_xy(xyz), dtype=float)
+            check(float(np.max(np.abs(xy_got - np.array(ref["xy"])))) <= xy_tol,
+                  f"焰色 fixture 对拍失败 {el}: xy 偏差超标")
+
+        # 发射与吸收必须用同一份 CMFS：细网格在整数波长处应与 1 nm 表一致。
+        fine = colorimetry._cmfs_fine()
+        check(fine is not None, "缺少细网格 CMFS")
+        if fine is not None:
+            wl_f, bar_f = fine
+            bar_1nm = colorimetry._colour()["bar"]
+            idx = [int(round(w - colorimetry._WL_START)) for w in (450.0, 550.0, 650.0)]
+            for target, k in zip((450.0, 550.0, 650.0), idx):
+                j = int(np.argmin(np.abs(wl_f - target)))
+                check(float(np.max(np.abs(bar_f[j] - bar_1nm[k]))) < 1e-3,
+                      f"{target} nm 处细网格 CMFS 与 1 nm 表不一致（出现第二套色度表？）")
+
+        # 焰色观感：不是「像不像」的口头判断，是色相区间的硬约束。
+        def _flame(el: str) -> list[int]:
+            info = colorimetry.emission_color([el], db=fdb)
+            check(info is not None, f"{el}: 应算出焰色")
+            return info["rgb"] if info else [0, 0, 0]
+
+        na = _flame("Na")
+        check(na[0] > 120 and na[1] > 60 and na[2] < 40, f"钠焰不是金黄：{na}")
+        li = _flame("Li")
+        check(li[0] > 180 and li[1] < 60 and li[2] < 130, f"锂焰不是红：{li}")
+        cu = _flame("Cu")
+        check(cu[2] > cu[0] and cu[1] > cu[0], f"铜焰不是蓝绿（B/G 应大于 R）：{cu}")
+        kk = _flame("K")
+        check(kk[2] > kk[1] and kk[0] > kk[1], f"钾焰不是紫（R/B 高、G 最低）：{kk}")
+        print(f"[optics] 焰色：Na={na} Li={li} Cu={cu} K={kk}")
+
+        check(colorimetry.emission_color(["Xx"], db=fdb) is None,
+              "无谱线元素不得凭空出焰色")
+        mixed = colorimetry.emission_color(["Na", "K"], db=fdb)
+        check(mixed is not None, "多元素焰色应可叠加")
+        if mixed is not None:
+            check(mixed["rgb"][0] > 120 and mixed["rgb"][2] < 60,
+                  f"钠钾共存时应被钠的黄盖过（真实实验要隔钴玻璃）：{mixed['rgb']}")
+
+    # ---------------------------------------------------------------- 7b 焰色数据契约
+    flame_path = REPO / "content" / "optics" / "flame_lines.json"
+    if flame_path.exists():
+        _fspec = importlib.util.spec_from_file_location(
+            "stamp_flame", REPO / "tools" / "stamp-flame-lines.py")
+        _stamp_flame = importlib.util.module_from_spec(_fspec)
+        _fspec.loader.exec_module(_stamp_flame)
+        _fdoc = json.loads(flame_path.read_text(encoding="utf-8"))
+        for element in _fdoc["elements"]:
+            el = element["element"]
+            src = element.get("source") or {}
+            for key in ("kind", "ref", "license", "snapshot_date"):
+                check(bool(src.get(key)), f"焰色 {el}: 缺 source.{key}")
+            check(_stamp_flame.element_digest(element) == src.get("sha256"),
+                  f"焰色 {el}: source.sha256 与记录内容不符（重跑 tools/stamp-flame-lines.py）")
+            for ln in element["lines"]:
+                check(float(ln["relative_intensity"]) > 0, f"焰色 {el}: 强度必须 > 0")
+                if ln["kind"] == "atomic":
+                    check("upper_energy_ev" in ln and "nist_intensity" in ln,
+                          f"焰色 {el} {ln['wavelength_nm']}: 原子线缺上能级/原始强度")
+                check(360.0 <= float(ln["wavelength_nm"]) <= 780.0,
+                      f"焰色 {el}: 谱线 {ln['wavelength_nm']} 在积分区间外")
+
     if errors:
         print(f"\n[optics] {len(errors)} 条断言失败")
         return 1
-    print("\n[optics] 通过：Beer–Lambert 线性/加和、光程单调、无色零数据、谱表契约、色域合法")
+    print("\n[optics] 通过：Beer–Lambert 线性/加和、光程单调、无色零数据、谱表契约、色域合法、"
+          "独立 fixture 对拍、焰色观感与同源 CMFS")
     return 0
 
 

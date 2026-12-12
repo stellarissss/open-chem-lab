@@ -5892,7 +5892,12 @@
           "flame": "lilac",
           "note": "钾反应比钠更剧烈，常立即燃烧，焰色紫色（定性）"
         },
-        "gas_solubility": "negligible"
+        "gas_solubility": "negligible",
+        "emission": {
+          "elements": [
+            "K"
+          ]
+        }
       },
       "data_class": "fact",
       "source": {
@@ -5987,7 +5992,12 @@
           "flame": "golden_yellow",
           "note": "钠熔成银白色小球在水面游动并嘶嘶作响；放热常点燃氢气，焰色金黄（钠的 589 nm 特征线，定性）"
         },
-        "gas_solubility": "negligible"
+        "gas_solubility": "negligible",
+        "emission": {
+          "elements": [
+            "Na"
+          ]
+        }
       },
       "data_class": "fact",
       "source": {
@@ -6228,5 +6238,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "ad3dc2fdc11143630ef199a773087c4d52ae92435421161d9c194be3cb5d79e4"
+  "ruleset_sha256": "33dc15fe87e0fe1029f73f5428106ef915d9e1d22d71b15ff90a7786d4403411"
 }

@@ -65,7 +65,12 @@
       "flame": "lilac",
       "note": "钾反应比钠更剧烈，常立即燃烧，焰色紫色（定性）"
     },
-    "gas_solubility": "negligible"
+    "gas_solubility": "negligible",
+    "emission": {
+      "elements": [
+        "K"
+      ]
+    }
   },
   "data_class": "fact",
   "source": {

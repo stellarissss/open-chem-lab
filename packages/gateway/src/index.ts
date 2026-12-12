@@ -184,6 +184,23 @@ app.get("/api/v1/bench/catalog", async (_request, reply) => {
   return reply.send(loadBenchCatalog());
 });
 
+/**
+ * 焰色：元素 → rgb。计算在求解侧（与溶液色同一份 CIE 管线），gateway 只代理。
+ * 求解侧不可达时返回空表——前端据此不点焰，而不是回退到「词 → hex」的本地表。
+ */
+app.get("/api/v1/optics/flame-colors", async (_request, reply) => {
+  try {
+    const res = await fetch(`${SOLVER_URL}/optics/flame-colors`, {
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) throw new Error(`solver ${res.status}`);
+    return reply.send(await res.json());
+  } catch (err) {
+    app.log.warn({ err }, "flame-colors: solver unavailable");
+    return reply.code(503).send({ elements: {}, error: "solver unavailable" });
+  }
+});
+
 /** 本地求解端点代理：gateway 是唯一对外入口，求解细节不暴露给表现层。 */
 async function callSolver<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${SOLVER_URL}${path}`, {

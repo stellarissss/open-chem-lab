@@ -83,7 +83,7 @@ flowchart LR
 
 权威链（逐层派生，不并列争夺「唯一」）：**数值层** `.dat` 快照 → **结构层** `schemas/` → **精校层** `content/rules/`（化学）与 `content/optics/`（光谱） → **运行层** `content/materialized/ruleset.json` → **投影层** `st.bench_snapshot.v1`。判定现状数字一律下沉到对应权威文件，不在文档复写。
 
-现行实体（字段见 [`arch/entities.md`](arch/entities.md) §5.1）：`compound`、`apparatus`、`reaction_rule`、`thermal_constants`、`species_spectra`（015：溶液颜色的数据层，主键 `species_id`）、`visual_audit`（015：物质视觉的人工抽检台账）、`solution_speciation`、`phenomenon`、`bench_world`、`operation_event`、`container_state`、`device_graph`、`bench_snapshot`。
+现行实体（字段见 [`arch/entities.md`](arch/entities.md) §5.1）：`compound`、`apparatus`、`reaction_rule`、`thermal_constants`、`species_spectra`（015：溶液颜色的数据层，主键 `species_id`）、`flame_lines`（015：焰色数据层，主键元素）、`visual_audit`（015：物质视觉的人工抽检台账）、`capability_ledger`（015：能力承接清单）、`solution_speciation`、`phenomenon`、`bench_world`、`operation_event`、`container_state`、`device_graph`、`bench_snapshot`。
 
 **契约先行**：改字段先改 `schemas/` → 生成类型 → 再改实现。反向修改必然产生双真理源。
 

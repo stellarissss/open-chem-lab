@@ -65,7 +65,12 @@
       "flame": "golden_yellow",
       "note": "钠熔成银白色小球在水面游动并嘶嘶作响；放热常点燃氢气，焰色金黄（钠的 589 nm 特征线，定性）"
     },
-    "gas_solubility": "negligible"
+    "gas_solubility": "negligible",
+    "emission": {
+      "elements": [
+        "Na"
+      ]
+    }
   },
   "data_class": "fact",
   "source": {

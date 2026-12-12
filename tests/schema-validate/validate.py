@@ -37,7 +37,12 @@ SCHEMA_MAP = {
     "thermal_constants": "thermal_constants.v1.schema.json",
     "species_spectra": "species_spectra.v1.schema.json",
     "visual_audit": "visual_audit.v1.schema.json",
+    "flame_lines": "flame_lines.v1.schema.json",
+    "capability_ledger": "capability_ledger.v1.schema.json",
 }
+
+# 焰色数据层的元素集合：反应卡的 endpoint.emission.elements 必须在这里有落点。
+FLAME_ELEMENTS: set[str] = set()
 
 errors: list[str] = []
 
@@ -210,6 +215,13 @@ def guard_rule(data: dict, path: Path, seen: dict) -> None:
                 f"反应物 {dict(left)} != 产物 {dict(right)}"
             )
 
+    # 015 阶段 I：规则卡引用的发射体必须在焰色谱线表里有记录。
+    emission = (data.get("endpoint") or {}).get("emission") or {}
+    for sym in emission.get("elements", []):
+        if sym not in FLAME_ELEMENTS:
+            fail(f"护栏拒绝 {path.name}: endpoint.emission.elements 引用了 {sym!r}，"
+                 f"content/optics/flame_lines.json 无该元素记录")
+
     if conf == "verified":
         key = (
             tuple(sorted(rxn.get("reactants", {}).keys())),
@@ -247,6 +259,31 @@ def main() -> int:
                 if sid in spectra_ids:
                     fail(f"谱表重复 species_id: {sid}")
                 spectra_ids.add(sid)
+
+    # 015 阶段 I 焰色数据层：元素 → 发射谱线。先校验表，再校验规则卡引用的元素存在。
+    flame_path = root / "content" / "optics" / "flame_lines.json"
+    if not flame_path.exists():
+        fail("缺少 content/optics/flame_lines.json（焰色数据层）")
+    else:
+        flame = validate_instance(flame_path, validators["flame_lines"],
+                                  str(flame_path.relative_to(root)))
+        if flame is not None:
+            checked["flame_lines"] += 1
+            for e in flame.get("elements", []):
+                sym = e.get("element")
+                if sym in FLAME_ELEMENTS:
+                    fail(f"焰色谱线表重复元素: {sym}")
+                FLAME_ELEMENTS.add(sym)
+
+    # 015 阶段 I 能力承接清单：结构与 status/落点语义由 schema 管，路径存在性由 capability-check 管。
+    cap_path = root / "content" / "optics" / "capabilities-015.json"
+    if not cap_path.exists():
+        fail("缺少 content/optics/capabilities-015.json（能力承接清单）")
+    else:
+        cap = validate_instance(cap_path, validators["capability_ledger"],
+                                str(cap_path.relative_to(root)))
+        if cap is not None:
+            checked["capability_ledger"] += 1
 
     # 015 视觉抽检台账：两份文件同一契约（ledger=人的裁决 / verdicts=判定器派生物）。
     for name in ("ledger.json", "auto-verdicts.json"):

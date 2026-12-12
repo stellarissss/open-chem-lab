@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://st-crucible.local/schemas/flame_lines.v1.schema.json",
+  "title": "st.flame_lines.v1 · 元素发射谱线（焰色的数据层）",
+  "description": "焰色由元素发射谱线经与溶液色同一套 CIE 匹配函数推导（015 阶段 I）。本文件只登记「该元素在火焰中发出什么」这一观测事实：原子线给波长、上能级能量与 NIST 持久线强度；分子带给带系中心、半高宽与观测强度。渲染层不维护「定性词 → 十六进制」映射。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "flame_lines_version", "reference_temperature_K", "flame_temperature_K", "elements"],
+  "properties": {
+    "schema_version": { "const": "st.flame_lines.v1" },
+    "flame_lines_version": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}\\.\\d+$",
+      "description": "数据版本；改任何一条谱线都递增，并由 tools/stamp-flame-lines.py 重盖指纹"
+    },
+    "reference_temperature_K": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "nist_intensity 的标定条件（NIST 持久线在电弧/火花中的观测强度，约 5000 K）。换算到火焰条件时作为 T1"
+    },
+    "flame_temperature_K": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "本引擎采用的火焰激发温度（空气-燃气焰约 2000 K）。原子线的相对强度按 Boltzmann 因子从 T1 换算到该温度"
+    },
+    "notes": { "type": "string" },
+    "elements": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/Element" }
+    }
+  },
+  "$defs": {
+    "Source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "ref", "endpoint", "license", "snapshot_date"],
+      "description": "来源契约：ref 说清是哪张表/哪条带系，endpoint 给可核对的公开地址（文献无网页时为 null 并在 note 说明），license 说明引用身份，snapshot_date 是核对日期。",
+      "properties": {
+        "kind": {
+          "enum": ["nist_handbook", "nist_asd", "literature", "textbook"],
+          "description": "nist_handbook=Handbook of Basic Atomic Spectroscopic Data；nist_asd=Atomic Spectra Database；literature=期刊/专著；textbook=教科书"
+        },
+        "ref": { "type": "string", "minLength": 1 },
+        "endpoint": { "type": ["string", "null"] },
+        "license": {
+          "type": "string",
+          "minLength": 1,
+          "description": "如 public domain (US Government work) / reference values (facts, not copyrightable)"
+        },
+        "snapshot_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "元素记录内容哈希（元素记录去掉 sha256 后按 key 排序、紧凑分隔符序列化的 SHA-256），由 tools/stamp-flame-lines.py 生成与校验"
+        }
+      }
+    },
+    "Line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "emitter", "wavelength_nm", "fwhm_nm", "relative_intensity"],
+      "description": "一条发射线或一个发射带。原子线的相对强度由「NIST 持久线强度 × Boltzmann 温度换算」得到；分子带由文献带系包络给定。两者同属「该元素在火焰中的表观发射」，口径一致。",
+      "properties": {
+        "kind": { "enum": ["atomic", "molecular_band"] },
+        "emitter": {
+          "type": "string",
+          "minLength": 1,
+          "description": "发光体：原子项（Na I）或分子（CuCl/CaOH/SrOH/BaOH）"
+        },
+        "wavelength_nm": { "type": "number", "exclusiveMinimum": 300, "maximum": 800 },
+        "fwhm_nm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "线宽/带宽。原子线取 0.02 nm（多普勒+仪器展宽的量级，只用于积分取样）；分子带取带系包络半高宽"
+        },
+        "upper_energy_ev": {
+          "type": "number",
+          "minimum": 0,
+          "description": "上能级能量（原子线必填）。用于把 NIST 的电弧强度换算到火焰温度"
+        },
+        "nist_intensity": {
+          "type": "number",
+          "minimum": 0,
+          "description": "NIST 持久线表的原始相对强度（电弧/火花条件），只作换算输入，不直接参与显色"
+        },
+        "relative_intensity": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "换算到 flame_temperature_K 后、同一元素内归一（最强发射体 = 1000）的相对强度。这是显色唯一使用的强度"
+        },
+        "source": { "$ref": "#/$defs/Source" },
+        "note": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "atomic" } }, "required": ["kind"] },
+          "then": { "required": ["upper_energy_ev", "nist_intensity"] }
+        }
+      ]
+    },
+    "Element": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["element", "name_zh", "source", "lines"],
+      "properties": {
+        "element": {
+          "type": "string",
+          "pattern": "^[A-Z][a-z]?$",
+          "description": "元素符号（Na/K/Li/Cu/Ca/Sr/Ba）。规则卡 endpoint.emission.elements 引用它"
+        },
+        "name_zh": { "type": "string", "minLength": 1 },
+        "source": { "$ref": "#/$defs/Source" },
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/Line" }
+        }
+      }
+    }
+  }
+}
