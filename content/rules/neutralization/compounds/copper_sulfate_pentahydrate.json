@@ -71,6 +71,20 @@
     "element_composition": {
       "S(6)": 1,
       "Cu(2)": 1
+    },
+    "hydrate_waters": 5,
+    "nucleation": {
+      "gamma_mJ_m2": 10.429,
+      "gamma_method": "mersmann",
+      "gamma_source": {
+        "kind": "computed",
+        "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
+      },
+      "sigma_star": 0.05,
+      "sigma_star_homogeneous": 0.5832,
+      "induction_ref_s": 10,
+      "level": "derived",
+      "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=9155.7, c_eq=1288.8 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
     }
   },
   "safety": {
@@ -91,7 +105,8 @@
     "color_source": "band_model",
     "color_species": [
       "Cu+2"
-    ]
+    ],
+    "crystal_habit": "prismatic"
   },
   "source": {
     "kind": "authoritative_db",
@@ -112,6 +127,6 @@
     "date": "2026-12-01",
     "ai_crosscheck": "content/ai-crosscheck/solubility/copper_sulfate_pentahydrate.json"
   },
-  "rule_revision": 3,
+  "rule_revision": 5,
   "playable": true
 }

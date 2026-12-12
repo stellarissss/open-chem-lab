@@ -13,7 +13,8 @@ import {
   dissolutionStepG, balanceReading, solidHeap,
 } from "../../packages/web-ui/src/benchPhysics.ts";
 import {
-  addMoles, dissolveStep, molesOf, payloadMassG, solidMassG, splitAliquot, waterMassG,
+  addMoles, crystallizationStep, dissolveStep, molesOf, payloadMassG, solidMassG, splitAliquot,
+  waterMassG,
 } from "../../packages/web-ui/src/benchSolids.ts";
 import {
   DROPPER_DISPLACEMENT_ML_PER_S, SURFACE_TENSION_WATER_N_M,
@@ -279,9 +280,20 @@ const gypSat = {
   solids: [{ compound_id: "calcium_sulfate_dihydrate", mass_g: 0.5, d32_mm: 0.15 }],
 };
 const gypMolSat = molesOf(gypSat.contents, "calcium_sulfate_dihydrate");
-const gypHot = dissolveStep({ ...gypSat, temperature_K: 353.15 }, SPECS, 0.5, 0);
-ok(gypHot.precipitated_g > 0.03,
-  `石膏饱和液 298→353 K 析出 ${gypHot.precipitated_g.toFixed(4)} g（逆溶解度，按曲线 0.240→0.177）`);
+// 016 起「过饱和 → 析出」不再瞬时完成：有晶面（这里的 0.5 g 石膏即晶种）→ 有限速率生长；
+// 没有晶面 → 先成核（crystallizationStep 的均质通道）。这里验证有晶种时的生长总量。
+let gypHot = { ...gypSat, temperature_K: 353.15 };
+let gypGrown = 0;
+for (let i = 0; i < 4000; i += 1) {
+  const c = crystallizationStep(gypHot, SPECS, 0.5, {});
+  gypHot = {
+    ...gypHot, contents: c.contents, solids: c.solids, volume_mL: c.volume_mL, nucleation: c.nucleation,
+  };
+  gypGrown += c.grown_g;
+  if (gypGrown > 0.03) break;
+}
+ok(gypGrown > 0.03,
+  `石膏饱和液 298→353 K 生长析出 ${gypGrown.toFixed(4)} g（逆溶解度，按曲线 0.240→0.177）`);
 ok(molesOf(gypHot.contents, "calcium_sulfate_dihydrate") < gypMolSat, "析出使溶液内溶质减少");
 
 const load = payloadMassG({

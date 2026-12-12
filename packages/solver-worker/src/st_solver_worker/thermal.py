@@ -69,6 +69,8 @@ def thermal_step(
     dt_s: float,
     pressure_mmHg: float = 760.0,
     extra_heat_J: float = 0.0,
+    solids_mass_g: float = 0.0,
+    solid_cp_J_per_gK: float = 0.8,
     consts: dict[str, Any] | None = None,
     root: Path | None = None,
 ) -> dict[str, Any]:
@@ -84,6 +86,9 @@ def thermal_step(
         extra_heat_J 本步由**化学过程**额外放出/吸收的热 J（正为放热）。溶解吸热为负、
             结晶放热为正——它是操作产生的能量，与热源功率一起进同一本能量账，
             不能在前端换算成 ΔT（比热与水量属于求解侧，D-010-03）。
+        solids_mass_g 容器内未溶/待熔固体的质量 g（016）：干固体加热必须能升温，
+            否则「三水合醋酸钠干熔 58 °C」在热账起点就被跳过。
+        solid_cp_J_per_gK 固相比热 J/(g·K)（缺省 0.8，盐类晶体的常见量级）。
 
     返回：
         temperature_K 演化后温度；volume_mL 蒸发失水后体积；evaporated_mL 本步蒸发量
@@ -97,12 +102,15 @@ def thermal_step(
 
     dt = max(0.0, min(dt_s, 1.0))  # 单步上限 1s，防卡顿导致数值跳变（表现层节流）
     mass_g = volume_mL * density / 1000.0  # mL→L→g（1 g/mL）
+    solid_mass = max(0.0, solids_mass_g)
+    # 016：热容 = 液体 + 固相。没有这一项，干固体永远停在环境温度（相变无从发生）。
+    heat_capacity_J_per_K = mass_g * cp + solid_mass * solid_cp_J_per_gK
     t_bp_C = boiling_point_C(pressure_mmHg, consts)
     t_bp_K = t_bp_C + 273.15
     t_env = env_temperature_K
 
     # 净输入热功率：热源 − 自然对流散热（牛顿冷却项）
-    if mass_g <= 0:
+    if mass_g <= 0 and solid_mass <= 0:
         # 无液体：不升温、不蒸发，如实返回（无写死数值）
         # 注意：键集必须与正常分支**完全一致**——thermal_settle 无条件读
         # heat_from_reaction_J，缺键会让「空烧杯放上灯架点火」整条热 tick 500。
@@ -128,11 +136,11 @@ def thermal_step(
     if available_J >= 0:
         # 先算升到沸点所需显热
         headroom_K = max(0.0, t_bp_K - temperature_K)
-        heat_to_boil_J = mass_g * cp * headroom_K
+        heat_to_boil_J = heat_capacity_J_per_K * headroom_K
         if available_J <= heat_to_boil_J:
             # 未到沸点：全部变显热
             to_sensible_J = available_J
-            new_T = temperature_K + available_J / (mass_g * cp)
+            new_T = temperature_K + available_J / heat_capacity_J_per_K
         else:
             # 到沸点：显热用满，温度钳制，余热带入相变
             to_sensible_J = heat_to_boil_J
@@ -144,7 +152,7 @@ def thermal_step(
     else:
         # 净热为负：冷却，显热为负、温度下降
         to_sensible_J = available_J
-        new_T = temperature_K + available_J / (mass_g * cp)
+        new_T = temperature_K + available_J / heat_capacity_J_per_K
         # 纯散热时温度渐近环境温度、不会低于它（牛顿冷却的边界）；
         # 但**有反应热时不能设这个下限**：真实吸热溶解（如 NaCl、NH4NO3）确实会把
         # 溶液压到室温以下（冰盐混合物就靠这个），而下一 tick 的牛顿项
@@ -204,6 +212,8 @@ def thermal_settle(
     heat_loss_W_per_m2K: float | None = None,
     timestamp_ms: int = 0,
     extra_heat_J: float = 0.0,
+    solids_mass_g: float = 0.0,
+    solid_cp_J_per_gK: float = 0.8,
     root: Path | None = None,
     path_mm: float | None = None,
 ) -> dict[str, Any]:
@@ -226,7 +236,9 @@ def thermal_settle(
         temperature_K=temperature_K, volume_mL=volume_before_mL,
         power_W=power_W, heat_loss_W_per_m2K=h, exposed_area_m2=exposed_area_m2,
         env_temperature_K=env_temperature_K, dt_s=dt_s,
-        pressure_mmHg=pressure_mmHg, extra_heat_J=extra_heat_J, consts=consts, root=root,
+        pressure_mmHg=pressure_mmHg, extra_heat_J=extra_heat_J,
+        solids_mass_g=solids_mass_g, solid_cp_J_per_gK=solid_cp_J_per_gK,
+        consts=consts, root=root,
     )
     volume_after_mL = step["volume_mL"]
     concentrated = concentrate_substances(substances, volume_before_mL, volume_after_mL)

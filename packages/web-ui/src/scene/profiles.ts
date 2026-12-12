@@ -609,6 +609,43 @@ export function gasJar250(): LatheShape {
   };
 }
 
+/**
+ * 瓷蒸发皿 90 mm：浅碗 + 外翻唇，口径 90、高 40、容量 70 mL。
+ *
+ * 剖面用 y ∝ r^1.7 的浅碗（真实蒸发皿是浅球冠，不是圆锥——锥形会让液体在中心堆成尖，
+ * 液面高度与体积的关系完全错）。壁厚 2.6 mm：瓷壁比玻璃厚，厚壁才配得上「局部过热会暴沸」。
+ */
+export function evaporatingDish(): LatheShape {
+  const R = 45, H = 40, base = 3.4, wall = 2.6;
+  const Ri = R - wall;
+  const innerY = (t: number) => base + (H - 5 - base) * Math.pow(t, 1.7);
+  const shell: Array<[number, number]> = [];
+  // 内壁：底心 → 口沿（自内向外）
+  shell.push([0, base]);
+  for (let i = 1; i <= 14; i++) {
+    const t = i / 14;
+    shell.push([Ri * t, innerY(t)]);
+  }
+  // 口沿外翻（真实蒸发皿有一圈导流唇）
+  shell.push([R + 0.8, H - 0.6]);
+  shell.push([R + 0.2, H]);
+  // 外壁：口沿 → 外底（自外向内）
+  for (let i = 14; i >= 0; i--) {
+    const t = i / 14;
+    shell.push([R * t, (H - 2.4) * Math.pow(t, 1.8)]);
+  }
+  const cavity: Array<[number, number]> = [[0, base]];
+  for (let i = 1; i <= 14; i++) {
+    const t = i / 14;
+    cavity.push([Ri * t, innerY(t)]);
+  }
+  cavity.push([Ri + 0.6, H]);
+  return {
+    kind: "lathe", shell, cavity, height_mm: H, width_mm: R * 2,
+    mouthRadius_mm: Ri, capacity_mL: 70, baseThickness_mm: base,
+  };
+}
+
 /** 水槽（011 集气）：200×150×80 的方槽，内腔约 2.0 L；水位由体积积分。 */
 export function troughShape(): BoxShape {
   return {
@@ -626,6 +663,9 @@ export function shapeFor(apparatusId: string, capacityMl?: number): VesselShape 
     case "reagent_jar": return reagentJar250();
     case "flask_250ml": return flask250();
     case "gas_jar_250ml": return gasJar250();
+    case "evaporating_dish_90mm": return evaporatingDish();
+    // 结晶皿与蒸发皿同为浅皿，只是更矮更宽（口径 90 / 高 30）；共用剖面，口径与高度由卡决定
+    case "crystallizing_dish_90mm": return evaporatingDish();
     case "pneumatic_trough": return troughShape();
     default:
       if ((capacityMl ?? 0) >= 200) return beaker250();

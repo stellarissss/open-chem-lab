@@ -28,6 +28,8 @@
     "clean": "pnpm -r --filter './packages/**' clean",
     "license:scan": "python3 tests/license-scan/scan.py",
     "validate:physics": "packages/gateway/node_modules/.bin/tsx tests/bench-physics/test.mjs && packages/gateway/node_modules/.bin/tsx tests/device-physics/test.mjs && packages/gateway/node_modules/.bin/tsx tests/device-physics/physics2d.test.mjs && packages/gateway/node_modules/.bin/tsx tests/device-physics/device-state.test.mjs",
+    "validate:crystallization": "packages/gateway/node_modules/.bin/tsx tests/crystallization/test.mjs",
+    "validate:nucleation": "python3 tools/derive-nucleation.py --check",
     "validate:kinetics": "packages/solver-worker/.venv/bin/python tests/kinetics/test.py",
     "validate:complexity": "packages/solver-worker/.venv/bin/python tests/complexity/test.py",
     "validate:constants": "packages/gateway/node_modules/.bin/tsx tests/device-physics/constants.test.mjs",

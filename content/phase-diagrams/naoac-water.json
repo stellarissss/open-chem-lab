@@ -1,0 +1,62 @@
+{
+  "schema_version": "st.phase_diagram.v1",
+  "diagram_id": "naoac_water",
+  "system": "CH3COONa-H2O",
+  "salt": "sodium_acetate_trihydrate",
+  "solvent": "water",
+  "hydrate": {
+    "compound_id": "sodium_acetate_trihydrate",
+    "waters": 3,
+    "composition_wt": 0.6028
+  },
+  "liquidus": [
+    {
+      "branch": "ice",
+      "points": [
+        { "w_salt": 0.0, "temperature_K": 273.15 },
+        { "w_salt": 0.05, "temperature_K": 270.15 },
+        { "w_salt": 0.1, "temperature_K": 266.15 },
+        { "w_salt": 0.15, "temperature_K": 261.65 },
+        { "w_salt": 0.2, "temperature_K": 257.65 },
+        { "w_salt": 0.233, "temperature_K": 255.15 }
+      ]
+    },
+    {
+      "branch": "hydrate",
+      "points": [
+        { "w_salt": 0.233, "temperature_K": 255.15 },
+        { "w_salt": 0.3, "temperature_K": 272.15 },
+        { "w_salt": 0.4, "temperature_K": 296.15 },
+        { "w_salt": 0.48, "temperature_K": 313.15 },
+        { "w_salt": 0.54, "temperature_K": 324.15 },
+        { "w_salt": 0.58, "temperature_K": 331.15 }
+      ]
+    },
+    {
+      "branch": "anhydrous",
+      "points": [
+        { "w_salt": 0.58, "temperature_K": 331.15 },
+        { "w_salt": 0.6028, "temperature_K": 350.75 },
+        { "w_salt": 0.65, "temperature_K": 373.15 }
+      ]
+    }
+  ],
+  "special_points": {
+    "eutectic": { "w_salt": 0.233, "temperature_K": 255.15 },
+    "peritectic": { "w_salt": 0.58, "temperature_K": 331.15 }
+  },
+  "notes": "三水合醋酸钠在水中不一致熔化：58 °C（331.15 K）peritectic 处，水合物晶格崩溃放出结晶水，但该温度下饱和溶解度只有 58.0 wt%，低于水合物自身的 60.28 wt%，因此多余无水盐以固相沉降——相分离是真实现象。液相线在 0.6028 处回到 350.75 K（77.6 °C），高于该温度才能得到单一均匀熔体。冰支液相线从 0 °C 降到共晶 −18 °C（255.15 K，23.3 wt%），这是冰水浴与该体系共存的下界。",
+  "source": {
+    "kind": "literature",
+    "ref": "Salzmann et al. 2024（SAT 不一致熔化与 226–264 J/g）；NaOAc–H2O 相图（peritectic 58 °C、共晶 −18 °C @ 23.3 wt%、均相熔体 ≥77.6 °C）；CRC Handbook 溶解度数据交叉核对",
+    "endpoint": null,
+    "license": "literature values",
+    "version": null,
+    "snapshot_date": "2026-12-12",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "crosschecked",
+    "note": "特征点（共晶、peritectic、水合物组成）来自文献；液相线中间点为按溶解度曲线与相图拓扑插值的平滑值，用于渲染与判定，不参与定量验收。"
+  }
+}

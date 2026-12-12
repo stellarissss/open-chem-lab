@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stellarissss.github.io/open-chem-lab/schemas/phase_diagram.v1.schema.json",
+  "title": "PhaseDiagram",
+  "description": "二元盐–水相图（016）：把溶解度（相平衡量）、水合物身份（化学计量量）与熔化路径（相变）连成一张显式关系的图，而不是靠人工对齐两个不同的量。液相线由本文件驱动，引擎只做插值，不写物质特判。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "diagram_id",
+    "system",
+    "salt",
+    "liquidus",
+    "source"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "st.phase_diagram.v1"
+    },
+    "diagram_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "system": {
+      "type": "string",
+      "minLength": 1,
+      "description": "体系名（如 NaOAc-H2O）"
+    },
+    "salt": {
+      "type": "string",
+      "minLength": 1,
+      "description": "溶质 compound_id；其 properties.melting.phase_diagram 指向本文件"
+    },
+    "solvent": {
+      "type": "string",
+      "default": "water"
+    },
+    "hydrate": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "水合物身份点：化学计量组成（与溶解度不同层的量，本文件让二者的差成为相分离的物理来源）",
+      "required": [
+        "compound_id",
+        "waters",
+        "composition_wt"
+      ],
+      "properties": {
+        "compound_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "waters": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "composition_wt": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1,
+          "description": "水合物中无水盐质量分数（NaOAc·3H2O = 0.6028）"
+        }
+      }
+    },
+    "liquidus": {
+      "type": "array",
+      "description": "液相线分段（温度升序的折线）。w_salt 为无水盐质量分数（0–1），temperature_K 为该组成完全溶解的温度。引擎在段内线性插值；段间不连续处即 special_points。",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branch",
+          "points"
+        ],
+        "properties": {
+          "branch": {
+            "type": "string",
+            "enum": [
+              "ice",
+              "hydrate",
+              "anhydrous"
+            ],
+            "description": "该段液相线平衡的固相：ice=冰（稀溶液侧）、hydrate=水合物、anhydrous=无水盐"
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "w_salt",
+                "temperature_K"
+              ],
+              "properties": {
+                "w_salt": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "temperature_K": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "special_points": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "相图特征点：共晶（冰 + 水合物同时析出）与 peritectic（水合物 ⇌ 无水盐 + 液）",
+      "properties": {
+        "eutectic": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "w_salt",
+            "temperature_K"
+          ],
+          "properties": {
+            "w_salt": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "temperature_K": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "peritectic": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "w_salt",
+            "temperature_K"
+          ],
+          "properties": {
+            "w_salt": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "temperature_K": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "confidence": {
+      "$ref": "#/$defs/Confidence"
+    }
+  },
+  "$defs": {
+    "Source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "ref"
+      ],
+      "description": "来源链：kind + ref 必填；权威衍生需带 version/snapshot_date/sha256",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "authoritative_db",
+            "official_doc",
+            "literature",
+            "cameo_fact",
+            "computed"
+          ],
+          "description": "来源类别；cameo_fact 为隔离仓事实性结论，computed 为对拍推导"
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "来源标识（数据库名/文档/URL/DOI）"
+        },
+        "endpoint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "取数 endpoint（构建期快照来源）"
+        },
+        "license": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "数据许可（CC-BY-SA 衍生须标）"
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "数据源版本"
+        },
+        "snapshot_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "快照日期 ISO-8601"
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "快照 sha256，保证可追溯与可回滚"
+        }
+      }
+    },
+    "Confidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "level"
+      ],
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "extracted",
+            "crosschecked",
+            "ml_guess"
+          ],
+          "description": "verified=用户签核进可玩层；extracted=候选池；crosschecked=AI 对拍；ml_guess=禁用（门禁拒绝）"
+        },
+        "note": {
+          "type": "string",
+          "description": "置信度说明"
+        }
+      }
+    }
+  }
+}

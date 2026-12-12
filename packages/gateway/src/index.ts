@@ -89,7 +89,7 @@ function loadBenchCatalog(): BenchCatalog {
     })
     .map((c) => {
       const p = c.properties as Record<string, unknown>;
-      const presentation = (c.presentation ?? {}) as { solid_color?: string };
+      const presentation = (c.presentation ?? {}) as { solid_color?: string; crystal_habit?: string };
       const ghs = ((c.safety ?? {}) as { ghs_codes?: string[] }).ghs_codes ?? [];
       return {
         compound_id: c.compound_id,
@@ -103,6 +103,12 @@ function loadBenchCatalog(): BenchCatalog {
         diffusivity_m2_s: p.diffusivity_m2_s,
         angle_of_repose_deg: p.angle_of_repose_deg,
         solubility_curve: p.solubility_curve ?? [],
+        // 016：结晶计量与成核参数随卡下发，前端不另存一份
+        hydrate_waters: p.hydrate_waters ?? 0,
+        solubility_basis: p.solubility_basis ?? "anhydrous_per_100g_water",
+        melting: p.melting ?? null,
+        nucleation: p.nucleation ?? null,
+        habit: presentation.crystal_habit ?? "powder",
         hazard: ghs.length > 0,
       };
     });

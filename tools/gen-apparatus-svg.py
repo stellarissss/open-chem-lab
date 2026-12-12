@@ -249,6 +249,21 @@ def plate(w: float, h: float) -> str:
     body = f'<path d="M{w*0.04} {h*0.2}h{w*0.92}v{max(2,h*0.6)}H{w*0.04}Z"/>'
     return svg(w, h, body)
 
+def dish(w: float, h: float) -> str:
+    """浅皿（蒸发皿/结晶皿）：宽而矮的碗，口沿外翻。
+
+    比例直接取卡里的真实口径与高度（90×40 / 90×30），所以缩略图与 3D 模型同形；
+    不要按「容量」猜一个高瘦的杯子——那会让玩家在货架上认错器材。
+    """
+    body = (
+        f'<path d="M{w*0.04} {h*0.14}c{w*0.02} {h*0.72} {w*0.2} {h*0.82} {w*0.46} {h*0.82}'
+        f's{w*0.44} -{h*0.1} {w*0.46} -{h*0.68}"/>'
+        f'<path d="M{w*0.12} {h*0.2}c{w*0.02} {h*0.56} {w*0.16} {h*0.64} {w*0.38} {h*0.64}'
+        f's{w*0.36} -{h*0.08} {w*0.38} -{h*0.44}"/>'
+        f'<path d="M{w*0.04} {h*0.14}h{w*0.92}"/>'
+    )
+    return svg(w, h, body)
+
 def soap(w: float, h: float) -> str:
     body = (
         f'<path d="M{w*0.2} {h*0.32}h{w*0.6}v{h*0.62}H{w*0.2}Z"/>'
@@ -307,6 +322,8 @@ RENDER = {
     "cleaning_cloth": cloth,
     "wooden_splint": splint,
     "flask_250ml": flask,
+    "evaporating_dish_90mm": dish,
+    "crystallizing_dish_90mm": dish,
 }
 
 

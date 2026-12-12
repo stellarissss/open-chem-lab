@@ -34,6 +34,73 @@ export interface SolidSpec {
   angle_of_repose_deg: number;
   solubility_curve: SolubilityPoint[];
   hazard: boolean;
+  /** 结晶水数 n（016）：溶解时结晶水进母液、结晶时从母液带走 */
+  hydrate_waters?: number;
+  /** 溶解度曲线口径（016）：缺省 anhydrous_per_100g_water */
+  solubility_basis?: "anhydrous_per_100g_water" | "hydrate_per_100g_water";
+  /** 成核参数（016）：界面能、介稳阈值与诱导期标定，来自卡上的 derived 或 measured */
+  nucleation?: NucleationSpec | null;
+  /** 熔化/相变（016）：水合物在自身结晶水中熔化的相图身份 */
+  melting?: MeltingSpec | null;
+  /** 晶体习性（016 表现层）：长出来的晶体按此形状渲染 */
+  habit?: string;
+}
+
+/** 成核参数（`compound.properties.nucleation`）。 */
+export interface NucleationSpec {
+  sigma_star: number;
+  gamma_mJ_m2: number;
+  induction_ref_s: number;
+  level: "measured" | "derived" | "estimated";
+  sigma_star_homogeneous?: number;
+}
+
+/** 熔化/相变（`compound.properties.melting`）。 */
+export interface MeltingSpec {
+  type: "congruent" | "incongruent";
+  melting_temp_K: number;
+  enthalpy_J_per_g: number;
+  homogeneous_temp_K?: number;
+  peritectic_composition_wt?: number;
+  /** 熔体可达到的最大过冷度 K（实测值；把 ΔT 映射成无量纲驱动力） */
+  max_supercooling_K?: number;
+}
+
+/** 水的摩尔质量 g/mol（结晶水计量用）。 */
+export const WATER_MOLAR_MASS_G_MOL = 18.0153;
+
+/** 无水物摩尔质量 g/mol：水合物卡由 M_hyd − n·M_H2O 导出（不查表）。 */
+export function molarMassAnhydrous(spec: Pick<SolidSpec, "molar_mass_g_mol" | "hydrate_waters">): number {
+  const n = spec.hydrate_waters ?? 0;
+  const m = spec.molar_mass_g_mol;
+  return n > 0 ? Math.max(1e-6, m - n * WATER_MOLAR_MASS_G_MOL) : m;
+}
+
+/** 结晶水在固体质量中的分数（无水物为 0）。 */
+export function hydrateWaterFraction(spec: Pick<SolidSpec, "molar_mass_g_mol" | "hydrate_waters">): number {
+  const n = spec.hydrate_waters ?? 0;
+  if (n <= 0) return 0;
+  return (n * WATER_MOLAR_MASS_G_MOL) / spec.molar_mass_g_mol;
+}
+
+/**
+ * 把曲线值统一到「g 无水物 / 100 g 水」。
+ *
+ * 库里契约是没水物口径（D-010-08），但允许卡上显式声明 `hydrate_per_100g_water`
+ * （某些手册按水合物计）。换算只在这里做一次，避免每个调用点各写一遍而漏掉某一处。
+ */
+export function solubilityAnhydrousPer100g(
+  gPer100g: number, spec: Pick<SolidSpec, "molar_mass_g_mol" | "hydrate_waters" | "solubility_basis">,
+): number {
+  if (spec.solubility_basis !== "hydrate_per_100g_water") return gPer100g;
+  const anhy = molarMassAnhydrous(spec);
+  return (gPer100g * anhy) / spec.molar_mass_g_mol;
+}
+
+/** 给定温度下的饱和浓度（g 无水物 / 100 g 水）。 */
+export function saturationAnhydrousPer100g(spec: SolidSpec, temperatureK: number): number {
+  if (!spec.solubility_curve?.length) return Number.POSITIVE_INFINITY;
+  return solubilityAnhydrousPer100g(solubilityAt(spec.solubility_curve, temperatureK), spec);
 }
 
 export interface ContentsEntry {
@@ -46,6 +113,18 @@ export interface SolidEntry {
   compound_id: string;
   mass_g: number;
   d32_mm: number;
+  /** 固相来源（016）：reagent=投料粉末，crystal=从溶液长出来的晶体 */
+  origin?: "reagent" | "crystal";
+  /** 晶粒中位粒径 mm（origin=crystal 时由生长模型给出） */
+  d50_mm?: number;
+  /**
+   * 该固相在本温度下不再熔化（016）：不一致熔化沉出的**无水盐**，其熔点远高于
+   * 水合物（无水醋酸钠 324 ℃ vs 三水合物 58 ℃）。不标这一位，沉出的残盐会被
+   * 当成水合物反复「熔化—再析出」，形成假的无限循环。
+   */
+  no_melt?: boolean;
+  /** 该固相是**无水盐**（016）：溶解时不释放结晶水（与水合物是两种固相） */
+  anhydrous?: boolean;
 }
 
 /** 参与质量/体积计算的最小容器接口（不依赖 zustand store）。 */
@@ -84,7 +163,9 @@ export function soluteApparentVolumeL(
     if (c.compound_id === "water") continue;
     const spec = specs[c.compound_id];
     if (!spec) continue;
-    const mass = c.concentration_mol_L * c.volume_L * spec.molar_mass_g_mol;
+    // 016：水合物按**无水物**质量计表观体积——结晶水已经作为溶剂记在水量里，
+    // 这里再按水合物摩尔质量算，会把同一份水同时记成「溶质体积」和「水质量」。
+    const mass = c.concentration_mol_L * c.volume_L * molarMassAnhydrous(spec);
     v += mass / Math.max(1e-6, spec.crystal_density_g_ml) / 1000;
   }
   return v;
@@ -120,7 +201,8 @@ export function soluteMassG(contents: readonly ContentsEntry[], specs: Record<st
     if (c.compound_id === "water") continue;
     const spec = specs[c.compound_id];
     if (!spec) continue;
-    m += c.concentration_mol_L * c.volume_L * spec.molar_mass_g_mol;
+    // 同 soluteApparentVolumeL：水合物只把无水物计入溶质，结晶水计入水量
+    m += c.concentration_mol_L * c.volume_L * molarMassAnhydrous(spec);
   }
   return m;
 }
@@ -218,12 +300,14 @@ export interface DissolveOutcome {
 }
 
 /**
- * 溶解演化一步：Noyes–Whitney 传质 + 溶解度上限 + 过饱和析出。
+ * 溶解演化一步：Noyes–Whitney 传质 + 溶解度上限（水合物计量在引擎内闭环）。
  *
  * - 传质系数 k_c 由 Ranz–Marshall 给（搅拌提高颗粒-流体滑移速度 → Re ↑ → Sh ↑）；
  * - 溶解度上限 C_s 来自事实层曲线，**求解器不参与饱和判定**（D-010-01 职责分离）；
- * - C_b > C_s（过饱和）时按差额析出，析出量受已溶量限制——石膏升温即走这条路径；
- * - 溶解吸热按 van't Hoff 斜率反算的 ΔH 计入（正为吸热，降温）。
+ * - 水合物：溶解时结晶水按 `n·M_H2O/M` 进母液（水量分母随之变大），盐按无水物口径比较；
+ *   结晶时反向带走——「拿水合物质量直接比无水物曲线」的旧错在结构上不可能再发生；
+ * - **过饱和不再瞬时析出**：析出（生长）与成核由 `crystallizationStep` 按有限速率处理。
+ *   溶解这一步只做「固体 → 溶液」，方向单一，账目清楚。
  */
 export function dissolveStep(
   item: SolidContainer,
@@ -237,14 +321,13 @@ export function dissolveStep(
     contents: item.contents, solids: item.solids, volume_mL: item.volume_mL,
     dissolved_g: 0, precipitated_g: 0, heat_J: 0,
   };
-  const water = waterMassG(item.contents, specs);
+  let water = waterMassG(item.contents, specs);
   if (item.volume_mL <= 0.05 || water <= 0 || item.solids.length === 0) return unchanged;
 
   let contents = item.contents;
   let solids = item.solids.map((s) => ({ ...s }));
   let volume = item.volume_mL;
   let dissolved = 0;
-  let precipitated = 0;
   let heat = 0; // J，正为吸热（溶液降温），负为放热
 
   // 搅拌：棒端圆周速度 = ω × 回转半径（棒在杯内偏离轴心约 20 mm），
@@ -255,64 +338,62 @@ export function dissolveStep(
     if (solid.mass_g <= 1e-9) continue;
     const spec = specs[solid.compound_id];
     if (!spec) continue;
-    const cs = solubilityAt(spec.solubility_curve, item.temperature_K); // g / 100 g 水
-    const dissolvedG = molesOf(contents, solid.compound_id) * spec.molar_mass_g_mol;
-    const cbPer100g = (dissolvedG / water) * 100;
+    const cs = saturationAnhydrousPer100g(spec, item.temperature_K); // g 无水物 / 100 g 水
+    if (!Number.isFinite(cs)) continue;
+    const dissolvedAnhy = dissolvedAnhydrousMassG(contents, spec);
+    const cbPer100g = (dissolvedAnhy / water) * 100;
     // 溶解焓：由溶解度曲线的 van't Hoff 斜率反算（不另签裸常数）。
     // 正 = 吸热（多数盐），负 = 放热（如石膏在低温段）。单点曲线斜率无从谈起 → 0。
     const dh_kJ_mol = dissolutionEnthalpyKJPerMol(spec.solubility_curve, item.temperature_K);
 
-    if (cbPer100g < cs) {
-      const mt = massTransfer({
-        d32_mm: solid.d32_mm,
-        diffusivity_m2_s: spec.diffusivity_m2_s,
-        slipVelocity_m_s: slip,
-        temperature_K: item.temperature_K,
-        density_g_ml: item.solution_density_g_ml ?? 1.0,
-      });
-      const dmFull = dissolutionStepG({
-        solid_mass_g: solid.mass_g,
-        d32_mm: solid.d32_mm,
-        crystal_density_g_ml: spec.crystal_density_g_ml,
-        solubility_g_per_100g: cs,
-        bulk_conc_g_per_L: cbPer100g * 10,
-        kc_m_s: mt.kc_m_s,
-        dt_s: dtS,
-      });
-      // 溶解出来的固体也要占体积：液面已经到口，剩下的就只能待在杯底。
-      // （011 复审 P1-12：曾出现 250 mL 烧杯读到 256.0 mL——读数超过了器皿能装的水。）
-      const roomMl = capacityMl - volume;
-      const dVFull = dmFull / spec.crystal_density_g_ml;
-      const dm = roomMl <= 1e-6 || dVFull <= 0
-        ? 0 : (dVFull > roomMl ? dmFull * (roomMl / dVFull) : dmFull);
-      if (dm <= 1e-9) continue;
-      const dVml = dm / spec.crystal_density_g_ml;
-      solid.mass_g -= dm;
-      volume += dVml;
-      contents = addMoles(contents, solid.compound_id, dm / spec.molar_mass_g_mol, dVml / 1000);
-      dissolved += dm;
-      if (Number.isFinite(dh_kJ_mol)) heat += (dm / spec.molar_mass_g_mol) * dh_kJ_mol * 1000;
-    } else if (cbPer100g > cs + 1e-9) {
-      // 过饱和：超出溶解度的部分析出为固体（石膏升温的真实行为）
-      const excessG = Math.min(dissolvedG, ((cbPer100g - cs) / 100) * water);
-      if (excessG <= 1e-9) continue;
-      const dVml = excessG / spec.crystal_density_g_ml;
-      solid.mass_g += excessG;
-      volume = Math.max(0.0, volume - dVml);
-      contents = addMoles(contents, solid.compound_id, -excessG / spec.molar_mass_g_mol, -dVml / 1000);
-      precipitated += excessG;
-      // 结晶放热 = 溶解吸热的逆过程
-      if (Number.isFinite(dh_kJ_mol)) heat -= (excessG / spec.molar_mass_g_mol) * dh_kJ_mol * 1000;
-    }
+    if (cbPer100g >= cs) continue; // 饱和/过饱和：不再溶，交给成核与生长
+
+    const mt = massTransfer({
+      d32_mm: solid.d32_mm,
+      diffusivity_m2_s: spec.diffusivity_m2_s,
+      slipVelocity_m_s: slip,
+      temperature_K: item.temperature_K,
+      density_g_ml: item.solution_density_g_ml ?? 1.0,
+    });
+    const dmFull = dissolutionStepG({
+      solid_mass_g: solid.mass_g,
+      d32_mm: solid.d32_mm,
+      crystal_density_g_ml: spec.crystal_density_g_ml,
+      solubility_g_per_100g: cs,
+      bulk_conc_g_per_L: cbPer100g * 10,
+      kc_m_s: mt.kc_m_s,
+      dt_s: dtS,
+    });
+    // 溶解出来的固体也要占体积：液面已经到口，剩下的就只能待在杯底。
+    // （011 复审 P1-12：曾出现 250 mL 烧杯读到 256.0 mL——读数超过了器皿能装的水。）
+    const roomMl = capacityMl - volume;
+    // 无水盐残渣（不一致熔化沉出的那部分）溶解时不放结晶水
+    const waterFrac = solid.anhydrous ? 0 : hydrateWaterFraction(spec);
+    const dVFull = (dmFull * waterFrac) / WATER_DENSITY_G_ML + (dmFull * (1 - waterFrac)) / spec.crystal_density_g_ml;
+    const dm = roomMl <= 1e-6 || dVFull <= 0
+      ? 0 : (dVFull > roomMl ? dmFull * (roomMl / dVFull) : dmFull);
+    if (dm <= 1e-9) continue;
+
+    // 溶解 1 g 水合物 = 结晶水进母液 + 无水盐进溶液；两者各自占体积
+    const wMass = dm * waterFrac;
+    const sMass = dm - wMass;
+    const dVml = wMass / WATER_DENSITY_G_ML + sMass / spec.crystal_density_g_ml;
+    solid.mass_g -= dm;
+    volume += dVml;
+    contents = addMoles(contents, solid.compound_id, dm / spec.molar_mass_g_mol, (sMass / spec.crystal_density_g_ml) / 1000);
+    if (wMass > 1e-9) contents = addWaterMass(contents, wMass);
+    water += wMass;
+    dissolved += dm;
+    if (Number.isFinite(dh_kJ_mol)) heat += (dm / spec.molar_mass_g_mol) * dh_kJ_mol * 1000;
   }
 
   solids = solids.filter((s) => s.mass_g > 1e-9);
   return {
-    contents: dissolved > 0 || precipitated > 0 ? contents : item.contents,
+    contents: dissolved > 0 ? contents : item.contents,
     solids,
     volume_mL: volume,
     dissolved_g: dissolved,
-    precipitated_g: precipitated,
+    precipitated_g: 0,
     heat_J: heat,
   };
 }
@@ -320,6 +401,347 @@ export function dissolveStep(
 /** 液面是否够得着未溶固体（有液才溶；干粉堆在空瓶里不会自己消失）。 */
 export function hasLiquid(item: SolidContainer): boolean {
   return item.volume_mL > 0.05;
+}
+
+/** 已溶无水物质量 g（水合物按无水物口径折算，供溶解度比较）。 */
+export function dissolvedAnhydrousMassG(
+  contents: readonly ContentsEntry[], spec: SolidSpec,
+): number {
+  return molesOf(contents, spec.compound_id) * molarMassAnhydrous(spec);
+}
+
+/** 向 contents 加/去纯水（结晶水进母液、结晶带走、洗涤加水，同一条路径）。 */
+export function addWaterMass(contents: readonly ContentsEntry[], grams: number): ContentsEntry[] {
+  if (Math.abs(grams) <= 1e-9) return contents.map((c) => ({ ...c }));
+  return addMoles(contents, "water", grams / WATER_MOLAR_MASS_G_MOL, grams / WATER_DENSITY_G_ML / 1000);
+}
+
+/* ───────────────────── 成核与生长（016）：过饱和液如何长出晶体 ───────────────────── */
+
+/**
+ * 单个溶质的成核状态（由前端逐 tick 记账，求解器不存状态）。
+ *
+ * `hot_s` 是「连续处于 σ ≥ σ* 的秒数」——一旦 σ 回落到介稳区以下就清零，
+ * 因为诱导期是**连续驱动力**累积出来的，不是历史总和（冷一下又热回来不该继承进度）。
+ */
+export interface NucleationState {
+  hot_s: number;
+  nucleated: boolean;
+  channel?: "homogeneous" | "seed" | "scratch";
+  /** 起晶时刻的质量 g（用于表现层的「首批晶核」尺寸） */
+  birth_mass_g?: number;
+}
+
+/** 一次成核事件（供表现层与验收断言消费，不参与积分）。 */
+export interface CrystalEvent {
+  compound_id: string;
+  channel: "homogeneous" | "seed" | "scratch";
+  /** 新生的晶体质量 g */
+  mass_g: number;
+  /** 起晶时的过饱和度 σ */
+  sigma: number;
+}
+
+export interface CrystallizeOutcome {
+  contents: ContentsEntry[];
+  solids: SolidEntry[];
+  volume_mL: number;
+  /** 本轮晶体生长（含新核）总质量 g */
+  grown_g: number;
+  /** 结晶热 J（正为吸热，故放热为负） */
+  heat_J: number;
+  nucleation: Record<string, NucleationState>;
+  events: CrystalEvent[];
+}
+
+/**
+ * CNT 形式的诱导期：`t_ind = t_ref·(σ/σ* − 1)^(−2)`。
+ *
+ * 这是**函数形式 + 单一标定量**，不是某个物质的秒数：`t_ref` 取「σ = 2σ* 时 10 s」，
+ * 由卡上的 `induction_ref_s` 给。σ ≤ σ* 时返回 +∞（永不自发成核）——介稳区是硬边界。
+ */
+export function inductionTimeS(sigma: number, sigmaStar: number, tRefS: number): number {
+  if (!(sigmaStar > 0) || !(tRefS > 0)) return Number.POSITIVE_INFINITY;
+  if (sigma <= sigmaStar) return Number.POSITIVE_INFINITY;
+  const x = sigma / sigmaStar - 1;
+  return tRefS / (x * x);
+}
+
+/** 晶体生长的比表面积 m²/g（球形近似，d 为晶粒直径 mm）。 */
+function specificAreaM2PerG(dMm: number, densityG_ml: number): number {
+  const dM = Math.max(1e-6, dMm * 1e-3);
+  // 6/(ρ·d)：ρ g/cm³ → 6/(ρ·d_cm) 得 cm²/g，乘 1e-4 得 m²/g
+  return (6 / (Math.max(1e-6, densityG_ml) * Math.max(1e-6, dMm * 0.1))) * 1e-4;
+}
+
+/** 首批晶核质量 g：足够小以致不改变主体过饱和度，又足够大以致粒径可渲染。 */
+const NUCLEUS_MASS_G = 2e-3;
+/** 首批晶核中位粒径 mm（20 µm，肉眼刚可见的细晶）。 */
+const NUCLEUS_D50_MM = 0.02;
+
+/**
+ * 过饱和液 → 晶体：成核（均质/引晶/刮壁）+ 有限速率生长。
+ *
+ * 三条通道互斥且各有独立来源：
+ * - **homogeneous**：σ ≥ σ* 并累计到诱导期，纯时间驱动；
+ * - **seed**：容器里已有同种固体（投晶种、上次结晶残留），表面直接接管，跳过诱导期；
+ * - **scratch**：本 tick 被玻璃棒刮壁（由调用方识别，见 lab.ts 的刮壁判据）。
+ *
+ * 生长用扩散限制式 `G = 2D/d·(c − c_sat)/ρ_c`，质量/粒径/面积同账：
+ * 每轮按 Δm 更新晶粒粒径 `d ← d·(m/m₀)^(1/3)`，不出现「质量涨、粒径不涨」的假晶体。
+ */
+export function crystallizationStep(
+  item: SolidContainer & { nucleation?: Record<string, NucleationState> },
+  specs: Record<string, SolidSpec>,
+  dtS: number,
+  opts: { scratch?: boolean; stirRateRadS?: number } = {},
+): CrystallizeOutcome {
+  const prevState = item.nucleation ?? {};
+  const nucleation: Record<string, NucleationState> = {};
+  for (const [k, v] of Object.entries(prevState)) nucleation[k] = { ...v };
+
+  const unchanged: CrystallizeOutcome = {
+    contents: item.contents, solids: item.solids, volume_mL: item.volume_mL,
+    grown_g: 0, heat_J: 0, nucleation, events: [],
+  };
+  const water = waterMassG(item.contents, specs);
+  if (item.volume_mL <= 0.05 || water <= 0 || dtS <= 0) return unchanged;
+
+  let contents = item.contents;
+  let solids = item.solids.map((s) => ({ ...s }));
+  let volume = item.volume_mL;
+  let grown = 0;
+  let heat = 0;
+  const events: CrystalEvent[] = [];
+  const scratched = opts.scratch === true;
+
+  const ids = new Set<string>();
+  for (const c of contents) ids.add(c.compound_id);
+  for (const s of solids) ids.add(s.compound_id);
+
+  for (const id of ids) {
+    if (id === "water") continue;
+    const spec = specs[id];
+    if (!spec) continue;
+    // 缺成核参数时只能靠晶种/刮壁起晶（均质通道数据不足就不假装能算）
+    const nuc = spec.nucleation ?? null;
+    const cs = saturationAnhydrousPer100g(spec, item.temperature_K);
+    if (!Number.isFinite(cs) || cs <= 0) continue;
+    const dissolvedAnhy = dissolvedAnhydrousMassG(contents, spec);
+    if (dissolvedAnhy <= 1e-9) continue;
+    const cb = (dissolvedAnhy / water) * 100;
+    const sigma = cb / cs - 1;
+
+    const state: NucleationState = nucleation[id] ?? { hot_s: 0, nucleated: false };
+    const hasCrystal = solids.some((s) => s.compound_id === id && s.mass_g > 1e-9);
+
+    // 引晶：容器里已有同种固体 → 表面接管，跳过诱导期（含投晶种与上次结晶残留）
+    if (hasCrystal && !state.nucleated) {
+      state.nucleated = true;
+      state.channel = "seed";
+      state.hot_s = 0;
+      if (sigma > 0) {
+        events.push({ compound_id: id, channel: "seed", mass_g: 0, sigma });
+      }
+    }
+    // 刮壁：棒沿内壁移动，机械扰动把临界核「擦」出来
+    if (scratched && sigma > 0 && !state.nucleated) {
+      state.nucleated = true;
+      state.channel = "scratch";
+      state.hot_s = 0;
+      events.push({ compound_id: id, channel: "scratch", mass_g: 0, sigma });
+    }
+
+    // 均质成核：σ ≥ σ* 且连续累计到诱导期
+    if (!state.nucleated && nuc) {
+      if (sigma >= nuc.sigma_star && sigma > 0) {
+        state.hot_s += dtS;
+        const tind = inductionTimeS(sigma, nuc.sigma_star, nuc.induction_ref_s || 10);
+        if (state.hot_s >= tind) {
+          state.nucleated = true;
+          state.channel = "homogeneous";
+          state.birth_mass_g = NUCLEUS_MASS_G;
+          events.push({ compound_id: id, channel: "homogeneous", mass_g: NUCLEUS_MASS_G, sigma });
+        }
+      } else {
+        state.hot_s = 0;
+      }
+    }
+
+    nucleation[id] = state;
+
+    // 生长（含刚生成的新核）：只在过饱和时进行，且速率有限
+    if (!state.nucleated || sigma <= 0) continue;
+
+    const waterFrac = hydrateWaterFraction(spec);
+    // 可析出的最大质量（水合物口径）：过饱和的那部分无水盐 ÷ 无水物占比
+    const excessAnhy = ((cb - cs) / 100) * water;
+    const excessG = excessAnhy / Math.max(1e-6, 1 - waterFrac);
+    if (excessG <= 1e-12) continue;
+
+    let crystal = solids.find((s) => s.compound_id === id && s.mass_g > 1e-9);
+    const isNew = !crystal;
+    let d50 = crystal?.d50_mm ?? (crystal?.d32_mm ?? NUCLEUS_D50_MM);
+    const areaPerG = specificAreaM2PerG(d50, spec.crystal_density_g_ml);
+    // G = 2D/d·(c − c_sat)/ρ_c → dm/dt = G·A·ρ_c = 2D/d·(c − c_sat)·A
+    // c 用 g/m³：(cb − cs) g/100g 水 → ×1e4 g/m³
+    const dM = Math.max(1e-6, d50 * 1e-3);
+    const growthGPerS = (2 * Math.max(1e-12, spec.diffusivity_m2_s) / dM) * ((cb - cs) * 1e4) * areaPerG;
+    let dm = Math.min(excessG, Math.max(NUCLEUS_MASS_G * 0.05, growthGPerS * dtS));
+    if (isNew) dm = Math.min(excessG, Math.max(NUCLEUS_MASS_G, dm));
+    if (dm <= 1e-12) continue;
+
+    const wMass = dm * waterFrac;
+    const sMass = dm - wMass;
+    const dVml = wMass / WATER_DENSITY_G_ML + sMass / spec.crystal_density_g_ml;
+    contents = addMoles(contents, id, -dm / spec.molar_mass_g_mol, -(sMass / spec.crystal_density_g_ml) / 1000);
+    if (wMass > 1e-9) {
+      // 结晶把结晶水从母液带走
+      contents = addWaterMass(contents, -wMass);
+    }
+    volume = Math.max(0, volume - dVml);
+
+    if (crystal) {
+      const m0 = crystal.mass_g;
+      crystal.mass_g += dm;
+      const d0 = crystal.d50_mm ?? crystal.d32_mm;
+      crystal.d50_mm = Math.min(6, d0 * Math.cbrt(crystal.mass_g / Math.max(1e-9, m0)));
+      // 一旦发生生长，这颗固体就是「长出来的晶体」：投料粉末的身份到此为止
+      crystal.origin = "crystal";
+    } else {
+      crystal = {
+        compound_id: id, mass_g: dm, d32_mm: d50, origin: "crystal", d50_mm: d50,
+      };
+      solids.push(crystal);
+    }
+    grown += dm;
+    const dh = dissolutionEnthalpyKJPerMol(spec.solubility_curve, item.temperature_K);
+    if (Number.isFinite(dh)) heat -= (dm / spec.molar_mass_g_mol) * dh * 1000; // 结晶放热
+  }
+
+  solids = solids.filter((s) => s.mass_g > 1e-9);
+  return {
+    contents: grown > 0 ? contents : item.contents,
+    solids,
+    volume_mL: volume,
+    grown_g: grown,
+    heat_J: heat,
+    nucleation,
+    events,
+  };
+}
+
+/* ───────────────────── 熔化（016）：温度越过熔点，固体变成液体 ───────────────────── */
+
+export interface MeltOutcome {
+  contents: ContentsEntry[];
+  solids: SolidEntry[];
+  volume_mL: number;
+  melted_g: number;
+  /** 熔化吸收的热 J（正 = 吸热，体系降温） */
+  heat_J: number;
+}
+
+/** 熔化时的表观换热系数 W/(m²·K)：自然对流 + 液膜导热的量级值。 */
+const MELT_H_W_M2K = 700;
+
+/**
+ * 熔化一步：T > 熔点 时，固体按「器壁→固体」的换热速率熔化，并按潜热吸热。
+ *
+ * 两个真实后果都在这里发生，不靠特判：
+ * 1. **冰水浴恒温**：冰熔化吸 333.55 J/g，热从水里来 → 水温被钉在 0 ℃，
+ *    冰化完才按牛顿冷却回升。浴温是算出来的，不是外部常数。
+ * 2. **不一致熔化**：三水合醋酸钠熔成「自身结晶水 + 无水盐」的浓溶液，
+ *    58 ℃ 下饱和溶解度装不下全部无水盐 → 多余部分当场沉为固相（相分离）。
+ *    这就是 152 与 137 两组数不相等的原因，不需要任何特殊分支。
+ */
+export function meltStep(
+  item: SolidContainer,
+  specs: Record<string, SolidSpec>,
+  dtS: number,
+): MeltOutcome {
+  const unchanged: MeltOutcome = {
+    contents: item.contents, solids: item.solids, volume_mL: item.volume_mL,
+    melted_g: 0, heat_J: 0,
+  };
+  if (dtS <= 0) return unchanged;
+
+  let contents = item.contents;
+  let solids = item.solids.map((s) => ({ ...s }));
+  let volume = item.volume_mL;
+  let melted = 0;
+  let heat = 0;
+
+  for (const solid of solids) {
+    if (solid.mass_g <= 1e-9 || solid.no_melt) continue;
+    const spec = specs[solid.compound_id];
+    const melt = spec?.melting;
+    if (!spec || !melt) continue;
+    const Tm = melt.melting_temp_K;
+    const over = item.temperature_K - Tm;
+    if (over <= 1e-6) continue;
+    const L = melt.enthalpy_J_per_g;
+    if (!(L > 0)) continue;
+
+    const d = solid.d50_mm ?? solid.d32_mm;
+    const area = solid.mass_g * specificAreaM2PerG(d, spec.crystal_density_g_ml);
+    const powerW = MELT_H_W_M2K * area * over;
+    const dm = Math.min(solid.mass_g, (powerW / L) * dtS);
+    if (dm <= 1e-9) continue;
+
+    solid.mass_g -= dm;
+    melted += dm;
+    heat += L * dm;
+
+    const isIce = Math.abs(spec.molar_mass_g_mol - WATER_MOLAR_MASS_G_MOL) < 0.05;
+    if (isIce) {
+      // 冰化成的就是溶剂本身：直接进水量，不产生任何「溶质」
+      contents = addWaterMass(contents, dm);
+      volume += dm / WATER_DENSITY_G_ML;
+      continue;
+    }
+
+    const waterFrac = hydrateWaterFraction(spec);
+    const wMass = dm * waterFrac;
+    const sMass = dm - wMass;
+    const rhoLiq = spec.crystal_density_g_ml; // 熔体密度缺省取晶体密度（量级一致）
+    contents = addMoles(contents, solid.compound_id, dm / spec.molar_mass_g_mol, (sMass / rhoLiq) / 1000);
+    if (wMass > 1e-9) contents = addWaterMass(contents, wMass);
+    volume += wMass / WATER_DENSITY_G_ML + sMass / rhoLiq;
+
+    // 不一致熔化：熔体里装不下的无水盐当场沉出（peritectic 相分离）
+    const cs = saturationAnhydrousPer100g(spec, item.temperature_K);
+    if (Number.isFinite(cs)) {
+      const water = waterMassG(contents, specs);
+      const dissolved = dissolvedAnhydrousMassG(contents, spec);
+      const capAnhy = (cs / 100) * water;
+      if (dissolved > capAnhy + 1e-9) {
+        // 沉出的是**无水盐**（peritectic）：不带结晶水，因此只搬盐、不动水量
+        const exAnhy = dissolved - capAnhy;
+        const exMol = exAnhy / Math.max(1e-6, molarMassAnhydrous(spec));
+        contents = addMoles(contents, solid.compound_id, -exMol, -(exAnhy / rhoLiq) / 1000);
+        volume = Math.max(0, volume - exAnhy / rhoLiq);
+        const existing = solids.find((s) => s.compound_id === solid.compound_id && s.no_melt);
+        if (existing) existing.mass_g += exAnhy;
+        else {
+          // 沉出的是无水盐：与水合物同一 compound_id，但熔点与结晶水行为都不同
+          solids.push({
+            compound_id: solid.compound_id, mass_g: exAnhy, d32_mm: d,
+            origin: "crystal", d50_mm: d, no_melt: true, anhydrous: true,
+          });
+        }
+      }
+    }
+  }
+
+  solids = solids.filter((s) => s.mass_g > 1e-9);
+  return {
+    contents: melted > 0 ? contents : item.contents,
+    solids,
+    volume_mL: volume,
+    melted_g: melted,
+    heat_J: heat,
+  };
 }
 
 /* ───────────────────── 沉淀（014）：相平衡产物，独立于未溶固体 ───────────────────── */
@@ -497,7 +919,117 @@ export function blendSolidColors(
   return `#${to(r)}${to(g)}${to(b)}`;
 }
 
+/* ───────────────────── 浓缩防溅（016） ───────────────────── */
+
+/** 搅拌速率低于这个值算「没搅」（rad/s，约 0.3 转/秒，肉眼能看出在转）。 */
+export const SPLASH_STIR_MIN_RAD_S = 2.0;
+/** 暴沸随液滴带走的液体占本拍蒸发量的比例（不是凭空扣质量：带走的液体真离开容器）。 */
+export const SPLASH_CARRY_FRAC = 0.35;
+
+/**
+ * 暴沸飞溅的液体损失 mL。
+ *
+ * 判据只用两件可观测的事：**正在沸腾** 与 **搅拌速率**。
+ * 沸腾时热量从底部进来，靠对流与搅拌散开；液层薄（蒸发皿）又不搅，局部过热到
+ * 远高于沸点才成核，一冒就是一大泡，把液滴连同溶质一起带出去——这就是暴沸。
+ * 有搅拌就「按蒸发通量」正常浓缩，不扣额外损失。
+ */
+export function boilOverLossMl(
+  evaporatedMl: number,
+  volumeMl: number,
+  boiling: boolean,
+  stirRateRadS: number,
+): number {
+  if (!boiling || !(evaporatedMl > 1e-6) || !(volumeMl > 0)) return 0;
+  if (stirRateRadS >= SPLASH_STIR_MIN_RAD_S) return 0;
+  // 上限 2 % 体积/拍：暴沸是「溅出去一些」，不是「整杯喷光」
+  return Math.min(evaporatedMl * SPLASH_CARRY_FRAC, volumeMl * 0.02);
+}
+
 /* ───────────────────── 过滤：母液持留与洗涤（014） ───────────────────── */
+
+/* ───────────────────── 晶体视觉的源（016） ───────────────────── */
+
+/** 最小的「画得出来」的晶体质量 g：低于这个数连一个像素都不值，但不代表没有晶体。 */
+export const CRYSTAL_VISIBLE_MIN_G = 0.004;
+
+export interface CrystalVisual {
+  compound_id: string;
+  mass_g: number;
+  d50_mm: number;
+  habit: string;
+  color: string;
+}
+
+/**
+ * 从固相账里取出「该画哪一簇晶体」——**有源才可画**的唯一入口（验收 7）。
+ *
+ * 只认 `origin === "crystal"`：投料粉末（`reagent`）永远是休止角锥，不是晶体；
+ * 没有晶体条目时返回 `null`，渲染层必须让晶体网格不可见。这样「过饱和但没成核 →
+ * 画面上一颗晶体都没有」由数据链保证，而不是靠渲染层记得关。
+ */
+export function crystalVisualOf(
+  solids: readonly SolidEntry[],
+  specs: readonly SolidSpec[],
+): CrystalVisual | null {
+  const grown = solids.filter((s) => s.origin === "crystal" && s.mass_g > CRYSTAL_VISIBLE_MIN_G);
+  if (grown.length === 0) return null;
+  const top = grown.reduce((a, b) => (b.mass_g > a.mass_g ? b : a));
+  const spec = specs.find((s) => s.compound_id === top.compound_id);
+  if (!spec) return null;
+  return {
+    compound_id: top.compound_id,
+    mass_g: grown.reduce((n, s) => n + s.mass_g, 0),
+    d50_mm: top.d50_mm ?? top.d32_mm,
+    habit: spec.habit ?? "crystal",
+    color: spec.color,
+  };
+}
+
+/* ───────────────────── 结晶收率（016） ───────────────────── */
+
+export interface CrystalYield {
+  /** 体系里晶体量最大的那种物质；没有晶体时为 null */
+  compound_id: string | null;
+  /** 晶体总质量 g（水合物口径，与天平读数一致） */
+  crystal_g: number;
+  /** 母液里还溶着的同种物质 g（**无水物**口径，与溶解度曲线同口径） */
+  dissolved_g: number;
+  /**
+   * 收率 = 晶体 /（晶体 + 仍溶在母液里的同种物质），全部折成无水物。
+   *
+   * 这是「本体系里该物质有多少已经变成固体」的即时读数，不是「理论最大产量」——
+   * 理论产量要拿初始投料减终点饱和溶解度，那是实验报告的算法；台面上的容器只有
+   * 此刻的账，读数必须与质量账对得上（spec-016 验收 6：读数与账一致 ±2%）。
+   */
+  yield_frac: number;
+}
+
+export function crystalYieldOf(
+  item: { solids: readonly SolidEntry[]; contents: readonly ContentsEntry[] },
+  specs: readonly SolidSpec[],
+): CrystalYield {
+  const crystals = item.solids.filter((s) => s.origin === "crystal" && s.mass_g > 1e-9);
+  if (crystals.length === 0) {
+    return { compound_id: null, crystal_g: 0, dissolved_g: 0, yield_frac: 0 };
+  }
+  const top = crystals.reduce((a, b) => (b.mass_g > a.mass_g ? b : a));
+  const spec = specs.find((s) => s.compound_id === top.compound_id);
+  if (!spec) return { compound_id: top.compound_id, crystal_g: 0, dissolved_g: 0, yield_frac: 0 };
+  const mAnh = molarMassAnhydrous(spec);
+  const mHyd = spec.molar_mass_g_mol;
+  const crystal_g = crystals.reduce((n, s) => n + s.mass_g, 0);
+  const crystalAnh = crystal_g * (mAnh / Math.max(1e-6, mHyd));
+  const sol = item.contents.find((c) => c.compound_id === top.compound_id);
+  const dissolved_g = sol ? Math.max(0, sol.concentration_mol_L * sol.volume_L * mAnh) : 0;
+  const total = crystalAnh + dissolved_g;
+  return {
+    compound_id: top.compound_id,
+    crystal_g,
+    dissolved_g,
+    yield_frac: total > 1e-12 ? crystalAnh / total : 0,
+  };
+}
 
 /**
  * 滤液流出的组成：滤饼持留的母液先被顶出，之后才是本体液（理想置换近似）。
@@ -541,6 +1073,40 @@ export function motherLiquorOutflow(
 export function scaleContents(contents: readonly ContentsEntry[], factor: number): ContentsEntry[] {
   const k = Math.max(0, Math.min(1, factor));
   return contents.map((c) => ({ ...c, volume_L: c.volume_L * k })).filter((c) => c.volume_L > 1e-12);
+}
+
+/**
+ * 滤饼持液在「通过 passMl 液体」之后的新组成（混合池模型，014 置换 / 016 验收 6）。
+ *
+ * `C_new = C_old + (C_bulk − C_old)·(1 − e^{−pass/V_hold})`
+ *
+ * 为什么不是「按体积顶走」的活塞流：滤饼空隙里的液体和流过的液体是相互扩散的，
+ * 真实洗涤曲线是指数型（2 倍床体积洗掉 ~86 %，4 倍 ~98 %），不是阶梯。
+ * 这个式子在两种情形下都自洽——本体液仍是母液时浓度不变（没在洗），
+ * 本体液是清水时按床体积指数变清。
+ */
+export function washHoldUp(
+  hold: readonly ContentsEntry[],
+  holdMl: number,
+  bulk: readonly ContentsEntry[],
+  passMl: number,
+): ContentsEntry[] {
+  const holdV = Math.max(0, holdMl);
+  if (holdV <= 1e-9) return [];
+  const mixFrac = passMl > 0 ? 1 - Math.exp(-passMl / holdV) : 0;
+  const holdMol = new Map<string, number>();
+  for (const c of hold) {
+    holdMol.set(c.compound_id, (holdMol.get(c.compound_id) ?? 0) + c.concentration_mol_L * c.volume_L);
+  }
+  const bulkC = new Map<string, number>();
+  for (const c of bulk) bulkC.set(c.compound_id, c.concentration_mol_L);
+  const out: ContentsEntry[] = [];
+  for (const id of new Set([...holdMol.keys(), ...bulkC.keys()])) {
+    const oldC = (holdMol.get(id) ?? 0) / (holdV / 1000);
+    const newC = oldC + ((bulkC.get(id) ?? 0) - oldC) * mixFrac;
+    if (newC > 1e-12) out.push({ compound_id: id, concentration_mol_L: newC, volume_L: holdV / 1000 });
+  }
+  return out;
 }
 
 /* ───────────────────── 陈化：Ostwald 熟化与光敏（014） ───────────────────── */

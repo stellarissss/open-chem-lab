@@ -936,6 +936,20 @@
         "element_composition": {
           "Ca": 1,
           "S(6)": 1
+        },
+        "hydrate_waters": 2,
+        "nucleation": {
+          "gamma_mJ_m2": 45.05,
+          "gamma_method": "mersmann",
+          "gamma_source": {
+            "kind": "computed",
+            "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
+          },
+          "sigma_star": 0.05,
+          "sigma_star_homogeneous": 2.8521,
+          "induction_ref_s": 10,
+          "level": "derived",
+          "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=13475.1, c_eq=19.3 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
         }
       },
       "safety": {
@@ -968,7 +982,7 @@
         "date": "2026-12-01",
         "ai_crosscheck": "content/ai-crosscheck/solubility/calcium_sulfate_dihydrate.json"
       },
-      "rule_revision": 2,
+      "rule_revision": 4,
       "playable": true
     },
     {
@@ -1169,6 +1183,20 @@
         "element_composition": {
           "S(6)": 1,
           "Cu(2)": 1
+        },
+        "hydrate_waters": 5,
+        "nucleation": {
+          "gamma_mJ_m2": 10.429,
+          "gamma_method": "mersmann",
+          "gamma_source": {
+            "kind": "computed",
+            "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
+          },
+          "sigma_star": 0.05,
+          "sigma_star_homogeneous": 0.5832,
+          "induction_ref_s": 10,
+          "level": "derived",
+          "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=9155.7, c_eq=1288.8 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
         }
       },
       "safety": {
@@ -1189,7 +1217,8 @@
         "color_source": "band_model",
         "color_species": [
           "Cu+2"
-        ]
+        ],
+        "crystal_habit": "prismatic"
       },
       "source": {
         "kind": "authoritative_db",
@@ -1210,7 +1239,7 @@
         "date": "2026-12-01",
         "ai_crosscheck": "content/ai-crosscheck/solubility/copper_sulfate_pentahydrate.json"
       },
-      "rule_revision": 3,
+      "rule_revision": 5,
       "playable": true
     },
     {
@@ -1546,6 +1575,79 @@
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
       "rule_revision": 2,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "ice",
+      "names": {
+        "zh": "冰",
+        "en": "ice",
+        "common": "冰块"
+      },
+      "formula": "H2O",
+      "cas_number": "7732-18-5",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 18.015,
+        "density_g_ml": 0.917,
+        "reference_temp_K": 273.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 0.917,
+        "bulk_density_g_ml": 0.55,
+        "d32_mm": 8,
+        "angle_of_repose_deg": 40,
+        "insoluble": true,
+        "solubility_note": "冰不在水中「溶解」——它在 0 °C 熔化。因此不给溶解度曲线，走 melting 相变路径：只要还有冰，体系温度被钉在 0 °C；冰化完才按牛顿冷却回升。这是冰水浴恒温的物理来源，不是外部常数。",
+        "melting": {
+          "type": "congruent",
+          "melting_temp_K": 273.15,
+          "enthalpy_J_per_g": 333.55,
+          "source": {
+            "kind": "authoritative_db",
+            "ref": "IAPWS-95 / CRC Handbook：0 °C 冰的熔化潜热 333.55 J/g",
+            "endpoint": null,
+            "license": "reference values (facts)",
+            "version": "CRC 97th",
+            "snapshot_date": "2026-12-12",
+            "sha256": null
+          }
+        },
+        "element_composition": {},
+        "diffusivity_note": "固相，不参与溶液扩散。"
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "无危害。与浓硫酸/强放热体系混合会剧烈汽化（属酸线另开）。"
+      },
+      "presentation": {
+        "appearance": "无色透明块状/碎冰",
+        "solid_color": "#dcefff",
+        "crystal_habit": "prismatic",
+        "notes": "碎冰堆密度约 0.55 g/mL（含大量空隙）。冰水浴按「冰 + 少量水」共存态工作：冰未化完时浴温恒 0 °C。",
+        "color_source": "colorless"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook 97th（冰的密度 0.917 g/cm³、熔化潜热 333.55 J/g、熔点 273.15 K）",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 97th",
+        "snapshot_date": "2026-12-12",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "熔化潜热与熔点均为权威手册值；堆密度为碎冰的常规估计（0.5–0.6 g/mL），只影响投入体积不影响热账。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-12",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1,
       "playable": true
     },
     {
@@ -2359,6 +2461,140 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "potassium_alum_dodecahydrate",
+      "names": {
+        "zh": "十二水合硫酸铝钾",
+        "en": "potassium aluminium alum dodecahydrate",
+        "common": "明矾"
+      },
+      "formula": "KAl(SO4)2·12H2O",
+      "cas_number": "7784-24-9",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 474.39,
+        "density_g_ml": 1.757,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 1.757,
+        "bulk_density_g_ml": 1.0,
+        "d32_mm": 0.3,
+        "angle_of_repose_deg": 34,
+        "hydrate_waters": 12,
+        "solubility_basis": "anhydrous_per_100g_water",
+        "solubility": "易溶且温度敏感：20 °C 13.66 g 无水物 / 100 g 水（≈ 25.1 g 十二水合物），80 °C 103.1 g，100 °C 421.9 g。冷却结晶可得规整八面体。",
+        "solubility_curve": [
+          {
+            "temperature_K": 273.15,
+            "g_per_100g_water": 5.22
+          },
+          {
+            "temperature_K": 283.15,
+            "g_per_100g_water": 9.16
+          },
+          {
+            "temperature_K": 293.15,
+            "g_per_100g_water": 13.66
+          },
+          {
+            "temperature_K": 303.15,
+            "g_per_100g_water": 19.29
+          },
+          {
+            "temperature_K": 313.15,
+            "g_per_100g_water": 27.3
+          },
+          {
+            "temperature_K": 323.15,
+            "g_per_100g_water": 36.5
+          },
+          {
+            "temperature_K": 333.15,
+            "g_per_100g_water": 51.3
+          },
+          {
+            "temperature_K": 343.15,
+            "g_per_100g_water": 71.97
+          },
+          {
+            "temperature_K": 353.15,
+            "g_per_100g_water": 103.1
+          },
+          {
+            "temperature_K": 363.15,
+            "g_per_100g_water": 187.8
+          },
+          {
+            "temperature_K": 373.15,
+            "g_per_100g_water": 421.9
+          }
+        ],
+        "solubility_source": {
+          "kind": "authoritative_db",
+          "ref": "Chemister 溶解度数据集（KAl(SO4)2·12H2O，无水盐口径）/ CRC Handbook alum 条目",
+          "endpoint": null,
+          "license": "reference values (facts)",
+          "version": null,
+          "snapshot_date": "2026-12-12",
+          "sha256": null
+        },
+        "diffusivity_m2_s": 6e-10,
+        "diffusivity_note": "大离子（KAl(SO4)2）在水中扩散系数较低，约 0.55–0.65e-9 m²/s（估计值，用于生长速率上限）",
+        "element_composition": {
+          "K": 1,
+          "Al": 1,
+          "S(6)": 2
+        },
+        "strong_electrolyte": true,
+        "nucleation": {
+          "gamma_mJ_m2": 5.283,
+          "gamma_method": "mersmann",
+          "gamma_source": {
+            "kind": "computed",
+            "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
+          },
+          "sigma_star": 0.05,
+          "sigma_star_homogeneous": 0.7778,
+          "induction_ref_s": 10,
+          "level": "derived",
+          "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=3703.7, c_eq=602.6 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
+        }
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "无 GHS 危害分类；铝盐大量摄入有神经毒性争议（非实验台场景）。"
+      },
+      "presentation": {
+        "appearance": "无色透明八面体晶体",
+        "solid_color": "#f0f4f7",
+        "crystal_habit": "octahedral",
+        "notes": "晶体密度 1.757 g/cm³，堆密度约 1.0 g/mL。慢速冷却时八面体晶面清晰，是晶习渲染的基准物。",
+        "color_source": "colorless"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "Chemister / CRC Handbook（溶解度曲线）；晶体密度与晶习见无机化学实验教材（明矾晶体培养）",
+        "endpoint": null,
+        "license": "reference values",
+        "version": null,
+        "snapshot_date": "2026-12-12",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "溶解度 11 点均为直接测量值（无水物口径）；hydrate_waters=12 由化学式给出，化学计量组成 0.544 wt% 由身份常数算出。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-12",
+        "ai_crosscheck": "content/ai-crosscheck/solubility/potassium_alum_dodecahydrate.json"
+      },
+      "rule_revision": 2,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "potassium_dichromate",
       "names": {
         "zh": "重铬酸钾",
@@ -2562,6 +2798,153 @@
         "reviewer": "spec-011 范围裁决",
         "date": "2026-12-02",
         "ai_crosscheck": null
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "potassium_nitrate",
+      "names": {
+        "zh": "硝酸钾",
+        "en": "potassium nitrate",
+        "common": "硝石"
+      },
+      "formula": "KNO3",
+      "cas_number": "7757-79-1",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 101.1,
+        "density_g_ml": 2.109,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 2.109,
+        "bulk_density_g_ml": 1.0,
+        "d32_mm": 0.25,
+        "angle_of_repose_deg": 33,
+        "solubility_basis": "anhydrous_per_100g_water",
+        "solubility": "易溶且随温度陡升：20 °C 31.6 g / 100 g 水，60 °C 110 g，100 °C 246 g。冷却结晶的经典体系（60 → 20 °C 每 100 g 水析出 78.4 g）。",
+        "solubility_curve": [
+          {
+            "temperature_K": 273.15,
+            "g_per_100g_water": 13.3
+          },
+          {
+            "temperature_K": 283.15,
+            "g_per_100g_water": 20.9
+          },
+          {
+            "temperature_K": 293.15,
+            "g_per_100g_water": 31.6
+          },
+          {
+            "temperature_K": 303.15,
+            "g_per_100g_water": 45.8
+          },
+          {
+            "temperature_K": 313.15,
+            "g_per_100g_water": 63.9
+          },
+          {
+            "temperature_K": 323.15,
+            "g_per_100g_water": 85.5
+          },
+          {
+            "temperature_K": 333.15,
+            "g_per_100g_water": 110.0
+          },
+          {
+            "temperature_K": 343.15,
+            "g_per_100g_water": 138.0
+          },
+          {
+            "temperature_K": 353.15,
+            "g_per_100g_water": 169.0
+          },
+          {
+            "temperature_K": 363.15,
+            "g_per_100g_water": 202.0
+          },
+          {
+            "temperature_K": 373.15,
+            "g_per_100g_water": 246.0
+          }
+        ],
+        "solubility_source": {
+          "kind": "authoritative_db",
+          "ref": "CRC Handbook of Chemistry and Physics（potassium nitrate solubility）/ Lange's Handbook 16th",
+          "endpoint": null,
+          "license": "reference values (facts)",
+          "version": "CRC 97th / Lange's 16th",
+          "snapshot_date": "2026-12-12",
+          "sha256": null
+        },
+        "nucleation": {
+          "gamma_mJ_m2": 3.0,
+          "gamma_method": "measured",
+          "gamma_source": {
+            "kind": "literature",
+            "ref": "水溶液晶体成核的标准数据（KNO3 固-液界面能 3.0 mJ/m²，25 °C）；同表 AgNO3 2.5、NaNO3 1.5 mJ/m²",
+            "endpoint": null,
+            "license": "literature values",
+            "version": null,
+            "snapshot_date": "2026-12-12",
+            "sha256": null
+          },
+          "gamma_crosscheck": {
+            "method": "mersmann",
+            "gamma_mJ_m2": 17.9,
+            "rel_diff": 4.97
+          },
+          "sigma_star": 0.035,
+          "sigma_star_homogeneous": 0.35,
+          "induction_ref_s": 10,
+          "level": "measured",
+          "note": "σ* 由实测介稳区宽度反推：60 °C 饱和液降温约 3 K 起晶，σ* = 110/106.5 − 1 ≈ 0.035。Mersmann 关联式对高溶解度盐系统性偏高（17.9 vs 实测 3.0），故交叉值只作审计，不参与计算。"
+        },
+        "diffusivity_m2_s": 1.4e-09,
+        "diffusivity_note": "K+ 1.96e-9、NO3- 1.90e-9，盐的互扩散系数约 1.4e-9 m²/s（估计值，用于生长速率上限）",
+        "element_composition": {
+          "K": 1,
+          "N(5)": 1
+        },
+        "strong_electrolyte": true
+      },
+      "safety": {
+        "ghs_codes": [
+          "H272",
+          "H315",
+          "H319",
+          "H335"
+        ],
+        "signal_word": "warning",
+        "hazard_notes": "强氧化剂（H272 可能加剧燃烧），与有机物/还原剂混合受热有燃爆风险；粉尘刺激呼吸道与眼。"
+      },
+      "presentation": {
+        "appearance": "无色透明针状/柱状晶体",
+        "solid_color": "#f7f7f2",
+        "crystal_habit": "needle",
+        "notes": "晶体密度 2.109 g/cm³，堆密度约 1.0 g/mL。冷却结晶时析出细长针晶，肉眼可见母液变稠、闪光。",
+        "color_source": "colorless"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook（溶解度曲线）；成核标准数据（界面能）；介稳区宽度见硝酸钾冷却结晶工艺研究（298–332 K，超声浓度计法）",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 97th",
+        "snapshot_date": "2026-12-12",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "溶解度曲线为直接测量值（11 点，0–100 °C）；σ* 由实测 MSZW 反推；γ 为文献实测值，Mersmann 交叉值差异已如实记录。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-12",
+        "ai_crosscheck": "content/ai-crosscheck/solubility/potassium_nitrate.json"
       },
       "rule_revision": 1,
       "playable": true
@@ -2828,6 +3211,159 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "sodium_acetate_trihydrate",
+      "names": {
+        "zh": "三水合醋酸钠",
+        "en": "sodium acetate trihydrate",
+        "common": "热冰"
+      },
+      "formula": "CH3COONa·3H2O",
+      "cas_number": "6131-90-4",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 136.08,
+        "density_g_ml": 1.45,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 1.45,
+        "bulk_density_g_ml": 0.9,
+        "d32_mm": 0.3,
+        "angle_of_repose_deg": 35,
+        "hydrate_waters": 3,
+        "solubility_basis": "anhydrous_per_100g_water",
+        "solubility": "极易溶：20 °C 约 123.3 g 无水物 / 100 g 水（≈ 204 g 三水合物），升温略增（58 °C 约 137 g）。注意 152 g/100 g 水是三水合物的化学计量组成（60.28 wt% 无水盐），不是溶解度——两者差 9% 正是不一致熔化的物理来源。",
+        "solubility_curve": [
+          {
+            "temperature_K": 273.15,
+            "g_per_100g_water": 119.0
+          },
+          {
+            "temperature_K": 283.15,
+            "g_per_100g_water": 121.0
+          },
+          {
+            "temperature_K": 293.15,
+            "g_per_100g_water": 123.3
+          },
+          {
+            "temperature_K": 303.15,
+            "g_per_100g_water": 125.5
+          },
+          {
+            "temperature_K": 313.15,
+            "g_per_100g_water": 129.5
+          },
+          {
+            "temperature_K": 323.15,
+            "g_per_100g_water": 133.5
+          },
+          {
+            "temperature_K": 331.15,
+            "g_per_100g_water": 136.5
+          },
+          {
+            "temperature_K": 333.15,
+            "g_per_100g_water": 137.2
+          },
+          {
+            "temperature_K": 353.15,
+            "g_per_100g_water": 148.0
+          },
+          {
+            "temperature_K": 373.15,
+            "g_per_100g_water": 162.9
+          }
+        ],
+        "solubility_source": {
+          "kind": "authoritative_db",
+          "ref": "CRC Handbook of Chemistry and Physics（sodium acetate solubility, anhydrous basis）/ Seidell, Solubilities of Inorganic and Metal Organic Compounds",
+          "endpoint": null,
+          "license": "reference values (facts)",
+          "version": "CRC 97th / Seidell 4th",
+          "snapshot_date": "2026-12-12",
+          "sha256": null
+        },
+        "melting": {
+          "type": "incongruent",
+          "melting_temp_K": 331.15,
+          "peritectic_composition_wt": 0.6028,
+          "homogeneous_temp_K": 350.75,
+          "enthalpy_J_per_g": 264,
+          "phase_diagram": "phase-diagrams/naoac-water.json",
+          "source": {
+            "kind": "literature",
+            "ref": "Salzmann et al., Extensive screening of nucleating agents for SAT PCM (2024): 58 °C incongruent melting, 226–264 J/g；NaOAc–H2O 相图 peritectic 于 58 °C、共晶 −18 °C @ 0.233 wt；均相熔体需 ≥77.6 °C",
+            "endpoint": null,
+            "license": "literature values",
+            "version": null,
+            "snapshot_date": "2026-12-12",
+            "sha256": null
+          }
+        },
+        "nucleation": {
+          "gamma_mJ_m2": 55.6,
+          "gamma_method": "measured",
+          "gamma_source": {
+            "kind": "literature",
+            "ref": "Wei & Ohsasa, Supercooling and Solidification Behavior of Phase Change Material, ISIJ Int. 50 (2010) 1265：由 89 K 最大过冷度反推 SAT 固-液界面能 5.56e-2 J/m²",
+            "endpoint": null,
+            "license": "literature values",
+            "version": null,
+            "snapshot_date": "2026-12-12",
+            "sha256": null
+          },
+          "sigma_star": 1.0,
+          "sigma_star_homogeneous": 1.0,
+          "induction_ref_s": 10,
+          "level": "measured",
+          "note": "熔体结晶，驱动力用无量纲过冷度 σ = ΔT/ΔT_max（ΔT_max = 89 K，实测最大过冷）。σ* = 1 表示常温烧杯里不可能自发成核——这正是「热冰」可稳定过冷数小时的原因；引晶与刮壁绕过诱导期。"
+        },
+        "diffusivity_m2_s": 1.2e-09,
+        "diffusivity_note": "醋酸根在 25 °C 水中的扩散系数约 1.1–1.3e-9 m²/s（文献估计值，用于生长速率上限）",
+        "element_composition": {
+          "Na": 1,
+          "Acetate": 1
+        },
+        "pka": 4.76,
+        "weak_base": true,
+        "strong_electrolyte": true
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "无 GHS 危害分类。熔体温度 58 °C，接触不致烫伤；过冷液引晶时放热迅速，勿密闭。"
+      },
+      "presentation": {
+        "appearance": "无色透明晶体（针状/片状），熔体为无色液体",
+        "solid_color": "#eef3f6",
+        "crystal_habit": "needle",
+        "notes": "晶体密度 1.45 g/cm³、堆密度 0.9 g/mL。结晶时放出 264 J/g 潜热，可使体系自行升温到 58 °C。",
+        "color_source": "colorless"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook（无水物溶解度曲线）；Salzmann 2024（不一致熔化与相变焓）；Wei & Ohsasa 2010（界面能与过冷度）",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 97th",
+        "snapshot_date": "2026-12-12",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "溶解度取 CRC 无水物口径实测；152 与 137 两组数分列、口径不同（化学计量 vs 相平衡），差异作为相分离来源保留，不删不标 estimated（016 前置调查裁决一）。γ 为文献实测值。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-12",
+        "ai_crosscheck": "content/ai-crosscheck/solubility/sodium_acetate_trihydrate.json"
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "sodium_bicarbonate",
       "names": {
         "zh": "碳酸氢钠",
@@ -2955,6 +3491,19 @@
         "element_composition": {
           "Na": 2,
           "C(4)": 1
+        },
+        "nucleation": {
+          "gamma_mJ_m2": 23.424,
+          "gamma_method": "mersmann",
+          "gamma_source": {
+            "kind": "computed",
+            "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
+          },
+          "sigma_star": 0.05,
+          "sigma_star_homogeneous": 0.4833,
+          "induction_ref_s": 10,
+          "level": "derived",
+          "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=23964.5, c_eq=2358.0 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
         }
       },
       "safety": {
@@ -2990,7 +3539,7 @@
         "date": "2026-12-01",
         "ai_crosscheck": "content/ai-crosscheck/solubility/sodium_carbonate.json"
       },
-      "rule_revision": 2,
+      "rule_revision": 3,
       "playable": true
     },
     {
@@ -3066,6 +3615,19 @@
         "element_composition": {
           "Na": 1,
           "Cl": 1
+        },
+        "nucleation": {
+          "gamma_mJ_m2": 27.123,
+          "gamma_method": "mersmann",
+          "gamma_source": {
+            "kind": "computed",
+            "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
+          },
+          "sigma_star": 0.05,
+          "sigma_star_homogeneous": 0.3436,
+          "induction_ref_s": 10,
+          "level": "derived",
+          "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=37046.5, c_eq=4972.3 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
         }
       },
       "safety": {
@@ -3077,7 +3639,8 @@
         "appearance": "白色立方晶体（研磨后为细白粉）",
         "solid_color": "#f4f6f7",
         "notes": "晶体密度 2.165 g/cm³ 与堆密度 1.28 g/mL 的差值即颗粒间隙；溶解后体积增量按晶体密度计（表观体积近似，实际偏摩尔体积略小，误差 ≤3%）。",
-        "color_source": "colorless"
+        "color_source": "colorless",
+        "crystal_habit": "cubic"
       },
       "source": {
         "kind": "authoritative_db",
@@ -3098,7 +3661,7 @@
         "date": "2026-12-01",
         "ai_crosscheck": "content/ai-crosscheck/solubility/sodium_chloride.json"
       },
-      "rule_revision": 2,
+      "rule_revision": 4,
       "playable": true
     },
     {
@@ -3349,6 +3912,139 @@
         "concentration_mol_L": 0.1,
         "source": "实验室常规 0.1 mol/L 硫化钠（新配，通风柜内取用）"
       }
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "sodium_thiosulfate_pentahydrate",
+      "names": {
+        "zh": "五水合硫代硫酸钠",
+        "en": "sodium thiosulfate pentahydrate",
+        "common": "大苏打"
+      },
+      "formula": "Na2S2O3·5H2O",
+      "cas_number": "10102-17-7",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 248.18,
+        "density_g_ml": 1.667,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 1.667,
+        "bulk_density_g_ml": 1.0,
+        "d32_mm": 0.28,
+        "angle_of_repose_deg": 33,
+        "hydrate_waters": 5,
+        "solubility_basis": "anhydrous_per_100g_water",
+        "solubility": "极易溶、随温度陡升：20 °C 70.1 g 无水物 / 100 g 水（≈ 110 g 五水合物），60 °C 191 g，100 °C 245 g。40–50 °C 区间溶解度跳变最陡，冷却结晶见效快。",
+        "solubility_curve": [
+          {
+            "temperature_K": 273.15,
+            "g_per_100g_water": 50.2
+          },
+          {
+            "temperature_K": 283.15,
+            "g_per_100g_water": 59.5
+          },
+          {
+            "temperature_K": 293.15,
+            "g_per_100g_water": 70.1
+          },
+          {
+            "temperature_K": 303.15,
+            "g_per_100g_water": 83.2
+          },
+          {
+            "temperature_K": 313.15,
+            "g_per_100g_water": 105.0
+          },
+          {
+            "temperature_K": 323.15,
+            "g_per_100g_water": 148.0
+          },
+          {
+            "temperature_K": 333.15,
+            "g_per_100g_water": 191.0
+          },
+          {
+            "temperature_K": 343.15,
+            "g_per_100g_water": 213.0
+          },
+          {
+            "temperature_K": 353.15,
+            "g_per_100g_water": 231.0
+          },
+          {
+            "temperature_K": 363.15,
+            "g_per_100g_water": 238.0
+          },
+          {
+            "temperature_K": 373.15,
+            "g_per_100g_water": 245.0
+          }
+        ],
+        "solubility_source": {
+          "kind": "authoritative_db",
+          "ref": "CRC Handbook / TIB Chemicals 技术数据（sodium thiosulfate，无水盐口径换算）",
+          "endpoint": null,
+          "license": "reference values (facts)",
+          "version": null,
+          "snapshot_date": "2026-12-12",
+          "sha256": null
+        },
+        "diffusivity_m2_s": 1.2e-09,
+        "diffusivity_note": "S2O3²⁻ 在水中扩散系数约 1.1–1.3e-9 m²/s（估计值，用于生长速率上限）",
+        "element_composition": {
+          "Na": 2
+        },
+        "strong_electrolyte": true,
+        "solubility_note": "硫代硫酸根不在 minteq 主库：本卡按旁观强电解质计入钠与质量账，不参与平衡求解（与 014 的惰性固相口径一致）；结晶与溶解行为只依赖本卡的溶解度曲线。",
+        "nucleation": {
+          "gamma_mJ_m2": 3.46,
+          "gamma_method": "mersmann",
+          "gamma_source": {
+            "kind": "computed",
+            "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
+          },
+          "sigma_star": 0.05,
+          "sigma_star_homogeneous": 0.231,
+          "induction_ref_s": 10,
+          "level": "derived",
+          "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=6716.9, c_eq=3018.9 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
+        }
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "无 GHS 危害分类。与强酸反应放出 SO2 与硫（本卡不建该反应，属酸线另开）。"
+      },
+      "presentation": {
+        "appearance": "无色透明柱状/棱柱晶体",
+        "solid_color": "#f6f6f2",
+        "crystal_habit": "prismatic",
+        "notes": "晶体密度 1.667 g/cm³，堆密度约 1.0 g/mL。五水合物熔点为 48 °C（在自身结晶水中），熔体同样可深度过冷。",
+        "color_source": "colorless"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook（溶解度曲线，无水盐口径）；TIB Chemicals TDS（五水合物溶解度换算）；晶体密度见 CRC",
+        "endpoint": null,
+        "license": "reference values",
+        "version": null,
+        "snapshot_date": "2026-12-12",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "溶解度 11 点直接测量值（无水物口径）；hydrate_waters=5 由化学式给出，五水合物 20 °C 溶解度 110 g/100 g 水与曲线换算一致（±2%）。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-12",
+        "ai_crosscheck": "content/ai-crosscheck/solubility/sodium_thiosulfate_pentahydrate.json"
+      },
+      "rule_revision": 2,
+      "playable": true
     },
     {
       "schema_version": "st.compound.v1",
@@ -3911,6 +4607,65 @@
     },
     {
       "schema_version": "st.apparatus.v1",
+      "apparatus_id": "crystallizing_dish_90mm",
+      "names": {
+        "zh": "结晶皿 90 mm",
+        "en": "Crystallizing Dish 90 mm"
+      },
+      "type": "crystallizing_dish",
+      "capacity_mL": 100,
+      "graduations": [],
+      "max_temp_K": 973.15,
+      "sealable": false,
+      "asset": "assets/apparatus/crystallizing_dish_90mm.svg",
+      "physics": {
+        "wall_thickness_mm": 2.2,
+        "thermal_shock_sensitive": true,
+        "max_pressure_kPa": 101.3,
+        "notes": "硼硅玻璃结晶皿：口径 90 mm、高约 30 mm、容量约 100 mL。矮而宽、玻璃透明，是为了**看得见晶体长出来**——结晶观察不用瓷皿（不透明）。可直接加热，但厚壁急冷仍会裂。",
+        "empty_mass_g": 78,
+        "material": "borosilicate_3_3",
+        "thermal_shock_limit_K": 120
+      },
+      "render": {
+        "height_mm": 30,
+        "width_mm": 90,
+        "baseline_frac": 0.97,
+        "mouth_frac": 0.08,
+        "liquid_top_frac": 0.36,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规 90 mm 硼硅玻璃结晶皿规格（口径 90 mm / 高约 30 mm / 容量约 100 mL / 自重约 78 g）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-12",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规硼硅玻璃结晶皿规格",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-12",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "标准实验器材规格，参数取自公开产品规格"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa",
+        "date": "2026-12-12",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
       "apparatus_id": "digital_thermometer",
       "names": {
         "zh": "数显温度计",
@@ -4068,6 +4823,65 @@
         "status": "signed_off",
         "reviewer": "stellarisssa (user)",
         "date": "2026-12-01",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "evaporating_dish_90mm",
+      "names": {
+        "zh": "蒸发皿 90 mm",
+        "en": "Evaporating Dish 90 mm"
+      },
+      "type": "evaporating_dish",
+      "capacity_mL": 70,
+      "graduations": [],
+      "max_temp_K": 973.15,
+      "sealable": false,
+      "asset": "assets/apparatus/evaporating_dish_90mm.svg",
+      "physics": {
+        "wall_thickness_mm": 2.6,
+        "thermal_shock_sensitive": true,
+        "max_pressure_kPa": 101.3,
+        "notes": "瓷蒸发皿：口径 90 mm、高约 40 mm、容量约 70 mL，自重约 60 g。瓷可直火加热到 700 ℃，但厚壁受热不均，急冷会炸裂——浓缩时局部过热还会暴沸溅出，需要搅拌（spec-016 裁决 4）。",
+        "empty_mass_g": 60,
+        "material": "porcelain",
+        "thermal_shock_limit_K": 150
+      },
+      "render": {
+        "height_mm": 40,
+        "width_mm": 90,
+        "baseline_frac": 0.97,
+        "mouth_frac": 0.08,
+        "liquid_top_frac": 0.42,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规 90 mm 瓷蒸发皿规格（口径 90 mm / 高约 40 mm / 容量约 70 mL / 自重约 60 g）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-12",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规瓷蒸发皿规格",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-12",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "标准实验器材规格，参数取自公开产品规格"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa",
+        "date": "2026-12-12",
         "ai_crosscheck": null
       },
       "rule_revision": 1
@@ -6238,5 +7052,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "33dc15fe87e0fe1029f73f5428106ef915d9e1d22d71b15ff90a7786d4403411"
+  "ruleset_sha256": "5df03fa670183a828fbf524adf53aa339fb69e598409145903d695d3276e1cfa"
 }

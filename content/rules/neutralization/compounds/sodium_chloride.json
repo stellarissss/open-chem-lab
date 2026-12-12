@@ -71,6 +71,19 @@
     "element_composition": {
       "Na": 1,
       "Cl": 1
+    },
+    "nucleation": {
+      "gamma_mJ_m2": 27.123,
+      "gamma_method": "mersmann",
+      "gamma_source": {
+        "kind": "computed",
+        "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
+      },
+      "sigma_star": 0.05,
+      "sigma_star_homogeneous": 0.3436,
+      "induction_ref_s": 10,
+      "level": "derived",
+      "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=37046.5, c_eq=4972.3 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
     }
   },
   "safety": {
@@ -82,7 +95,8 @@
     "appearance": "白色立方晶体（研磨后为细白粉）",
     "solid_color": "#f4f6f7",
     "notes": "晶体密度 2.165 g/cm³ 与堆密度 1.28 g/mL 的差值即颗粒间隙；溶解后体积增量按晶体密度计（表观体积近似，实际偏摩尔体积略小，误差 ≤3%）。",
-    "color_source": "colorless"
+    "color_source": "colorless",
+    "crystal_habit": "cubic"
   },
   "source": {
     "kind": "authoritative_db",
@@ -103,6 +117,6 @@
     "date": "2026-12-01",
     "ai_crosscheck": "content/ai-crosscheck/solubility/sodium_chloride.json"
   },
-  "rule_revision": 2,
+  "rule_revision": 4,
   "playable": true
 }

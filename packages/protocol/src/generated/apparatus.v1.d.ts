@@ -37,6 +37,8 @@ export interface Apparatus {
     | "iron_ring"
     | "tripod"
     | "wire_gauze"
+    | "evaporating_dish"
+    | "crystallizing_dish"
     | "funnel"
     | "filter_paper"
     | "stopper"
@@ -132,6 +134,7 @@ export interface Physics {
   material?:
     | "borosilicate_3_3"
     | "soda_lime"
+    | "porcelain"
     | "polypropylene"
     | "stainless_steel"
     | "cast_iron"

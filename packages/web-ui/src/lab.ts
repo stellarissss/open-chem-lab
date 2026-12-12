@@ -6,10 +6,12 @@ import {
   type VesselGeometry,
 } from "./benchPhysics";
 import {
-  agePrecipitates, applyPrecipitates, blendSolidColors, dissolveStep, metalReactionStep,
-  motherLiquorOutflow, payloadMassG, scaleContents,
+  agePrecipitates, applyPrecipitates, blendSolidColors, crystallizationStep, dissolveStep, meltStep,
+  metalReactionStep,
+  boilOverLossMl, motherLiquorOutflow, payloadMassG, scaleContents, washHoldUp,
   precipitateMassG, splitAliquot, WATER_DENSITY_G_ML, waterMassG,
-  type ContentsEntry, type PrecipitateEntry, type PrecipitateSpec, type SolidEntry, type SolidSpec,
+  type ContentsEntry, type NucleationState, type PrecipitateEntry, type PrecipitateSpec,
+  type SolidEntry, type SolidSpec,
 } from "./benchSolids";
 export type { PrecipitateEntry, PrecipitateSpec, SolidSpec } from "./benchSolids";
 
@@ -166,6 +168,12 @@ export interface BenchItem {
   /** 未溶固体（spec-010）：加进去没溶掉的那部分，质量与粒径来自事实层 */
   solids: SolidEntry[];
   /**
+   * 成核状态（016）：每个溶质的「连续过饱和时长 / 是否已起晶 / 通道」。
+   * 求解器无状态，诱导期必须由前端按真实 dt 记账——切走标签页再回来，
+   * 该等多久还是多久，而不是「回来就结晶」。
+   */
+  nucleation?: Record<string, NucleationState>;
+  /**
    * 沉淀（014）：相平衡解出来的固相。与 `solids` 分栏——solids 走溶解度曲线，
    * 沉淀走 log K；混在一起会让「再加酸能不能溶」这两条判据互相冒充。
    */
@@ -238,7 +246,15 @@ export interface BenchItem {
     cake_color?: string;
     /** 沉淀截留质量 g（与未溶固体分开记账，便于面板区分「滤的是渣还是沉淀」） */
     precipitate_g?: number;
-    /** 滤饼持液（母液）体积 mL 与组成：清水洗涤时被置换，滤液因此由浊变清（014） */
+    /**
+     * 滤饼中**晶体**的质量 g（016）：origin=crystal 的那部分单独记账。
+     * 收率 = 它 / 体系里该物质总量，必须与质量账对得上（spec-016 验收 6）。
+     */
+    crystal_g?: number;
+    /**
+     * 滤饼空隙持液总量 mL（= 饼质量 × 持液率，上限 60 % 本体液）。
+     * 组成由 `holdUp` 给出；清水洗涤时按混合池指数稀释，滤液因此由浊变清（014，016 验收 6）。
+     */
     holdUp_mL?: number;
     holdUp?: ContentsEntry[];
   };
@@ -248,6 +264,9 @@ export interface BenchItem {
   mount_point?: "port" | "mouth";
   /** 木条验满的瞬时闪光（H₂ 爆鸣 / O₂ 复燃），场景层按这个时刻播一帧亮斑 */
   flash_at_ms?: number;
+  /** 暴沸飞溅发生的时刻与强度（016）：场景层在液面播一簇液滴，同一时刻只播一次 */
+  splash_at_ms?: number;
+  splash_intensity?: number;
 }
 
 /** 倒扣的集气瓶口离水槽底的高度 mm：留这点缝，水才能进出（真实用瓷板/瓶口垫起）。 */
@@ -628,6 +647,22 @@ export function flameColorOf(elements: string[] | undefined,
  * 只做「表现」：强度由本拍产气/放热速率给，没有反应就没有焰（诚实计算红线）。
  */
 export const metalFlame = new Map<string, { color: string; intensity: number; until: number }>();
+
+/**
+ * 刚起晶的容器（容器实例 → 哪个溶质、哪条通道、时刻）。
+ * 只做「表现」：场景层据此播一次晶核闪现；没有成核事件就不会有晶体视觉（无源不画）。
+ */
+export const crystalBurst = new Map<
+  string, { compound_id: string; channel: string; at: number }
+>();
+
+/**
+ * 本拍被玻璃棒刮壁的容器（dragTo 判定，dissolveTick 消费后清空）。
+ * 刮壁与搅拌、导流三条判据互斥：见 dragTo 里的「贴壁 + 切向位移」条件。
+ */
+const scratchPending = new Set<string>();
+/** 各容器已累计的贴壁切向位移 mm（离开壁面即清零）。 */
+const scratchAccum = new Map<string, number>();
 
 /**
  * 碳酸盐 + 酸的产气预算 mol。
@@ -1651,7 +1686,9 @@ export const useLab = create<LabState>((set, get) => ({
     if (item.apparatus_id === "stirring_rod") {
       const now = performance.now();
       const dt = Math.max(0.016, (now - rodLast.t) / 1000);
-      const speed = Math.hypot(x - rodLast.x, z - rodLast.z) / dt; // mm/s
+      const prevX = rodLast.x;
+      const prevZ = rodLast.z;
+      const speed = Math.hypot(x - prevX, z - prevZ) / dt; // mm/s
       rodLast = { x, z, t: now };
       const vessel = items.find((it) => {
         if (it.instance_id === item.instance_id) return false;
@@ -1660,6 +1697,42 @@ export const useLab = create<LabState>((set, get) => ({
         return x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1;
       });
       const rate = vessel ? Math.min(12, Math.max(0, speed / 20)) : 0;
+
+      // ── 刮壁（016）──────────────────────────────────────────────────────
+      // 判据三条同时成立：① 容器里有液（棒尖在液面以下）；② 棒已贴到内壁
+      // （偏离轴心 > 内半径 80%）；③ 这一段的位移以**切向**为主（不是径向捅）。
+      // 这样与「搅拌」（液面下但离壁远）和「导流」（倾倒态、棒贴外壁/瓶口、
+      // 不在液面下）三条互斥，不需要弹窗确认。累计切向位移过 15 mm（约 1/4 圈）
+      // 才算「刮到」——真实操作里也不是碰一下壁就起晶。
+      if (vessel && vessel.volume_mL > 0.05 && speed > 15) {
+        const f = footprint(vessel);
+        const rIn = Math.max(4, (f.x1 - f.x0) / 2 - 1.5);
+        const rx = x - vessel.x_mm;
+        const rz = z - vessel.z_mm;
+        const rOff = Math.hypot(rx, rz);
+        if (rOff > 0.8 * rIn) {
+          const dx = x - prevX;
+          const dz = z - prevZ;
+          const segLen = Math.hypot(dx, dz);
+          if (segLen > 1e-6) {
+            const ux = rx / Math.max(1e-6, rOff);
+            const uz = rz / Math.max(1e-6, rOff);
+            const radial = Math.abs(dx * ux + dz * uz);
+            const tangential = Math.sqrt(Math.max(0, segLen * segLen - radial * radial));
+            if (tangential > radial) {
+              const acc = (scratchAccum.get(vessel.instance_id) ?? 0) + tangential;
+              if (acc >= 15) {
+                scratchAccum.delete(vessel.instance_id);
+                scratchPending.add(vessel.instance_id);
+              } else {
+                scratchAccum.set(vessel.instance_id, acc);
+              }
+            }
+          }
+        } else {
+          scratchAccum.delete(vessel.instance_id);
+        }
+      }
       const prev = get().stirring;
       const next = vessel && rate > 0.2
         ? { rodId: item.instance_id, vesselId: vessel.instance_id, rateRadS: rate }
@@ -1894,7 +1967,7 @@ export const useLab = create<LabState>((set, get) => ({
       cake_g: number; d32_mm: number; bottleId: string;
       /** 沉淀（014）：截留进滤饼的与穿透进滤液的，各自按 mol 记 */
       precipKept: PrecipitateEntry[]; precipThrough: PrecipitateEntry[];
-      precipKeptG: number; cakeColor: string | null;
+      precipKeptG: number; crystalKeptG: number; cakeColor: string | null;
       holdUp_mL: number; holdUp: ContentsEntry[];
     }>();
     for (const it of items) {
@@ -1906,7 +1979,8 @@ export const useLab = create<LabState>((set, get) => ({
         plan.set(it.instance_id, {
           pass: 0, kept: [], through: [], liquid: [], cake_g: it.filter?.cake_g ?? 0,
           d32_mm: it.filter?.d32_mm ?? 0, bottleId: "",
-          precipKept: [], precipThrough: [], precipKeptG: 0, cakeColor: it.filter?.cake_color ?? null,
+          precipKept: [], precipThrough: [], precipKeptG: 0,
+          crystalKeptG: 0, cakeColor: it.filter?.cake_color ?? null,
           holdUp_mL: it.filter?.holdUp_mL ?? 0, holdUp: it.filter?.holdUp ?? [],
         });
         continue;
@@ -1973,16 +2047,27 @@ export const useLab = create<LabState>((set, get) => ({
         }
       }
       // 滤饼颜色 = 旧滤饼 + 新截留固相按质量加权（取不到颜色就沿用旧值）
+      // 016：未溶固体/晶体也要进混合——滤出来的若是晶体，滤饼就该是晶体色（胆矾是蓝的，
+      // 不是白纸色）。颜色取固相卡的 `color`，与晶体视觉同源。
+      const solidColors = new Map(get().solids.map((s) => [s.compound_id, s.color] as const));
+      const keptCrystalG = kept.reduce((n, s) => n + (s.origin === "crystal" ? s.mass_g : 0), 0);
       const cakeColor = blendSolidColors([
         ...(f.cake_color ? [{ color: f.cake_color, mass_g: f.cake_g }] : []),
         ...precipKept.map((p) => ({ color: p.color, mass_g: p.mol * p.molar_mass_g_mol })),
+        ...kept.map((s) => ({
+          color: solidColors.get(s.compound_id) ?? "#f2f1ea",
+          mass_g: s.mass_g,
+        })),
       ]) ?? f.cake_color ?? null;
       const cakeG = f.cake_g + keptG + precipKeptG;
-      // 新母液：滤饼长大→持液量随之增加，组成取本体液（新长出的那层吸的是本体液）
-      const newHoldVol = Math.min(it.volume_mL * 0.6, cakeG * HOLDUP_ML_PER_G);
-      const newHold = newHoldVol > 1e-9
-        ? scaleContents(it.contents, newHoldVol / Math.max(1e-9, it.volume_mL))
-        : [];
+      // ── 持液与洗涤（014 置换语义 / 016 验收 6）───────────────────────────
+      // 滤饼空隙里的液体不是「一加清水就换掉」：它是一个混合池，本拍通过的空隙体积份额
+      // 决定持液与本体液混合多少。C_new = C_old + (C_bulk − C_old)·(1 − e^{−pass/V_hold})。
+      // 这个式子在两种情形下都自洽：本体液仍是母液 → 浓度不变（没在洗）；
+      // 本体液是清水 → 按床体积指数变清，2 倍床体积后剩 13.5 %（下降 86.5 %）。
+      // 原来每拍把持液重设成本体液，等于「洗涤一步到位」，2 倍床体积的验收条件根本不存在。
+      const holdVolTotal = Math.min(it.volume_mL * 0.6, cakeG * HOLDUP_ML_PER_G);
+      const newHold = washHoldUp(f.holdUp ?? [], holdVolTotal, it.contents, pass);
       plan.set(it.instance_id, {
         pass, kept, through,
         liquid: outLiquid,
@@ -1995,8 +2080,8 @@ export const useLab = create<LabState>((set, get) => ({
             / (keptG + precipKeptG)
           : f.d32_mm,
         bottleId: bottle.instance_id,
-        precipKept, precipThrough, precipKeptG, cakeColor,
-        holdUp_mL: newHoldVol, holdUp: newHold,
+        precipKept, precipThrough, precipKeptG, crystalKeptG: keptCrystalG, cakeColor,
+        holdUp_mL: holdVolTotal, holdUp: newHold,
       });
     }
     if (plan.size === 0) return;
@@ -2026,6 +2111,7 @@ export const useLab = create<LabState>((set, get) => ({
               d32_mm: p.d32_mm,
               ...(p.cakeColor ? { cake_color: p.cakeColor } : {}),
               precipitate_g: (it.filter?.precipitate_g ?? 0) + p.precipKeptG,
+              crystal_g: (it.filter?.crystal_g ?? 0) + p.crystalKeptG,
               holdUp_mL: p.holdUp_mL,
               ...(p.holdUp.length > 0 ? { holdUp: p.holdUp } : {}),
             },
@@ -2215,10 +2301,16 @@ export const useLab = create<LabState>((set, get) => ({
     /** 本拍新生成的 H₂（活泼金属 + 水）：计量终态直接给，不经过溶解模型 */
     const madeH2 = new Map<string, number>();
     const nowMs = performance.now();
+    // 上一拍玻璃棒刮壁命中的容器（见 dragTo 的刮壁判据）：本拍消费一次即清空。
+    const scratches = new Set(scratchPending);
+    scratchPending.clear();
     const next = items.map((it) => {
-      // 广口瓶里的干粉不溶（没有水）；加热器没有内容物；破瓶不参与任何化学
-      if (it.solids.length === 0 || it.kind === "heater" || it.kind === "solid_jar") return it;
+      // 加热器与固体试剂瓶不参与固液平衡；破瓶不参与任何化学。
+      // 注意：**不再以「有没有未溶固体」为门槛**——澄清的过饱和液同样要判成核，
+      // 否则介稳区、晶种、刮壁这一整套真实体验永远不会发生（016 根因之一）。
+      if (it.kind === "heater" || it.kind === "solid_jar") return it;
       if (isBroken(it)) return it;
+      if (it.volume_mL <= 0.05) return it;
 
       // ── 活泼金属 + 水：计量终态 ──────────────────────────────────────────
       // 钠/钾在水里不是「溶解」，是不可逆反应：金属被吃掉、碱进溶液、氢气冒出来、
@@ -2251,17 +2343,21 @@ export const useLab = create<LabState>((set, get) => ({
           heat[it.instance_id] = (heat[it.instance_id] ?? 0) + res.heat_J;
         }
       }
-      if (cur.solids.length === 0) {
-        return cur === it ? it : cur;
+      // ── 熔化（016）──────────────────────────────────────────────────────
+      // 温度越过熔点：固体按换热速率熔化并吸潜热（冰水浴恒温、醋酸钠熔体都由它给出）。
+      const melt = meltStep(cur, specs, dtS);
+      if (melt.melted_g > 1e-9) {
+        changed = true;
+        if (Math.abs(melt.heat_J) > 1e-9) heat[it.instance_id] = (heat[it.instance_id] ?? 0) + melt.heat_J;
+        cur = { ...cur, contents: melt.contents, solids: melt.solids, volume_mL: melt.volume_mL };
       }
 
       const rate = stirring?.vesselId === it.instance_id ? stirring.rateRadS : 0;
       const out = dissolveStep(cur, specs, dtS, rate, capacityOf(it));
-      if (out.dissolved_g <= 0 && out.precipitated_g <= 0) {
-        return cur === it ? it : cur;
+      if (out.dissolved_g > 0) {
+        changed = true;
+        if (Math.abs(out.heat_J) > 1e-9) heat[it.instance_id] = (heat[it.instance_id] ?? 0) + out.heat_J;
       }
-      changed = true;
-      if (Math.abs(out.heat_J) > 1e-9) heat[it.instance_id] = (heat[it.instance_id] ?? 0) + out.heat_J;
       // 碳酸盐溶进酸里 → 立即按 1:1 放 CO₂（CO₃²⁻ + 2H⁺ → CO₂↑ + H₂O）。
       // 速率由 Noyes–Whitney 的溶解速率给，不另造一个「产气速率常数」；
       // 总量由酸当量封顶（酸不够时再多的碳酸钠也变不出气）。
@@ -2286,7 +2382,43 @@ export const useLab = create<LabState>((set, get) => ({
           if (dMol > 0) made.set(it.instance_id, (made.get(it.instance_id) ?? 0) + dMol);
         }
       }
-      return { ...cur, contents: out.contents, solids: out.solids, volume_mL: out.volume_mL };
+      const dissolved: BenchItem = out.dissolved_g > 0
+        ? { ...cur, contents: out.contents, solids: out.solids, volume_mL: out.volume_mL }
+        : cur;
+
+      // ── 成核与生长（016）────────────────────────────────────────────────
+      // 过饱和 → 介稳（σ<σ* 永不成核）/ 均质成核（累计到诱导期）/ 引晶（同种固体）/
+      // 刮壁（棒沿内壁移动）→ 有限速率生长。全部确定性，不掷骰。
+      const cry = crystallizationStep(dissolved, specs, dtS, {
+        scratch: scratches.has(it.instance_id),
+        stirRateRadS: rate,
+      });
+      const stateChanged = cry.nucleation !== (dissolved.nucleation ?? {});
+      if (cry.grown_g > 1e-9 || cry.events.length > 0) {
+        changed = true;
+        if (Math.abs(cry.heat_J) > 1e-9) heat[it.instance_id] = (heat[it.instance_id] ?? 0) + cry.heat_J;
+        for (const ev of cry.events) {
+          crystalBurst.set(it.instance_id, {
+            compound_id: ev.compound_id, channel: ev.channel, at: nowMs,
+          });
+          if (ev.channel !== "seed") {
+            void get().reportOp("crystallize", {
+              target_instance_id: it.instance_id,
+              payload: {
+                compound_id: ev.compound_id,
+                channel: ev.channel,
+                sigma: Math.round(ev.sigma * 1000) / 1000,
+              },
+            });
+          }
+        }
+        return {
+          ...dissolved, contents: cry.contents, solids: cry.solids,
+          volume_mL: cry.volume_mL, nucleation: cry.nucleation,
+        };
+      }
+      if (stateChanged) return { ...dissolved, nucleation: cry.nucleation };
+      return dissolved === it ? it : dissolved;
     });
     if (changed) {
       set({
@@ -2596,7 +2728,8 @@ export const useLab = create<LabState>((set, get) => ({
     for (const h of pairs) {
       const heater = get().items.find((i) => i.instance_id === h.heaterId);
       const vessel = get().items.find((i) => i.instance_id === h.vesselId);
-      if (!heater?.lit || !vessel || vessel.contents.length === 0 || isBroken(vessel)) continue;
+      // 016：只有干固体也能加热（否则「干熔三水合醋酸钠」在加热链路起点就被跳过）
+      if (!heater?.lit || !vessel || (vessel.contents.length === 0 && vessel.solids.length === 0) || isBroken(vessel)) continue;
       try {
       // 受热面积由容器几何派生（底面积 ∩ 加热网面积），不写死：
       // 烧杯 78 mm 外径 ≈ 4071 mm²；早期硬编码 0.01 m² 使升温速率虚高一倍以上。
@@ -2615,6 +2748,10 @@ export const useLab = create<LabState>((set, get) => ({
           pressure_mmHg: 760, timestamp_ms: Date.now(),
           // 015：沸腾蒸发会降低液层高度，颜色随之变浓——光程必须每拍上报
           path_mm: pathMmOf(vessel),
+          // 016：未溶/待熔固体的质量与比热——干固体也要有热容，否则永远停在环境温度。
+          // 比热取盐类晶体常见量级 0.8 J/(g·K)；卡上暂无逐物质 cp，量级差 < 2 倍，不影响相变顺序。
+          solids_mass_g: vessel.solids.reduce((m, x) => m + x.mass_g, 0),
+          solid_cp_J_per_gK: 0.8,
         }),
         // 客户端超时兜底：网关 10 s 会断，但浏览器不设上限时若服务端卡死，
         // 定时器会一直挂着 inflight，加热永久停摆且没有任何提示。
@@ -2634,13 +2771,26 @@ export const useLab = create<LabState>((set, get) => ({
       }
       const panel = fromSpeciation(d.speciation);
       panel.phenomena = d.directives;
+      // ── 暴沸飞溅（016 裁决 4：蒸发皿 + 搅拌防溅）────────────────────────
+      // 沸腾时热量从底部进来、靠对流和搅拌散开。液层薄（蒸发皿）又不搅，局部过热到
+      // 远高于沸点才成核，一冒就是一大泡，把液滴连同溶质一起带出去——这就是暴沸。
+      // 判据只用两件可观测的事：**正在沸腾** 与 **搅拌速率**；损失按蒸发通量给比例，
+      // 不是凭空扣质量（扣掉的那部分真的随液滴离开了容器）。
+      const stirRate = get().stirring?.vesselId === h.vesselId ? get().stirring!.rateRadS : 0;
+      const evaporatedMl = Math.max(0, vessel.volume_mL - d.volume_mL);
+      const lostMl = boilOverLossMl(evaporatedMl, d.volume_mL, d.boiling, stirRate);
       set((s) => {
         const hist = s.temperatureHistory[h.vesselId] ?? [];
         const nextHist = [...hist, { t: Date.now(), T_K: d.temperature_K }].slice(-120);
         return {
           items: s.items.map((it) => it.instance_id === h.vesselId
-            ? { ...it, temperature_K: d.temperature_K, volume_mL: d.volume_mL,
-              contents: Array.isArray(d.concentrated_substances) ? d.concentrated_substances : it.contents }
+            ? { ...it, temperature_K: d.temperature_K,
+              volume_mL: Math.max(0, d.volume_mL - lostMl),
+              contents: (Array.isArray(d.concentrated_substances) ? d.concentrated_substances : it.contents)
+                .map((c) => ({ ...c, volume_L: c.volume_L * (1 - (lostMl > 0 ? lostMl / Math.max(1e-9, d.volume_mL) : 0)) })),
+              // 飞溅的落点在液面：场景层据此在液面炸开一小簇液滴（复用倾倒溅落池）
+              ...(lostMl > 0 ? { splash_at_ms: Date.now(), splash_intensity: Math.min(1, lostMl / 1.6) } : {}),
+            }
             : it),
           panelByContainer: { ...s.panelByContainer, [h.vesselId]: panel },
           speciationById: { ...s.speciationById, [h.vesselId]: d.speciation },

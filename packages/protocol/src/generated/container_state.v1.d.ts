@@ -51,6 +51,22 @@ export interface ContainerState {
      * Sauter 粒径 mm（比表面积来源；缺省取事实层值）
      */
     d32_mm?: number;
+    /**
+     * 固相来源（016）：reagent=投料粉末；crystal=从溶液长出来的晶体。过滤/收率/洗涤按来源分账。
+     */
+    origin?: "reagent" | "crystal";
+    /**
+     * 晶粒中位粒径 mm（origin=crystal 时由生长模型给出）
+     */
+    d50_mm?: number;
+    /**
+     * 该固相在本温度下不再熔化（016）：不一致熔化沉出的无水盐熔点远高于水合物。
+     */
+    no_melt?: boolean;
+    /**
+     * 该固相是无水盐（016）：溶解时不释放结晶水（与水合物是两种固相）。
+     */
+    anhydrous?: boolean;
   }[];
   /**
    * 顶空表压 kPa（011：密闭容器加热/产气；负值为倒吸负压）

@@ -21,7 +21,7 @@
 
 | 实体 | 作用 | 关键字段 |
 |---|---|---|
-| `compound` | 可玩物质卡（凡入库必须可玩） | `names`(中英双语)、`formula`、`properties`、`safety`、`playable:true`、`source`、`confidence`、`review`；固相另带 `properties.precipitate`、`phase_name`（PHREEQC 相名，与 `EQUILIBRIUM_PHASES` 逐字对齐）、`phase_composition`（元素计量，用于把相量回算为化合物 mol）、`log_k`（log K，来源锚定主库 `PHASES`）、`crystal_density_g_ml`、`d50_mm`（沉降/过滤输入，表现层参数）、`element_composition`、`dissolution_gas`（溶解时释放的气体与 mol 比）、`insoluble` |
+| `compound` | 可玩物质卡（凡入库必须可玩） | `names`、`formula`、`properties`、`safety`、`playable`、`source`、`confidence`、`review`；固相另带 `precipitate`、`phase_name`（与 `EQUILIBRIUM_PHASES` 逐字对齐）、`phase_composition`、`log_k`、`crystal_density_g_ml`、`d50_mm`、`element_composition`、`dissolution_gas`、`insoluble`；016 增 `hydrate_waters`、`solubility_basis`、`melting`（`type`/`melting_temp_K`/`homogeneous_temp_K`/`enthalpy_J_per_g`/`phase_diagram`）、`nucleation`（`gamma_mJ_m2`/`gamma_method`/`sigma_star`/`sigma_star_homogeneous`/`induction_ref_s`/`level`）、`presentation.crystal_habit` |
 | `apparatus` | 实验台器材（参数单一事实源，驱动 2.5D 程序化几何/容量/物理约束） | `capacity_mL`、`graduations`、`max_temp_K`、`sealable`、`asset`、`physics`（含 `empty_mass_g` 器皿自重，天平毛重项）；加热器材加 `heating`（`power_W` 标称功率带来源、`kind` 热源类型）；`type` 枚举含 `reagent_bottle`（细颈试剂瓶，装以浓度定义的瓶装溶液） |
 | `reaction_rule` | 条件化真实反应（核心） | `equilibrium`/`kinetics`/`thermo`(定量)、`applicability`、`numerics`、`effects`、`endpoint`（计量终态通道：`emission.elements` 焰色元素引用、`qualitative` 文案词、`gas_product`、`heat_kJ_per_extent`）、`source`/`confidence`/`ai_crosscheck`、`data_class` |
 | `thermal_constants` | 热演化与相变物理常数（`st.thermal_constants.v1`，物理层，与化学事实层分列、来源锚定） | `constants`（`antoine_water` A/B/C+convention、`water_cp`、`water_enthalpy_vaporization`、`heat_loss_coeff` 等，auth 源 NIST/IAPWS；标为近似者明确标注） |
@@ -35,7 +35,8 @@
 | `operation_event` | 操作原语事件（`st.operation_event.v1`）：取放/倾倒/倾角/称量/加固体/逐滴/搅拌/点火/灭火，物理量由操作产生无预设配比 | `event_id`、`op_type`、`source/target_instance_id`、`payload`（含 `mass_g`/`tare_g`/`drop_count`/`stir_rate_rad_s`/`power_W`）、`timestamp_ms`；坐标 `position_mm` 为正立面 `{x, z}`（台面左右 + 纵深），`y` 由支撑面派生 |
 | `container_state` | 容器实时状态 WS 定向推送（`st.container_state.v1`）：按 `container_id` 定向、替换旧全局广播 | `container_id`、`speciation`、`directives[]`、`solve_latency_ms`、`solver_version` |
 | `device_graph` | 装置连接图（`st.device_graph.v1`，011 定义契约）：**摆放与连接正交**——`bench_world` 管 x/z 位置，本实体管图拓扑与逐口物理 | `ports[]`（`port_id`/`instance_id`/`kind`/`inner_dia_mm`）、`joints[]`（`type`/`seal_quality`/`leak_area_mm2`/`insert_depth_mm`/`coax_offset_mm`/`size_fit`/`wetted`/`clamped`）、`vessels[]`（`headspace_mL`/`pressure_gauge_kPa`/`gas{air,co2,h2}`/`open`/`damage`）、`timestamp_ms`。承载「漏气 / 塞飞 / 炸裂」的物理状态；密封质量是随时间演化的量，需独立推送与内容寻址键，故不塞进 `bench_world` |
-| `bench_snapshot` | 台面快照（`st.bench_snapshot.v1`，010 起取代旧实验报告）：**汇编投影，非事实层**，只记「此刻台面是什么」 | `snapshot_id`（内容寻址）、`containers[]`（含 `speciation` 引用与 `solids[]`）、`items[]`、`source_refs[]`；数值零加工、逐条回指上游 |
+| `bench_snapshot` | 台面快照（`st.bench_snapshot.v1`，010 起取代旧实验报告）：**汇编投影，非事实层**，只记「此刻台面是什么」 | `snapshot_id`（内容寻址）、`containers[]`（含 `speciation` 与 `solids[]`；`solids[]` 带 `origin`、`d32_mm`/`d50_mm`、`no_melt`/`anhydrous`）、`items[]`、`source_refs[]`；数值零加工、逐条回指上游 |
+| `phase_diagram` | 二元盐–水相图（`st.phase_diagram.v1`，016）：把溶解度、水合物身份与熔化路径连成显式关系，引擎只插值 | `diagram_id`/`system`/`salt`、`hydrate`（`waters`/`composition_wt`）、`liquidus[]`（`branch`+`w_salt`/`temperature_K`）、`special_points`（共晶/peritectic）、`source`；与卡上 `melting.phase_diagram` 双向引用 |
 
 **规划中实体（schemas/ 尚无对应文件）**：暂无。`device_graph` 的 schema 已发布，但当前没有生产端：011 的密封/漏气/压强由前端 `joints` 与 `devicePhysics` 纯函数层承担，图结构（多容器连通、串并联管路）尚未启用（见 spec-015 阶段 E）。011 把 `device_graph` 从规划移入现行（见上表），此前列出的其余实体均已发布。
 

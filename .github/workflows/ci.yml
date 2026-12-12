@@ -37,6 +37,8 @@ jobs:
         run: packages/gateway/node_modules/.bin/tsx tests/device-physics/physics2d.test.mjs
       - name: 装置状态机单测（敞口不建压/塞严才顶飞/干烧必裂/热震判据/裂纹窗口）
         run: packages/gateway/node_modules/.bin/tsx tests/device-physics/device-state.test.mjs
+      - name: 结晶与提纯单测（水合物计量/收率/介稳/诱导期形式/引晶/刮壁/生长/相图）
+        run: packages/gateway/node_modules/.bin/tsx tests/crystallization/test.mjs
 
   content-validate:
     runs-on: ubuntu-latest
@@ -55,6 +57,8 @@ jobs:
         run: python3 tools/stamp-flame-lines.py --check
       - name: 能力承接清单（每条能力有判据与落点，排除项必须给理由）
         run: python3 tools/capability-check.py
+      - name: 成核参数复算（γ 由既有溶解度+密度导出，存档值不得漂移）
+        run: python3 tools/derive-nucleation.py --check
       - name: 物质视觉判定（元素/价态/谱归属一致，级别只降不升）
         run: python3 tools/visual-resolve.py
       - name: 视觉判定回归（价态隔离、弱吸收、注入错误必红、抽检台账覆盖）

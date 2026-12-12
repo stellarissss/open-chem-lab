@@ -10,6 +10,7 @@ import SpeciesPanel from "./SpeciesPanel";
 import SnapshotPanel from "./SnapshotPanel";
 import TemperatureAxis from "./TemperatureAxis";
 import { balanceReadingOf, shapeOf, solveContainer, useLab, type NearbyAction } from "./lab";
+import { crystalYieldOf } from "./benchSolids";
 import { LabStage, type StageStats } from "./scene/stage";
 import type { ShelfReagent } from "./scene/bench";
 
@@ -326,8 +327,13 @@ export default function BenchScene() {
         const panel = st.selectedPanel;
         const isBalance = sel?.apparatus_id === "electronic_balance";
         const bal = sel && isBalance ? balanceReadingOf(sel, st.items, st.solids) : null;
+        // 016：晶体与投料粉末分开读——「晶体 12.4 g · 收率 78%」是提纯链的落点，
+        // 投料粉末仍读「未溶」，两者混成一个数会让玩家以为粉末也能当中产物。
+        const cy = sel ? crystalYieldOf(sel, st.solids) : null;
+        const reagentG = sel
+          ? sel.solids.filter((x) => x.origin !== "crystal").reduce((n, x) => n + x.mass_g, 0) : 0;
         const key = sel
-          ? `${sel.instance_id}|${sel.label}|${(sel.volume_mL ?? 0).toFixed(1)}|${Number.isFinite(panel?.ph) ? panel!.ph!.toFixed(2) : "-"}|${(sel.temperature_K ?? 0).toFixed(1)}|${bal ? bal.reading_g : ""}`
+          ? `${sel.instance_id}|${sel.label}|${(sel.volume_mL ?? 0).toFixed(1)}|${Number.isFinite(panel?.ph) ? panel!.ph!.toFixed(2) : "-"}|${(sel.temperature_K ?? 0).toFixed(1)}|${bal ? bal.reading_g : ""}|${cy?.crystal_g.toFixed(2) ?? ""}|${cy?.yield_frac.toFixed(3) ?? ""}|${reagentG.toFixed(2)}|${sel.filter?.cake_g ?? ""}|${sel.filter?.crystal_g ?? ""}`
           : "";
         if (key !== lastKey) {
           lastKey = key;
@@ -338,11 +344,18 @@ export default function BenchScene() {
               ? (bal.reading_g === null
                 ? `超量程 EEEE（量程 ${bal.capacity_g} g）`
                 : `${bal.reading_g.toFixed(2)} g${sel.tare_g ? " · 已去皮" : ""}`)
-              : `${(sel.volume_mL ?? 0) > 0 ? `${sel.volume_mL.toFixed(1)} mL` : "空"}`
+              : sel.apparatus_id === "funnel_60mm" && (sel.filter?.cake_g ?? 0) > 1e-3
+                // 漏斗是通道不是容器（D-011-24）：它该读的是**滤饼**，不是「剩多少毫升」。
+                // 晶体截留量单独给（016），玩家才看得出「滤出来的是晶体」而不是一坨渣。
+                ? `滤饼 ${(sel.filter!.cake_g).toFixed(2)} g`
+                  + ((sel.filter?.crystal_g ?? 0) > 1e-3 ? `（晶体 ${sel.filter!.crystal_g!.toFixed(2)} g）` : "")
+                  + ` · 滤液 ${(sel.filter?.filtrate_mL ?? 0).toFixed(0)} mL`
+                : `${(sel.volume_mL ?? 0) > 0 ? `${sel.volume_mL.toFixed(1)} mL` : "空"}`
                 + (panel && Number.isFinite(panel.ph) ? ` · pH ${panel.ph.toFixed(2)}` : "")
                 + ` · ${((sel.temperature_K ?? 273.15) - 273.15).toFixed(1)} °C`
-                + (sel.solids.length > 0
-                  ? ` · 未溶 ${sel.solids.reduce((n, x) => n + x.mass_g, 0).toFixed(2)} g` : ""),
+                + (cy && cy.crystal_g > 1e-6
+                  ? ` · 晶体 ${cy.crystal_g.toFixed(2)} g · 收率 ${(cy.yield_frac * 100).toFixed(0)}%` : "")
+                + (reagentG > 1e-6 ? ` · 未溶 ${reagentG.toFixed(2)} g` : ""),
           } : null);
         }
       }

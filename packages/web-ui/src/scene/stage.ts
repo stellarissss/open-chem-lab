@@ -32,7 +32,7 @@ import {
 } from "./tools";
 import { solidHeap } from "../benchPhysics";
 import {
-  blendSolidColors, sedimentThicknessMm, settleTauS, stokesSettlingMmS,
+  blendSolidColors, crystalVisualOf, sedimentThicknessMm, settleTauS, stokesSettlingMmS,
 } from "../benchSolids";
 import { hash32, seededRandom, tiltOnDebris } from "../devicePhysics";
 import { spoonFillFromHold, tiltFromPointer } from "../benchPhysics";
@@ -144,6 +144,9 @@ export class LabStage {
   private readonly shelfObjects = new Group();
   private readonly overlays = new Group();
   private readonly splash = new SplashPool(160);
+  /** 每条暴沸事件只播一次溅落（按时刻去重，不按帧）。 */
+  private readonly splashSeen = new Map<string, number>();
+  private readonly tmpSplashPoint = new Vector3();
   private readonly stream = new PourStream();
   private readonly dragGhost: Mesh;
   private readonly dragBadge: Mesh;
@@ -364,9 +367,11 @@ export class LabStage {
       const p = spots.get(apparatusId);
       if (!p) return;
       const shape = shapeFor(apparatusId);
+      const shelfAp = useLab.getState().apparatus.find((a) => a.apparatus_id === apparatusId);
       const v = new VesselObject({
         id: `shelf:${apparatusId}`, apparatusId, shape, label: apparatusId,
         capacityMl: shape.capacity_mL,
+        material: shelfAp?.physics?.material,
       });
       v.root.position.set(p.x, p.y, p.z);
       v.root.userData.shelfApparatus = apparatusId;
@@ -502,13 +507,34 @@ export class LabStage {
 
   /** 容器里的未溶固体：按休止角堆在杯底（质量来自 store，形状来自事实层粒径/堆密度）。 */
   private applyVesselSolids(vessel: VesselObject, item: BenchItem): void {
-    if (item.solids.length === 0) { vessel.setSolids(0, 0, "#f2f1ea"); return; }
-    const top = item.solids.reduce((a, b) => (b.mass_g > a.mass_g ? b : a));
-    const spec = useLab.getState().solids.find((s) => s.compound_id === top.compound_id);
-    if (!spec) { vessel.setSolids(0, 0, "#f2f1ea"); return; }
-    const heap = solidHeap(top.mass_g, spec.bulk_density_g_ml, spec.angle_of_repose_deg,
-      Math.max(3, vessel.shape.width_mm / 2 - 3));
-    vessel.setSolids(heap.radius_mm, heap.height_mm, spec.color);
+    if (item.solids.length === 0) {
+      vessel.setSolids(0, 0, "#f2f1ea");
+      vessel.setCrystals(0, 0, "#ffffff", "powder");
+      return;
+    }
+    const cats = useLab.getState().solids;
+    // 016：投料粉末与长出来的晶体分两种形态画——粉末是休止角锥，晶体是按晶习的一簇晶面。
+    // 「无源不画」在这里自然成立：没有 origin=crystal 的固相，就没有任何晶体视觉。
+    const grown = item.solids.filter((x) => x.origin === "crystal");
+    const powder = item.solids.filter((x) => x.origin !== "crystal");
+
+    const topPowder = powder.length ? powder.reduce((a, b) => (b.mass_g > a.mass_g ? b : a)) : null;
+    const specPowder = topPowder ? cats.find((s) => s.compound_id === topPowder.compound_id) : null;
+
+    // 有源才可画（验收 7）：判定在纯函数里，测试能直接断言「没有 origin=crystal 就没有晶体」
+    const cv = crystalVisualOf(grown, cats);
+    if (cv) {
+      vessel.setCrystals(cv.mass_g, cv.d50_mm, cv.color, cv.habit);
+    } else {
+      vessel.setCrystals(0, 0, "#ffffff", "powder");
+    }
+    if (topPowder && specPowder) {
+      const heap = solidHeap(topPowder.mass_g, specPowder.bulk_density_g_ml, specPowder.angle_of_repose_deg,
+        Math.max(3, vessel.shape.width_mm / 2 - 3));
+      vessel.setSolids(heap.radius_mm, heap.height_mm, specPowder.color);
+    } else {
+      vessel.setSolids(0, 0, "#f2f1ea");
+    }
   }
 
   /**
@@ -781,6 +807,7 @@ export class LabStage {
           capacityMl: shape.capacity_mL,
           // 刻度来自 apparatus 卡（单一事实源）；卡片缺失时不画，而不是本地编一套
           graduations: state.apparatus.find((a) => a.apparatus_id === item.apparatus_id)?.graduations,
+          material: state.apparatus.find((a) => a.apparatus_id === item.apparatus_id)?.physics?.material,
         });
         vessel.attachHelpers(this.overlays);
         this.scene.add(vessel.root);
@@ -884,6 +911,18 @@ export class LabStage {
         rt.vessel.applyState(item.volume_mL, this.dimmedBySettling(aged, coverage), item.temperature_K);
       }
       this.applyVesselSolids(rt.vessel, item);
+      // 暴沸飞溅（016）：求解侧只报「哪一刻、多强」，液滴从液面炸开——同一个溅落池，
+      // 与倾倒落点共用（04 §七）。同一时刻只播一次。
+      const spAt = item.splash_at_ms ?? 0;
+      if (spAt > 0 && this.splashSeen.get(item.instance_id) !== spAt) {
+        this.splashSeen.set(item.instance_id, spAt);
+        const baseY = supportYOf(item, state.items) + rt.vessel.level + 2;
+        this.splash.burst(
+          this.tmpSplashPoint.set(item.x_mm, baseY, item.z_mm),
+          Math.min(1, item.splash_intensity ?? 0.5),
+          6 + Math.round(10 * (item.splash_intensity ?? 0.5)),
+        );
+      }
       // 悬浮颗粒逐帧下沉（014）：不能挂在签名变化里，否则「有状态变化才动一下」像被冻住
       rt.vessel.tickFloc(this.clock() / 1000);
       // 损毁表现（011 §8）：已碎 → 容器消失（只剩台面上的碎片）；已裂 → 加一条裂纹线

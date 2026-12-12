@@ -39,6 +39,7 @@ SCHEMA_MAP = {
     "visual_audit": "visual_audit.v1.schema.json",
     "flame_lines": "flame_lines.v1.schema.json",
     "capability_ledger": "capability_ledger.v1.schema.json",
+    "phase_diagram": "phase_diagram.v1.schema.json",
 }
 
 # 焰色数据层的元素集合：反应卡的 endpoint.emission.elements 必须在这里有落点。
@@ -117,6 +118,39 @@ def guard_compound(data: dict, path: Path, spectra_ids: set[str] | None = None) 
         if ind["species_base"] not in spectra_ids:
             fail(f"护栏拒绝 {path.name}: indicator.species_base="
                  f"{ind['species_base']!r} 无谱记录")
+
+    # 016 成核覆盖率：凡有溶解度曲线的固体都必须有 derived/measured 的 γ 与 σ*。
+    # 这条不是「建议」，是把「新物质入库零改码」变成可判定的门：有曲线 → 必须能算成核。
+    props = data.get("properties") or {}
+    if props.get("solubility_curve") and not props.get("insoluble") and props.get("phase") == "solid":
+        nuc = props.get("nucleation") or {}
+        if not nuc:
+            fail(f"护栏拒绝 {path.name}: 有溶解度曲线但缺 properties.nucleation（γ 覆盖率未达标）")
+        else:
+            g = nuc.get("gamma_mJ_m2")
+            if not isinstance(g, (int, float)) or not (0.5 <= g <= 150):
+                fail(f"护栏拒绝 {path.name}: gamma={g} 超出物理带 0.5–150 mJ/m²")
+            if nuc.get("level") not in ("measured", "derived"):
+                fail(f"护栏拒绝 {path.name}: nucleation.level={nuc.get('level')!r} "
+                     f"须为 measured/derived（estimated 不得作为唯一依据）")
+            ss, ssh = nuc.get("sigma_star"), nuc.get("sigma_star_homogeneous")
+            if ss is None or ss <= 0:
+                fail(f"护栏拒绝 {path.name}: 缺 sigma_star")
+            # 有效阈值只能比均质上界更紧，不能更松——放宽阈值等于让晶体凭空出现
+            elif ssh is not None and ss > ssh * (1 + 1e-9):
+                fail(f"护栏拒绝 {path.name}: sigma_star={ss} > 均质上界 {ssh}（阈值被放宽）")
+    # 016 水合物计量：声明了结晶水的卡，其摩尔质量必须大于无水物（否则 n 与式量矛盾）
+    n_w = props.get("hydrate_waters")
+    if isinstance(n_w, int) and n_w > 0:
+        m = props.get("molar_mass_g_mol")
+        if not m or m <= n_w * 18.015:
+            fail(f"护栏拒绝 {path.name}: hydrate_waters={n_w} 与摩尔质量 {m} 矛盾")
+
+    # 016 相图引用必须落到真实文件
+    melting = props.get("melting") or {}
+    pd = melting.get("phase_diagram")
+    if pd and not (path.parents[3] / "phase-diagrams" / Path(pd).name).exists():
+        fail(f"护栏拒绝 {path.name}: melting.phase_diagram={pd!r} 指向的文件不存在")
 
 
 def guard_apparatus(data: dict, path: Path) -> None:
@@ -328,6 +362,38 @@ def main() -> int:
         elif kind == "reaction_rule":
             guard_rule(data, path, seen_rules)
         # thermal_constants：schema 校验已覆盖结构，护栏在物理单测中做（数值自检）
+
+    # 016 相图数据层：二元相图与物质卡互为引用，两边都要指向对方，避免单边漂移。
+    phase_dir = root / "content" / "phase-diagrams"
+    diagrams: dict[str, dict] = {}
+    if phase_dir.exists():
+        for path in sorted(phase_dir.glob("*.json")):
+            rel = path.relative_to(root).as_posix()
+            data = validate_instance(path, validators["phase_diagram"], rel)
+            if data is None:
+                continue
+            checked["phase_diagram"] += 1
+            diagrams[rel] = data
+            sp = data.get("special_points") or {}
+            eut, per = sp.get("eutectic"), sp.get("peritectic")
+            if eut and per and not eut["temperature_K"] < per["temperature_K"]:
+                fail(f"相图 {rel}: 共晶温度须低于 peritectic 温度")
+            hyd = data.get("hydrate")
+            if hyd:
+                comp = hyd["composition_wt"]
+                if not 0 < comp < 1:
+                    fail(f"相图 {rel}: hydrate.composition_wt 须在 (0,1)")
+
+    for rel, data in diagrams.items():
+        salt = data.get("salt")
+        card_paths = list(rules_dir.rglob(f"{salt}.json"))
+        if not card_paths:
+            fail(f"相图 {rel}: salt={salt!r} 找不到对应物质卡")
+            continue
+        card = load_json(card_paths[0]) or {}
+        melting = (card.get("properties") or {}).get("melting") or {}
+        if melting.get("phase_diagram") != rel.replace("content/", ""):
+            fail(f"相图 {rel}: 物质卡 {salt} 的 melting.phase_diagram 未指回本文件")
 
     total = sum(checked.values())
     if not total:

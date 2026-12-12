@@ -87,6 +87,28 @@
             "type": "number",
             "exclusiveMinimum": 0,
             "description": "Sauter 粒径 mm（比表面积来源；缺省取事实层值）"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "reagent",
+              "crystal"
+            ],
+            "default": "reagent",
+            "description": "固相来源（016）：reagent=投料粉末；crystal=从溶液长出来的晶体。过滤/收率/洗涤按来源分账。"
+          },
+          "d50_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "晶粒中位粒径 mm（origin=crystal 时由生长模型给出）"
+          },
+          "no_melt": {
+            "type": "boolean",
+            "description": "该固相在本温度下不再熔化（016）：不一致熔化沉出的无水盐熔点远高于水合物。"
+          },
+          "anhydrous": {
+            "type": "boolean",
+            "description": "该固相是无水盐（016）：溶解时不释放结晶水（与水合物是两种固相）。"
           }
         }
       }

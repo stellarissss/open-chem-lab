@@ -1,0 +1,134 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "potassium_alum_dodecahydrate",
+  "names": {
+    "zh": "十二水合硫酸铝钾",
+    "en": "potassium aluminium alum dodecahydrate",
+    "common": "明矾"
+  },
+  "formula": "KAl(SO4)2·12H2O",
+  "cas_number": "7784-24-9",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 474.39,
+    "density_g_ml": 1.757,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "crystal_density_g_ml": 1.757,
+    "bulk_density_g_ml": 1.0,
+    "d32_mm": 0.3,
+    "angle_of_repose_deg": 34,
+    "hydrate_waters": 12,
+    "solubility_basis": "anhydrous_per_100g_water",
+    "solubility": "易溶且温度敏感：20 °C 13.66 g 无水物 / 100 g 水（≈ 25.1 g 十二水合物），80 °C 103.1 g，100 °C 421.9 g。冷却结晶可得规整八面体。",
+    "solubility_curve": [
+      {
+        "temperature_K": 273.15,
+        "g_per_100g_water": 5.22
+      },
+      {
+        "temperature_K": 283.15,
+        "g_per_100g_water": 9.16
+      },
+      {
+        "temperature_K": 293.15,
+        "g_per_100g_water": 13.66
+      },
+      {
+        "temperature_K": 303.15,
+        "g_per_100g_water": 19.29
+      },
+      {
+        "temperature_K": 313.15,
+        "g_per_100g_water": 27.3
+      },
+      {
+        "temperature_K": 323.15,
+        "g_per_100g_water": 36.5
+      },
+      {
+        "temperature_K": 333.15,
+        "g_per_100g_water": 51.3
+      },
+      {
+        "temperature_K": 343.15,
+        "g_per_100g_water": 71.97
+      },
+      {
+        "temperature_K": 353.15,
+        "g_per_100g_water": 103.1
+      },
+      {
+        "temperature_K": 363.15,
+        "g_per_100g_water": 187.8
+      },
+      {
+        "temperature_K": 373.15,
+        "g_per_100g_water": 421.9
+      }
+    ],
+    "solubility_source": {
+      "kind": "authoritative_db",
+      "ref": "Chemister 溶解度数据集（KAl(SO4)2·12H2O，无水盐口径）/ CRC Handbook alum 条目",
+      "endpoint": null,
+      "license": "reference values (facts)",
+      "version": null,
+      "snapshot_date": "2026-12-12",
+      "sha256": null
+    },
+    "diffusivity_m2_s": 6e-10,
+    "diffusivity_note": "大离子（KAl(SO4)2）在水中扩散系数较低，约 0.55–0.65e-9 m²/s（估计值，用于生长速率上限）",
+    "element_composition": {
+      "K": 1,
+      "Al": 1,
+      "S(6)": 2
+    },
+    "strong_electrolyte": true,
+    "nucleation": {
+      "gamma_mJ_m2": 5.283,
+      "gamma_method": "mersmann",
+      "gamma_source": {
+        "kind": "computed",
+        "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
+      },
+      "sigma_star": 0.05,
+      "sigma_star_homogeneous": 0.7778,
+      "induction_ref_s": 10,
+      "level": "derived",
+      "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=3703.7, c_eq=602.6 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
+    }
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "无 GHS 危害分类；铝盐大量摄入有神经毒性争议（非实验台场景）。"
+  },
+  "presentation": {
+    "appearance": "无色透明八面体晶体",
+    "solid_color": "#f0f4f7",
+    "crystal_habit": "octahedral",
+    "notes": "晶体密度 1.757 g/cm³，堆密度约 1.0 g/mL。慢速冷却时八面体晶面清晰，是晶习渲染的基准物。",
+    "color_source": "colorless"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "Chemister / CRC Handbook（溶解度曲线）；晶体密度与晶习见无机化学实验教材（明矾晶体培养）",
+    "endpoint": null,
+    "license": "reference values",
+    "version": null,
+    "snapshot_date": "2026-12-12",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "溶解度 11 点均为直接测量值（无水物口径）；hydrate_waters=12 由化学式给出，化学计量组成 0.544 wt% 由身份常数算出。"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-12",
+    "ai_crosscheck": "content/ai-crosscheck/solubility/potassium_alum_dodecahydrate.json"
+  },
+  "rule_revision": 2,
+  "playable": true
+}

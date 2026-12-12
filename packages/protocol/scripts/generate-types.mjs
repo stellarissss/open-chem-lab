@@ -24,6 +24,7 @@ const SCHEMAS = [
   ["operation_event.v1.schema.json", "OperationEventV1"],
   ["container_state.v1.schema.json", "ContainerStateV1"],
   ["device_graph.v1.schema.json", "DeviceGraphV1"],
+  ["phase_diagram.v1.schema.json", "PhaseDiagramV1"],
 ];
 
 await mkdir(outDir, { recursive: true });
@@ -36,6 +37,7 @@ for (const [file, declareName] of SCHEMAS) {
     bannerComment: `// GENERATED from schemas/${file} — DO NOT EDIT. Run pnpm build:types.`,
     additionalProperties: false,
     format: true,
+    cwd: schemasDir,
   });
   const outName = file.replace(/\.schema\.json$/, ".d.ts");
   await writeFile(path.join(outDir, outName), ts, "utf8");

@@ -121,6 +121,9 @@ class Handler(BaseHTTPRequestHandler):
                     timestamp_ms=int(payload.get("timestamp_ms", 0)),
                     # 溶解/结晶热（正=放热）：由前端按焦耳数搬运，换算成温度在这里做
                     extra_heat_J=float(payload.get("extra_heat_J", 0.0)),
+                    # 016：干固体也要能升温（否则相变永远不发生）
+                    solids_mass_g=float(payload.get("solids_mass_g", 0.0)),
+                    solid_cp_J_per_gK=float(payload.get("solid_cp_J_per_gK", 0.8)),
                     # 光程跟着体积一起变：热蒸发改变液层高度，颜色必须同步
                     path_mm=payload.get("path_mm"),
                 )

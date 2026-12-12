@@ -1,0 +1,59 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "crystallizing_dish_90mm",
+  "names": {
+    "zh": "结晶皿 90 mm",
+    "en": "Crystallizing Dish 90 mm"
+  },
+  "type": "crystallizing_dish",
+  "capacity_mL": 100,
+  "graduations": [],
+  "max_temp_K": 973.15,
+  "sealable": false,
+  "asset": "assets/apparatus/crystallizing_dish_90mm.svg",
+  "physics": {
+    "wall_thickness_mm": 2.2,
+    "thermal_shock_sensitive": true,
+    "max_pressure_kPa": 101.3,
+    "notes": "硼硅玻璃结晶皿：口径 90 mm、高约 30 mm、容量约 100 mL。矮而宽、玻璃透明，是为了**看得见晶体长出来**——结晶观察不用瓷皿（不透明）。可直接加热，但厚壁急冷仍会裂。",
+    "empty_mass_g": 78,
+    "material": "borosilicate_3_3",
+    "thermal_shock_limit_K": 120
+  },
+  "render": {
+    "height_mm": 30,
+    "width_mm": 90,
+    "baseline_frac": 0.97,
+    "mouth_frac": 0.08,
+    "liquid_top_frac": 0.36,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规 90 mm 硼硅玻璃结晶皿规格（口径 90 mm / 高约 30 mm / 容量约 100 mL / 自重约 78 g）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-12",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规硼硅玻璃结晶皿规格",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-12",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准实验器材规格，参数取自公开产品规格"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-12",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1
+}

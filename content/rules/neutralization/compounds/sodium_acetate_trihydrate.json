@@ -1,0 +1,123 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "sodium_acetate_trihydrate",
+  "names": {
+    "zh": "三水合醋酸钠",
+    "en": "sodium acetate trihydrate",
+    "common": "热冰"
+  },
+  "formula": "CH3COONa·3H2O",
+  "cas_number": "6131-90-4",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 136.08,
+    "density_g_ml": 1.45,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "crystal_density_g_ml": 1.45,
+    "bulk_density_g_ml": 0.9,
+    "d32_mm": 0.3,
+    "angle_of_repose_deg": 35,
+    "hydrate_waters": 3,
+    "solubility_basis": "anhydrous_per_100g_water",
+    "solubility": "极易溶：20 °C 约 123.3 g 无水物 / 100 g 水（≈ 204 g 三水合物），升温略增（58 °C 约 137 g）。注意 152 g/100 g 水是三水合物的化学计量组成（60.28 wt% 无水盐），不是溶解度——两者差 9% 正是不一致熔化的物理来源。",
+    "solubility_curve": [
+      { "temperature_K": 273.15, "g_per_100g_water": 119.0 },
+      { "temperature_K": 283.15, "g_per_100g_water": 121.0 },
+      { "temperature_K": 293.15, "g_per_100g_water": 123.3 },
+      { "temperature_K": 303.15, "g_per_100g_water": 125.5 },
+      { "temperature_K": 313.15, "g_per_100g_water": 129.5 },
+      { "temperature_K": 323.15, "g_per_100g_water": 133.5 },
+      { "temperature_K": 331.15, "g_per_100g_water": 136.5 },
+      { "temperature_K": 333.15, "g_per_100g_water": 137.2 },
+      { "temperature_K": 353.15, "g_per_100g_water": 148.0 },
+      { "temperature_K": 373.15, "g_per_100g_water": 162.9 }
+    ],
+    "solubility_source": {
+      "kind": "authoritative_db",
+      "ref": "CRC Handbook of Chemistry and Physics（sodium acetate solubility, anhydrous basis）/ Seidell, Solubilities of Inorganic and Metal Organic Compounds",
+      "endpoint": null,
+      "license": "reference values (facts)",
+      "version": "CRC 97th / Seidell 4th",
+      "snapshot_date": "2026-12-12",
+      "sha256": null
+    },
+    "melting": {
+      "type": "incongruent",
+      "melting_temp_K": 331.15,
+      "peritectic_composition_wt": 0.6028,
+      "homogeneous_temp_K": 350.75,
+      "enthalpy_J_per_g": 264,
+      "phase_diagram": "phase-diagrams/naoac-water.json",
+      "source": {
+        "kind": "literature",
+        "ref": "Salzmann et al., Extensive screening of nucleating agents for SAT PCM (2024): 58 °C incongruent melting, 226–264 J/g；NaOAc–H2O 相图 peritectic 于 58 °C、共晶 −18 °C @ 0.233 wt；均相熔体需 ≥77.6 °C",
+        "endpoint": null,
+        "license": "literature values",
+        "version": null,
+        "snapshot_date": "2026-12-12",
+        "sha256": null
+      }
+    },
+    "nucleation": {
+      "gamma_mJ_m2": 55.6,
+      "gamma_method": "measured",
+      "gamma_source": {
+        "kind": "literature",
+        "ref": "Wei & Ohsasa, Supercooling and Solidification Behavior of Phase Change Material, ISIJ Int. 50 (2010) 1265：由 89 K 最大过冷度反推 SAT 固-液界面能 5.56e-2 J/m²",
+        "endpoint": null,
+        "license": "literature values",
+        "version": null,
+        "snapshot_date": "2026-12-12",
+        "sha256": null
+      },
+      "sigma_star": 1.0,
+      "sigma_star_homogeneous": 1.0,
+      "induction_ref_s": 10,
+      "level": "measured",
+      "note": "熔体结晶，驱动力用无量纲过冷度 σ = ΔT/ΔT_max（ΔT_max = 89 K，实测最大过冷）。σ* = 1 表示常温烧杯里不可能自发成核——这正是「热冰」可稳定过冷数小时的原因；引晶与刮壁绕过诱导期。"
+    },
+    "diffusivity_m2_s": 1.2e-9,
+    "diffusivity_note": "醋酸根在 25 °C 水中的扩散系数约 1.1–1.3e-9 m²/s（文献估计值，用于生长速率上限）",
+    "element_composition": {
+      "Na": 1,
+      "Acetate": 1
+    },
+    "pka": 4.76,
+    "weak_base": true,
+    "strong_electrolyte": true
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "无 GHS 危害分类。熔体温度 58 °C，接触不致烫伤；过冷液引晶时放热迅速，勿密闭。"
+  },
+  "presentation": {
+    "appearance": "无色透明晶体（针状/片状），熔体为无色液体",
+    "solid_color": "#eef3f6",
+    "crystal_habit": "needle",
+    "notes": "晶体密度 1.45 g/cm³、堆密度 0.9 g/mL。结晶时放出 264 J/g 潜热，可使体系自行升温到 58 °C。",
+    "color_source": "colorless"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook（无水物溶解度曲线）；Salzmann 2024（不一致熔化与相变焓）；Wei & Ohsasa 2010（界面能与过冷度）",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "CRC 97th",
+    "snapshot_date": "2026-12-12",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "溶解度取 CRC 无水物口径实测；152 与 137 两组数分列、口径不同（化学计量 vs 相平衡），差异作为相分离来源保留，不删不标 estimated（016 前置调查裁决一）。γ 为文献实测值。"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-12",
+    "ai_crosscheck": "content/ai-crosscheck/solubility/sodium_acetate_trihydrate.json"
+  },
+  "rule_revision": 1,
+  "playable": true
+}

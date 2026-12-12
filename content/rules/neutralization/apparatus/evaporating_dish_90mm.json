@@ -1,0 +1,59 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "evaporating_dish_90mm",
+  "names": {
+    "zh": "蒸发皿 90 mm",
+    "en": "Evaporating Dish 90 mm"
+  },
+  "type": "evaporating_dish",
+  "capacity_mL": 70,
+  "graduations": [],
+  "max_temp_K": 973.15,
+  "sealable": false,
+  "asset": "assets/apparatus/evaporating_dish_90mm.svg",
+  "physics": {
+    "wall_thickness_mm": 2.6,
+    "thermal_shock_sensitive": true,
+    "max_pressure_kPa": 101.3,
+    "notes": "瓷蒸发皿：口径 90 mm、高约 40 mm、容量约 70 mL，自重约 60 g。瓷可直火加热到 700 ℃，但厚壁受热不均，急冷会炸裂——浓缩时局部过热还会暴沸溅出，需要搅拌（spec-016 裁决 4）。",
+    "empty_mass_g": 60,
+    "material": "porcelain",
+    "thermal_shock_limit_K": 150
+  },
+  "render": {
+    "height_mm": 40,
+    "width_mm": 90,
+    "baseline_frac": 0.97,
+    "mouth_frac": 0.08,
+    "liquid_top_frac": 0.42,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规 90 mm 瓷蒸发皿规格（口径 90 mm / 高约 40 mm / 容量约 70 mL / 自重约 60 g）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-12",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规瓷蒸发皿规格",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-12",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准实验器材规格，参数取自公开产品规格"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-12",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1
+}

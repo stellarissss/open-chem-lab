@@ -1,0 +1,73 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "ice",
+  "names": {
+    "zh": "冰",
+    "en": "ice",
+    "common": "冰块"
+  },
+  "formula": "H2O",
+  "cas_number": "7732-18-5",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 18.015,
+    "density_g_ml": 0.917,
+    "reference_temp_K": 273.15,
+    "phase": "solid",
+    "crystal_density_g_ml": 0.917,
+    "bulk_density_g_ml": 0.55,
+    "d32_mm": 8,
+    "angle_of_repose_deg": 40,
+    "insoluble": true,
+    "solubility_note": "冰不在水中「溶解」——它在 0 °C 熔化。因此不给溶解度曲线，走 melting 相变路径：只要还有冰，体系温度被钉在 0 °C；冰化完才按牛顿冷却回升。这是冰水浴恒温的物理来源，不是外部常数。",
+    "melting": {
+      "type": "congruent",
+      "melting_temp_K": 273.15,
+      "enthalpy_J_per_g": 333.55,
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "IAPWS-95 / CRC Handbook：0 °C 冰的熔化潜热 333.55 J/g",
+        "endpoint": null,
+        "license": "reference values (facts)",
+        "version": "CRC 97th",
+        "snapshot_date": "2026-12-12",
+        "sha256": null
+      }
+    },
+    "element_composition": {},
+    "diffusivity_note": "固相，不参与溶液扩散。"
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "无危害。与浓硫酸/强放热体系混合会剧烈汽化（属酸线另开）。"
+  },
+  "presentation": {
+    "appearance": "无色透明块状/碎冰",
+    "solid_color": "#dcefff",
+    "crystal_habit": "prismatic",
+    "notes": "碎冰堆密度约 0.55 g/mL（含大量空隙）。冰水浴按「冰 + 少量水」共存态工作：冰未化完时浴温恒 0 °C。",
+    "color_source": "colorless"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook 97th（冰的密度 0.917 g/cm³、熔化潜热 333.55 J/g、熔点 273.15 K）",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "CRC 97th",
+    "snapshot_date": "2026-12-12",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "熔化潜热与熔点均为权威手册值；堆密度为碎冰的常规估计（0.5–0.6 g/mL），只影响投入体积不影响热账。"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-12",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1,
+  "playable": true
+}

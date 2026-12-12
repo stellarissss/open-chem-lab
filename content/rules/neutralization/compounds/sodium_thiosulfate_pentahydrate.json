@@ -1,0 +1,133 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "sodium_thiosulfate_pentahydrate",
+  "names": {
+    "zh": "五水合硫代硫酸钠",
+    "en": "sodium thiosulfate pentahydrate",
+    "common": "大苏打"
+  },
+  "formula": "Na2S2O3·5H2O",
+  "cas_number": "10102-17-7",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 248.18,
+    "density_g_ml": 1.667,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "crystal_density_g_ml": 1.667,
+    "bulk_density_g_ml": 1.0,
+    "d32_mm": 0.28,
+    "angle_of_repose_deg": 33,
+    "hydrate_waters": 5,
+    "solubility_basis": "anhydrous_per_100g_water",
+    "solubility": "极易溶、随温度陡升：20 °C 70.1 g 无水物 / 100 g 水（≈ 110 g 五水合物），60 °C 191 g，100 °C 245 g。40–50 °C 区间溶解度跳变最陡，冷却结晶见效快。",
+    "solubility_curve": [
+      {
+        "temperature_K": 273.15,
+        "g_per_100g_water": 50.2
+      },
+      {
+        "temperature_K": 283.15,
+        "g_per_100g_water": 59.5
+      },
+      {
+        "temperature_K": 293.15,
+        "g_per_100g_water": 70.1
+      },
+      {
+        "temperature_K": 303.15,
+        "g_per_100g_water": 83.2
+      },
+      {
+        "temperature_K": 313.15,
+        "g_per_100g_water": 105.0
+      },
+      {
+        "temperature_K": 323.15,
+        "g_per_100g_water": 148.0
+      },
+      {
+        "temperature_K": 333.15,
+        "g_per_100g_water": 191.0
+      },
+      {
+        "temperature_K": 343.15,
+        "g_per_100g_water": 213.0
+      },
+      {
+        "temperature_K": 353.15,
+        "g_per_100g_water": 231.0
+      },
+      {
+        "temperature_K": 363.15,
+        "g_per_100g_water": 238.0
+      },
+      {
+        "temperature_K": 373.15,
+        "g_per_100g_water": 245.0
+      }
+    ],
+    "solubility_source": {
+      "kind": "authoritative_db",
+      "ref": "CRC Handbook / TIB Chemicals 技术数据（sodium thiosulfate，无水盐口径换算）",
+      "endpoint": null,
+      "license": "reference values (facts)",
+      "version": null,
+      "snapshot_date": "2026-12-12",
+      "sha256": null
+    },
+    "diffusivity_m2_s": 1.2e-09,
+    "diffusivity_note": "S2O3²⁻ 在水中扩散系数约 1.1–1.3e-9 m²/s（估计值，用于生长速率上限）",
+    "element_composition": {
+      "Na": 2
+    },
+    "strong_electrolyte": true,
+    "solubility_note": "硫代硫酸根不在 minteq 主库：本卡按旁观强电解质计入钠与质量账，不参与平衡求解（与 014 的惰性固相口径一致）；结晶与溶解行为只依赖本卡的溶解度曲线。",
+    "nucleation": {
+      "gamma_mJ_m2": 3.46,
+      "gamma_method": "mersmann",
+      "gamma_source": {
+        "kind": "computed",
+        "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
+      },
+      "sigma_star": 0.05,
+      "sigma_star_homogeneous": 0.231,
+      "induction_ref_s": 10,
+      "level": "derived",
+      "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=6716.9, c_eq=3018.9 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
+    }
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "无 GHS 危害分类。与强酸反应放出 SO2 与硫（本卡不建该反应，属酸线另开）。"
+  },
+  "presentation": {
+    "appearance": "无色透明柱状/棱柱晶体",
+    "solid_color": "#f6f6f2",
+    "crystal_habit": "prismatic",
+    "notes": "晶体密度 1.667 g/cm³，堆密度约 1.0 g/mL。五水合物熔点为 48 °C（在自身结晶水中），熔体同样可深度过冷。",
+    "color_source": "colorless"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook（溶解度曲线，无水盐口径）；TIB Chemicals TDS（五水合物溶解度换算）；晶体密度见 CRC",
+    "endpoint": null,
+    "license": "reference values",
+    "version": null,
+    "snapshot_date": "2026-12-12",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "溶解度 11 点直接测量值（无水物口径）；hydrate_waters=5 由化学式给出，五水合物 20 °C 溶解度 110 g/100 g 水与曲线换算一致（±2%）。"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-12",
+    "ai_crosscheck": "content/ai-crosscheck/solubility/sodium_thiosulfate_pentahydrate.json"
+  },
+  "rule_revision": 2,
+  "playable": true
+}

@@ -56,12 +56,28 @@ export interface ContainerSnapshot {
     volume_L: number;
   }[];
   /**
-   * 未溶固体（质量 + 粒径），与 contents 分列：溶解只是两栏之间的搬运
+   * 未溶固体（质量 + 粒径 + 来源），与 contents 分列：溶解只是两栏之间的搬运
    */
   solids: {
     compound_id: string;
     mass_g: number;
     d32_mm?: number;
+    /**
+     * 固相来源（016）：reagent=投料粉末（d32 为粉末粒径）；crystal=从溶液长出来的晶体（d50 为晶粒粒径）。过滤/收率/洗涤按来源分账。
+     */
+    origin?: "reagent" | "crystal";
+    /**
+     * 晶粒中位粒径 mm（origin=crystal 时有效，由生长模型给出）
+     */
+    d50_mm?: number;
+    /**
+     * 该固相在本温度下不再熔化（016）：不一致熔化沉出的无水盐熔点远高于水合物。
+     */
+    no_melt?: boolean;
+    /**
+     * 该固相是无水盐（016）：溶解时不释放结晶水（与水合物是两种固相）。
+     */
+    anhydrous?: boolean;
   }[];
   /**
    * 最近一次求解出口的原样摘要（ph/ionic_strength/activity_model/outcome），未求解时缺省

@@ -95,6 +95,29 @@ export function solutionMaterial(color: Color, opts: { attenuationDistance?: num
   });
 }
 
+/**
+ * 瓷（蒸发皿/结晶皿）：不透明的乳白釉面。
+ *
+ * 与玻璃的根本区别不是颜色，是**不透光**：瓷器里看不到侧后方，深度必须照常写入
+ * （玻璃 `depthWrite:false` 是因为透明物会挡住液体的透明队列；瓷不会）。
+ * 釉面高光靠 clearcoat，不靠 roughness——瓷是「亮而不镜」，粗糙度 0.34 正好。
+ */
+export function porcelainMaterial(): MeshPhysicalMaterial {
+  return new MeshPhysicalMaterial({
+    color: new Color("#f4f2ec"),
+    roughness: 0.34,
+    metalness: 0,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.14,
+    transmission: 0,
+    transparent: false,
+    opacity: 1,
+    depthWrite: true,
+    side: DoubleSide,
+    envMapIntensity: 1.0,
+  });
+}
+
 export function benchMaterial(): MeshStandardMaterial {
   return new MeshStandardMaterial({ color: new Color(TOKEN.bench), roughness: 0.62, metalness: 0.03 });
 }

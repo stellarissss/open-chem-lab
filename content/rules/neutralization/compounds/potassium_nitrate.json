@@ -1,0 +1,109 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "potassium_nitrate",
+  "names": {
+    "zh": "硝酸钾",
+    "en": "potassium nitrate",
+    "common": "硝石"
+  },
+  "formula": "KNO3",
+  "cas_number": "7757-79-1",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 101.1,
+    "density_g_ml": 2.109,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "crystal_density_g_ml": 2.109,
+    "bulk_density_g_ml": 1.0,
+    "d32_mm": 0.25,
+    "angle_of_repose_deg": 33,
+    "solubility_basis": "anhydrous_per_100g_water",
+    "solubility": "易溶且随温度陡升：20 °C 31.6 g / 100 g 水，60 °C 110 g，100 °C 246 g。冷却结晶的经典体系（60 → 20 °C 每 100 g 水析出 78.4 g）。",
+    "solubility_curve": [
+      { "temperature_K": 273.15, "g_per_100g_water": 13.3 },
+      { "temperature_K": 283.15, "g_per_100g_water": 20.9 },
+      { "temperature_K": 293.15, "g_per_100g_water": 31.6 },
+      { "temperature_K": 303.15, "g_per_100g_water": 45.8 },
+      { "temperature_K": 313.15, "g_per_100g_water": 63.9 },
+      { "temperature_K": 323.15, "g_per_100g_water": 85.5 },
+      { "temperature_K": 333.15, "g_per_100g_water": 110.0 },
+      { "temperature_K": 343.15, "g_per_100g_water": 138.0 },
+      { "temperature_K": 353.15, "g_per_100g_water": 169.0 },
+      { "temperature_K": 363.15, "g_per_100g_water": 202.0 },
+      { "temperature_K": 373.15, "g_per_100g_water": 246.0 }
+    ],
+    "solubility_source": {
+      "kind": "authoritative_db",
+      "ref": "CRC Handbook of Chemistry and Physics（potassium nitrate solubility）/ Lange's Handbook 16th",
+      "endpoint": null,
+      "license": "reference values (facts)",
+      "version": "CRC 97th / Lange's 16th",
+      "snapshot_date": "2026-12-12",
+      "sha256": null
+    },
+    "nucleation": {
+      "gamma_mJ_m2": 3.0,
+      "gamma_method": "measured",
+      "gamma_source": {
+        "kind": "literature",
+        "ref": "水溶液晶体成核的标准数据（KNO3 固-液界面能 3.0 mJ/m²，25 °C）；同表 AgNO3 2.5、NaNO3 1.5 mJ/m²",
+        "endpoint": null,
+        "license": "literature values",
+        "version": null,
+        "snapshot_date": "2026-12-12",
+        "sha256": null
+      },
+      "gamma_crosscheck": {
+        "method": "mersmann",
+        "gamma_mJ_m2": 17.9,
+        "rel_diff": 4.97
+      },
+      "sigma_star": 0.035,
+      "sigma_star_homogeneous": 0.35,
+      "induction_ref_s": 10,
+      "level": "measured",
+      "note": "σ* 由实测介稳区宽度反推：60 °C 饱和液降温约 3 K 起晶，σ* = 110/106.5 − 1 ≈ 0.035。Mersmann 关联式对高溶解度盐系统性偏高（17.9 vs 实测 3.0），故交叉值只作审计，不参与计算。"
+    },
+    "diffusivity_m2_s": 1.4e-9,
+    "diffusivity_note": "K+ 1.96e-9、NO3- 1.90e-9，盐的互扩散系数约 1.4e-9 m²/s（估计值，用于生长速率上限）",
+    "element_composition": {
+      "K": 1,
+      "N(5)": 1
+    },
+    "strong_electrolyte": true
+  },
+  "safety": {
+    "ghs_codes": ["H272", "H315", "H319", "H335"],
+    "signal_word": "warning",
+    "hazard_notes": "强氧化剂（H272 可能加剧燃烧），与有机物/还原剂混合受热有燃爆风险；粉尘刺激呼吸道与眼。"
+  },
+  "presentation": {
+    "appearance": "无色透明针状/柱状晶体",
+    "solid_color": "#f7f7f2",
+    "crystal_habit": "needle",
+    "notes": "晶体密度 2.109 g/cm³，堆密度约 1.0 g/mL。冷却结晶时析出细长针晶，肉眼可见母液变稠、闪光。",
+    "color_source": "colorless"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook（溶解度曲线）；成核标准数据（界面能）；介稳区宽度见硝酸钾冷却结晶工艺研究（298–332 K，超声浓度计法）",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "CRC 97th",
+    "snapshot_date": "2026-12-12",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "溶解度曲线为直接测量值（11 点，0–100 °C）；σ* 由实测 MSZW 反推；γ 为文献实测值，Mersmann 交叉值差异已如实记录。"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-12",
+    "ai_crosscheck": "content/ai-crosscheck/solubility/potassium_nitrate.json"
+  },
+  "rule_revision": 1,
+  "playable": true
+}

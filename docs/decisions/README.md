@@ -16,6 +16,21 @@
 | [`D-015-16`](chemistry-kernel.md#D-015-16) | 光谱数据分四级，供给按覆盖边界组合，不承诺单一数据源 |
 | [`D-015-17`](chemistry-kernel.md#D-015-17) | 「不反应」由数据属性判定，不逐物质手写 none 规则 |
 
+## docs/decisions/crystallization.md
+
+| ID | 决定 |
+|---|---|
+| [`D-016-01`](crystallization.md#D-016-01) | 结晶水随固相进出母液，溶解度比较一律在无水物口径 |
+| [`D-016-02`](crystallization.md#D-016-02) | 溶解度与化学计量不比较，层间关系由相图显式表达 |
+| [`D-016-03`](crystallization.md#D-016-03) | 成核参数分级供给：γ 导出优先、实测封顶，σ* 实测反推优先 |
+| [`D-016-04`](crystallization.md#D-016-04) | 诱导期是过程量：承诺函数形式，不承诺秒数 |
+| [`D-016-05`](crystallization.md#D-016-05) | 溶解只做固→液，析出只由成核/生长通道驱动 |
+| [`D-016-06`](crystallization.md#D-016-06) | 相变潜热进同一本能量账，热容含固相 |
+| [`D-016-07`](crystallization.md#D-016-07) | 晶体视觉必须有质量做源，且按晶习与粒度画 |
+| [`D-016-08`](crystallization.md#D-016-08) | 液内固相靠渲染队列出场，不靠加深颜色 |
+| [`D-016-09`](crystallization.md#D-016-09) | 浓缩防溅只认「在沸腾」与「有没有搅」 |
+| [`D-016-10`](crystallization.md#D-016-10) | 滤饼洗涤是混合池指数稀释，不是「加清水就洗净」 |
+
 ## docs/decisions/device-gas.md
 
 | ID | 决定 |

@@ -6,11 +6,13 @@
  * 体积→液面高度由器型截面积积分，禁用固定百分比（04 §5.1）。
  */
 import {
-  BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide,
-  Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Plane, PlaneGeometry,
+  BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry,
+  DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
+  MeshStandardMaterial, Object3D, OctahedronGeometry, Plane, PlaneGeometry,
   Points, PointsMaterial, RingGeometry, SRGBColorSpace, TorusGeometry, Vector3,
 } from "three";
 import type { VisualState } from "../phenomenaVisual";
+import { porcelainMaterial } from "./materials";
 import {
   buildGlass, cavityGeometry, cylinderBase, innerRadiusAt, levelForVolume,
   levelForVolumeFromMouth, surfaceDisc, wallBand, type VesselShape,
@@ -32,7 +34,15 @@ export interface VesselOptions {
   capacityMl: number;
   /** 刻度值（mL）：唯一事实源是 apparatus 卡 `graduations`，渲染层不得自行编造。 */
   graduations?: number[];
+  /**
+   * 器身材质（apparatus 卡 `physics.material`，单一事实源）。
+   * 只影响**外观**：瓷皿不透明、玻璃透明；传热差异由求解侧按同一字段算，不在渲染层猜。
+   */
+  material?: string;
 }
+
+/** 瓷器（蒸发皿/结晶皿）：不透明乳白，不是玻璃。 */
+const isPorcelain = (material?: string): boolean => material === "porcelain";
 
 let shadowTexture: ReturnType<typeof contactShadowTexture> | null = null;
 function sharedShadowTexture(): ReturnType<typeof contactShadowTexture> {
@@ -45,6 +55,25 @@ const WHITE = new Color("#ffffff");
 const HOT = new Color(0.5, 0.16, 0.04);
 /** 悬浮颗粒池大小：够把「乳浊」读出来，又不至于像撒了一把盐（单容器常驻，不随帧分配）。 */
 const FLOC_COUNT = 150;
+
+/** 晶体簇实例池大小：够读出「一簇晶体」，又不至于变成沙堆。 */
+const CRYSTAL_COUNT = 48;
+/** 晶体在杯底聚成几簇：真实结晶从有限的成核点长出，不是均匀撒一层。 */
+const CRYSTAL_CLUSTERS = 3;
+
+/** 晶习 → 单位晶体的长宽比（立方/针/片/柱/八面体/粉）。 */
+const HABIT_SCALE: Record<string, [number, number, number]> = {
+  cubic: [1, 1, 1],
+  needle: [0.28, 2.6, 0.28],
+  plate: [1.2, 0.16, 1.2],
+  prismatic: [0.55, 1.8, 0.55],
+  octahedral: [1, 1, 1],
+  powder: [0.8, 0.8, 0.8],
+};
+
+function fract(x: number): number {
+  return x - Math.floor(x);
+}
 
 export class VesselObject {
   readonly id: string;
@@ -65,6 +94,12 @@ export class VesselObject {
   private readonly heap: Mesh;
   /** 沉降层（014）：沉淀沉到杯底的饼状薄层，厚度由「固相体积 / 截面积」给。 */
   private readonly sediment: Mesh;
+  /**
+   * 长出来的晶体（016）：按晶习渲染的一簇晶体，不是休止角粉末锥。
+   * 用 InstancedMesh 固定池：晶体数量随质量增长，但每帧不分配对象。
+   */
+  private readonly crystal: InstancedMesh;
+  private crystalHabit: string | null = null;
   /**
    * 悬浮颗粒云（014）：浑浊不是「一杯均匀的白汤」——真实悬浊液里看得见细颗粒在动。
    * 固定池 + 逐帧积分，不每帧分配；位置在单位圆柱里，靠 scale 贴到当前液柱。
@@ -110,7 +145,10 @@ export class VesselObject {
     this.model.position.set(-this.lipRadius, -this.heightMm, 0);
     this.model.add(this.buildDecor());
 
-    this.glass = new Mesh(buildGlass(opts.shape), glassMaterial());
+    this.glass = new Mesh(
+      buildGlass(opts.shape),
+      isPorcelain(opts.material) ? porcelainMaterial() : glassMaterial(),
+    );
     this.glass.castShadow = true;
     this.glass.receiveShadow = true;
     this.glass.userData.pickId = opts.id;
@@ -194,13 +232,45 @@ export class VesselObject {
 
     this.heap = new Mesh(
       new ConeGeometry(1, 1, 40, 1, false),
-      new MeshStandardMaterial({ color: new Color("#f2f1ea"), roughness: 0.94 }),
+      new MeshStandardMaterial({
+        color: new Color("#f2f1ea"),
+        roughness: 0.94,
+        // 同晶体：投料粉末也泡在母液里，纯不透明会被整杯液体盖住（杯底「什么都没有」）。
+        // 走 transparent 队列 + renderOrder 3（在沉降层/晶体之下、液体之上）。
+        transparent: true,
+        opacity: 1,
+      }),
     );
+    this.heap.renderOrder = 3;
     this.heap.visible = false;
     this.heap.castShadow = true;
     this.heap.receiveShadow = true;
     this.heap.userData.pickId = opts.id;
     this.model.add(this.heap);
+
+    this.crystal = new InstancedMesh(
+      new BoxGeometry(1, 1, 1),
+      new MeshStandardMaterial({
+        color: new Color("#ffffff"),
+        roughness: 0.22,
+        metalness: 0.02,
+        // 晶体长在杯底、泡在母液里。液体是 transmission 材质（transmissive 队列，
+        // 在 opaque 之后渲染），纯不透明晶体会被整杯液体整片盖住——杯底什么都不剩。
+        // 走 transparent 队列 + renderOrder 4，与 014 沉降层同一手法（04 §五「沉降层不得被液体遮挡」）。
+        // opacity 保持 1：晶体本身不透明，靠队列顺序拿到「液体之后」的绘制权，
+        // 内部实例之间仍由 depthTest/depthWrite 正确互相遮挡。
+        transparent: true,
+        opacity: 1,
+      }),
+      CRYSTAL_COUNT,
+    );
+    this.crystal.instanceMatrix.setUsage(DynamicDrawUsage);
+    this.crystal.renderOrder = 4;
+    this.crystal.visible = false;
+    this.crystal.castShadow = true;
+    this.crystal.receiveShadow = true;
+    this.crystal.userData.pickId = opts.id;
+    this.model.add(this.crystal);
 
     // 沉降层：底面贴在杯底，向上长高；与「未溶固体堆」形状不同（沉淀是平的饼，不是休止角锥）
     this.sediment = new Mesh(
@@ -300,6 +370,100 @@ export class VesselObject {
   }
 
   /** 杯底未溶固体：半径/高度 mm 由 solidHeap（休止角）给出，颜色来自物质卡。 */
+  /**
+   * 晶体簇（016）：按晶习与粒度渲染长出来的晶体。
+   *
+   * 与「粉末锥」的区别不是装饰：晶体有晶面、有取向、沿杯底成簇生长；
+   * 粒度取固相上的 d50（由生长模型给出），不是投料粉末的 d32。
+   * 数量随质量增长但封顶，避免一颗大晶体被画成 100 颗小的。
+   */
+  setCrystals(massG: number, d50Mm: number, color: string, habit: string): void {
+    const on = massG > 0.004;
+    this.crystal.visible = on;
+    if (!on) return;
+    this.ensureCrystalGeometry(habit);
+    const mat = this.crystal.material as MeshStandardMaterial;
+    // 晶体是**反射色**、溶液是**透射色**（04 §10.1 第 31 条）：同一套颜色链，亮度不同。
+    // 晶体在母液里仍应比母液亮——晶面把环境光镜面反射回来，而溶液只是吸收入射光。
+    // 故色相严格取固相卡，明度向白抬一档，并给一点自发光模拟内部全反射。
+    mat.color.set(color).lerp(WHITE, 0.24);
+    mat.envMapIntensity = 1.3;
+    // 自发光取**卡色本身**（不取白化后的颜色）：晶体内部全反射把光送回眼睛，
+    // 提亮的同时保住饱和度——白化过的颜色会读成「灰色石头」，而胆矾是「亮蓝晶体」。
+    mat.emissive.set(color).multiplyScalar(0.62);
+    // 0.92 的不透明度买的是「浸没感」：晶体画在液体之后，剩下 8% 的液体色混进来，
+    // 读起来是「泡在母液里的晶体」而不是「贴在杯前的贴纸」。depthWrite 保持 true，
+    // 实例之间仍按真实前后互相遮挡。
+    mat.opacity = 0.92;
+    mat.depthWrite = true;
+
+    const baseR = Math.max(2, this.shape.width_mm / 2 - 3);
+    // 可见下限 0.9 mm：20 µm 的初生晶核在 0.4 mm/px 的镜头上不到一个像素，
+    // 但「有没有晶体」仍严格由质量决定（表现层下限，04 §五 允许）。
+    const size = Math.max(0.9, Math.min(7, d50Mm));
+    // 质量 → 实例数：一颗实例代表「一小堆晶体」，不是一颗真晶体。
+    // 12 g 的 1.6 mm 胆矾是两千多颗，画 16 颗读不出质量；48 颗封顶既是性能上限，也是「一簇」的视觉饱和点。
+    const count = Math.max(6, Math.min(CRYSTAL_COUNT, Math.round(6 + massG * 3.4)));
+    const dummy = new Object3D();
+    for (let i = 0; i < CRYSTAL_COUNT; i += 1) {
+      if (i >= count) {
+        dummy.scale.set(0, 0, 0);
+        dummy.position.set(0, -100, 0);
+        dummy.updateMatrix();
+        this.crystal.setMatrixAt(i, dummy.matrix);
+        continue;
+      }
+      // 固定种子（无随机漂移）：同一质量与粒度每帧长得一样，黄金截图可复现
+      const r1 = fract(Math.sin(i * 12.9898 + 4.1414) * 43758.5453);
+      const r2 = fract(Math.sin(i * 78.233 + 1.7321) * 12543.1234);
+      const r3 = fract(Math.sin(i * 39.425 + 2.7182) * 9871.2345);
+      const s = size * (0.9 + 0.6 * r3);
+      // 成簇：先取一个成核点（3 簇沿杯底错开），再在簇内半径内散布。
+      // 均匀撒满杯底看起来像「一层沙子」，真实结晶是几个明显的晶簇。
+      const cl = i % CRYSTAL_CLUSTERS;
+      const cr = fract(Math.sin(cl * 91.7 + 0.37) * 2341.77);
+      const ca = cr * Math.PI * 2 + 0.9;
+      const cRad = baseR * (0.3 + 0.3 * fract(Math.sin(cl * 17.3 + 5.1) * 8417.3));
+      const cx = Math.cos(ca) * cRad;
+      const cz = Math.sin(ca) * cRad;
+      // 簇的铺开会随质量变化：12 g 是杯底三个小丘，55 g（热冰）要摊满大半个杯底。
+      const fill = Math.min(1, Math.max(0, massG) / 40);
+      const spreadBase = baseR * (0.26 + 0.5 * fill);
+      const spread = spreadBase * Math.sqrt(r1);
+      const ang = r2 * Math.PI * 2;
+      const px = cx + Math.cos(ang) * spread;
+      const pz = cz + Math.sin(ang) * spread;
+      const maxR = baseR * 0.9;
+      const dist = Math.hypot(px, pz) || 1;
+      const k = dist > maxR ? maxR / dist : 1;
+      // 簇内成丘：靠近簇心的晶体被后长的晶体顶高，整簇读起来是「一丘晶体」而不是「平铺一层」。
+      // 丘高由**固相体积摊在簇面积上**给出：1 g 晶体 ≈ 667 mm³（密度 1.5 g/cm³），
+      // 12 g 摊成三簇约 4 mm，55 g 约 5 mm 但铺满杯底——与真实杯底那一层同量级。
+      const pileMm = (Math.max(0, massG) * 667) / (CRYSTAL_CLUSTERS * Math.PI * spreadBase * spreadBase);
+      const mound = Math.min(16, pileMm) * (1 - spread / Math.max(1e-6, spreadBase));
+      dummy.position.set(px * k, this.shape.baseThickness_mm + s * 0.5 + mound, pz * k);
+      // 向上为主（晶面朝上生长），只留少量倾倒
+      dummy.rotation.set(r1 * 0.5 - 0.25, ang, r2 * 0.5 - 0.25);
+      const ratio = HABIT_SCALE[habit] ?? HABIT_SCALE.powder!;
+      const [sx, sy, sz] = ratio;
+      dummy.scale.set(s * sx, s * sy, s * sz);
+      dummy.updateMatrix();
+      this.crystal.setMatrixAt(i, dummy.matrix);
+    }
+    this.crystal.instanceMatrix.needsUpdate = true;
+  }
+
+  /** 晶习 → 几何体（只有八面体换网格，其余靠拉伸表达）。 */
+  private ensureCrystalGeometry(habit: string): void {
+    if (this.crystalHabit === habit) return;
+    this.crystalHabit = habit;
+    const geo = habit === "octahedral"
+      ? new OctahedronGeometry(0.62, 0)
+      : new BoxGeometry(1, 1, 1);
+    this.crystal.geometry.dispose();
+    this.crystal.geometry = geo;
+  }
+
   setSolids(radiusMm: number, heightMm: number, color: string): void {
     const on = radiusMm > 0.4 && heightMm > 0.2;
     this.heap.visible = on;

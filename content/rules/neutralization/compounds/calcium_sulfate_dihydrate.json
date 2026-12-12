@@ -51,6 +51,20 @@
     "element_composition": {
       "Ca": 1,
       "S(6)": 1
+    },
+    "hydrate_waters": 2,
+    "nucleation": {
+      "gamma_mJ_m2": 45.05,
+      "gamma_method": "mersmann",
+      "gamma_source": {
+        "kind": "computed",
+        "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
+      },
+      "sigma_star": 0.05,
+      "sigma_star_homogeneous": 2.8521,
+      "induction_ref_s": 10,
+      "level": "derived",
+      "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=13475.1, c_eq=19.3 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
     }
   },
   "safety": {
@@ -83,6 +97,6 @@
     "date": "2026-12-01",
     "ai_crosscheck": "content/ai-crosscheck/solubility/calcium_sulfate_dihydrate.json"
   },
-  "rule_revision": 2,
+  "rule_revision": 4,
   "playable": true
 }

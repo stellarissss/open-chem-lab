@@ -26,6 +26,10 @@ export type Presentation = {
    * 固体粉末/晶体外观色（表现层：底部堆积、药匙内、瓶内试剂；010）
    */
   solid_color?: string;
+  /**
+   * 晶体习性（016 表现层）：长出来的晶体按此形状渲染，不是休止角粉末锥。cubic=立方（明矾近似八面体用 octahedral）、needle=针状（硝酸钾）、plate=片状、prismatic=柱状、powder=粉末（试剂投料默认）。
+   */
+  crystal_habit?: "cubic" | "needle" | "plate" | "octahedral" | "prismatic" | "powder";
   indicator?: Indicator;
   notes?: string;
 };
@@ -195,6 +199,86 @@ export interface CompoundProperties {
    */
   solubility_note?: string;
   /**
+   * 溶解度曲线的计量口径（016）：anhydrous_per_100g_water = 每 100 g 水能溶的无水物克数（全库既有口径，D-010-08）；hydrate_per_100g_water = 每 100 g 水能溶的水合物（含结晶水）克数。口径不混用：比较前由引擎按 hydrate_waters 换算，不允许拿水合物质量直接比无水物曲线。
+   */
+  solubility_basis?: "anhydrous_per_100g_water" | "hydrate_per_100g_water";
+  /**
+   * 固体水合物的结晶水数 n（CuSO4·5H2O → 5，CH3COONa·3H2O → 3）。溶解时结晶水进母液、结晶时从母液带走；化学计量组成由 n 与摩尔质量算出，不查表、不手填（016）。
+   */
+  hydrate_waters?: number;
+  /**
+   * 熔化/相变（016）：水合物在其自身结晶水中熔化的相图身份。不一致熔化（incongruent/peritectic，如三水合醋酸钠 58 ℃）时晶格崩溃放出结晶水，但无水盐在该水量里溶不完，多余固相沉降 = 相分离——是真实现象，不是数据缺陷。
+   */
+  melting?: {
+    /**
+     * 一致熔化 = 熔成同组成均匀液相；不一致熔化 = 熔化即相分离，需升温到液相线才回到单一液相。
+     */
+    type: "congruent" | "incongruent";
+    /**
+     * 熔化温度 K。不一致熔化时即 peritectic 温度（三水合醋酸钠 331.15 K）。
+     */
+    melting_temp_K: number;
+    /**
+     * peritectic 点无水盐质量分数（三水合醋酸钠 0.6028）。低于该组成的起始液在 58 ℃ 可无残盐熔化；高于则熔化即相分离。
+     */
+    peritectic_composition_wt?: number;
+    /**
+     * 使 peritectic 组成的熔体回到单一液相所需温度 K（三水合醋酸钠约 350.75 K / 77.6 ℃）。type=incongruent 时必填。
+     */
+    homogeneous_temp_K?: number;
+    /**
+     * 熔化潜热 J/g（水合物质量口径）。结晶放热走同一本能量账，符号相反。
+     */
+    enthalpy_J_per_g: number;
+    /**
+     * 二元相图数据文件相对 content/ 的路径（如 phase-diagrams/naoac-water.json），液相线分段与共晶点由文件驱动。
+     */
+    phase_diagram?: string;
+    source?: Source1;
+  };
+  /**
+   * 成核参数（016）：γ 由溶解度与晶体密度经 Mersmann/Turnbull 关联式导出，来源标 derived；sigma_star 优先取实测 MSZW 反推。诱导时间是过程量不是物质常数——只承诺函数形式与由可计算参数定标。
+   */
+  nucleation?: {
+    /**
+     * 固-液界面能 mJ/m²。有溶解度曲线就必须有本字段（覆盖率门禁）。
+     */
+    gamma_mJ_m2: number;
+    /**
+     * γ 的取得方式：mersmann = 0.414·k_B·T·(N_A·ρ_c/M)^(2/3)·ln(c_sol/c_eq) 由既有数据算出；turnbull = k·ΔH_fus·h/V_m；measured = 实测。
+     */
+    gamma_method: "mersmann" | "turnbull" | "measured";
+    gamma_source?: Source1;
+    /**
+     * 两式交叉校验快照（tools/derive-nucleation.py 输出）：另一式的结果与相对差。
+     */
+    gamma_crosscheck?: {
+      method?: "mersmann" | "turnbull";
+      gamma_mJ_m2?: number;
+      rel_diff?: number;
+    };
+    /**
+     * 介稳阈值 σ*（Δc/c_sat 或熔体过冷的无量纲驱动力）。σ < σ* 永不自发成核。有实测 MSZW 由 MSZW 反推（measured），否则由 γ 经 CNT 临界核算出（derived）。
+     */
+    sigma_star?: number;
+    /**
+     * 均质成核的介稳阈值上界（CNT 临界核 r*=2 nm 反推）。实际烧杯里的成核多由器壁与杂质催化（异质），因此 sigma_star ≤ 本值；两个数都留，便于审计「有效阈值是收紧的，不是放宽的」。
+     */
+    sigma_star_homogeneous?: number;
+    /**
+     * 诱导期定标参数 t_ref：σ = 2σ* 时取该秒数（缺省 10 s）。t_ind = t_ref·(σ/σ* − 1)^(−2)，单一可测参数 + 固定函数形式。
+     */
+    induction_ref_s?: number;
+    /**
+     * 来源等级：measured 实测；derived 由权威数据经公认关联式算出（不是 estimated）；estimated 仅 L1/L2 皆无时的显式占位，不参与定量验收。
+     */
+    level: "measured" | "derived" | "estimated";
+    /**
+     * 取值说明与输入快照路径
+     */
+    note?: string;
+  };
+  /**
    * 该物质完全解离后贡献的 PHREEQC 元素计量（元素名 → 每分子系数，如 AgNO3 → {Ag:1,N(5):1}）。求解器只从此字段读计量，不在代码里维护物质→元素表（014）。
    */
   element_composition?: {
@@ -338,24 +422,6 @@ export interface Source {
   sha256?: string | null;
 }
 /**
- * GHS 危害（safety 层），严谨签核，驱动错误操作后果
- */
-export interface Safety {
-  /**
-   * GHS 危险公示码（如 H302）/ 象形图代码
-   */
-  ghs_codes?: string[];
-  /**
-   * 警示词
-   */
-  signal_word?: "danger" | "warning" | "none";
-  /**
-   * 危害说明（如腐蚀性、遇水放热）
-   */
-  hazard_notes?: string;
-  source?: Source1;
-}
-/**
  * 来源链：kind + ref 必填；权威衍生需带 version/snapshot_date/sha256
  */
 export interface Source1 {
@@ -387,6 +453,24 @@ export interface Source1 {
    * 快照 sha256，保证可追溯与可回滚
    */
   sha256?: string | null;
+}
+/**
+ * GHS 危害（safety 层），严谨签核，驱动错误操作后果
+ */
+export interface Safety {
+  /**
+   * GHS 危险公示码（如 H302）/ 象形图代码
+   */
+  ghs_codes?: string[];
+  /**
+   * 警示词
+   */
+  signal_word?: "danger" | "warning" | "none";
+  /**
+   * 危害说明（如腐蚀性、遇水放热）
+   */
+  hazard_notes?: string;
+  source?: Source1;
 }
 /**
  * 指示剂响应：表现层按求解 pH 用 Henderson–Hasselbalch 连续混色，现象由状态派生而非逐反应手写
