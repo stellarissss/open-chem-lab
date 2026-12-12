@@ -243,7 +243,7 @@ A(λ) = Σ ε_s(λ)·c_s·l   →   T(λ) = 10^-A(λ)   →   XYZ   →   表现
 
 映射只改变「看起来多浓」，不改变「是哪个色相」；参数变更须重采黄金截图。
 
-**实现状态（spec-015 阶段 A 已落地）**：`packages/solver-worker/src/st_solver_worker/colorimetry.py`（常数即上表，代码注释与本节同源）；数据层 `content/optics/species_spectra.json`（逐条 `source.ref/license/snapshot_date/sha256`，条数见该文件）；协议 `liquid_change.physics.{rgb,absorbance_max,path_mm,color_method}`；回归 `tests/optics`（Beer–Lambert 线性/加和、光程单调、无色零数据、谱表契约、色域合法）。`presentation.solution_color` 已降级为 `from_color` 的种子，不再是有色溶液最终显示色。
+**实现状态（spec-015 阶段 A 已落地；焰色路径见 §5.4）**：`packages/solver-worker/src/st_solver_worker/colorimetry.py`（常数即上表，代码注释与本节同源）；数据层 `content/optics/species_spectra.json`（逐条 `source.ref/license/snapshot_date/sha256`，条数见该文件）；协议 `liquid_change.physics.{rgb,absorbance_max,path_mm,color_method}`；回归 `tests/optics`（Beer–Lambert 线性/加和、光程单调、无色零数据、谱表契约、色域合法）。`presentation.solution_color` 已降级为 `from_color` 的种子，不再是有色溶液最终显示色。
 
 **颜色归属谁来定**：不是逐个物质问人，而是由「元素 + 价态 + 谱表 assignment」经 `tools/visual-resolve.py` 确定性判定，规程见 `docs/arch/visual-data.md`。判定器对全库 53 张卡给出 `declared/expected/status`，级别只降不升；只有 `estimated` 谱、首次出现的弱吸收物种、权威源互相冲突三类进人工队列（`content/visual-audit/ledger.json`）。
 
@@ -259,7 +259,7 @@ XYZ_emit = Σ[ Σ_i I_i·g(λ; λ_i) ] · x̄(λ)   →   按 Y=1 归一   →  
 ```
 
 - **数据层 `content/optics/flame_lines.json`**：每条记录 = 元素 + 发光体 + 波长 + 半高宽 + 强度。原子线另带上能级 `upper_energy_ev` 与标定温度下的 `nist_intensity`；分子带与原子线同等登记——CuCl 445 nm、CuOH 520 nm 是铜蓝绿的真正来源（Cu I 4p 上能级 3.82 eV 在 2000 K 几乎不被激发），CaOH 622/554 nm、SrOH 660 nm、BaOH 520 nm 分别是钙橙红、锶猩红、钡绿的主发光体。
-- **强度换算到火焰温度**：`nist_intensity` 标定在电弧/火花（`reference_temperature_K = 5000`）；本引擎按 `flame_temperature_K = 2000` 用 Boltzmann 因子换算后元素内归一到 1000。直接用电弧强度会让 Li 548 nm、K 404 nm 这类高能级线压过共振线，把锂算成黄橙、把钾算成亮橙，与真实焰色相反。
+- **强度换算到火焰温度**：`nist_intensity` 标定在电弧/火花（`reference_temperature_K = 5000`）；本引擎按 `flame_temperature_K = 2000` 用 Boltzmann 因子换算后元素内归一到 1000。直接用电弧强度会让 Li II 548 nm、K I 404 nm 这类高能级线压过共振线，把锂算成黄橙、把钾算成亮橙，与真实焰色相反。
 - **发射积分不乘光源谱**：发射体自己发光，D65 只作 sRGB 的参考白点。乘 D65 等于把焰色当成被照亮的反射体。
 - **积分网格 0.01 nm**（360–780 nm）：原子线半高宽 0.02 nm，1 nm 网格会把线落在两格之间丢掉强度；细网格与 1 nm 表取自同一次 `MSDS_CMFS` 读取的插值，不构成第二套色度表。
 - **色域外处理**：在色度图上向 D65 白点二分收敛（24 步），保持明度、降饱和，不做通道 clip——与溶液色的 Lab 收缩是两种策略，各自明示（`decisions/optics.md` D-015-19）。
