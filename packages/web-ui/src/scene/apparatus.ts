@@ -749,8 +749,10 @@ export class ApparatusObject extends ToolBase {
           side: DoubleSide, transparent: true, opacity: 0.5, depthWrite: false,
         }),
       );
-      mesh.position.y = this.funnelBaseY + 0.35;
-      mesh.renderOrder = 3;
+      // 抬高 0.9 mm 并排到液体之后：滤纸躺在锥斗里，饼贴纸生长；两者共面会 z-fighting，
+      // 而 `renderOrder 3` 与液面同层，母液一进来就把饼盖掉（实测 12.6 g 的蓝饼屏上无影）。
+      mesh.position.y = this.funnelBaseY + 0.9;
+      mesh.renderOrder = 6;
       this.root.add(mesh);
       this.cake = mesh;
     }

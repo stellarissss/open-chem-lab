@@ -1,0 +1,61 @@
+{
+  "compound_id": "potassium_nitrate",
+  "data_kind": "solubility_curve",
+  "formula": "KNO3",
+  "basis": "anhydrous",
+  "units": "g per 100 g water",
+  "points": [
+    {
+      "temperature_K": 273.15,
+      "g_per_100g_water": 13.3
+    },
+    {
+      "temperature_K": 283.15,
+      "g_per_100g_water": 20.9
+    },
+    {
+      "temperature_K": 293.15,
+      "g_per_100g_water": 31.6
+    },
+    {
+      "temperature_K": 303.15,
+      "g_per_100g_water": 45.8
+    },
+    {
+      "temperature_K": 313.15,
+      "g_per_100g_water": 63.9
+    },
+    {
+      "temperature_K": 323.15,
+      "g_per_100g_water": 85.5
+    },
+    {
+      "temperature_K": 333.15,
+      "g_per_100g_water": 110.0
+    },
+    {
+      "temperature_K": 343.15,
+      "g_per_100g_water": 138.0
+    },
+    {
+      "temperature_K": 353.15,
+      "g_per_100g_water": 169.0
+    },
+    {
+      "temperature_K": 363.15,
+      "g_per_100g_water": 202.0
+    },
+    {
+      "temperature_K": 373.15,
+      "g_per_100g_water": 246.0
+    }
+  ],
+  "cross_check": {
+    "method": "本轮只做「卡内曲线 ≡ 快照」的逐点一致性；第二文献逐点比对未做",
+    "primary": "CRC Handbook of Chemistry and Physics（potassium nitrate solubility）/ Lange's Handbook 16th",
+    "note": "016 返修补建：曲线来自卡上 solubility_source；snapshot 与卡逐点一致、sha256 锁定，改动任一侧都会被 content-consistency 抓住。第二来源的逐点核对（CRC vs Seidell/Chemister）留待复核，不在此声称已做。"
+  },
+  "extractor": "agent (spec-016 数据链)",
+  "verified_by": "pending (spec-016 复核)",
+  "sha256_of_points": "d4cf1a657e6fdab04b5383ec7c6ea89ec27e60a8c0471462a15b3d37104fdb86"
+}

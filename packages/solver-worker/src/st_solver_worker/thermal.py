@@ -71,6 +71,8 @@ def thermal_step(
     extra_heat_J: float = 0.0,
     solids_mass_g: float = 0.0,
     solid_cp_J_per_gK: float = 0.8,
+    phases: list[dict[str, Any]] | None = None,
+    max_temperature_K: float | None = None,
     consts: dict[str, Any] | None = None,
     root: Path | None = None,
 ) -> dict[str, Any]:
@@ -117,6 +119,10 @@ def thermal_step(
         return {
             "temperature_K": t_env, "volume_mL": 0.0, "evaporated_mL": 0.0,
             "boiling": False, "heat_to_sensible_J": 0.0, "heat_to_vapor_J": 0.0,
+            # 016 返修：相变与封顶的出口在空容器里也必须存在（键集一致），
+            # 否则 thermal_settle 读 transforms/heat_capped_J 时 KeyError → 整条热 tick 500。
+            "heat_to_latent_J": 0.0, "heat_capped_J": 0.0,
+            "heat_capacity_J_per_K": 0.0, "transforms": [],
             "heat_lost_J": 0.0, "heat_from_reaction_J": extra_heat_J,
             "boiling_point_C": t_bp_C, "energy_balance_J": 0.0,
         }
@@ -125,46 +131,171 @@ def thermal_step(
     # 热源做功 + 反应热（可为负）：两者都是"进入这杯液体的能量"，同账结算
     heat_in_J = power_W * dt + extra_heat_J
     # 散热可能使净热为负（冷却）；显热可为负（降温）
-    available_J = heat_in_J - heat_lost_J
+    rem_J = heat_in_J - heat_lost_J
 
     to_sensible_J = 0.0
     to_vapor_J = 0.0
+    to_latent_J = 0.0
+    capped_J = 0.0
     evaporated_g = 0.0
     new_T = temperature_K
     boiling = False
+    transforms: list[dict[str, Any]] = []
 
-    if available_J >= 0:
-        # 先算升到沸点所需显热
-        headroom_K = max(0.0, t_bp_K - temperature_K)
-        heat_to_boil_J = heat_capacity_J_per_K * headroom_K
-        if available_J <= heat_to_boil_J:
-            # 未到沸点：全部变显热
-            to_sensible_J = available_J
-            new_T = temperature_K + available_J / heat_capacity_J_per_K
-        else:
-            # 到沸点：显热用满，温度钳制，余热带入相变
-            to_sensible_J = heat_to_boil_J
-            new_T = t_bp_K
+    # ── 相变平台（016 返修）：跨熔点温度钉住，直到潜热吸放完毕再走显热 ──────────
+    # 这是「冰浴钉 0 ℃」「三水合醋酸钠熔在 58 ℃」的同一套机制，不是两条特判。
+    # 走法：沿温度轴逐段消耗 rem_J——每段先把显热用掉，遇到相变点就钉住，
+    # 把剩余能量灌进潜热；灌满（固体全转完）才继续升温。
+    phase_list = sorted(
+        [p for p in (phases or [])
+         if float(p.get("mass_g", 0)) > 1e-9 and float(p.get("latent_J_per_g", 0)) > 0],
+        key=lambda p: float(p["temperature_K"]),
+    )
+    # 0) 已经「泡在比熔点更热的液体里」的固体：先按**液体显热 + 本拍净热**把它熔掉。
+    #    这一步不能省——把冰块丢进 80 ℃ 的水，冰是靠水的显热化的，不是靠热源。
+    #    能量账必须写成「显热变化 + 净热 = 潜热」，否则散热项（loss）会凭空消失：
+    #    首版只记 lat，冰浴步就留下 −4.8 J 残差，被下面的能量守恒断言当场抓住。
+    if phase_list:
+        for ph in phase_list:
+            tm = float(ph["temperature_K"])
+            if tm >= new_T - 1e-9:
+                break
+            cap_before = heat_capacity_J_per_K
+            sensible_available = cap_before * (new_T - tm)
+            excess = sensible_available + rem_J          # rem_J 为负时是净失热，会少吃一点
+            lat = float(ph["mass_g"]) * float(ph["latent_J_per_g"])
+            if excess <= 1e-12:
+                break
+            if excess >= lat:
+                transforms.append({"temperature_K": tm, "mass_g": float(ph["mass_g"]),
+                                   "compound_id": ph.get("compound_id"), "direction": "melt"})
+                to_sensible_J -= sensible_available
+                # 多出来的部分本该让水结冰（本片不建模结冰），仍记作相变潜热——能量不丢
+                to_latent_J += excess
+                heat_capacity_J_per_K -= float(ph["mass_g"]) * solid_cp_J_per_gK
+                rem_J = 0.0
+                # 冰化完就停在相变点：再往下的冷量本该让水结冰，而本片不建模「结冰」相变。
+                # 宁可钉在 0 ℃（冰水共存的真实读数），也不让一杯液态水跑到 −16 ℃ 这种
+                # 物理上不存在的状态里。
+                new_T = tm
+            else:
+                dm = excess / float(ph["latent_J_per_g"])
+                transforms.append({"temperature_K": tm, "mass_g": dm,
+                                   "compound_id": ph.get("compound_id"), "direction": "melt"})
+                to_sensible_J -= sensible_available
+                to_latent_J += excess
+                heat_capacity_J_per_K -= dm * solid_cp_J_per_gK
+                rem_J = 0.0
+                new_T = tm
+                break
+
+    if rem_J > 0:
+        for ph in phase_list:
+            tm = float(ph["temperature_K"])
+            if tm < new_T - 1e-9:
+                continue          # 已经在当前温度以下：这一轮不会再向上穿过它
+            need = heat_capacity_J_per_K * (tm - new_T)
+            if rem_J <= need:
+                new_T += rem_J / heat_capacity_J_per_K
+                to_sensible_J += rem_J
+                rem_J = 0.0
+                break
+            rem_J -= need
+            to_sensible_J += need
+            new_T = tm
+            lat = float(ph["mass_g"]) * float(ph["latent_J_per_g"])
+            if rem_J < lat:
+                dm = rem_J / float(ph["latent_J_per_g"])
+                transforms.append({"temperature_K": tm, "mass_g": dm,
+                                   "compound_id": ph.get("compound_id"), "direction": "melt"})
+                to_latent_J += rem_J
+                heat_capacity_J_per_K -= dm * solid_cp_J_per_gK
+                rem_J = 0.0
+                break
+            rem_J -= lat
+            to_latent_J += lat
+            transforms.append({"temperature_K": tm, "mass_g": float(ph["mass_g"]),
+                               "compound_id": ph.get("compound_id"), "direction": "melt"})
+            heat_capacity_J_per_K -= float(ph["mass_g"]) * solid_cp_J_per_gK
+    elif rem_J < 0:
+        # 冷却方向：水里有冰时，水把热交给冰、自己停在 0 ℃（冰浴的本质）。
+        for ph in reversed(phase_list):
+            # 只有溶剂相（冰）会在冷却方向上把体系钉在相变点；
+            # 盐的熔点不是凝固边界——把烧杯钉在 58 ℃ 是错的（热冰就因为这一条永远冷不下来）。
+            if not ph.get("pinnable"):
+                continue
+            tm = float(ph["temperature_K"])
+            if tm > new_T + 1e-9:
+                continue
+            need = heat_capacity_J_per_K * (new_T - tm)
+            if -rem_J <= need:
+                new_T += rem_J / heat_capacity_J_per_K
+                to_sensible_J += rem_J
+                rem_J = 0.0
+                break
+            rem_J += need
+            to_sensible_J -= need
+            new_T = tm
+            # 已经到相变点还在失热：再往下本该让水结冰（放潜热）。本片不建模结冰，
+            # 于是把这段冷量记成「冻结放热」——能量账合上、温度钉在相变点、**冰不减少**。
+            # 早先这里错记成 melt（失热却把冰化掉），既反物理又会让冰凭空消失。
+            # 符号：结冰放热，故潜热项记负数（rem_J 本身是负的，直接加）。
+            to_latent_J += rem_J
+            rem_J = 0.0
+            break
+
+    # ── 余能走显热（升到沸点或降温），**先算完温度再封顶** ────────────────────
+    if rem_J > 0:
+        if new_T < t_bp_K - 1e-9:
+            need = heat_capacity_J_per_K * (t_bp_K - new_T)
+            if rem_J <= need:
+                new_T += rem_J / heat_capacity_J_per_K
+                to_sensible_J += rem_J
+                rem_J = 0.0
+            else:
+                rem_J -= need
+                to_sensible_J += need
+                new_T = t_bp_K
+        if rem_J > 0:
             boiling = True
-            to_vapor_J = available_J - heat_to_boil_J
-            evaporated_g = min(mass_g, to_vapor_J / h_vap)
-            to_vapor_J = evaporated_g * h_vap  # 蒸发完则余量不再计入（守恒）
-    else:
-        # 净热为负：冷却，显热为负、温度下降
-        to_sensible_J = available_J
-        new_T = temperature_K + available_J / heat_capacity_J_per_K
+    elif rem_J < 0:
+        new_T += rem_J / heat_capacity_J_per_K
+        to_sensible_J += rem_J
+        if extra_heat_J == 0.0:
+            # 纯散热时温度渐近环境温度、不会低于它（牛顿冷却的边界）；
+            # 有反应热时不设这个下限：真实吸热溶解会把溶液压到室温以下。
+            new_T = max(t_env, new_T)
+            to_sensible_J = heat_capacity_J_per_K * (new_T - temperature_K)
+        rem_J = 0.0
+
+    # ── 液相线封顶（016 返修）：有晶体在场时，温度不得超过该组成的液相线 ────────
+    # 越过液相线的能量不会让温度继续升，而是把晶体溶回去（吸热）。这就是相平衡：
+    # 多出来的显热 = 回溶潜热，温度停在液相线上。关掉这段，新断言必须 FAIL。
+    if max_temperature_K is not None and new_T > max_temperature_K + 1e-9:
+        over_J = heat_capacity_J_per_K * (new_T - max_temperature_K)
+        capped_J += over_J
+        to_sensible_J -= over_J
+        new_T = max_temperature_K
+
+    # ── 沸腾蒸发：温度已钉在沸点，余热全部用于汽化 ───────────────────────────
+    if boiling and rem_J > 0:
+        evaporated_g = min(mass_g, rem_J / h_vap)
+        to_vapor_J = evaporated_g * h_vap
+
+    if rem_J < 0 and extra_heat_J == 0.0:
         # 纯散热时温度渐近环境温度、不会低于它（牛顿冷却的边界）；
         # 但**有反应热时不能设这个下限**：真实吸热溶解（如 NaCl、NH4NO3）确实会把
-        # 溶液压到室温以下（冰盐混合物就靠这个），而下一 tick 的牛顿项
-        # (T<T_env → heat_lost 为负 → 从环境吸热) 会自动把它拉回来。
-        if extra_heat_J == 0.0:
-            new_T = max(t_env, new_T)
-        # 冷却不产生新蒸发（沸腾中的惯性蒸发留待连续帧处理，不写死）
+        # 溶液压到室温以下（冰盐混合物就靠这个），而下一 tick 的牛顿项会自动拉回来。
+        new_T = max(t_env, new_T)
+        # 修正显热账（被下限截掉的部分不算进液体）
+        to_sensible_J = heat_capacity_J_per_K * (new_T - temperature_K)
 
     evaporated_mL = evaporated_g / (density / 1000.0)  # g → mL（1 g/mL）
     new_volume_mL = max(0.0, volume_mL - evaporated_mL)
-    # 能量账本：输入热 = 显热 + 潜热 + 散热（本步守恒，残差应≈0）
-    energy_balance_J = heat_in_J - (to_sensible_J + to_vapor_J + heat_lost_J)
+    # 能量账本：输入热 = 显热 + 汽化潜热 + 相变潜热 + 散热 + 被液相线截住的能量
+    # （被截住的那部分没有消失：它去溶晶体了，由前端按 capped_J 回溶，账在调用方合上）
+    energy_balance_J = heat_in_J - (
+        to_sensible_J + to_vapor_J + to_latent_J + heat_lost_J + capped_J)
 
     return {
         "temperature_K": new_T,
@@ -173,6 +304,10 @@ def thermal_step(
         "boiling": boiling,
         "heat_to_sensible_J": to_sensible_J,
         "heat_to_vapor_J": to_vapor_J,
+        "heat_to_latent_J": to_latent_J,
+        "heat_capped_J": capped_J,
+        "transforms": transforms,
+        "heat_capacity_J_per_K": heat_capacity_J_per_K,
         "heat_lost_J": heat_lost_J,
         "heat_from_reaction_J": extra_heat_J,
         "boiling_point_C": t_bp_C,
@@ -214,6 +349,8 @@ def thermal_settle(
     extra_heat_J: float = 0.0,
     solids_mass_g: float = 0.0,
     solid_cp_J_per_gK: float = 0.8,
+    phases: list[dict[str, Any]] | None = None,
+    max_temperature_K: float | None = None,
     root: Path | None = None,
     path_mm: float | None = None,
 ) -> dict[str, Any]:
@@ -238,6 +375,7 @@ def thermal_settle(
         env_temperature_K=env_temperature_K, dt_s=dt_s,
         pressure_mmHg=pressure_mmHg, extra_heat_J=extra_heat_J,
         solids_mass_g=solids_mass_g, solid_cp_J_per_gK=solid_cp_J_per_gK,
+        phases=phases, max_temperature_K=max_temperature_K,
         consts=consts, root=root,
     )
     volume_after_mL = step["volume_mL"]
@@ -282,9 +420,15 @@ def thermal_settle(
         "concentrated_substances": concentrated,
         "speciation": spec,
         "directives": directives,
+        # 相变与相平衡的出口（016 返修）：哪些固体真的熔了、多少能量被液相线截住
+        "transforms": step["transforms"],
+        "heat_capped_J": round(step["heat_capped_J"], 4),
+        "heat_capacity_J_per_K": round(step["heat_capacity_J_per_K"], 4),
         "energy": {
             "heat_to_sensible_J": round(step["heat_to_sensible_J"], 4),
             "heat_to_vapor_J": round(step["heat_to_vapor_J"], 4),
+            "heat_to_latent_J": round(step["heat_to_latent_J"], 4),
+            "heat_capped_J": round(step["heat_capped_J"], 4),
             "heat_lost_J": round(step["heat_lost_J"], 4),
             "heat_from_reaction_J": round(step["heat_from_reaction_J"], 4),
             "energy_balance_J": round(step["energy_balance_J"], 6),

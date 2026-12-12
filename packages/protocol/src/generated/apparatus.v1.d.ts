@@ -39,6 +39,7 @@ export interface Apparatus {
     | "wire_gauze"
     | "evaporating_dish"
     | "crystallizing_dish"
+    | "ice_bath"
     | "funnel"
     | "filter_paper"
     | "stopper"

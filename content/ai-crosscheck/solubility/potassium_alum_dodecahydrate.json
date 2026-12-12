@@ -1,0 +1,61 @@
+{
+  "compound_id": "potassium_alum_dodecahydrate",
+  "data_kind": "solubility_curve",
+  "formula": "KAl(SO4)2·12H2O",
+  "basis": "anhydrous",
+  "units": "g per 100 g water",
+  "points": [
+    {
+      "temperature_K": 273.15,
+      "g_per_100g_water": 5.22
+    },
+    {
+      "temperature_K": 283.15,
+      "g_per_100g_water": 9.16
+    },
+    {
+      "temperature_K": 293.15,
+      "g_per_100g_water": 13.66
+    },
+    {
+      "temperature_K": 303.15,
+      "g_per_100g_water": 19.29
+    },
+    {
+      "temperature_K": 313.15,
+      "g_per_100g_water": 27.3
+    },
+    {
+      "temperature_K": 323.15,
+      "g_per_100g_water": 36.5
+    },
+    {
+      "temperature_K": 333.15,
+      "g_per_100g_water": 51.3
+    },
+    {
+      "temperature_K": 343.15,
+      "g_per_100g_water": 71.97
+    },
+    {
+      "temperature_K": 353.15,
+      "g_per_100g_water": 103.1
+    },
+    {
+      "temperature_K": 363.15,
+      "g_per_100g_water": 187.8
+    },
+    {
+      "temperature_K": 373.15,
+      "g_per_100g_water": 421.9
+    }
+  ],
+  "cross_check": {
+    "method": "本轮只做「卡内曲线 ≡ 快照」的逐点一致性；第二文献逐点比对未做",
+    "primary": "Chemister 溶解度数据集（KAl(SO4)2·12H2O，无水盐口径）/ CRC Handbook alum 条目",
+    "note": "016 返修补建：曲线来自卡上 solubility_source；snapshot 与卡逐点一致、sha256 锁定，改动任一侧都会被 content-consistency 抓住。第二来源的逐点核对（CRC vs Seidell/Chemister）留待复核，不在此声称已做。"
+  },
+  "extractor": "agent (spec-016 数据链)",
+  "verified_by": "pending (spec-016 复核)",
+  "sha256_of_points": "354017e4e65bd0c37d74a61b40b00ac8b70393dc834e52284bc420b5ad9d7f17"
+}

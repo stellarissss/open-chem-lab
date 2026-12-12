@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import sys
 from collections import Counter, defaultdict
@@ -136,9 +137,54 @@ def guard_compound(data: dict, path: Path, spectra_ids: set[str] | None = None) 
             ss, ssh = nuc.get("sigma_star"), nuc.get("sigma_star_homogeneous")
             if ss is None or ss <= 0:
                 fail(f"护栏拒绝 {path.name}: 缺 sigma_star")
-            # 有效阈值只能比均质上界更紧，不能更松——放宽阈值等于让晶体凭空出现
-            elif ssh is not None and ss > ssh * (1 + 1e-9):
-                fail(f"护栏拒绝 {path.name}: sigma_star={ss} > 均质上界 {ssh}（阈值被放宽）")
+            # 域与取得方式必须自洽：Mersmann 只能算溶液域、Turnbull 只能算熔体域。
+            # 旧实现的病根是把两域当同一个量、要求它们相等；这条护栏把「跨域混用」挡在入库前。
+            dom, method = nuc.get("gamma_domain"), nuc.get("gamma_method")
+            if dom not in ("solution", "melt"):
+                fail(f"护栏拒绝 {path.name}: gamma_domain={dom!r} 须为 solution/melt")
+            elif method == "mersmann" and dom != "solution":
+                fail(f"护栏拒绝 {path.name}: Mersmann 只能用于溶液域（当前 domain={dom}）")
+            elif method == "turnbull" and dom != "melt":
+                fail(f"护栏拒绝 {path.name}: Turnbull 只能用于熔体域（当前 domain={dom}）")
+            # σ 只有浓度比一种口径（D-016-11）：留一个 ΔT 枚举就等于留一条「前端按 c/c_sat−1、
+            # 卡片按 T_m−T」的混用通道，两张卡能各自自洽而互相不可比。
+            if nuc.get("sigma_basis") != "concentration_ratio":
+                fail(f"护栏拒绝 {path.name}: sigma_basis 只能是 concentration_ratio（σ 无第二口径）")
+            # 有实测 MSZW 的卡：实测 σ* 与 CNT 预测必须对拍（0.5–2 倍）。
+            # 这条能真正抓住 γ 用错——KNO₃ 若误用 Mersmann 的 17.75，CNT 给 0.448，差 12.8 倍。
+            ssm = nuc.get("sigma_star_measured")
+            if ssm and ssh:
+                if not (0.5 <= ssm / ssh <= 2.0):
+                    fail(f"护栏拒绝 {path.name}: 实测 σ*={ssm} 与 CNT 预测 {ssh} 相差 "
+                         f"{ssm / ssh:.2f} 倍（允许 0.5–2；超出说明 γ 或 MSZW 至少有一个错）")
+            elif nuc.get("level") == "derived" and ssh is not None:
+                if abs(ss - ssh) > 1e-6:
+                    fail(f"护栏拒绝 {path.name}: derived 卡的 sigma_star 必须等于 CNT 预测值 "
+                         f"（{ss} ≠ {ssh}）；要不同的值请走 measured 路径")
+                # **独立复算**：不信任卡上那两个数是否自洽——用 γ 与 V_m 现场算一遍。
+                # 只比对「ss 与 ssh 相等」是抓不到错的：两者一起被写成 0.05 时仍然「自洽」，
+                # 而那正是首轮 P0-4 的形态（八张卡全 0.05）。复算才是护栏。
+                mm, rho = props.get("molar_mass_g_mol"), props.get("crystal_density_g_ml")
+                if isinstance(mm, (int, float)) and isinstance(rho, (int, float)) and mm > 0 and rho > 0:
+                    # 分子体积 m³（与 tools/derive-nucleation.py 的 molarVolume 同口径：
+                    # CNT 的 B 式里 v 是**每个分子**的体积，用摩尔体积会放大 1e48 倍）
+                    v_m = mm / (rho * 1e6) / 6.02214076e23
+                    g_si = float(g) / 1000.0       # mJ/m² → J/m²
+                    k_b, t_ref, a_pref, j_thr = 1.380649e-23, 298.15, 1e33, 1e6
+                    b_exp = 16.0 * math.pi * g_si ** 3 * v_m ** 2 / (3.0 * k_b ** 3 * t_ref ** 3)
+                    recalc = math.exp(math.sqrt(b_exp / math.log(a_pref / j_thr))) - 1.0
+                    if recalc <= 0 or abs(ss / recalc - 1.0) > 0.02:
+                        fail(f"护栏拒绝 {path.name}: sigma_star={ss} 与按 γ={g} mJ/m² 复算的 "
+                             f"CNT 值 {recalc:.4f} 不符（±2%）；这个数必须是算出来的，不是填的")
+            # γ 交叉校验必须注明比较对象（旧实现把「实测 vs Mersmann」塞进 crosscheck 字段冒充两式校验）
+            cc = nuc.get("gamma_crosscheck")
+            if cc and cc.get("compared") not in (
+                    "measured_vs_mersmann", "turnbull_vs_mersmann", "turnbull_vs_measured"):
+                fail(f"护栏拒绝 {path.name}: gamma_crosscheck 缺 compared（必须写明是哪两个量之差）")
+            # 有熔化焓就必须落 Turnbull（熔体域）值，两域分字段存，不互相替代
+            melt = props.get("melting") or {}
+            if melt.get("enthalpy_J_per_g") and nuc.get("level") == "derived" and not nuc.get("gamma_melt"):
+                fail(f"护栏拒绝 {path.name}: 有熔化焓却没有 gamma_melt（Turnbull 熔体域值）")
     # 016 水合物计量：声明了结晶水的卡，其摩尔质量必须大于无水物（否则 n 与式量矛盾）
     n_w = props.get("hydrate_waters")
     if isinstance(n_w, int) and n_w > 0:

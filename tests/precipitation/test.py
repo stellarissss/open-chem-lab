@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -72,6 +73,15 @@ def check_system(tag: str, substances: list[dict], phase_name: str, ksp: float,
     if abs(p["si"]) > 0.05:
         fail(f"{tag}: SI={p['si']:.4f} 未落在 0±0.05")
     act = activities(res)
+    # 求解器只输出 ≥ 1e-9 mol/L 的物种（更低的都是数值尾迹，上面板只会是噪声）。
+    # 强碱下自由 Fe³⁺ 恰好处在这条线以下：Fe(OH)₃ 沉淀把 [Fe³⁺] 压到 1e-20 量级，
+    # 此时「用自由离子算活度积」本身没有意义——SI 已经把它算进去了，而 SI 已在上面
+    # 断言过 0 ± 0.05。所以这里如实说明「由 SI 保证」，而不是把阈值调低去凑一个数。
+    missing = [k for k in re.findall(r"act\['([^']+)'\]", ksp_expr) if k not in act]
+    if missing:
+        print(f"[precip] OK {tag}: {phase_name} {p['mol']*1000:.4f} mmol SI={p['si']:.4f}"
+              f"（{'/'.join(missing)} < 1e-9 mol/L，Ksp 由 SI 保证）")
+        return res
     try:
         ip = eval(ksp_expr, {"__builtins__": {}}, {"act": act})  # 显式表达式，输入只有活度字典
     except Exception as exc:

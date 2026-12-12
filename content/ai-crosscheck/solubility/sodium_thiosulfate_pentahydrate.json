@@ -1,0 +1,61 @@
+{
+  "compound_id": "sodium_thiosulfate_pentahydrate",
+  "data_kind": "solubility_curve",
+  "formula": "Na2S2O3·5H2O",
+  "basis": "anhydrous",
+  "units": "g per 100 g water",
+  "points": [
+    {
+      "temperature_K": 273.15,
+      "g_per_100g_water": 50.2
+    },
+    {
+      "temperature_K": 283.15,
+      "g_per_100g_water": 59.5
+    },
+    {
+      "temperature_K": 293.15,
+      "g_per_100g_water": 70.1
+    },
+    {
+      "temperature_K": 303.15,
+      "g_per_100g_water": 83.2
+    },
+    {
+      "temperature_K": 313.15,
+      "g_per_100g_water": 105.0
+    },
+    {
+      "temperature_K": 323.15,
+      "g_per_100g_water": 148.0
+    },
+    {
+      "temperature_K": 333.15,
+      "g_per_100g_water": 191.0
+    },
+    {
+      "temperature_K": 343.15,
+      "g_per_100g_water": 213.0
+    },
+    {
+      "temperature_K": 353.15,
+      "g_per_100g_water": 231.0
+    },
+    {
+      "temperature_K": 363.15,
+      "g_per_100g_water": 238.0
+    },
+    {
+      "temperature_K": 373.15,
+      "g_per_100g_water": 245.0
+    }
+  ],
+  "cross_check": {
+    "method": "本轮只做「卡内曲线 ≡ 快照」的逐点一致性；第二文献逐点比对未做",
+    "primary": "CRC Handbook / TIB Chemicals 技术数据（sodium thiosulfate，无水盐口径换算）",
+    "note": "016 返修补建：曲线来自卡上 solubility_source；snapshot 与卡逐点一致、sha256 锁定，改动任一侧都会被 content-consistency 抓住。第二来源的逐点核对（CRC vs Seidell/Chemister）留待复核，不在此声称已做。"
+  },
+  "extractor": "agent (spec-016 数据链)",
+  "verified_by": "pending (spec-016 复核)",
+  "sha256_of_points": "385039a391ad8bc25a0af65aa5b02fca880a5f5e75b660f33df0bf690d686ddc"
+}

@@ -18,6 +18,7 @@ import {
   dissolutionEnthalpyKJPerMol, dissolutionStepG, massTransfer, solubilityAt,
   STIR_SLIP_RATIO, type SolubilityPoint,
 } from "./benchPhysics";
+import { liquidusTempK, type PhaseDiagram } from "./phaseDiagram";
 
 /** 固体物质的物理参数（来自 compound 卡，gateway catalog 下发）。 */
 export interface SolidSpec {
@@ -42,6 +43,8 @@ export interface SolidSpec {
   nucleation?: NucleationSpec | null;
   /** 熔化/相变（016）：水合物在自身结晶水中熔化的相图身份 */
   melting?: MeltingSpec | null;
+  /** 二元相图（016 返修）：引擎只读它，不在代码里写物质特判 */
+  phase_diagram?: PhaseDiagram | null;
   /** 晶体习性（016 表现层）：长出来的晶体按此形状渲染 */
   habit?: string;
 }
@@ -64,6 +67,8 @@ export interface MeltingSpec {
   peritectic_composition_wt?: number;
   /** 熔体可达到的最大过冷度 K（实测值；把 ΔT 映射成无量纲驱动力） */
   max_supercooling_K?: number;
+  /** 引擎是否建模熔化：false = 只登记热化学事实（无水盐熔体属非水体系，本片不建模） */
+  modeled?: boolean;
 }
 
 /** 水的摩尔质量 g/mol（结晶水计量用）。 */
@@ -535,6 +540,17 @@ export function crystallizationStep(
     const state: NucleationState = nucleation[id] ?? { hot_s: 0, nucleated: false };
     const hasCrystal = solids.some((s) => s.compound_id === id && s.mass_g > 1e-9);
 
+    // 晶种是会消失的：加热到全溶之后杯里一颗同种固体都没有，这一杯就回到了
+    // 「没有晶核」的状态，冷却下来必须重新过 σ* 那一关。旧实现把 `nucleated`
+    // 当成容器的永久属性，于是热冰「先溶再冷」永远直接生长——过冷态里凭空
+    // 出现 6 g 晶体，34 号那张「无晶体」的反证当场作废（返修时实测踩到）。
+    if (!hasCrystal && state.nucleated) {
+      state.nucleated = false;
+      state.hot_s = 0;
+      state.channel = undefined;
+      state.birth_mass_g = undefined;
+    }
+
     // 引晶：容器里已有同种固体 → 表面接管，跳过诱导期（含投晶种与上次结晶残留）
     if (hasCrystal && !state.nucleated) {
       state.nucleated = true;
@@ -586,7 +602,13 @@ export function crystallizationStep(
     // G = 2D/d·(c − c_sat)/ρ_c → dm/dt = G·A·ρ_c = 2D/d·(c − c_sat)·A
     // c 用 g/m³：(cb − cs) g/100g 水 → ×1e4 g/m³
     const dM = Math.max(1e-6, d50 * 1e-3);
-    const growthGPerS = (2 * Math.max(1e-12, spec.diffusivity_m2_s) / dM) * ((cb - cs) * 1e4) * areaPerG;
+    // dm/dt = 2D/d·(c − c_sat)·A，**A 是总表面积** = 比表面积 × 现有质量。
+    // 旧实现漏了质量这一项，等于「一颗 0.2 g 晶种和一颗 20 g 晶体长得一样快」：
+    // 生长速率与晶种量无关、产量永远上不去（20 min 只长到平衡量的 10 %），
+    // 而且「接种多一点」在模型里完全不生效——真实结晶是自催化的，晶体越多长越快。
+    const massNow = crystal?.mass_g ?? NUCLEUS_MASS_G;
+    const growthGPerS = (2 * Math.max(1e-12, spec.diffusivity_m2_s) / dM)
+      * ((cb - cs) * 1e4) * areaPerG * massNow;
     let dm = Math.min(excessG, Math.max(NUCLEUS_MASS_G * 0.05, growthGPerS * dtS));
     if (isNew) dm = Math.min(excessG, Math.max(NUCLEUS_MASS_G, dm));
     if (dm <= 1e-12) continue;
@@ -642,29 +664,65 @@ export interface MeltOutcome {
   heat_J: number;
 }
 
-/** 熔化时的表观换热系数 W/(m²·K)：自然对流 + 液膜导热的量级值。 */
-const MELT_H_W_M2K = 700;
+/* ───────────────── 相变与相平衡（016 返修）：交给热账，不靠换热系数拍板 ───────────────── */
 
 /**
- * 熔化一步：T > 熔点 时，固体按「器壁→固体」的换热速率熔化，并按潜热吸热。
+ * 交给求解器的相变清单：容器里**会被加热熔化**的固体及其熔点、潜热。
  *
- * 两个真实后果都在这里发生，不靠特判：
- * 1. **冰水浴恒温**：冰熔化吸 333.55 J/g，热从水里来 → 水温被钉在 0 ℃，
- *    冰化完才按牛顿冷却回升。浴温是算出来的，不是外部常数。
- * 2. **不一致熔化**：三水合醋酸钠熔成「自身结晶水 + 无水盐」的浓溶液，
- *    58 ℃ 下饱和溶解度装不下全部无水盐 → 多余部分当场沉为固相（相分离）。
- *    这就是 152 与 137 两组数不相等的原因，不需要任何特殊分支。
+ * 只收 `modeled !== false` 的：无水盐熔体属非水体系（没有溶剂、活度模型不适用），
+ * 本片明确不建模——把「无水硝酸钾 334 ℃ 熔化」写进热账只会造出一个假状态。
  */
-export function meltStep(
+export function phaseListOf(
+  item: Pick<SolidContainer, "solids">,
+  specs: Record<string, SolidSpec>,
+): Array<{
+  temperature_K: number; latent_J_per_g: number; mass_g: number; compound_id: string;
+  /** 冷却方向能否把体系钉在该相变点（只有溶剂相，即水/冰） */
+  pinnable: boolean;
+}> {
+  const out: Array<{
+    temperature_K: number; latent_J_per_g: number; mass_g: number; compound_id: string;
+    pinnable: boolean;
+  }> = [];
+  for (const s of item.solids) {
+    if (s.mass_g <= 1e-9) continue;
+    // `no_melt`：不一致熔化当场沉出的**无水盐**。它的熔化行为与母体水合物不同（相图上
+    // 是另一条液相线），前端也不会把它搬回液相。交给求解器只会造成「求解器每拍熔掉它、
+    // 前端每拍拒绝执行」的死循环——温度永远钉在 58 ℃（016 返修踩到的真坑）。
+    if (s.no_melt) continue;
+    const melt = specs[s.compound_id]?.melting;
+    if (!melt || melt.modeled === false) continue;
+    if (!(melt.enthalpy_J_per_g > 0) || !(melt.melting_temp_K > 0)) continue;
+    out.push({
+      temperature_K: melt.melting_temp_K,
+      latent_J_per_g: melt.enthalpy_J_per_g,
+      mass_g: s.mass_g,
+      compound_id: s.compound_id,
+      // 冷却方向上"钉在相变点"只对**溶剂**成立（水结冰/冰化水）。
+      // 盐的熔点不是「过冷/凝固」的边界：冷却经过 58 ℃ 不会把烧杯钉住。
+      pinnable: Math.abs((specs[s.compound_id]?.molar_mass_g_mol ?? 0) - 18.015) < 0.05,
+    });
+  }
+  return out;
+}
+
+/**
+ * 把求解器回的相变质量真的落到容器里（熔化的唯一入口）。
+ *
+ * 为什么不让前端自己按 `dm/dt = h·A·ΔT/L` 熔：那个 h 是拍出来的，而且会和热账里的
+ * 潜热平台**双重计数**。求解器已经把「跨熔点钉住、潜热吸完才继续升温」算进能量账，
+ * 这里只负责把 `mass_g` 对应的固体搬进液体——质量、体积、组成同步，不重复算热。
+ */
+export function applyMeltTransforms(
   item: SolidContainer,
   specs: Record<string, SolidSpec>,
-  dtS: number,
+  transforms: readonly { mass_g: number; compound_id?: string | null; temperature_K?: number; direction?: string }[],
 ): MeltOutcome {
   const unchanged: MeltOutcome = {
     contents: item.contents, solids: item.solids, volume_mL: item.volume_mL,
     melted_g: 0, heat_J: 0,
   };
-  if (dtS <= 0) return unchanged;
+  if (!transforms.length) return unchanged;
 
   let contents = item.contents;
   let solids = item.solids.map((s) => ({ ...s }));
@@ -672,26 +730,24 @@ export function meltStep(
   let melted = 0;
   let heat = 0;
 
-  for (const solid of solids) {
-    if (solid.mass_g <= 1e-9 || solid.no_melt) continue;
-    const spec = specs[solid.compound_id];
+  for (const tr of transforms) {
+    // 只认「熔化」。求解器在冷却方向会记一条 `freeze`（水结冰放潜热）用于闭合能量账，
+    // 那条不搬质量——本片不建模结冰，冰的量不该因为失热而变。
+    if (tr.direction && tr.direction !== "melt") continue;
+    const dmWanted = Math.max(0, tr.mass_g);
+    if (dmWanted <= 1e-9 || !tr.compound_id) continue;
+    const spec = specs[tr.compound_id];
     const melt = spec?.melting;
     if (!spec || !melt) continue;
-    const Tm = melt.melting_temp_K;
-    const over = item.temperature_K - Tm;
-    if (over <= 1e-6) continue;
-    const L = melt.enthalpy_J_per_g;
-    if (!(L > 0)) continue;
-
-    const d = solid.d50_mm ?? solid.d32_mm;
-    const area = solid.mass_g * specificAreaM2PerG(d, spec.crystal_density_g_ml);
-    const powerW = MELT_H_W_M2K * area * over;
-    const dm = Math.min(solid.mass_g, (powerW / L) * dtS);
+    // 找这块固体：优先非「已沉出的无水盐」（后者熔点不同，不该再熔）
+    const solid = solids.find((x) => x.compound_id === tr.compound_id && !x.no_melt && x.mass_g > 1e-9);
+    if (!solid) continue;
+    const dm = Math.min(dmWanted, solid.mass_g);
     if (dm <= 1e-9) continue;
 
     solid.mass_g -= dm;
     melted += dm;
-    heat += L * dm;
+    heat += melt.enthalpy_J_per_g * dm;
 
     const isIce = Math.abs(spec.molar_mass_g_mol - WATER_MOLAR_MASS_G_MOL) < 0.05;
     if (isIce) {
@@ -704,43 +760,129 @@ export function meltStep(
     const waterFrac = hydrateWaterFraction(spec);
     const wMass = dm * waterFrac;
     const sMass = dm - wMass;
-    const rhoLiq = spec.crystal_density_g_ml; // 熔体密度缺省取晶体密度（量级一致）
-    contents = addMoles(contents, solid.compound_id, dm / spec.molar_mass_g_mol, (sMass / rhoLiq) / 1000);
+    const rhoLiq = spec.crystal_density_g_ml;
+    contents = addMoles(contents, tr.compound_id, dm / spec.molar_mass_g_mol, (sMass / rhoLiq) / 1000);
     if (wMass > 1e-9) contents = addWaterMass(contents, wMass);
     volume += wMass / WATER_DENSITY_G_ML + sMass / rhoLiq;
 
-    // 不一致熔化：熔体里装不下的无水盐当场沉出（peritectic 相分离）
-    const cs = saturationAnhydrousPer100g(spec, item.temperature_K);
-    if (Number.isFinite(cs)) {
-      const water = waterMassG(contents, specs);
-      const dissolved = dissolvedAnhydrousMassG(contents, spec);
-      const capAnhy = (cs / 100) * water;
-      if (dissolved > capAnhy + 1e-9) {
-        // 沉出的是**无水盐**（peritectic）：不带结晶水，因此只搬盐、不动水量
-        const exAnhy = dissolved - capAnhy;
-        const exMol = exAnhy / Math.max(1e-6, molarMassAnhydrous(spec));
-        contents = addMoles(contents, solid.compound_id, -exMol, -(exAnhy / rhoLiq) / 1000);
-        volume = Math.max(0, volume - exAnhy / rhoLiq);
-        const existing = solids.find((s) => s.compound_id === solid.compound_id && s.no_melt);
-        if (existing) existing.mass_g += exAnhy;
-        else {
-          // 沉出的是无水盐：与水合物同一 compound_id，但熔点与结晶水行为都不同
-          solids.push({
-            compound_id: solid.compound_id, mass_g: exAnhy, d32_mm: d,
-            origin: "crystal", d50_mm: d, no_melt: true, anhydrous: true,
-          });
+    // 不一致熔化：熔体里装不下的无水盐当场沉出（peritectic 相分离）。
+    // 同元熔化不做这一步——同元熔化的定义就是「熔体恰好是饱和液」，再判一次只会
+    // 因为溶解度曲线的拟合误差凭空沉出 3 % 的盐。
+    if (melt.type === "incongruent") {
+      const cs = saturationAnhydrousPer100g(spec, item.temperature_K);
+      if (Number.isFinite(cs)) {
+        const water = waterMassG(contents, specs);
+        const dissolved = dissolvedAnhydrousMassG(contents, spec);
+        const capAnhy = (cs / 100) * water;
+        if (dissolved > capAnhy + 1e-9) {
+          const exAnhy = dissolved - capAnhy;
+          const exMol = exAnhy / Math.max(1e-6, molarMassAnhydrous(spec));
+          contents = addMoles(contents, tr.compound_id, -exMol, -(exAnhy / rhoLiq) / 1000);
+          volume = Math.max(0, volume - exAnhy / rhoLiq);
+          const existing = solids.find((x) => x.compound_id === tr.compound_id && x.no_melt);
+          if (existing) existing.mass_g += exAnhy;
+          else {
+            // 沉出的是无水盐：与水合物同一 compound_id，但熔点与结晶水行为都不同
+            solids.push({
+              compound_id: tr.compound_id, mass_g: exAnhy, d32_mm: solid.d50_mm ?? solid.d32_mm,
+              origin: "crystal", d50_mm: solid.d50_mm ?? solid.d32_mm, no_melt: true, anhydrous: true,
+            });
+          }
         }
       }
     }
   }
 
-  solids = solids.filter((s) => s.mass_g > 1e-9);
+  solids = solids.filter((x) => x.mass_g > 1e-9);
   return {
     contents: melted > 0 ? contents : item.contents,
     solids,
     volume_mL: volume,
     melted_g: melted,
     heat_J: heat,
+  };
+}
+
+/** 溶液里该盐的无水物质量分数（液相线的横坐标）。 */
+export function solutionWtSalt(item: SolidContainer, spec: SolidSpec): number {
+  const water = waterMassG(item.contents, { [spec.compound_id]: spec });
+  const anhydrous = dissolvedAnhydrousMassG(item.contents, spec);
+  const total = water + anhydrous;
+  return total > 1e-9 ? anhydrous / total : 0;
+}
+
+/**
+ * 液相线封顶温度 K：容器里有该物质的晶体时，温度不得超过该组成的液相线。
+ *
+ * 没有晶体就不封顶——过冷/过饱和的亚稳态是真实存在的（热冰就靠这个）。
+ * 相图缺失时返回 null：宁可没有约束，也不许代码里编一条液相线。
+ */
+export function liquidusCapK(item: SolidContainer, specs: Record<string, SolidSpec>): number | null {
+  let best: number | null = null;
+  for (const s of item.solids) {
+    if (s.mass_g <= 1e-9 || s.no_melt) continue;
+    const spec = specs[s.compound_id];
+    if (!spec?.melting || spec.melting.modeled === false) continue;
+    const t = liquidusTempK(spec.phase_diagram, solutionWtSalt(item, spec));
+    if (t == null) continue;
+    if (best == null || t < best) best = t;   // 多个固相并存时取最低的那条（最先被碰到）
+  }
+  return best;
+}
+
+/**
+ * 被液相线截住的能量把晶体溶回去（相平衡）。
+ *
+ * 求解器在液相线处把温度钉住、把越界的显热记为 `capped_J`；这笔能量不会消失，
+ * 它正好等于「把一部分晶体溶回溶液」所需的潜热。于是温度停在液相线上不动，
+ * 组成沿液相线移动——这就是真实的相平衡路径，不是限幅常数。
+ */
+export function dissolveByHeat(
+  item: SolidContainer,
+  specs: Record<string, SolidSpec>,
+  joules: number,
+): MeltOutcome {
+  const unchanged: MeltOutcome = {
+    contents: item.contents, solids: item.solids, volume_mL: item.volume_mL,
+    melted_g: 0, heat_J: 0,
+  };
+  if (!(joules > 1e-6)) return unchanged;
+
+  let contents = item.contents;
+  let solids = item.solids.map((s) => ({ ...s }));
+  let volume = item.volume_mL;
+  let consumed = 0;
+  let dissolved = 0;
+
+  for (const solid of [...solids].sort((a, b) => b.mass_g - a.mass_g)) {
+    if (solid.mass_g <= 1e-9 || solid.no_melt) continue;
+    const spec = specs[solid.compound_id];
+    const L = spec?.melting?.enthalpy_J_per_g ?? 0;
+    if (!spec || !(L > 0)) continue;
+    const dm = Math.min(solid.mass_g, (joules - consumed) / L);
+    if (dm <= 1e-9) break;
+    solid.mass_g -= dm;
+    consumed += dm * L;
+    dissolved += dm;
+
+    // 反向走熔化那条路：先把水合物整体溶掉，再让「不一致熔化」的残盐按新温度重新判断
+    const waterFrac = hydrateWaterFraction(spec);
+    const wMass = dm * waterFrac;
+    const sMass = dm - wMass;
+    const rho = spec.crystal_density_g_ml;
+    contents = addMoles(contents, solid.compound_id, dm / spec.molar_mass_g_mol, (sMass / rho) / 1000);
+    if (wMass > 1e-9) contents = addWaterMass(contents, wMass);
+    volume += wMass / WATER_DENSITY_G_ML + sMass / rho;
+    if (consumed >= joules - 1e-9) break;
+  }
+
+  solids = solids.filter((x) => x.mass_g > 1e-9);
+  return {
+    contents: dissolved > 0 ? contents : item.contents,
+    solids,
+    volume_mL: volume,
+    melted_g: dissolved,
+    heat_J: -consumed,        // 吸热：账上与熔化同号
   };
 }
 
@@ -988,7 +1130,7 @@ export function crystalVisualOf(
 
 /* ───────────────────── 结晶收率（016） ───────────────────── */
 
-export interface CrystalYield {
+export interface CrystallizedFraction {
   /** 体系里晶体量最大的那种物质；没有晶体时为 null */
   compound_id: string | null;
   /** 晶体总质量 g（水合物口径，与天平读数一致） */
@@ -996,26 +1138,26 @@ export interface CrystalYield {
   /** 母液里还溶着的同种物质 g（**无水物**口径，与溶解度曲线同口径） */
   dissolved_g: number;
   /**
-   * 收率 = 晶体 /（晶体 + 仍溶在母液里的同种物质），全部折成无水物。
+   * 已析出分数 = 晶体 /（晶体 + 仍溶在母液里的同种物质），折无水物。
    *
-   * 这是「本体系里该物质有多少已经变成固体」的即时读数，不是「理论最大产量」——
-   * 理论产量要拿初始投料减终点饱和溶解度，那是实验报告的算法；台面上的容器只有
-   * 此刻的账，读数必须与质量账对得上（spec-016 验收 6：读数与账一致 ±2%）。
+   * **这不是收率**。它只说明「这一刻体系里该物质有多少是固体」，是一个恒等式式的
+   * 内部比例：实现错了它也照样成立。首轮把它当收率贴上面板，就是 `D-016-14` 记的
+   * 自证循环。收率见 `chargeYieldOf()`——那个的分母来自玩家实际投了多少料。
    */
-  yield_frac: number;
+  fraction_frac: number;
 }
 
-export function crystalYieldOf(
+export function crystallizedFractionOf(
   item: { solids: readonly SolidEntry[]; contents: readonly ContentsEntry[] },
   specs: readonly SolidSpec[],
-): CrystalYield {
+): CrystallizedFraction {
   const crystals = item.solids.filter((s) => s.origin === "crystal" && s.mass_g > 1e-9);
   if (crystals.length === 0) {
-    return { compound_id: null, crystal_g: 0, dissolved_g: 0, yield_frac: 0 };
+    return { compound_id: null, crystal_g: 0, dissolved_g: 0, fraction_frac: 0 };
   }
   const top = crystals.reduce((a, b) => (b.mass_g > a.mass_g ? b : a));
   const spec = specs.find((s) => s.compound_id === top.compound_id);
-  if (!spec) return { compound_id: top.compound_id, crystal_g: 0, dissolved_g: 0, yield_frac: 0 };
+  if (!spec) return { compound_id: top.compound_id, crystal_g: 0, dissolved_g: 0, fraction_frac: 0 };
   const mAnh = molarMassAnhydrous(spec);
   const mHyd = spec.molar_mass_g_mol;
   const crystal_g = crystals.reduce((n, s) => n + s.mass_g, 0);
@@ -1027,7 +1169,120 @@ export function crystalYieldOf(
     compound_id: top.compound_id,
     crystal_g,
     dissolved_g,
-    yield_frac: total > 1e-12 ? crystalAnh / total : 0,
+    fraction_frac: total > 1e-12 ? crystalAnh / total : 0,
+  };
+}
+
+/** 一笔投料（016，`D-016-14`）：玩家实际放进了多少无水物。 */
+export interface ChargeEntry {
+  compound_id: string;
+  anhydrous_g: number;
+}
+
+/** 投料账的累加：加固体、倾倒溶液、滴加都要记一笔，撤液按比例扣减。 */
+export function accrueCharge(
+  charge: readonly ChargeEntry[] | undefined,
+  compoundId: string,
+  anhydrousG: number,
+): ChargeEntry[] {
+  const out = (charge ?? []).map((c) => ({ ...c }));
+  if (!Number.isFinite(anhydrousG) || Math.abs(anhydrousG) < 1e-12) return out;
+  const hit = out.find((c) => c.compound_id === compoundId);
+  if (hit) hit.anhydrous_g += anhydrousG;
+  else out.push({ compound_id: compoundId, anhydrous_g: anhydrousG });
+  return out.filter((c) => c.anhydrous_g > 1e-9);
+}
+
+/** 合并两本投料账（液体从 A 倒进 B 时，账也跟着走）。 */
+export function mergeCharge(
+  a: readonly ChargeEntry[] | undefined,
+  b: readonly ChargeEntry[] | undefined,
+): ChargeEntry[] {
+  let out = (a ?? []).map((c) => ({ ...c }));
+  for (const c of b ?? []) out = accrueCharge(out, c.compound_id, c.anhydrous_g);
+  return out;
+}
+
+/** 按体积比例扣减投料账（倒出液体）：账随料走，容器里剩多少就记多少。 */
+export function scaleCharge(
+  charge: readonly ChargeEntry[] | undefined,
+  keepFrac: number,
+): ChargeEntry[] {
+  const f = Math.max(0, Math.min(1, keepFrac));
+  return (charge ?? [])
+    .map((c) => ({ ...c, anhydrous_g: c.anhydrous_g * f }))
+    .filter((c) => c.anhydrous_g > 1e-9);
+}
+
+export interface ChargeYield {
+  compound_id: string | null;
+  /** 晶体质量 g（水合物口径，与天平一致） */
+  crystal_g: number;
+  /** 晶体折无水物 g（与投料账、溶解度曲线同口径） */
+  crystal_anhydrous_g: number;
+  /** 累计投料无水物 g（读 `charge`，不是读当前溶液浓度） */
+  charge_g: number;
+  /** 终点温度下的饱和溶解量无水物 g（理论留存在母液里的那部分） */
+  saturated_hold_g: number;
+  /** 收率分母 = 投料 − 饱和溶解量 = 理论最大可结晶量 g */
+  theoretical_g: number;
+  /**
+   * **收率** = 已拿到晶体 /（累计投料 − 当前温度饱和溶解量），全部折无水物。
+   *
+   * 分母来自投料账，与分子（晶体质量账）**不是同一个来源**，所以两个数能互相抓错：
+   * 投料记少了、体积估错了、有未溶残渣没算进去，都会让收率越界或与析出量打架。
+   * 这正是首轮「析出量 78.4 g 冠名收率 61.8%」做不到的（`D-016-14`）。
+   */
+  yield_frac: number;
+  /** 投料账是否足以算收率：缺账（旧存档/直接 setState）时为 false，面板显示「—」而不是 0 % */
+  accounted: boolean;
+}
+
+export function chargeYieldOf(
+  item: {
+    solids: readonly SolidEntry[];
+    contents: readonly ContentsEntry[];
+    charge?: readonly ChargeEntry[];
+    temperature_K?: number;
+  },
+  specs: readonly SolidSpec[],
+): ChargeYield {
+  const empty: ChargeYield = {
+    compound_id: null, crystal_g: 0, crystal_anhydrous_g: 0, charge_g: 0,
+    saturated_hold_g: 0, theoretical_g: 0, yield_frac: 0, accounted: false,
+  };
+  const crystals = item.solids.filter((s) => s.origin === "crystal" && s.mass_g > 1e-9);
+  const charge = item.charge ?? [];
+  if (crystals.length === 0 && charge.length === 0) return empty;
+  // 取「晶体最多」的那种；没有晶体时取投料账里最多的那种（还没结晶，收率就是 0）
+  const topCrystal = crystals.length
+    ? crystals.reduce((a, b) => (b.mass_g > a.mass_g ? b : a))
+    : null;
+  const topCharge = charge.length
+    ? charge.reduce((a, b) => (b.anhydrous_g > a.anhydrous_g ? b : a))
+    : null;
+  const id = topCrystal?.compound_id ?? topCharge?.compound_id ?? null;
+  if (!id) return empty;
+  const spec = specs.find((s) => s.compound_id === id);
+  if (!spec) return empty;
+
+  const mAnh = molarMassAnhydrous(spec);
+  const crystal_g = crystals.filter((s) => s.compound_id === id).reduce((n, s) => n + s.mass_g, 0);
+  const crystalAnhydrous = crystal_g * (mAnh / Math.max(1e-6, spec.molar_mass_g_mol));
+  const charge_g = charge.find((c) => c.compound_id === id)?.anhydrous_g ?? 0;
+  const water = waterMassG(item.contents, { [id]: spec });
+  const cs = saturationAnhydrousPer100g(spec, item.temperature_K ?? 298.15);
+  const hold = Number.isFinite(cs) ? (cs / 100) * water : 0;
+  const theoretical = charge_g - hold;
+  return {
+    compound_id: id,
+    crystal_g,
+    crystal_anhydrous_g: crystalAnhydrous,
+    charge_g,
+    saturated_hold_g: hold,
+    theoretical_g: theoretical,
+    yield_frac: theoretical > 1e-9 ? crystalAnhydrous / theoretical : 0,
+    accounted: charge_g > 1e-9,
   };
 }
 
@@ -1366,4 +1621,167 @@ export function metalReactionStep(args: MetalStepArgs): MetalStepOutcome | null 
     gasMol,
     heat_J,
   };
+}
+
+/* ───────────────── 滤饼纯度（016，D-016-15）───────────────────────────────── */
+
+export interface CakePurity {
+  /** 晶体质量 g（origin=crystal，水合物口径） */
+  crystal_g: number;
+  /** 夹带母液干后残留 g（无水物口径）：持液体积 × 母液浓度 */
+  carryover_dry_g: number;
+  /** 不溶固体 g（未溶的试剂粉末，不是晶体也不是沉淀） */
+  insoluble_g: number;
+  /** 沉淀 g（014 的固相，单独列，不从分母里偷偷拿掉） */
+  precipitate_g: number;
+  /** 持液体积 mL */
+  hold_up_mL: number;
+  /**
+   * 纯度 = 晶体 /（晶体 + 夹带母液干后残留 + 不溶固体 + 沉淀）。
+   *
+   * 三个分量各有独立来源：晶体来自生长质量账，夹带来自洗涤后的持液账，
+   * 不溶物来自固相分账。因此它不是「1 减去某个猜的数」——
+   * 洗得干不干净、滤纸上的渣有没有刮进去，都会让这个数动。
+   */
+  purity: number;
+  /** 干后（持液蒸发完）的纯度：重结晶的对照项，湿饼与干饼不是同一个数 */
+  dry_purity: number;
+}
+
+export function cakePurityOf(
+  filter: {
+    cake_g?: number; crystal_g?: number; precipitate_g?: number;
+    holdUp?: readonly ContentsEntry[]; holdUp_mL?: number;
+  } | undefined,
+  specs: readonly SolidSpec[],
+): CakePurity | null {
+  if (!filter) return null;
+  const cake = filter.cake_g ?? 0;
+  if (cake <= 1e-9 && (filter.crystal_g ?? 0) <= 1e-9) return null;
+  const crystal = Math.max(0, filter.crystal_g ?? 0);
+  const precip = Math.max(0, filter.precipitate_g ?? 0);
+  const insoluble = Math.max(0, cake - crystal - precip);
+
+  // 夹带母液里的溶质：按每条的非水组分的摩尔量折无水物。
+  // 水不算杂质——烘干就没了；把它算进去会让「湿饼」永远不纯。
+  let carry = 0;
+  for (const c of filter.holdUp ?? []) {
+    if (c.compound_id === "water") continue;
+    const spec = specs.find((s) => s.compound_id === c.compound_id);
+    const mAnh = spec ? molarMassAnhydrous(spec) : 0;
+    if (!(mAnh > 0)) continue;
+    carry += Math.max(0, c.concentration_mol_L * c.volume_L) * mAnh;
+  }
+
+  const solids = crystal + carry + insoluble + precip;
+  const drySolids = crystal + insoluble + precip;
+  return {
+    crystal_g: crystal,
+    carryover_dry_g: carry,
+    insoluble_g: insoluble,
+    precipitate_g: precip,
+    hold_up_mL: filter.holdUp_mL ?? 0,
+    purity: solids > 1e-12 ? crystal / solids : 0,
+    dry_purity: drySolids > 1e-12 ? crystal / drySolids : 0,
+  };
+}
+
+/* ───────────────── 重结晶（016，D-016-15）──────────────────────────────────── */
+
+/** 滤饼持液率 mL/g（与 `HOLDUP_ML_PER_G` 同一口径：1 g 湿饼带 1.2 mL 母液）。 */
+export const CAKE_HOLDUP_ML_PER_G = 1.2;
+
+export interface RecrystallizeResult {
+  /** 重结晶后回收的晶体 g（水合物口径） */
+  crystal_g: number;
+  /** 随持液带走的杂质 g（夹带母液干后残留 + 不溶物） */
+  carryover_dry_g: number;
+  insolubles_g: number;
+  /** 损失在母液里的晶体 g（该温度下的饱和溶解量，不是随便设的损耗率） */
+  lost_g: number;
+  purity: number;
+  dry_purity: number;
+}
+
+/**
+ * 一轮重结晶：滤饼 → 加溶剂加热全溶 → 冷却到 `temperature_K` 析出 → 再过滤。
+ *
+ * 三件事都是物理给的，不是拟合参数：
+ * ① 溶多少：投进去的晶体全部进液（热溶剂的作用就是这个）；
+ * ② 损失多少：冷却到终点温度时母液**必然**还饱和溶解 `c_sat(T)·水/100` 那么多，
+ *    这部分拿不回来——收率因此每轮下降，这是重结晶的代价，不是 bug；
+ * ③ 杂质去哪：不溶物与新母液里的可溶杂质都留在液相，过滤后只随持液带走
+ *    `持液体积/溶剂体积` 那一份。所以每轮纯度上升、杂质总量下降。
+ *
+ * 与洗涤（`washHoldUp`）的区别：洗涤只置换持液、晶体一点不少；重结晶要溶解再析出，
+ * 晶体必然损失一部分。两者都能提纯，但只有后者能改晶习、去包藏。
+ */
+export function recrystallizeCake(
+  filter: {
+    crystal_g?: number; cake_g?: number; precipitate_g?: number;
+    holdUp?: readonly ContentsEntry[]; holdUp_mL?: number;
+  },
+  spec: SolidSpec,
+  opts: { solvent_mL: number; temperature_K: number; dissolve_temperature_K?: number },
+): RecrystallizeResult | null {
+  const crystal = Math.max(0, filter.crystal_g ?? 0);
+  if (crystal <= 1e-9) return null;
+  const solvent = Math.max(1e-6, opts.solvent_mL);
+  const mAnh = molarMassAnhydrous(spec);
+  const mHyd = Math.max(1e-6, spec.molar_mass_g_mol);
+
+  // ① 全溶：晶体折无水物。热溶剂能不能溶完是**硬条件**——
+  //    溶不完就不叫重结晶（那是「洗了洗」），返回 null 让调用方如实处理。
+  const anhydrous = crystal * (mAnh / mHyd);
+  const tHot = opts.dissolve_temperature_K ?? 373.15;
+  const csHot = saturationAnhydrousPer100g(spec, tHot);
+  if (!Number.isFinite(csHot) || (csHot / 100) * solvent < anhydrous) return null;
+  // ② 终点温度下留在母液里的那一份（饱和溶解量，按溶剂质量计）
+  const cs = saturationAnhydrousPer100g(spec, opts.temperature_K);
+  const lostAnhydrous = Number.isFinite(cs) ? Math.min(anhydrous, (cs / 100) * solvent) : 0;
+  const recoveredAnhydrous = Math.max(0, anhydrous - lostAnhydrous);
+  const recoveredHyd = recoveredAnhydrous * (mHyd / mAnh);
+
+  // ③ 杂质：原持液里的 + 不溶物，全部进了新母液，只按持液比例被带走
+  let impurity = Math.max(0, filter.cake_g ?? 0) - crystal - Math.max(0, filter.precipitate_g ?? 0);
+  for (const c of filter.holdUp ?? []) {
+    if (c.compound_id === "water") continue;
+    const s = c.compound_id === spec.compound_id ? spec : undefined;
+    const m = s ? molarMassAnhydrous(s) : 0;
+    if (m > 0) impurity += Math.max(0, c.concentration_mol_L * c.volume_L) * m;
+  }
+  impurity = Math.max(0, impurity);
+  const holdMl = recoveredHyd * CAKE_HOLDUP_ML_PER_G;
+  const carry = impurity * Math.min(1, holdMl / solvent);
+
+  const total = recoveredHyd + carry;
+  return {
+    crystal_g: recoveredHyd,
+    carryover_dry_g: carry,
+    insolubles_g: 0,
+    lost_g: lostAnhydrous * (mHyd / mAnh),
+    purity: total > 1e-12 ? recoveredHyd / total : 0,
+    dry_purity: recoveredHyd > 1e-12 ? 1 : 0,
+  };
+}
+
+/* ───────────────── 冰浴：环境温度来自浴温（016，D-016-12）──────────────────── */
+
+/**
+ * 容器所处的环境温度：默认室温；坐在浴里时是**浴温**。
+ *
+ * 浴温不是常数：冰浴自己也在走同一本热账（冰熔化吸 333.55 J/g，未化完就钉在
+ * 273.15 K）。所以「冰浴让容器降温」不是一条特判，而是「容器跟一个正在被冰
+ * 钉住的浴换热」——浴温是算出来的，这里只负责读它。
+ */
+export function envTemperatureKOf(
+  item: { bath_of?: { bath_id: string } | undefined },
+  items: readonly { instance_id: string; temperature_K?: number }[],
+  fallbackK: number,
+): number {
+  const bathId = item.bath_of?.bath_id;
+  if (!bathId) return fallbackK;
+  const bath = items.find((i) => i.instance_id === bathId);
+  const t = bath?.temperature_K;
+  return typeof t === "number" && Number.isFinite(t) ? t : fallbackK;
 }

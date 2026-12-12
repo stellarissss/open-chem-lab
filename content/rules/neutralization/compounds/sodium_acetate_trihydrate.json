@@ -22,16 +22,46 @@
     "solubility_basis": "anhydrous_per_100g_water",
     "solubility": "极易溶：20 °C 约 123.3 g 无水物 / 100 g 水（≈ 204 g 三水合物），升温略增（58 °C 约 137 g）。注意 152 g/100 g 水是三水合物的化学计量组成（60.28 wt% 无水盐），不是溶解度——两者差 9% 正是不一致熔化的物理来源。",
     "solubility_curve": [
-      { "temperature_K": 273.15, "g_per_100g_water": 119.0 },
-      { "temperature_K": 283.15, "g_per_100g_water": 121.0 },
-      { "temperature_K": 293.15, "g_per_100g_water": 123.3 },
-      { "temperature_K": 303.15, "g_per_100g_water": 125.5 },
-      { "temperature_K": 313.15, "g_per_100g_water": 129.5 },
-      { "temperature_K": 323.15, "g_per_100g_water": 133.5 },
-      { "temperature_K": 331.15, "g_per_100g_water": 136.5 },
-      { "temperature_K": 333.15, "g_per_100g_water": 137.2 },
-      { "temperature_K": 353.15, "g_per_100g_water": 148.0 },
-      { "temperature_K": 373.15, "g_per_100g_water": 162.9 }
+      {
+        "temperature_K": 273.15,
+        "g_per_100g_water": 119.0
+      },
+      {
+        "temperature_K": 283.15,
+        "g_per_100g_water": 121.0
+      },
+      {
+        "temperature_K": 293.15,
+        "g_per_100g_water": 123.3
+      },
+      {
+        "temperature_K": 303.15,
+        "g_per_100g_water": 125.5
+      },
+      {
+        "temperature_K": 313.15,
+        "g_per_100g_water": 129.5
+      },
+      {
+        "temperature_K": 323.15,
+        "g_per_100g_water": 133.5
+      },
+      {
+        "temperature_K": 331.15,
+        "g_per_100g_water": 136.5
+      },
+      {
+        "temperature_K": 333.15,
+        "g_per_100g_water": 137.2
+      },
+      {
+        "temperature_K": 353.15,
+        "g_per_100g_water": 148.0
+      },
+      {
+        "temperature_K": 373.15,
+        "g_per_100g_water": 162.9
+      }
     ],
     "solubility_source": {
       "kind": "authoritative_db",
@@ -71,13 +101,29 @@
         "snapshot_date": "2026-12-12",
         "sha256": null
       },
-      "sigma_star": 1.0,
-      "sigma_star_homogeneous": 1.0,
+      "sigma_star": 54.4794,
+      "sigma_star_homogeneous": 54.4794,
       "induction_ref_s": 10,
       "level": "measured",
-      "note": "熔体结晶，驱动力用无量纲过冷度 σ = ΔT/ΔT_max（ΔT_max = 89 K，实测最大过冷）。σ* = 1 表示常温烧杯里不可能自发成核——这正是「热冰」可稳定过冷数小时的原因；引晶与刮壁绕过诱导期。"
+      "note": "γ 由熔体最大过冷度反推（89 K，Wei & Ohsasa 2010），是熔体域实测值：同一晶体与自身熔体/近饱和溶液的界面。σ* 由它经 CNT 成核率阈值算得 54.5（exp(√(B/ln(A/J)))−1），含义是「常温烧杯里几乎不可能自发成核」——这正是热冰能稳定过冷数小时的原因；引晶与刮壁绕过诱导期。89 K 最大过冷是实验事实，记在这里。σ 口径统一为 c/c_sat − 1（sigma_basis=concentration_ratio），不再与 ΔT/ΔT_max 混用。",
+      "gamma_domain": "melt",
+      "sigma_basis": "concentration_ratio",
+      "gamma_melt": {
+        "gamma_mJ_m2": 65.919,
+        "method": "turnbull",
+        "source": {
+          "kind": "computed",
+          "ref": "Turnbull 关系 k=0.32（tools/derive-nucleation.py；输入 melting.enthalpy_J_per_g 与晶体密度）"
+        }
+      },
+      "gamma_crosscheck": {
+        "method": "turnbull",
+        "gamma_mJ_m2": 65.919,
+        "rel_diff": 0.1856,
+        "compared": "turnbull_vs_measured"
+      }
     },
-    "diffusivity_m2_s": 1.2e-9,
+    "diffusivity_m2_s": 1.2e-09,
     "diffusivity_note": "醋酸根在 25 °C 水中的扩散系数约 1.1–1.3e-9 m²/s（文献估计值，用于生长速率上限）",
     "element_composition": {
       "Na": 1,

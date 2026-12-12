@@ -74,17 +74,19 @@
     },
     "hydrate_waters": 5,
     "nucleation": {
-      "gamma_mJ_m2": 10.429,
+      "gamma_mJ_m2": 17.261,
       "gamma_method": "mersmann",
       "gamma_source": {
         "kind": "computed",
         "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
       },
-      "sigma_star": 0.05,
-      "sigma_star_homogeneous": 0.5832,
+      "sigma_star": 1.2445,
+      "sigma_star_homogeneous": 1.2445,
       "induction_ref_s": 10,
       "level": "derived",
-      "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=9155.7, c_eq=1288.8 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
+      "note": "γ 由 Mersmann 关联式从溶解度与晶体密度算出（c_sol=23.0 g 无水物/100 g 水，M_anhy=159.603 g/mol，ρ_c=2.286 g/cm³）；σ* 由该 γ 经 CNT 成核率阈值（J=1 cm⁻³s⁻¹，A=1e33 m⁻³s⁻¹）算得 exp(√(B/ln(A/J)))−1 = 1.2445——逐物质不同、可复算，不是统一常数。诱导时间 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测量标定量。",
+      "gamma_domain": "solution",
+      "sigma_basis": "concentration_ratio"
     }
   },
   "safety": {

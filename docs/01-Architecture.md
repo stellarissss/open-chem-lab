@@ -1,20 +1,20 @@
 # 01 · 架构索引（唯一技术与产品真理源）
 
-> **这是索引，不是全文。**定义、口径与裁决分布在 `docs/arch/`（专题）与 `docs/decisions/`（裁决），按 §七 路由表取用。
-> 两份同等用力：**不查就写 = 未开工；查不到就猜 = 红线**。索引、专题、裁决三者合起来才是真理源；任何一层单独都不完整。
+> **这是索引，非全文。**定义、口径、裁决分布在 `docs/arch/`（专题）与 `docs/decisions/`（裁决），按 §七 路由表取用。
+> 两份同等用力：**不查就写 = 未开工；查不到就猜 = 红线**。三者合起来才是真理源。
 > 已完成的 spec 是**封存的历史证据**，不是现行口径——判断现状一律回到本索引与其指向的文件。
 
-## 〇、三步开机（每个任务都做）
+## 〇、三步开机（每个任务）
 
 1. **定坐标**：读 `AGENTS.md`「当前焦点」→ 确认在做哪一片、对应哪份 spec。
 2. **勾必读**：按 §七 路由表，把任务映射成 2–5 份必读文档；写进 spec 的「档案」节。
-3. **查词**：把任务拆成 3–6 个名词（物质 / 器材 / 字段 / 现象 / 门禁名），每个跑一次 `pnpm docs:find <词>`；命中即读，**零命中说明该数值/字段没有授权**，去问或去查权威源。
+3. **查词**：把任务拆成 3–6 个名词（物质 / 器材 / 字段 / 现象 / 门禁名），每个跑一次 `pnpm docs:find <词>`；命中即读；**零命中即无授权**，去问或查权威源。
 
 ## 一、使命与优先级
 
 > **打造一个专业、好玩的仿真化学实验室。** 对标对象是**现实里的化学实验室**：玩家像身处真实实验室一样，对一切器材与物质**手动操作、自由探索**——器材在正立面写实 2.5D 实验台上自由拖放、以真实实验的方式完成取放/倾倒/加热/称量等一切操作、容器状态由引擎实时求解演化、错误操作的后果如实发生且绝不阻止。开放性、自由度与还原度以现实实验室为标尺，规模上向全人类化学体系推进。教学属性后置长线。
 
-冲突时按此顺序裁决（**是裁决顺序，不是开发顺序**）：
+冲突时按此顺序裁决（**裁决顺序，非开发顺序**）：
 
 1. **玩法真实与自由**——自由台面、手动操作一切、物质为本体、后果如实发生；**玩法偏移是最大的错误**，预设按钮/写死参数/演示流程替代真实操作即范式级错误。
 2. **诚实计算**——一切数值来自实时求解：**不虚构、不硬编码、来源锚定**；数值错误属常规 bug，发现即修；**绝对禁止因「怕错」把预设数值写死**（预设时间轴/写死 ΔT 是旧范式病根）。
@@ -81,9 +81,9 @@ flowchart LR
 
 ## 五、数据模型（全文见 [`arch/entities.md`](arch/entities.md)）
 
-权威链（逐层派生，不并列争夺「唯一」）：**数值层** `.dat` 快照 → **结构层** `schemas/` → **精校层** `content/rules/`（化学）与 `content/optics/`（光谱） → **运行层** `content/materialized/ruleset.json` → **投影层** `st.bench_snapshot.v1`。判定现状数字一律下沉到对应权威文件，不在文档复写。
+权威链（逐层派生，不并列争夺「唯一」）：**数值层** `.dat` 快照 → **结构层** `schemas/` → **精校层** `content/rules/`（化学）与 `content/optics/`（光谱） → **运行层** `content/materialized/ruleset.json` → **投影层** `st.bench_snapshot.v1`。数字一律下沉到权威文件，不在文档复写。
 
-现行实体（字段见 [`arch/entities.md`](arch/entities.md) §5.1）：`compound`、`apparatus`、`reaction_rule`、`thermal_constants`、`species_spectra`（015：溶液颜色的数据层，主键 `species_id`）、`flame_lines`（015：焰色数据层，主键元素）、`visual_audit`（015：物质视觉的人工抽检台账）、`capability_ledger`（015：能力承接清单）、`solution_speciation`、`phenomenon`、`bench_world`、`operation_event`、`container_state`、`device_graph`、`bench_snapshot`。
+现行实体（字段见 [`arch/entities.md`](arch/entities.md) §5.1）：`compound`、`apparatus`、`reaction_rule`、`thermal_constants`、`species_spectra`（015：溶液颜色的数据层，主键 `species_id`）、`flame_lines`（015：焰色数据层，主键元素）、`visual_audit`（015 视觉抽检台账）、`capability_ledger`（015 能力承接清单）、`solution_speciation`、`phenomenon`、`bench_world`、`operation_event`、`container_state`、`device_graph`、`bench_snapshot`、`phase_diagram`（016 相图）。
 
 **契约先行**：改字段先改 `schemas/` → 生成类型 → 再改实现。反向修改必然产生双真理源。
 
@@ -109,7 +109,7 @@ pnpm Monorepo：`packages/{protocol, solver-worker, reaktoro-service, wasm-view,
 | 改称量/溶解/逐滴/天平/探头 | [`decisions/measurement.md`](decisions/measurement.md) | [`arch/entities.md`](arch/entities.md) |
 | 改装置/密封/漏气/塞飞/热震 | [`decisions/device-seal.md`](decisions/device-seal.md) | [`arch/physics.md`](arch/physics.md)、[`decisions/device-gas.md`](decisions/device-gas.md) |
 | 改集气/水封/倒吸/产气 | [`decisions/device-gas.md`](decisions/device-gas.md) | [`arch/physics.md`](arch/physics.md) |
-| 改过滤/洗涤/滤饼 | [`decisions/filtration.md`](decisions/filtration.md) | [`decisions/precipitation.md`](decisions/precipitation.md) |
+| 改过滤/洗涤/结晶/成核/相图/收率 | [`decisions/filtration.md`](decisions/filtration.md)、[`decisions/crystallization.md`](decisions/crystallization.md) | [`arch/physics.md`](arch/physics.md)、[`decisions/precipitation.md`](decisions/precipitation.md) |
 | 改热演化/沸腾/蒸发/气压 | [`arch/physics.md`](arch/physics.md) | [`arch/stack.md`](arch/stack.md) |
 | 改场景/器材几何/材质/液体/现象渲染 | [`04-Visual-Spec.md`](04-Visual-Spec.md) §一–§五 | [`arch/overview.md`](arch/overview.md)、[`arch/stack.md`](arch/stack.md) |
 | 改 HUD/交互/操作手感/反馈 | [`04-Visual-Spec.md`](04-Visual-Spec.md) §七–§十二 | [`arch/product.md`](arch/product.md) |

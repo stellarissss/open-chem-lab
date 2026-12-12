@@ -238,9 +238,18 @@ def main() -> int:
         spec = solver.solve({"container_id": f"case-{cid}", **case["solve_input"]}, ruleset, REPO)
         latencies.append((time.perf_counter() - t0) * 1000)
         exp = case["expect"]
-        ok = spec.get("outcome") == "solved"
+        # 出口是**三态**（spec-003 #29 / 01 §科学边界）：solved / no_significant_change（合法结论）/
+        # degraded（超适用域，诚实降级）。纯水这类「没有可反应的溶质」的体系按定义走
+        # no_significant_change，但它仍然有 pH（水的自电离是事实层覆盖的），
+        # 本组用例量的就是这个 pH。早先只认 solved，于是纯水三条永远红——
+        # 那是把「没有变化」误当成「没有结果」，不是引擎错。
+        ok = spec.get("outcome") in ("solved", "no_significant_change")
         if not ok:
             fail(f"{cid}: outcome={spec.get('outcome')}")
+            n += 1
+            continue
+        if spec.get("ph") is None:
+            fail(f"{cid}: outcome={spec.get('outcome')} 但没有 ph 读数")
             n += 1
             continue
 

@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import websocket from "@fastify/websocket";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import {
@@ -49,6 +49,27 @@ interface BenchCatalog {
 let benchCatalogCache: BenchCatalog | null = null;
 
 /**
+ * 二元相图（016 返修）：卡上 `melting.phase_diagram` 只是一句**引用**
+ * （`phase-diagrams/naoac-water.json`），前端要插值就得拿到液相线本身。
+ * 启动时把整个目录读进内存（文件少、几 KB），按下发对象随 solid 一起给。
+ * 缺文件不阻断启动——门禁 `validate:content` 会抓「引用了不存在的相图」。
+ */
+function loadPhaseDiagrams(): Record<string, unknown> {
+  const dir = path.join(REPO_ROOT, "content/phase-diagrams");
+  const out: Record<string, unknown> = {};
+  let files: string[] = [];
+  try { files = readdirSync(dir).filter((f) => f.endsWith(".json")); } catch { return out; }
+  for (const f of files) {
+    try {
+      out[f] = JSON.parse(readFileSync(path.join(dir, f), "utf8"));
+    } catch {
+      // 单个坏文件不能拖垮整个台面目录；坏在哪由内容门禁报告
+    }
+  }
+  return out;
+}
+
+/**
  * 台面目录：瓶装液体试剂（reagent_solution）+ 固体试剂（phase=solid）+ 器材。
  *
  * 固体走独立列表：它没有「瓶装浓度」，玩家取到的是**干燥固体**，浓度由称量与溶解产生。
@@ -64,6 +85,7 @@ function loadBenchCatalog(): BenchCatalog {
     reaction_rules?: Array<Record<string, unknown>>;
   };
   const compounds = ruleset.compounds ?? [];
+  const phaseDiagrams = loadPhaseDiagrams();
   const reagents = compounds
     .filter((c) => c.reagent_solution && typeof c.reagent_solution === "object")
     .map((c) => {
@@ -108,6 +130,12 @@ function loadBenchCatalog(): BenchCatalog {
         solubility_basis: p.solubility_basis ?? "anhydrous_per_100g_water",
         melting: p.melting ?? null,
         nucleation: p.nucleation ?? null,
+        // 016：相图按卡上的引用解析成对象下发（引擎只插值，不写物质特判）
+        phase_diagram: (() => {
+          const ref = (p.melting as { phase_diagram?: string } | undefined)?.phase_diagram;
+          if (typeof ref !== "string") return null;
+          return phaseDiagrams[path.basename(ref)] ?? null;
+        })(),
         habit: presentation.crystal_habit ?? "powder",
         hazard: ghs.length > 0,
       };

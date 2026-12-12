@@ -123,6 +123,10 @@ class Handler(BaseHTTPRequestHandler):
                     extra_heat_J=float(payload.get("extra_heat_J", 0.0)),
                     # 016：干固体也要能升温（否则相变永远不发生）
                     solids_mass_g=float(payload.get("solids_mass_g", 0.0)),
+                    # 016 返修：相变潜热平台（固体的熔点与潜热）与液相线封顶
+                    phases=payload.get("phases") or None,
+                    max_temperature_K=(float(payload["max_temperature_K"])
+                                       if payload.get("max_temperature_K") is not None else None),
                     solid_cp_J_per_gK=float(payload.get("solid_cp_J_per_gK", 0.8)),
                     # 光程跟着体积一起变：热蒸发改变液层高度，颜色必须同步
                     path_mm=payload.get("path_mm"),

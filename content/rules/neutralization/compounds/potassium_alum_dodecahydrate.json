@@ -85,17 +85,43 @@
     },
     "strong_electrolyte": true,
     "nucleation": {
-      "gamma_mJ_m2": 5.283,
+      "gamma_mJ_m2": 10.579,
       "gamma_method": "mersmann",
       "gamma_source": {
         "kind": "computed",
         "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
       },
-      "sigma_star": 0.05,
-      "sigma_star_homogeneous": 0.7778,
+      "sigma_star": 1.6089,
+      "sigma_star_homogeneous": 1.6089,
       "induction_ref_s": 10,
       "level": "derived",
-      "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=3703.7, c_eq=602.6 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
+      "note": "γ 由 Mersmann 关联式从溶解度与晶体密度算出（c_sol=16.475 g 无水物/100 g 水，M_anhy=258.206 g/mol，ρ_c=1.757 g/cm³）；σ* 由该 γ 经 CNT 成核率阈值（J=1 cm⁻³s⁻¹，A=1e33 m⁻³s⁻¹）算得 exp(√(B/ln(A/J)))−1 = 1.6089——逐物质不同、可复算，不是统一常数。诱导时间 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测量标定量。",
+      "gamma_domain": "solution",
+      "sigma_basis": "concentration_ratio",
+      "gamma_melt": {
+        "gamma_mJ_m2": 107.58,
+        "method": "turnbull",
+        "source": {
+          "kind": "computed",
+          "ref": "Turnbull 关系 k=0.32（tools/derive-nucleation.py；输入 melting.enthalpy_J_per_g 与晶体密度）"
+        },
+        "note": "熔体域值，只作审计：与溶液域的 Mersmann 值不是同一个量，不参与溶液成核计算。"
+      }
+    },
+    "melting": {
+      "type": "congruent",
+      "melting_temp_K": 365.65,
+      "enthalpy_J_per_g": 250,
+      "source": {
+        "kind": "literature",
+        "ref": "KAl(SO₄)₂·12H₂O 相变材料文献：mp 90–92.5 ℃、潜热 250 J/g 左右（DSC 实测 232.4–261.3 J/g 区间），同元溶解、无相分层；取 92.5 ℃ / 250 J/g",
+        "endpoint": null,
+        "license": "literature values",
+        "version": null,
+        "snapshot_date": "2026-12-12",
+        "sha256": null
+      },
+      "note": "在自身结晶水里熔化（12 个结晶水 = 45.6 wt%），熔体即 54.4 wt% 的浓溶液；同元熔化，不做 peritectic 相分离。"
     }
   },
   "safety": {

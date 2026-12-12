@@ -939,17 +939,19 @@
         },
         "hydrate_waters": 2,
         "nucleation": {
-          "gamma_mJ_m2": 45.05,
+          "gamma_mJ_m2": 54.573,
           "gamma_method": "mersmann",
           "gamma_source": {
             "kind": "computed",
             "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
           },
-          "sigma_star": 0.05,
-          "sigma_star_homogeneous": 2.8521,
+          "sigma_star": 20.9357,
+          "sigma_star_homogeneous": 20.9357,
           "induction_ref_s": 10,
           "level": "derived",
-          "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=13475.1, c_eq=19.3 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
+          "note": "γ 由 Mersmann 关联式从溶解度与晶体密度算出（c_sol=0.24 g 无水物/100 g 水，M_anhy=136.139 g/mol，ρ_c=2.32 g/cm³）；σ* 由该 γ 经 CNT 成核率阈值（J=1 cm⁻³s⁻¹，A=1e33 m⁻³s⁻¹）算得 exp(√(B/ln(A/J)))−1 = 20.9357——逐物质不同、可复算，不是统一常数。诱导时间 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测量标定量。",
+          "gamma_domain": "solution",
+          "sigma_basis": "concentration_ratio"
         }
       },
       "safety": {
@@ -1186,17 +1188,19 @@
         },
         "hydrate_waters": 5,
         "nucleation": {
-          "gamma_mJ_m2": 10.429,
+          "gamma_mJ_m2": 17.261,
           "gamma_method": "mersmann",
           "gamma_source": {
             "kind": "computed",
             "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
           },
-          "sigma_star": 0.05,
-          "sigma_star_homogeneous": 0.5832,
+          "sigma_star": 1.2445,
+          "sigma_star_homogeneous": 1.2445,
           "induction_ref_s": 10,
           "level": "derived",
-          "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=9155.7, c_eq=1288.8 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
+          "note": "γ 由 Mersmann 关联式从溶解度与晶体密度算出（c_sol=23.0 g 无水物/100 g 水，M_anhy=159.603 g/mol，ρ_c=2.286 g/cm³）；σ* 由该 γ 经 CNT 成核率阈值（J=1 cm⁻³s⁻¹，A=1e33 m⁻³s⁻¹）算得 exp(√(B/ln(A/J)))−1 = 1.2445——逐物质不同、可复算，不是统一常数。诱导时间 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测量标定量。",
+          "gamma_domain": "solution",
+          "sigma_basis": "concentration_ratio"
         }
       },
       "safety": {
@@ -2546,17 +2550,43 @@
         },
         "strong_electrolyte": true,
         "nucleation": {
-          "gamma_mJ_m2": 5.283,
+          "gamma_mJ_m2": 10.579,
           "gamma_method": "mersmann",
           "gamma_source": {
             "kind": "computed",
             "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
           },
-          "sigma_star": 0.05,
-          "sigma_star_homogeneous": 0.7778,
+          "sigma_star": 1.6089,
+          "sigma_star_homogeneous": 1.6089,
           "induction_ref_s": 10,
           "level": "derived",
-          "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=3703.7, c_eq=602.6 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
+          "note": "γ 由 Mersmann 关联式从溶解度与晶体密度算出（c_sol=16.475 g 无水物/100 g 水，M_anhy=258.206 g/mol，ρ_c=1.757 g/cm³）；σ* 由该 γ 经 CNT 成核率阈值（J=1 cm⁻³s⁻¹，A=1e33 m⁻³s⁻¹）算得 exp(√(B/ln(A/J)))−1 = 1.6089——逐物质不同、可复算，不是统一常数。诱导时间 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测量标定量。",
+          "gamma_domain": "solution",
+          "sigma_basis": "concentration_ratio",
+          "gamma_melt": {
+            "gamma_mJ_m2": 107.58,
+            "method": "turnbull",
+            "source": {
+              "kind": "computed",
+              "ref": "Turnbull 关系 k=0.32（tools/derive-nucleation.py；输入 melting.enthalpy_J_per_g 与晶体密度）"
+            },
+            "note": "熔体域值，只作审计：与溶液域的 Mersmann 值不是同一个量，不参与溶液成核计算。"
+          }
+        },
+        "melting": {
+          "type": "congruent",
+          "melting_temp_K": 365.65,
+          "enthalpy_J_per_g": 250,
+          "source": {
+            "kind": "literature",
+            "ref": "KAl(SO₄)₂·12H₂O 相变材料文献：mp 90–92.5 ℃、潜热 250 J/g 左右（DSC 实测 232.4–261.3 J/g 区间），同元溶解、无相分层；取 92.5 ℃ / 250 J/g",
+            "endpoint": null,
+            "license": "literature values",
+            "version": null,
+            "snapshot_date": "2026-12-12",
+            "sha256": null
+          },
+          "note": "在自身结晶水里熔化（12 个结晶水 = 45.6 wt%），熔体即 54.4 wt% 的浓溶液；同元熔化，不做 peritectic 相分离。"
         }
       },
       "safety": {
@@ -2893,14 +2923,26 @@
           },
           "gamma_crosscheck": {
             "method": "mersmann",
-            "gamma_mJ_m2": 17.9,
-            "rel_diff": 4.97
+            "gamma_mJ_m2": 17.75,
+            "rel_diff": 4.9167,
+            "compared": "measured_vs_mersmann"
           },
           "sigma_star": 0.035,
-          "sigma_star_homogeneous": 0.35,
+          "sigma_star_homogeneous": 0.026,
           "induction_ref_s": 10,
           "level": "measured",
-          "note": "σ* 由实测介稳区宽度反推：60 °C 饱和液降温约 3 K 起晶，σ* = 110/106.5 − 1 ≈ 0.035。Mersmann 关联式对高溶解度盐系统性偏高（17.9 vs 实测 3.0），故交叉值只作审计，不参与计算。"
+          "note": "σ* 由实测介稳区宽度反推：60 °C 饱和液降温约 3 K 起晶，σ* = 110/106.5 − 1 ≈ 0.035（measured）。同一 γ 经 CNT 成核率阈值算得 0.026，两者相差 1.35 倍——互为对拍，说明实测 γ 与实测 MSZW 自洽。若把 γ 换成 Mersmann 的 17.75，CNT 会给 0.448（差 12.8 倍），这条对拍就是用来抓这种错的。",
+          "gamma_domain": "solution",
+          "sigma_basis": "concentration_ratio",
+          "gamma_melt": {
+            "gamma_mJ_m2": 28.131,
+            "method": "turnbull",
+            "source": {
+              "kind": "computed",
+              "ref": "Turnbull 关系 k=0.32（tools/derive-nucleation.py；输入 melting.enthalpy_J_per_g 与晶体密度）"
+            }
+          },
+          "sigma_star_measured": 0.035
         },
         "diffusivity_m2_s": 1.4e-09,
         "diffusivity_note": "K+ 1.96e-9、NO3- 1.90e-9，盐的互扩散系数约 1.4e-9 m²/s（估计值，用于生长速率上限）",
@@ -2908,7 +2950,23 @@
           "K": 1,
           "N(5)": 1
         },
-        "strong_electrolyte": true
+        "strong_electrolyte": true,
+        "melting": {
+          "type": "congruent",
+          "melting_temp_K": 607.15,
+          "enthalpy_J_per_g": 96.9,
+          "modeled": false,
+          "source": {
+            "kind": "literature",
+            "ref": "CRC Handbook 97th：KNO₃ mp 334 ℃、ΔH_fus 9.80 kJ/mol（=96.9 J/g，Ullmann 工业化学另给 11.9 kJ/mol，取 CRC 值）；无水盐熔体属非水体系，本片只登记热化学事实供 Turnbull 审计，不建模熔化",
+            "endpoint": null,
+            "license": "literature values",
+            "version": null,
+            "snapshot_date": "2026-12-12",
+            "sha256": null
+          },
+          "note": "modeled=false：加热到 334 ℃ 以上会熔成无水熔盐，但那是非水体系（没有溶剂、活度模型不适用），本片明确不建模——不得假装熔了。"
+        }
       },
       "safety": {
         "ghs_codes": [
@@ -3312,11 +3370,27 @@
             "snapshot_date": "2026-12-12",
             "sha256": null
           },
-          "sigma_star": 1.0,
-          "sigma_star_homogeneous": 1.0,
+          "sigma_star": 54.4794,
+          "sigma_star_homogeneous": 54.4794,
           "induction_ref_s": 10,
           "level": "measured",
-          "note": "熔体结晶，驱动力用无量纲过冷度 σ = ΔT/ΔT_max（ΔT_max = 89 K，实测最大过冷）。σ* = 1 表示常温烧杯里不可能自发成核——这正是「热冰」可稳定过冷数小时的原因；引晶与刮壁绕过诱导期。"
+          "note": "γ 由熔体最大过冷度反推（89 K，Wei & Ohsasa 2010），是熔体域实测值：同一晶体与自身熔体/近饱和溶液的界面。σ* 由它经 CNT 成核率阈值算得 54.5（exp(√(B/ln(A/J)))−1），含义是「常温烧杯里几乎不可能自发成核」——这正是热冰能稳定过冷数小时的原因；引晶与刮壁绕过诱导期。89 K 最大过冷是实验事实，记在这里。σ 口径统一为 c/c_sat − 1（sigma_basis=concentration_ratio），不再与 ΔT/ΔT_max 混用。",
+          "gamma_domain": "melt",
+          "sigma_basis": "concentration_ratio",
+          "gamma_melt": {
+            "gamma_mJ_m2": 65.919,
+            "method": "turnbull",
+            "source": {
+              "kind": "computed",
+              "ref": "Turnbull 关系 k=0.32（tools/derive-nucleation.py；输入 melting.enthalpy_J_per_g 与晶体密度）"
+            }
+          },
+          "gamma_crosscheck": {
+            "method": "turnbull",
+            "gamma_mJ_m2": 65.919,
+            "rel_diff": 0.1856,
+            "compared": "turnbull_vs_measured"
+          }
         },
         "diffusivity_m2_s": 1.2e-09,
         "diffusivity_note": "醋酸根在 25 °C 水中的扩散系数约 1.1–1.3e-9 m²/s（文献估计值，用于生长速率上限）",
@@ -3499,11 +3573,13 @@
             "kind": "computed",
             "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
           },
-          "sigma_star": 0.05,
-          "sigma_star_homogeneous": 0.4833,
+          "sigma_star": 0.6295,
+          "sigma_star_homogeneous": 0.6295,
           "induction_ref_s": 10,
           "level": "derived",
-          "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=23964.5, c_eq=2358.0 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
+          "note": "γ 由 Mersmann 关联式从溶解度与晶体密度算出（c_sol=29.4 g 无水物/100 g 水，M_anhy=105.99 g/mol，ρ_c=2.54 g/cm³）；σ* 由该 γ 经 CNT 成核率阈值（J=1 cm⁻³s⁻¹，A=1e33 m⁻³s⁻¹）算得 exp(√(B/ln(A/J)))−1 = 0.6295——逐物质不同、可复算，不是统一常数。诱导时间 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测量标定量。",
+          "gamma_domain": "solution",
+          "sigma_basis": "concentration_ratio"
         }
       },
       "safety": {
@@ -3623,11 +3699,13 @@
             "kind": "computed",
             "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
           },
-          "sigma_star": 0.05,
-          "sigma_star_homogeneous": 0.3436,
+          "sigma_star": 0.4823,
+          "sigma_star_homogeneous": 0.4823,
           "induction_ref_s": 10,
           "level": "derived",
-          "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=37046.5, c_eq=4972.3 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
+          "note": "γ 由 Mersmann 关联式从溶解度与晶体密度算出（c_sol=35.9 g 无水物/100 g 水，M_anhy=58.44 g/mol，ρ_c=2.165 g/cm³）；σ* 由该 γ 经 CNT 成核率阈值（J=1 cm⁻³s⁻¹，A=1e33 m⁻³s⁻¹）算得 exp(√(B/ln(A/J)))−1 = 0.4823——逐物质不同、可复算，不是统一常数。诱导时间 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测量标定量。",
+          "gamma_domain": "solution",
+          "sigma_basis": "concentration_ratio"
         }
       },
       "safety": {
@@ -3999,17 +4077,43 @@
         "strong_electrolyte": true,
         "solubility_note": "硫代硫酸根不在 minteq 主库：本卡按旁观强电解质计入钠与质量账，不参与平衡求解（与 014 的惰性固相口径一致）；结晶与溶解行为只依赖本卡的溶解度曲线。",
         "nucleation": {
-          "gamma_mJ_m2": 3.46,
+          "gamma_mJ_m2": 7.308,
           "gamma_method": "mersmann",
           "gamma_source": {
             "kind": "computed",
             "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
           },
-          "sigma_star": 0.05,
-          "sigma_star_homogeneous": 0.231,
+          "sigma_star": 0.3547,
+          "sigma_star_homogeneous": 0.3547,
           "induction_ref_s": 10,
           "level": "derived",
-          "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=6716.9, c_eq=3018.9 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
+          "note": "γ 由 Mersmann 关联式从溶解度与晶体密度算出（c_sol=76.65 g 无水物/100 g 水，M_anhy=158.103 g/mol，ρ_c=1.667 g/cm³）；σ* 由该 γ 经 CNT 成核率阈值（J=1 cm⁻³s⁻¹，A=1e33 m⁻³s⁻¹）算得 exp(√(B/ln(A/J)))−1 = 0.3547——逐物质不同、可复算，不是统一常数。诱导时间 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测量标定量。",
+          "gamma_domain": "solution",
+          "sigma_basis": "concentration_ratio",
+          "gamma_melt": {
+            "gamma_mJ_m2": 70.073,
+            "method": "turnbull",
+            "source": {
+              "kind": "computed",
+              "ref": "Turnbull 关系 k=0.32（tools/derive-nucleation.py；输入 melting.enthalpy_J_per_g 与晶体密度）"
+            },
+            "note": "熔体域值，只作审计：与溶液域的 Mersmann 值不是同一个量，不参与溶液成核计算。"
+          }
+        },
+        "melting": {
+          "type": "congruent",
+          "melting_temp_K": 321.15,
+          "enthalpy_J_per_g": 209.3,
+          "source": {
+            "kind": "literature",
+            "ref": "Na₂S₂O₃·5H₂O 相变材料文献：相变温度 48–48.5 ℃、潜热 209–210 J/g（Gu et al. 2024 给 48 ℃/209.3 J/g；Liu et al. 2019 给 48.5 ℃/209.0 J/g）；同元熔化",
+            "endpoint": null,
+            "license": "literature values",
+            "version": null,
+            "snapshot_date": "2026-12-12",
+            "sha256": null
+          },
+          "note": "在自身结晶水里熔化（5 个结晶水 = 36.3 wt%）；熔体是 63.7 wt% 浓溶液，冷却时是著名的「过冷后投晶种才结晶」体系。"
         }
       },
       "safety": {
@@ -5420,6 +5524,65 @@
           "sha256": null
         }
       }
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "ice_bath",
+      "names": {
+        "zh": "冰浴盆",
+        "en": "Ice Bath"
+      },
+      "type": "ice_bath",
+      "capacity_mL": 1000,
+      "graduations": [],
+      "max_temp_K": 373.15,
+      "sealable": false,
+      "asset": "assets/apparatus/ice_bath.svg",
+      "physics": {
+        "wall_thickness_mm": 3.0,
+        "thermal_shock_sensitive": false,
+        "max_pressure_kPa": 101.3,
+        "notes": "大口径塑料/不锈钢冰浴盆：口径 140 mm、深 75 mm、容量约 1 L。**它自己不是热源**——盆里放冰和水，冰熔化吸 333.55 J/g，只要有冰，盆里的水就被钉在 0 ℃；坐进盆里的容器以盆温为环境温度降温。冰化完盆温自然回升，没有「恒温器」这种假东西。热震上限 400 K：塑料不因急冷急热开裂（取远大于任何水浴温差的量，语义是「本器材不受热震限制」）。",
+        "empty_mass_g": 210,
+        "material": "polypropylene",
+        "thermal_shock_limit_K": 400
+      },
+      "render": {
+        "height_mm": 75,
+        "width_mm": 140,
+        "baseline_frac": 0.95,
+        "mouth_frac": 0.06,
+        "liquid_top_frac": 0.55,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规冰浴盆规格（口径 140 mm / 深 75 mm / 容量约 1 L / 自重约 210 g）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-12",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规冰浴盆规格",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-12",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "标准实验器材规格，参数取自公开产品规格"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa",
+        "date": "2026-12-12",
+        "ai_crosscheck": null
+      },
+      "rule_revision": 1
     },
     {
       "schema_version": "st.apparatus.v1",
@@ -7052,5 +7215,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "5df03fa670183a828fbf524adf53aa339fb69e598409145903d695d3276e1cfa"
+  "ruleset_sha256": "29211d0cae0ee54137e80ae3a00fa0efef11201c43fe2c87b67c26acdf4708f3"
 }

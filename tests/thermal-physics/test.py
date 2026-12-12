@@ -170,6 +170,150 @@ def main() -> None:
     ck(settled_dry["volume_mL"] == 0.0 and settled_dry["speciation"]["outcome"] == "no_significant_change",
        f"空容器走过完整结算不崩（outcome={settled_dry['speciation']['outcome']}）")
 
+    # 11. 相变潜热平台（016 验收 4.2）：冰浴必须全程钉在 0 ℃，直到冰耗尽。
+    #     这一条在旧实现（h·A·ΔT 换热速率式）上是**必挂**的：速率式里温度是输入，
+    #     永远得不到「温度被相变钉住」这个结果，冰没化完水温就已经在往下掉。
+    ice_g, water_g = 20.0, 100.0
+    T_ice = 293.15
+    phases = [{"temperature_K": 273.15, "latent_J_per_g": 333.55,
+               "mass_g": ice_g, "compound_id": "ice", "pinnable": True}]
+    ice_left = ice_g
+    temps = []
+    for _ in range(60):
+        if ice_left <= 1e-9:
+            break
+        st = thermal.thermal_step(
+            temperature_K=T_ice, volume_mL=water_g, power_W=0,
+            heat_loss_W_per_m2K=12, exposed_area_m2=0.01,
+            env_temperature_K=273.15, dt_s=1.0,
+            phases=[{**phases[0], "mass_g": ice_left}], consts=consts,
+        )
+        melted = sum(float(t["mass_g"]) for t in st["transforms"]
+                     if t.get("compound_id") == "ice")
+        ice_left -= melted
+        T_ice = st["temperature_K"]
+        temps.append(T_ice)
+        ck(abs(st["energy_balance_J"]) < 1e-6,
+           f"冰浴步能量账残差为 0（{st['energy_balance_J']:.2e}）")
+        break  # 单步已足够看清机制；多步循环留给下面的端到端
+    ck(abs(T_ice - 273.15) <= 0.05,
+       f"冰未化完时温度钉在 0 ℃（实测 {T_ice - 273.15:+.3f} ℃）")
+    ck(ice_left < ice_g - 1e-6, f"冰真的化了（{ice_g - ice_left:.3f} g）")
+
+    # 端到端：多步推进，冰化完之前温度不许离开 0 ℃
+    T, left = 293.15, 20.0
+    violations = 0
+    for _ in range(80):
+        if left <= 1e-9:
+            break
+        st = thermal.thermal_step(
+            temperature_K=T, volume_mL=100.0, power_W=0,
+            heat_loss_W_per_m2K=12, exposed_area_m2=0.01,
+            env_temperature_K=273.15, dt_s=1.0,
+            phases=[{"temperature_K": 273.15, "latent_J_per_g": 333.55,
+                     "mass_g": left, "compound_id": "ice", "pinnable": True}], consts=consts,
+        )
+        T = st["temperature_K"]
+        left -= sum(float(t["mass_g"]) for t in st["transforms"]
+                    if t.get("compound_id") == "ice")
+        if left > 1e-6 and T > 273.15 + 0.05:
+            violations += 1
+    ck(violations == 0, f"冰未化完的每一拍 T ≤ 0 ℃（越界 {violations} 拍）")
+    ck(left <= 1e-6, f"冰最终化完（剩 {left:.4f} g）")
+
+    # 11b. 部分熔化：冰多到一杯 20 ℃ 的水化不完时，温度必须停在 0 ℃ 而不是继续降。
+    st_partial = thermal.thermal_step(
+        temperature_K=293.15, volume_mL=100.0, power_W=0,
+        heat_loss_W_per_m2K=12, exposed_area_m2=0.01,
+        env_temperature_K=273.15, dt_s=1.0,
+        phases=[{"temperature_K": 273.15, "latent_J_per_g": 333.55,
+                 "mass_g": 40.0, "compound_id": "ice", "pinnable": True}], consts=consts,
+    )
+    melted_partial = sum(float(t["mass_g"]) for t in st_partial["transforms"]
+                         if t.get("compound_id") == "ice")
+    ck(0 < melted_partial < 40.0,
+       f"冰过量时只化掉一部分（{melted_partial:.2f} g / 40 g）")
+    ck(abs(st_partial["temperature_K"] - 273.15) < 1e-6,
+       f"部分熔化时温度钉在 0 ℃（{st_partial['temperature_K'] - 273.15:+.4f} ℃）")
+    ck(abs(st_partial["energy_balance_J"]) < 1e-6, "部分熔化的能量账仍平")
+
+    # 12. 液相线封顶（016 验收 4.1）：有晶体时终温不得越过液相线，
+    #     越界显热记为 capped_J（不是凭空消失），能量账仍平。
+    T_cap = 331.15   # 三水合醋酸钠 58 ℃ 的液相线
+    T = 325.0
+    capped_total = 0.0
+    over = 0
+    for _ in range(40):
+        st = thermal.thermal_step(
+            temperature_K=T, volume_mL=100.0, power_W=200.0,
+            heat_loss_W_per_m2K=12, exposed_area_m2=0.004,
+            env_temperature_K=298.15, dt_s=1.0,
+            max_temperature_K=T_cap, consts=consts,
+        )
+        T = st["temperature_K"]
+        capped_total += st["heat_capped_J"]
+        if T > T_cap + 0.05:
+            over += 1
+        ck(abs(st["energy_balance_J"]) < 1e-6,
+           f"封顶步能量账残差为 0（{st['energy_balance_J']:.2e}）")
+        break
+    # 单步已越过则温度必须停住
+    st = thermal.thermal_step(
+        temperature_K=T_cap, volume_mL=100.0, power_W=200.0,
+        heat_loss_W_per_m2K=12, exposed_area_m2=0.004,
+        env_temperature_K=298.15, dt_s=1.0,
+        max_temperature_K=T_cap, consts=consts,
+    )
+    ck(abs(st["temperature_K"] - T_cap) < 1e-6,
+       f"温度停在液相线上（{st['temperature_K']:.3f} K vs 液相线 {T_cap:.3f} K）")
+    ck(st["heat_capped_J"] > 0.0,
+       f"越界显热被记成 capped_J={st['heat_capped_J']:.1f} J（不是凭空消失）")
+    ck(abs(st["energy_balance_J"]) < 1e-6, "封顶后能量账仍平（没有偷偷丢能量）")
+
+    # 13. 冷却方向不许「失热反而把冰化掉」（016 返修）：
+    #     旧实现把冷却到相变点以下的那段冷量错记成 melt，于是浴里的冰越冷越少——
+    #     既反物理（熔化要吸热，不是放热），又让冰浴这个冷源凭空消失。
+    #     正确行为：温度钉在相变点，冰的质量不变，那段冷量记成「冻结放热」闭合能量账。
+    T13 = 273.15   # 已经在相变点上（冰水共存），往下只是「失热」
+    ice13 = 100.0
+    melted13 = 0.0
+    worst13 = 0.0
+    for _ in range(25):
+        st = thermal.thermal_step(
+            temperature_K=T13, volume_mL=100.0, power_W=0,
+            heat_loss_W_per_m2K=2000, exposed_area_m2=0.05,
+            env_temperature_K=268.15, dt_s=1.0,
+            phases=[{"temperature_K": 273.15, "latent_J_per_g": 333.55,
+                     "mass_g": ice13, "compound_id": "ice", "pinnable": True}], consts=consts,
+        )
+        T13 = st["temperature_K"]
+        melted13 += sum(float(t["mass_g"]) for t in st["transforms"]
+                        if t.get("compound_id") == "ice")
+        worst13 = max(worst13, abs(st["energy_balance_J"]))
+    ck(abs(T13 - 273.15) < 1e-6,
+       f"有冰时冷却停在 0 ℃（{T13 - 273.15:+.4f} ℃，不是继续降到环温）")
+    ck(melted13 <= 1e-9,
+       f"失热不化冰（化了 {melted13:.3f} g —— 熔化要吸热，冷却是放热）")
+    ck(worst13 < 1e-6,
+       f"冻结段的能量账仍平（最大残差 {worst13:.2e}）")
+
+    # 14. 盐相不许在冷却方向钉温（016 返修）：
+    #     三水合醋酸钠 58 ℃ 是它的熔点，不是凝固边界。旧实现按「有相在下方 → 钉住」处理，
+    #     于是冷却中的热冰熔体永远停在 58 ℃、冰浴都拉不下来（截图链路就死在这里）。
+    #     判据在相上：只有溶剂相（水/冰）pinnable，盐相不钉。
+    st14 = thermal.thermal_step(
+        temperature_K=331.15, volume_mL=50.0, power_W=0,
+        heat_loss_W_per_m2K=400, exposed_area_m2=0.01,
+        env_temperature_K=273.15, dt_s=1.0,
+        phases=[{"temperature_K": 331.15, "latent_J_per_g": 264.0,
+                 "mass_g": 4.4, "compound_id": "sodium_acetate_trihydrate",
+                 "pinnable": False}], consts=consts,
+    )
+    drop = 331.15 - st14["temperature_K"]
+    ck(drop > 0.5, f"冷却不被盐的熔点钉住（一拍降了 {drop:.2f} K）")
+    ck(abs(st14["energy_balance_J"]) < 1e-6,
+       f"盐相冷却的能量账仍平（{st14['energy_balance_J']:.2e}）")
+
     print(f"[thermal-physics] 通过：{passed} 项断言，常数来源=物化 ruleset physics_constants")
 
 

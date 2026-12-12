@@ -303,6 +303,15 @@
             },
             "source": {
               "$ref": "#/$defs/Source"
+            },
+            "modeled": {
+              "type": "boolean",
+              "default": true,
+              "description": "引擎是否建模该熔化。true = 加热越过熔点即按潜热平台熔化（水合物熔成自身结晶水溶液、冰熔成水）；false = 只登记热化学事实供 Turnbull 等审计——无水盐熔体属非水体系，本片不建模（spec-016 §不做），不得假装能熔。"
+            },
+            "note": {
+              "type": "string",
+              "description": "口径说明（同元/不一致、为何 modeled=false 等）"
             }
           },
           "allOf": [
@@ -327,11 +336,13 @@
         },
         "nucleation": {
           "type": "object",
-          "description": "成核参数（016）：γ 由溶解度与晶体密度经 Mersmann/Turnbull 关联式导出，来源标 derived；sigma_star 优先取实测 MSZW 反推。诱导时间是过程量不是物质常数——只承诺函数形式与由可计算参数定标。",
+          "description": "成核参数（016/返修）：γ 是**「晶体—液相」这一对的性质**，不是物质常数——晶体与自身熔体的界面能（Turnbull，60–110 mJ/m²）和与稀溶液的界面能（Mersmann，2–18 mJ/m²）本就差一个量级，故用 gamma_domain 显式区分，禁止跨域混用。σ* 由 γ 经 CNT 成核率阈值算出（逐物质不同），有实测 MSZW 时以实测封顶。诱导期是过程量，只承诺函数形式。",
           "additionalProperties": false,
           "required": [
             "gamma_mJ_m2",
             "gamma_method",
+            "gamma_domain",
+            "sigma_basis",
             "level"
           ],
           "properties": {
@@ -354,7 +365,7 @@
             },
             "gamma_crosscheck": {
               "type": "object",
-              "description": "两式交叉校验快照（tools/derive-nucleation.py 输出）：另一式的结果与相对差。",
+              "description": "交叉校验快照（tools/derive-nucleation.py 输出）。**必须注明比较对象**——`rel_diff` 本身没有意义，只有「哪两个量之差」才有意义（旧实现把「实测 vs Mersmann」的比值记在 crosscheck 里，制造了「做过两式校验」的假象）。",
               "additionalProperties": false,
               "properties": {
                 "method": {
@@ -371,18 +382,33 @@
                 "rel_diff": {
                   "type": "number",
                   "minimum": 0
+                },
+                "compared": {
+                  "type": "string",
+                  "enum": [
+                    "measured_vs_mersmann",
+                    "turnbull_vs_mersmann",
+                    "turnbull_vs_measured"
+                  ],
+                  "description": "比较对象：measured_vs_mersmann = 实测 γ 与 Mersmann 关联值之差（溶液域审计）；turnbull_vs_mersmann = 熔体域与溶液域两式之差（范畴不同，只作记录）；turnbull_vs_measured = 熔体域 Turnbull 与熔体实测之差（真正可判合格与否）。"
                 }
-              }
+              },
+              "required": [
+                "method",
+                "gamma_mJ_m2",
+                "rel_diff",
+                "compared"
+              ]
             },
             "sigma_star": {
               "type": "number",
               "minimum": 0,
-              "description": "介稳阈值 σ*（Δc/c_sat 或熔体过冷的无量纲驱动力）。σ < σ* 永不自发成核。有实测 MSZW 由 MSZW 反推（measured），否则由 γ 经 CNT 临界核算出（derived）。"
+              "description": "介稳阈值 σ*（按 sigma_basis 的口径）。**定义**：均质成核率首次达到 1 cm⁻³·s⁻¹ 的过饱和度（MSZW 的操作定义），由 γ、分子体积与温度经 CNT 算出——逐物质不同、可复算。有实测 MSZW 时取实测值（measured），否则取 CNT 值（derived）。σ < σ* 永不自发成核。"
             },
             "sigma_star_homogeneous": {
               "type": "number",
               "minimum": 0,
-              "description": "均质成核的介稳阈值上界（CNT 临界核 r*=2 nm 反推）。实际烧杯里的成核多由器壁与杂质催化（异质），因此 sigma_star ≤ 本值；两个数都留，便于审计「有效阈值是收紧的，不是放宽的」。"
+              "description": "均质 CNT 上界：成核率 J = A·exp(−16πγ³v²/(3k³T³ln²S)) 达到 1 cm⁻³·s⁻¹ 的 σ（A = 1e33 m⁻³s⁻¹，经典 CNT 动力学前因子）。有效 σ* 只许 ≤ 本值（异质催化只会降低阈值），两个数都留档，便于审计「收紧而非放宽」。"
             },
             "induction_ref_s": {
               "type": "number",
@@ -402,13 +428,63 @@
             "note": {
               "type": "string",
               "description": "取值说明与输入快照路径"
+            },
+            "gamma_domain": {
+              "type": "string",
+              "enum": [
+                "solution",
+                "melt"
+              ],
+              "description": "γ 的适用域：solution = 晶体与**稀溶液**的界面（由 Mersmann 关联式或实测给出，引擎的溶液结晶走这条）；melt = 晶体与**自身熔体**的界面（Turnbull 或熔体过冷实测）。跨域不得混用：Turnbull 值写进 solution 域、或拿熔体 γ 去算溶液过饱和度，门禁一律判错。"
+            },
+            "sigma_basis": {
+              "type": "string",
+              "enum": [
+                "concentration_ratio"
+              ],
+              "description": "σ 的口径，**只有一种**：σ = c/c_sat(T) − 1（无量纲）。整条链（成核判据、诱导期、σ*、γ 对拍、HUD 读数）都用这一个量，不提供 ΔT 口径——熔体域的最大过冷度是 γ 的**取证依据**（由 ΔT_max 反推 γ），不是 σ 的另一个单位。两种口径并存时，同一杯液体会同时有 σ_c=0.08 与 σ_T=54，判据就会各说各话。"
+            },
+            "gamma_melt": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "熔体域界面能（审计用）：同一晶体与自身熔体的界面。有熔化焓的卡必须落此值（Turnbull），有实测（如由最大过冷度反推）则优先实测。它与 gamma_mJ_m2（溶液域）不是同一个量，**不得**互相替代。",
+              "required": [
+                "gamma_mJ_m2",
+                "method"
+              ],
+              "properties": {
+                "gamma_mJ_m2": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "turnbull",
+                    "measured"
+                  ]
+                },
+                "source": {
+                  "$ref": "#/$defs/Source"
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            },
+            "sigma_star_measured": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "实测介稳区反推的 σ*（按 sigma_basis 口径）。有它才叫「实测封顶」：σ* 取本值，CNT 值另存 sigma_star_homogeneous 作对拍（比值须在 0.5–2，超出说明 γ 或 MSZW 至少有一个错）。没有实测 MSZW 的物质不填本字段。"
             }
           }
         },
         "element_composition": {
           "type": "object",
           "description": "该物质完全解离后贡献的 PHREEQC 元素计量（元素名 → 每分子系数，如 AgNO3 → {Ag:1,N(5):1}）。求解器只从此字段读计量，不在代码里维护物质→元素表（014）。",
-          "additionalProperties": { "type": "number" }
+          "additionalProperties": {
+            "type": "number"
+          }
         },
         "reducing_equivalents_per_mol": {
           "type": "number",
@@ -426,7 +502,9 @@
         "phase_composition": {
           "type": "object",
           "description": "相组成（PHREEQC 元素名 → 每摩尔相的元素摩尔数，取自 PHASES 段反应式）。用于从元素总量中扣除已沉淀部分并换算相量。",
-          "additionalProperties": { "type": "number" }
+          "additionalProperties": {
+            "type": "number"
+          }
         },
         "log_k": {
           "type": "number",
@@ -441,28 +519,62 @@
           "type": "object",
           "description": "固相溶解时释放的气体（014，如 CaCO3 + 2H+ → Ca2+ + CO2 + H2O）。求解器按卡计量把溶解摩尔换算为碳计量与气相摩尔。",
           "additionalProperties": false,
-          "required": ["compound_id", "mol_per_mol"],
+          "required": [
+            "compound_id",
+            "mol_per_mol"
+          ],
           "properties": {
-            "compound_id": { "type": "string", "minLength": 1 },
-            "mol_per_mol": { "type": "number", "exclusiveMinimum": 0 }
+            "compound_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "mol_per_mol": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
           }
         },
         "polymorph": {
           "type": "object",
           "description": "同质多晶（014）：同组相在同一溶液中只能出现一个。稳定相常驻候选；亚稳相按温度窗口成核（nucleates_above_K / nucleates_below_K），并可按实测 t50 表向目标相转变。选择规则属定性动力学近似，卡上必须写明来源。",
           "additionalProperties": false,
-          "required": ["group", "role"],
+          "required": [
+            "group",
+            "role"
+          ],
           "properties": {
-            "group": { "type": "string", "minLength": 1, "description": "多晶组名（如 caco3）。同组相不共存，求解器按此互斥。" },
-            "role": { "type": "string", "enum": ["stable", "metastable"] },
-            "nucleates_below_K": { "type": "number", "description": "低于该温度时该相成核（与同组相的 nucleates_above_K 互补）" },
-            "nucleates_above_K": { "type": "number", "description": "高于该温度时该相成核" },
-            "transforms_to": { "type": "string", "description": "陈化后转变目标的 compound_id（亚稳相用）" },
+            "group": {
+              "type": "string",
+              "minLength": 1,
+              "description": "多晶组名（如 caco3）。同组相不共存，求解器按此互斥。"
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "stable",
+                "metastable"
+              ]
+            },
+            "nucleates_below_K": {
+              "type": "number",
+              "description": "低于该温度时该相成核（与同组相的 nucleates_above_K 互补）"
+            },
+            "nucleates_above_K": {
+              "type": "number",
+              "description": "高于该温度时该相成核"
+            },
+            "transforms_to": {
+              "type": "string",
+              "description": "陈化后转变目标的 compound_id（亚稳相用）"
+            },
             "transform": {
               "type": "object",
               "description": "转变半衰期表（实测/文献值），按 1/T 线性插值；不给就不转变（缺数据不猜）。",
               "additionalProperties": false,
-              "required": ["t50_table", "source"],
+              "required": [
+                "t50_table",
+                "source"
+              ],
               "properties": {
                 "t50_table": {
                   "type": "array",
@@ -470,14 +582,26 @@
                   "items": {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["temperature_K", "t50_s"],
+                    "required": [
+                      "temperature_K",
+                      "t50_s"
+                    ],
                     "properties": {
-                      "temperature_K": { "type": "number", "exclusiveMinimum": 0 },
-                      "t50_s": { "type": "number", "exclusiveMinimum": 0 }
+                      "temperature_K": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "t50_s": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
                     }
                   }
                 },
-                "source": { "type": "string", "minLength": 1 }
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                }
               }
             }
           }
@@ -486,22 +610,50 @@
           "type": "object",
           "description": "Ostwald 熟化（014）：LSW 理论 r³ = r0³ + Kt，K 由界面能、摩尔体积、单体扩散系数与平衡浓度给出。缺界面能的相不参与熟化（不猜常数）。",
           "additionalProperties": false,
-          "required": ["interfacial_energy_j_m2", "source"],
+          "required": [
+            "interfacial_energy_j_m2",
+            "source"
+          ],
           "properties": {
-            "interfacial_energy_j_m2": { "type": "number", "exclusiveMinimum": 0, "description": "固液界面能 J/m²（晶体生长文献汇编值，±20%）" },
-            "monomer_diffusivity_m2_s": { "type": "number", "exclusiveMinimum": 0, "description": "单体（离子）扩散系数；缺省按 1e-9 m²/s（水中离子量级）" },
-            "source": { "type": "string", "minLength": 1 }
+            "interfacial_energy_j_m2": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "固液界面能 J/m²（晶体生长文献汇编值，±20%）"
+            },
+            "monomer_diffusivity_m2_s": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "单体（离子）扩散系数；缺省按 1e-9 m²/s（水中离子量级）"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
         "photochromic": {
           "type": "object",
           "description": "光敏变色（014，纯表现层定性现象）：仅改固相显示色，不改质量与化学出口。如 AgCl 见光析出银而变灰紫。",
           "additionalProperties": false,
-          "required": ["dark_color", "t50_s", "note"],
+          "required": [
+            "dark_color",
+            "t50_s",
+            "note"
+          ],
           "properties": {
-            "dark_color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
-            "t50_s": { "type": "number", "exclusiveMinimum": 0, "description": "实验室光照下变到一半的时间（定性量级，非量子产率推算）" },
-            "note": { "type": "string", "minLength": 1 }
+            "dark_color": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "t50_s": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "实验室光照下变到一半的时间（定性量级，非量子产率推算）"
+            },
+            "note": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         }
       }
@@ -572,23 +724,23 @@
           "type": "string",
           "description": "溶液颜色（表现层显示值）。015 起降级为 color_source=from_color 的输入种子，不作为有色溶液的最终显示色。"
         },
-  "solid_color": {
-   "type": "string",
-   "description": "固体粉末/晶体外观色（表现层：底部堆积、药匙内、瓶内试剂；010）"
-  },
-  "crystal_habit": {
-   "type": "string",
-   "enum": [
-    "cubic",
-    "needle",
-    "plate",
-    "octahedral",
-    "prismatic",
-    "powder"
-   ],
-   "default": "powder",
-   "description": "晶体习性（016 表现层）：长出来的晶体按此形状渲染，不是休止角粉末锥。cubic=立方（明矾近似八面体用 octahedral）、needle=针状（硝酸钾）、plate=片状、prismatic=柱状、powder=粉末（试剂投料默认）。"
-  },
+        "solid_color": {
+          "type": "string",
+          "description": "固体粉末/晶体外观色（表现层：底部堆积、药匙内、瓶内试剂；010）"
+        },
+        "crystal_habit": {
+          "type": "string",
+          "enum": [
+            "cubic",
+            "needle",
+            "plate",
+            "octahedral",
+            "prismatic",
+            "powder"
+          ],
+          "default": "powder",
+          "description": "晶体习性（016 表现层）：长出来的晶体按此形状渲染，不是休止角粉末锥。cubic=立方（明矾近似八面体用 octahedral）、needle=针状（硝酸钾）、plate=片状、prismatic=柱状、powder=粉末（试剂投料默认）。"
+        },
         "indicator": {
           "$ref": "#/$defs/Indicator",
           "description": "指示剂响应：表现层按求解 pH 用 Henderson–Hasselbalch 连续混色，现象由状态派生而非逐反应手写"

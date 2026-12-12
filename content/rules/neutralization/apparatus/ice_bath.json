@@ -1,0 +1,59 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "ice_bath",
+  "names": {
+    "zh": "冰浴盆",
+    "en": "Ice Bath"
+  },
+  "type": "ice_bath",
+  "capacity_mL": 1000,
+  "graduations": [],
+  "max_temp_K": 373.15,
+  "sealable": false,
+  "asset": "assets/apparatus/ice_bath.svg",
+  "physics": {
+    "wall_thickness_mm": 3.0,
+    "thermal_shock_sensitive": false,
+    "max_pressure_kPa": 101.3,
+    "notes": "大口径塑料/不锈钢冰浴盆：口径 140 mm、深 75 mm、容量约 1 L。**它自己不是热源**——盆里放冰和水，冰熔化吸 333.55 J/g，只要有冰，盆里的水就被钉在 0 ℃；坐进盆里的容器以盆温为环境温度降温。冰化完盆温自然回升，没有「恒温器」这种假东西。热震上限 400 K：塑料不因急冷急热开裂（取远大于任何水浴温差的量，语义是「本器材不受热震限制」）。",
+    "empty_mass_g": 210,
+    "material": "polypropylene",
+    "thermal_shock_limit_K": 400
+  },
+  "render": {
+    "height_mm": 75,
+    "width_mm": 140,
+    "baseline_frac": 0.95,
+    "mouth_frac": 0.06,
+    "liquid_top_frac": 0.55,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规冰浴盆规格（口径 140 mm / 深 75 mm / 容量约 1 L / 自重约 210 g）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-12",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规冰浴盆规格",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-12",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准实验器材规格，参数取自公开产品规格"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-12",
+    "ai_crosscheck": null
+  },
+  "rule_revision": 1
+}

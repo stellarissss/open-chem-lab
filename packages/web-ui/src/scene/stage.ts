@@ -529,9 +529,19 @@ export class LabStage {
       vessel.setCrystals(0, 0, "#ffffff", "powder");
     }
     if (topPowder && specPowder) {
-      const heap = solidHeap(topPowder.mass_g, specPowder.bulk_density_g_ml, specPowder.angle_of_repose_deg,
-        Math.max(3, vessel.shape.width_mm / 2 - 3));
-      vessel.setSolids(heap.radius_mm, heap.height_mm, specPowder.color);
+      // 宽口浅盆（冰浴盆、蒸发皿）里「堆成锥」是错的：盆底只有几毫米宽，
+      // 锥会把固体从盆底挤出来（冰浴首版看起来像盆里浮着一顶白帽子）。
+      // 浅盆按内腔截面积铺成截锥——体积一样的固体，铺出来就是真实的水位面。
+      // 判据用「口径/深」：烧杯 0.39、量筒更小；冰浴盆 0.89、蒸发皿 1.06。
+      const wide = vessel.shape.mouthRadius_mm >= vessel.shape.height_mm * 0.7;
+      if (wide) {
+        vessel.setSolids(0, 0, specPowder.color);
+        vessel.setSolidsBed(topPowder.mass_g / Math.max(0.05, specPowder.bulk_density_g_ml), specPowder.color);
+      } else {
+        const heap = solidHeap(topPowder.mass_g, specPowder.bulk_density_g_ml, specPowder.angle_of_repose_deg,
+          Math.max(3, vessel.shape.width_mm / 2 - 3));
+        vessel.setSolids(heap.radius_mm, heap.height_mm, specPowder.color);
+      }
     } else {
       vessel.setSolids(0, 0, "#f2f1ea");
     }

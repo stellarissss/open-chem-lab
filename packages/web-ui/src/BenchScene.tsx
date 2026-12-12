@@ -10,7 +10,7 @@ import SpeciesPanel from "./SpeciesPanel";
 import SnapshotPanel from "./SnapshotPanel";
 import TemperatureAxis from "./TemperatureAxis";
 import { balanceReadingOf, shapeOf, solveContainer, useLab, type NearbyAction } from "./lab";
-import { crystalYieldOf } from "./benchSolids";
+import { cakePurityOf, chargeYieldOf, crystallizedFractionOf } from "./benchSolids";
 import { LabStage, type StageStats } from "./scene/stage";
 import type { ShelfReagent } from "./scene/bench";
 
@@ -195,19 +195,24 @@ export default function BenchScene() {
     return () => window.clearInterval(id);
   }, []);
 
-  // 加热驱动：点火后按真实经过时间推进热演化（每次请求返回后再次排期，避免堆积）。
+  // 热驱动：按真实经过时间推进热演化（每次请求返回后再次排期，避免堆积）。
+  //
+  // 016 返修：不再以「有没有火」为门槛。真实实验室里每个容器都在跟环境换热——
+  // 撤火后自然冷却、冰浴里被冷水带走、结晶放热让温度回升，这些都不需要火焰。
+  // 「这一拍谁需要推进」由 tickHeat 自己筛（有内容、未破、且偏离环境 / 欠热），
+  // 没东西可做时它立刻返回、不发请求。
   useEffect(() => {
     let inflight = false;
     let last = performance.now();
     const id = window.setInterval(async () => {
-      const st = useLab.getState();
-      if (st.heatings.length === 0) { last = performance.now(); return; }
       if (inflight) return;
       const now = performance.now();
       const dt = Math.max(0.2, Math.min(3, (now - last) / 1000));
       last = now;
+      // 采集闸门：暂停时只更新时间戳，不推进物理（恢复后不会补一大步）
+      if (useLab.getState().clockPaused) return;
       inflight = true;
-      try { await st.tickHeat(dt); } finally { inflight = false; }
+      try { await useLab.getState().tickHeat(dt); } finally { inflight = false; }
     }, 900);
     return () => window.clearInterval(id);
   }, []);
@@ -229,6 +234,7 @@ export default function BenchScene() {
       const nowTick = performance.now();
       const dt = Math.min(1.5, Math.max(0.02, (nowTick - lastTick) / 1000));
       lastTick = nowTick;
+      if (useLab.getState().clockPaused) return;
       st.dissolveTick(dt);
       // 装置演化（干烧 → 损伤 → 裂纹 → 贯穿）：与加热请求解耦，
       // 空烧的容器没有求解请求可搭车，必须自己有一条时钟。
@@ -295,6 +301,7 @@ export default function BenchScene() {
     const id = window.setInterval(() => {
       const st = useLab.getState();
       if (!st.dropperHold) { last = performance.now(); return; }
+      if (st.clockPaused) { last = performance.now(); return; }
       const now = performance.now();
       const dt = Math.min(0.5, Math.max(0.02, (now - last) / 1000));
       last = now;
@@ -329,11 +336,20 @@ export default function BenchScene() {
         const bal = sel && isBalance ? balanceReadingOf(sel, st.items, st.solids) : null;
         // 016：晶体与投料粉末分开读——「晶体 12.4 g · 收率 78%」是提纯链的落点，
         // 投料粉末仍读「未溶」，两者混成一个数会让玩家以为粉末也能当中产物。
-        const cy = sel ? crystalYieldOf(sel, st.solids) : null;
+        //
+        // 返修：收率改读**投料账**（D-016-14）。旧的 crystalYieldOf 是
+        // 「晶体 /（晶体 + 母液溶质）」，分子分母同源于一次相平衡计算——实现错了它也恒成立，
+        // 那是自证循环。现在 `chargeYieldOf` 的分母来自玩家称了多少料、倒掉了多少，
+        // 与分子（晶体质量账）不是同一个来源，两个数能互相抓错。
+        const cy = sel ? chargeYieldOf(sel, st.solids) : null;
+        const frac = sel ? crystallizedFractionOf(sel, st.solids) : null;
+        // 016：滤饼纯度（D-016-15）——晶体 /（晶体 + 夹带母液干后残留 + 不溶物 + 沉淀）。
+        // 湿饼与干后是两个数：烘干只去掉水，夹带的盐还在。
+        const cp = sel && sel.apparatus_id === "funnel_60mm" ? cakePurityOf(sel.filter, st.solids) : null;
         const reagentG = sel
           ? sel.solids.filter((x) => x.origin !== "crystal").reduce((n, x) => n + x.mass_g, 0) : 0;
         const key = sel
-          ? `${sel.instance_id}|${sel.label}|${(sel.volume_mL ?? 0).toFixed(1)}|${Number.isFinite(panel?.ph) ? panel!.ph!.toFixed(2) : "-"}|${(sel.temperature_K ?? 0).toFixed(1)}|${bal ? bal.reading_g : ""}|${cy?.crystal_g.toFixed(2) ?? ""}|${cy?.yield_frac.toFixed(3) ?? ""}|${reagentG.toFixed(2)}|${sel.filter?.cake_g ?? ""}|${sel.filter?.crystal_g ?? ""}`
+          ? `${sel.instance_id}|${sel.label}|${(sel.volume_mL ?? 0).toFixed(1)}|${Number.isFinite(panel?.ph) ? panel!.ph!.toFixed(2) : "-"}|${(sel.temperature_K ?? 0).toFixed(1)}|${bal ? bal.reading_g : ""}|${cy?.crystal_g.toFixed(2) ?? ""}|${cy?.yield_frac.toFixed(3) ?? ""}|${cy?.charge_g.toFixed(2) ?? ""}|${reagentG.toFixed(2)}|${sel.filter?.cake_g ?? ""}|${sel.filter?.crystal_g ?? ""}`
           : "";
         if (key !== lastKey) {
           lastKey = key;
@@ -348,13 +364,24 @@ export default function BenchScene() {
                 // 漏斗是通道不是容器（D-011-24）：它该读的是**滤饼**，不是「剩多少毫升」。
                 // 晶体截留量单独给（016），玩家才看得出「滤出来的是晶体」而不是一坨渣。
                 ? `滤饼 ${(sel.filter!.cake_g).toFixed(2)} g`
-                  + ((sel.filter?.crystal_g ?? 0) > 1e-3 ? `（晶体 ${sel.filter!.crystal_g!.toFixed(2)} g）` : "")
+                  // 「其中晶体」不可能多于滤饼本身：多轮倒滤时 crystal_g 逐拍累计，
+                  // 与 cake_g 的累计口径在极端情形下会短暂超前，显示按 min 兜底，
+                  // 绝不印出「饼 10 g、晶体 18 g」这种自相矛盾的读数。
+                  + (Math.min(sel.filter?.crystal_g ?? 0, sel.filter!.cake_g) > 1e-3
+                    ? `（其中晶体 ${Math.min(sel.filter!.crystal_g ?? 0, sel.filter!.cake_g).toFixed(2)} g）` : "")
+                  + (cp ? ` · 纯度 ${(cp.purity * 100).toFixed(0)}%（干后 ${(cp.dry_purity * 100).toFixed(0)}%）` : "")
                   + ` · 滤液 ${(sel.filter?.filtrate_mL ?? 0).toFixed(0)} mL`
                 : `${(sel.volume_mL ?? 0) > 0 ? `${sel.volume_mL.toFixed(1)} mL` : "空"}`
                 + (panel && Number.isFinite(panel.ph) ? ` · pH ${panel.ph.toFixed(2)}` : "")
                 + ` · ${((sel.temperature_K ?? 273.15) - 273.15).toFixed(1)} °C`
                 + (cy && cy.crystal_g > 1e-6
-                  ? ` · 晶体 ${cy.crystal_g.toFixed(2)} g · 收率 ${(cy.yield_frac * 100).toFixed(0)}%` : "")
+                  ? ` · 晶体 ${cy.crystal_g.toFixed(2)} g`
+                    // 收率只在有投料账时显示：没账就显示「已析出 n%」，
+                    // 绝不把「晶体 /（晶体+母液）」冒充成收率（那是个恒等式）
+                    + (cy.accounted
+                      ? ` · 收率 ${(cy.yield_frac * 100).toFixed(0)}%（投料 ${cy.charge_g.toFixed(2)} g）`
+                      : (frac ? ` · 已析出 ${(frac.fraction_frac * 100).toFixed(0)}%` : ""))
+                  : "")
                 + (reagentG > 1e-6 ? ` · 未溶 ${reagentG.toFixed(2)} g` : ""),
           } : null);
         }

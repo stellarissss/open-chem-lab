@@ -95,6 +95,14 @@ export class VesselObject {
   /** 沉降层（014）：沉淀沉到杯底的饼状薄层，厚度由「固相体积 / 截面积」给。 */
   private readonly sediment: Mesh;
   /**
+   * 宽口浅盆（冰浴盆、蒸发皿）里的固体层：按**内腔形状**铺成截锥，而不是休止角锥。
+   * 锥是「粉倒在平面上」的形态；盆底只有几毫米宽，用锥会把固体从盆底挤出去，
+   * 看起来像盆里浮着一顶白帽子（首版冰浴就是这样）。
+   */
+  private bed: Mesh | null = null;
+  /** 上一次铺层的形状键，避免每帧重建几何 */
+  private bedKey = "";
+  /**
    * 长出来的晶体（016）：按晶习渲染的一簇晶体，不是休止角粉末锥。
    * 用 InstancedMesh 固定池：晶体数量随质量增长，但每帧不分配对象。
    */
@@ -467,6 +475,7 @@ export class VesselObject {
   setSolids(radiusMm: number, heightMm: number, color: string): void {
     const on = radiusMm > 0.4 && heightMm > 0.2;
     this.heap.visible = on;
+    if (this.bed) this.bed.visible = false;
     if (!on) return;
     const baseR = Math.max(2, this.shape.width_mm / 2 - 3);
     const r = Math.min(radiusMm, baseR);
@@ -474,6 +483,43 @@ export class VesselObject {
     this.heap.scale.set(r, h, r);
     this.heap.position.set(0, this.shape.baseThickness_mm + h / 2, 0);
     (this.heap.material as MeshStandardMaterial).color.set(color);
+  }
+
+  /**
+   * 宽口浅盆的固体层：体积 → 液面高度 → 按内腔截面铺一层截锥。
+   * 高度取 `levelForVolume`（与液体同一套积分），不做任何拍脑袋的百分比。
+   */
+  setSolidsBed(volumeMl: number, color: string): void {
+    if (volumeMl <= 0.05) {
+      if (this.bed) this.bed.visible = false;
+      return;
+    }
+    const shape = this.shape;
+    const level = levelForVolume(shape, volumeMl);
+    const y0 = shape.baseThickness_mm;
+    const h = Math.max(0.4, level - y0);
+    const rTop = Math.max(1, innerRadiusAt(shape, level - 0.3));
+    const rBottom = Math.max(1, innerRadiusAt(shape, y0 + 0.3));
+    const key = `${h.toFixed(1)}|${rTop.toFixed(1)}|${rBottom.toFixed(1)}`;
+    if (!this.bed) {
+      this.bed = new Mesh(new CylinderGeometry(1, 1, 1, 48), new MeshStandardMaterial({
+        color: new Color("#f2f1ea"), roughness: 0.94, transparent: true, opacity: 1,
+      }));
+      this.bed.renderOrder = 3;
+      this.bed.castShadow = true;
+      this.bed.receiveShadow = true;
+      this.bed.userData.pickId = this.id;
+      this.model.add(this.bed);
+    }
+    const bed = this.bed;
+    bed.visible = true;
+    if (key !== this.bedKey) {
+      this.bedKey = key;
+      bed.geometry.dispose();
+      bed.geometry = new CylinderGeometry(rTop, rBottom, h, 48);
+      bed.position.set(0, y0 + h / 2, 0);
+    }
+    (bed.material as MeshStandardMaterial).color.set(color);
   }
 
   /**

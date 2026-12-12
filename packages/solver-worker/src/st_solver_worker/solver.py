@@ -365,7 +365,8 @@ def solve_pure_water(temp_C: float, root: Path | None = None) -> SolutionSnapsho
 
 
 def _empty_outcome(container_id: str, ruleset_version: str, outcome: str,
-                   confidence: float | None = None, reason: str = "") -> dict[str, Any]:
+                   confidence: float | None = None, reason: str = "",
+                   ph: float = 7.0, ionic_strength: float = 0.0) -> dict[str, Any]:
     result: dict[str, Any] = {
         "schema_version": "st.solution_speciation.v1",
         "speciation_id": hashlib.sha256(
@@ -373,8 +374,8 @@ def _empty_outcome(container_id: str, ruleset_version: str, outcome: str,
         ).hexdigest()[:16],
         "container_id": container_id,
         "species": [],
-        "ph": 7.0,
-        "ionic_strength": 0.0,
+        "ph": ph,
+        "ionic_strength": ionic_strength,
         "outcome": outcome,
         "ruleset_version": ruleset_version,
         "source": {"kind": "solver", "ref": "phreeqpython/minteq.dat.snapshot"},
@@ -937,6 +938,15 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     # 惰性在场固相（不溶、无计量、不参与平衡）：必须在出口里如实列出，
     # 否则「加了 MnO₂ 却什么都没发生」会变成沉默而不是结论。
     inert_rows = _inert_charge(substances, inert)
+    # 「没有可反应溶质」不等于「没有 pH」：水的自电离带温度依赖（0 ℃ 7.45 / 25 ℃ 7.00 / 100 ℃ 6.02）。
+    # 早先这里把 ph 写死 7.0，纯水在 0/100 ℃ 的黄金用例就永远是错的——出口说「无变化」是对的，
+    # 读数错是另一回事。走 solve_pure_water（PHREEQC 原生 SOLUTION + -temp，带 delta_h）。
+    pw_ph, pw_i = 7.0, 0.0
+    try:
+        _pw = solve_pure_water(float(temp_K) - 273.15, root)
+        pw_ph, pw_i = float(_pw.pH), float(_pw.I)
+    except Exception:  # 引擎不可用时退回 7.0，但出口仍是「无显著变化」，不伪造温度依赖
+        pass
     if not totals:
         # 只有溶剂与惰性固体：没有元素进入平衡，这是「没有可观测反应」而不是「覆盖外」。
         # 原因逐条取自卡的溶解度依据（数据驱动，不写死化学解释）。
@@ -944,11 +954,13 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
             detail = "；".join(
                 f"{r['formula'] or r['compound_id']} 不溶（{r['basis']}）" for r in inert_rows)
             out = _empty_outcome(container_id, ruleset_version, "no_significant_change",
-                                 reason=f"inert solids only: {detail}")
+                                 reason=f"inert solids only: {detail}",
+                                 ph=pw_ph, ionic_strength=pw_i)
             out["inert_solids"] = inert_rows
             return out
         return _empty_outcome(container_id, ruleset_version, "no_significant_change",
-                              reason="no solute with elemental composition")
+                              reason="no solute with elemental composition",
+                              ph=pw_ph, ionic_strength=pw_i)
 
     # ---- 014 固相：容器里已有的沉淀 + 候选相 ----
     cards = precipitate_cards(ruleset)

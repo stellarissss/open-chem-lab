@@ -6,7 +6,11 @@ import {
   type VesselGeometry,
 } from "./benchPhysics";
 import {
-  agePrecipitates, applyPrecipitates, blendSolidColors, crystallizationStep, dissolveStep, meltStep,
+  agePrecipitates, applyPrecipitates, blendSolidColors, crystallizationStep, dissolveStep,
+  applyMeltTransforms, dissolveByHeat, liquidusCapK, phaseListOf,
+  accrueCharge, chargeYieldOf, cakePurityOf, crystallizedFractionOf,
+  envTemperatureKOf as envTempOfPure, mergeCharge, scaleCharge,
+  molarMassAnhydrous, dissolvedAnhydrousMassG, saturationAnhydrousPer100g, type ChargeEntry,
   metalReactionStep,
   boilOverLossMl, motherLiquorOutflow, payloadMassG, scaleContents, washHoldUp,
   precipitateMassG, splitAliquot, WATER_DENSITY_G_ML, waterMassG,
@@ -267,6 +271,18 @@ export interface BenchItem {
   /** 暴沸飞溅发生的时刻与强度（016）：场景层在液面播一簇液滴，同一时刻只播一次 */
   splash_at_ms?: number;
   splash_intensity?: number;
+  /**
+   * 坐在浴里（016 冰浴）：容器底部浸在水浴中，环境温度改由**浴温**给。
+   * 浴温不是常数——冰浴自己也走热账（冰熔化吸 333.55 J/g，未化完钉 273.15 K），
+   * 这里只记「谁坐在谁的浴里」，温度每拍从浴容器实时读（D-016-12）。
+   */
+  bath_of?: { bath_id: string; at_ms: number };
+  /**
+   * 投料账（016，`D-016-14`）：这个容器从开台以来**累计放进了多少无水物**。
+   * 收率的分母读它，析出量不读它——两个数各有独立来源，才能互相对账。
+   * 加固体、倾倒、滴加都记；倒出液体按体积比例扣减（账随料走）。
+   */
+  charge?: ChargeEntry[];
 }
 
 /** 倒扣的集气瓶口离水槽底的高度 mm：留这点缝，水才能进出（真实用瓷板/瓶口垫起）。 */
@@ -427,6 +443,12 @@ export interface LabState {
   temperatureHistory: Record<string, Array<{ t: number; T_K: number }>>;
   /** 各容器待结算的溶解/结晶热 J（正为吸热）：由求解器换算为温升，前端不碰比热 */
   pendingHeatJ: Record<string, number>;
+  /**
+   * 各冰浴盆待吸收的热 J（坐进去的容器通过盆壁倒进来的那部分）。
+   * 冰浴不是「恒温器」：盆里 250 g 冰按 333.55 J/g 熔化，烧杯放出的热正好拿去化冰。
+   * 少了这一项，冰浴就是个无限冷源——烧杯凉了、冰一块没少（能量凭空消失）。
+   */
+  bathHeatJ: Record<string, number>;
   loading: boolean;
   error: string | null;
   opCount: number;
@@ -478,6 +500,20 @@ export interface LabState {
   reportFocus: (containerId: string, focused: boolean) => Promise<void>;
   closeItem: (instanceId: string) => void;
   clearBench: () => void;
+  /**
+   * 实验时钟闸门（默认 false = 走）。
+   *
+   * 页面上有三条按真实经过时间推进的时钟：热（900 ms）、溶解/结晶热（250 ms）、
+   * 滴管（100 ms）。玩家侧必须这样——切走标签页再回来，反应该继续走。
+   * 但**黄金截图采集**要的是「同一脚本两次跑出同一张图」：脚本自己在批量调
+   * `dissolveTick` / `tickHeat` 快进，若页面时钟同时也在按墙钟积分，同一个
+   * `settleTicks` 每次跑出的晶体量都不一样（实测 16.05 g vs 21.4 g）。
+   *
+   * 闸门只停**自动**推进，物理仍由显式 tick 驱动——不是跳过物理，是把「时间由谁给」
+   * 交给脚本。玩家侧不调用它，行为不变。
+   */
+  clockPaused: boolean;
+  setClockPaused: (paused: boolean) => void;
   reportOp: (opType: string, detail: Record<string, unknown>) => Promise<void>;
 
   /** 一次性提示（塞飞、炸裂等后果的即时反馈）；3 秒后自动清掉 */
@@ -529,13 +565,66 @@ export interface LabState {
 
 /** 环境温度 K（25°C，物理层参考态；与 solver 参考态 298.15K 对齐）。 */
 export const ENV_TEMPERATURE_K = 298.15;
-const DEFAULT_BURNER_POWER_W = 300;
+
 /**
- * 广口瓶初始装量：粉体占内腔高度的 55%（场景初始条件，不是化学参数）。
- * 写成比例而非克数：同一只瓶子装 NaCl 与装 CuSO₄ 的质量天然不同（堆密度不同），
- * 硬写一个克数等于替玩家假设「每瓶都是 100 g」。
+ * 容器所处的环境温度：默认室温；坐在冰浴里时是**浴温**（016）。
+ * 纯函数在 `benchSolids.envTemperatureKOf`（可单测），这里只补室温兜底。
  */
-const JAR_FILL_FRACTION = 0.55;
+export function envTemperatureKOf(item: BenchItem, items: readonly BenchItem[]): number {
+  return envTempOfPure(item, items, ENV_TEMPERATURE_K);
+}
+const DEFAULT_BURNER_POWER_W = 300;
+
+/**
+ * 容器浸在浴里的湿面积 mm²（底面 + 侧壁浸入段）。
+ *
+ * 简化但方向正确：侧壁只算到「浴液面」与「容器底」之间那一段，
+ * 取容器高度与浴深（按浴的体积/底面积估）中较小的那个。
+ */
+export function bathWettedAreaMm2(vessel: BenchItem, items: readonly BenchItem[]): number {
+  const shape = shapeOf(vessel);
+  const r = shape.kind === "box" ? shape.width_mm / 2 - shape.wall_mm : shape.width_mm / 2 - 1.5;
+  const bottom = Math.PI * r * r;
+  const bath = vessel.bath_of ? items.find((i) => i.instance_id === vessel.bath_of!.bath_id) : undefined;
+  const bathShape = bath ? shapeOf(bath) : null;
+  const bathR = bathShape ? bathShape.width_mm / 2 - 3 : 60;
+  const bathDepthMm = bath && bathR > 1
+    ? Math.min(bathShape?.height_mm ?? 70, (bath.volume_mL * 1000) / (Math.PI * bathR * bathR))
+    : 40;
+  const submerged = Math.max(0, Math.min(shape.height_mm, bathDepthMm));
+  return bottom + 2 * Math.PI * r * submerged;
+}
+
+/**
+ * 两股内容物混合后的温度 K（热容加权）。
+ *
+ * 这不是「锦上添花」：热过滤/重结晶靠的就是「把 80 ℃ 的溶剂倒进 25 ℃ 的滤饼」，
+ * 若倒完温度不变，饼永远不溶、母液永远不饱和，整条提纯链在物理上不成立。
+ * 比热取水的 4.18 J/(g·K)（液体主项）；固相比热 0.8 已在 `solids_cp` 里另计，
+ * 这里只做一阶近似——量级差 < 2 倍，不影响「热的那股把冷的那股带热」这个方向。
+ */
+export function mixTemperatureK(tA: number, mA: number, tB: number, mB: number): number {
+  const WATER_CP_J_PER_GK = 4.18;
+  const ca = WATER_CP_J_PER_GK * Math.max(0, mA);
+  const cb = WATER_CP_J_PER_GK * Math.max(0, mB);
+  const denom = ca + cb;
+  if (!Number.isFinite(tA) || !Number.isFinite(tB) || denom < 1e-9) {
+    return Number.isFinite(tA) ? tA : tB;
+  }
+  return (ca * tA + cb * tB) / denom;
+}
+
+/**
+ * 浸在水浴里的容器换热系数 W/(m²·K)（016 冰浴）。
+ *
+ * 空气自然对流约 5–25（物化 ruleset 的 `heat_loss_coeff` 取 12），
+ * 水自然对流 200–1000（Incropera, *Fundamentals of Heat and Mass Transfer*, 表 1.1 量级；
+ * 烧杯外壁在搅拌/自然对流的水浴中常取 300–600）。这里取 400：
+ * 同一个容器从 80 ℃ 降到 20 ℃ 约 3 分钟——真实冰浴就是这个尺度。
+ * 用空气的 12 会让「冰浴冷却」变成要等三小时的假动作。
+ */
+export const BATH_HEAT_LOSS_W_PER_M2K = 400;
+
 /** 常见酸（判定「水入酸」的飞溅前提，011 的危险后果会用它）。 */
 const ACID_IDS = new Set(["hcl", "hno3", "sulfuric_acid_conc", "acetic_acid"]);
 
@@ -912,6 +1001,13 @@ export function pathMmOf(item: BenchItem): number {
   return liquidHeightMm({ volume_mL: item.volume_mL, tilt_deg: item.tilt_deg },
     physicsGeometryOf(item));
 }
+
+/**
+ * 广口瓶初始装量：粉体占内腔高度的 55%（场景初始条件，不是化学参数）。
+ * 写成比例而非克数：同一只瓶子装 NaCl 与装 CuSO₄ 的质量天然不同（堆密度不同），
+ * 硬写一个克数等于替玩家假设「每瓶都是 100 g」。
+ */
+const JAR_FILL_FRACTION = 0.55;
 
 /** 广口瓶内腔截面积 × 装填高度 → 初始装粉质量 g（由瓶的 mm 尺寸与堆密度算，无写死克数）。 */
 export function jarFillMassG(spec: SolidSpec, apparatus: ApparatusOption[]): number {
@@ -1533,12 +1629,13 @@ export const useLab = create<LabState>((set, get) => ({
   },
 
   items: [], selectedId: null, hoverId: null, mode: "idle", nearby: null,
+  clockPaused: false,
   endpoints: [],
   compoundPhysics: {},
   pourSourceId: null, pourTargetId: null, drag: null, heating: null, heatings: [],
   heldSolid: null, scoopHold: null, stirring: null, dropperHold: null,
   snapshot: null, snapshotBusy: false,
-  panelByContainer: {}, speciationById: {}, selectedPanel: null, temperatureHistory: {}, pendingHeatJ: {},
+  panelByContainer: {}, speciationById: {}, selectedPanel: null, temperatureHistory: {}, pendingHeatJ: {}, bathHeatJ: {},
   loading: false, error: null, opCount: 0,
   debris: [],
   notice: null,
@@ -1613,6 +1710,21 @@ export const useLab = create<LabState>((set, get) => ({
         // 漏斗自带一张「空账」：没垫滤纸时它就是个通到底的锥子（什么也挡不住）
         filter: ap.type === "funnel" ? { cake_g: 0, filtrate_mL: 0, d32_mm: 0 } : undefined,
       };
+      // 冰浴是**常备的冰水浴**（像水槽常备水）：拖出来就是 350 mL 水 + 250 g 冰。
+      // 这不是「恒温器」——冰是真的固相，会按 333.55 J/g 熔化，化完浴温就回升；
+      // 只是不必让玩家从制冰机里一勺 0.2 g 地搬 250 g 冰（那才叫不真实）。
+      if (ap.type === "ice_bath") {
+        const iceSpec = get().solids.find((sd) => sd.compound_id === "ice");
+        item = {
+          ...item,
+          volume_mL: 350,
+          temperature_K: 273.15,
+          contents: [{ compound_id: "water", concentration_mol_L: 55.5, volume_L: 0.35 }],
+          solids: iceSpec
+            ? [{ compound_id: "ice", mass_g: 250, d32_mm: iceSpec.d32_mm }]
+            : [],
+        };
+      }
     }
     set({ items: [...items, item], selectedId: item.instance_id, mode: "dragging",
       drag: { instanceId: item.instance_id, x_mm: item.x_mm, z_mm: item.z_mm, valid: true } });
@@ -1645,6 +1757,16 @@ export const useLab = create<LabState>((set, get) => ({
       const host = hostVesselOf({ ...item, x_mm: x, z_mm: z }, items);
       if (host) { x = host.x_mm; z = host.z_mm; }
     }
+    // 冰浴是个「盆」：容器落进盆口就吸附到盆轴心。盆壁会把杯子导向中心，
+    // 于是「坐浴」不必是像素级瞄准；而位置本身就是关系（endDrag 按 ≤63 mm 判定）。
+    // 盆口已有别的容器时不再吸附，让它照常撞冲突——一只盆只坐一只杯。
+    if (item.kind === "vessel" && item.apparatus_id !== "ice_bath") {
+      const bath = items.find((it) => it.apparatus_id === "ice_bath"
+        && Math.hypot(x - it.x_mm, z - it.z_mm) <= 63
+        && !items.some((o) => o.kind === "vessel" && o.apparatus_id !== "ice_bath"
+          && Math.hypot(o.x_mm - it.x_mm, o.z_mm - it.z_mm) < 10));
+      if (bath) { x = bath.x_mm; z = bath.z_mm; }
+    }
     const moved = { ...item, x_mm: x, z_mm: z };
     const clash = items.some((it) => {
       if (it.instance_id === item.instance_id) return false;
@@ -1657,6 +1779,12 @@ export const useLab = create<LabState>((set, get) => ({
         || (item.kind === "tool" && item.apparatus_id === "electronic_balance"
           && (it.kind === "vessel" || it.kind === "reagent_bottle"));
       if (onBalance) return false;
+      // 容器坐进冰浴是上下叠放（盆在下、杯在上），与灯、天平同一类关系；
+      // 但只认「落点在盆口内」——半搭在盆沿上仍算抢台面（真实盆沿是斜壁，放不住）。
+      const inBath = Math.hypot(moved.x_mm - it.x_mm, moved.z_mm - it.z_mm) <= 63
+        && ((it.apparatus_id === "ice_bath" && item.kind === "vessel")
+          || (item.apparatus_id === "ice_bath" && it.kind === "vessel"));
+      if (inBath) return false;
       // 插入型器具（滴管/温度计/pH 计）是**竖直占位**的细杆：它插在容器里，
       // 而容器可能正坐在天平或灯架上。按 2D 占地判冲突会让「天平上的杯子里插温度计」
       // 被天平挡住——真实操作里这三者是上下叠放，不是抢同一块台面。
@@ -1760,7 +1888,28 @@ export const useLab = create<LabState>((set, get) => ({
     if (!draggedId) return;
     const st = get();
     const dropped = st.items.find((i) => i.instance_id === draggedId);
-    if (!dropped || dropped.apparatus_id !== "gas_jar_250ml" || dropped.submerged_in) return;
+    if (!dropped) return;
+
+    // 冰浴（016）：把容器拖进浴口、松手就坐进去；拖出来就出浴。
+    // 「位置即关系」——不用额外的模式开关，和「集气瓶拖到水槽自动倒扣」同一套手势。
+    // 坐浴本身不降温：它只把容器的 env_temperature_K 指向浴温，
+    // 而浴温是冰熔化算出来的（D-016-12）。冰化完，浴温自然回升。
+    if (dropped.apparatus_id !== "ice_bath" && dropped.kind !== "heater") {
+      const bath = st.items.find((b) => b.apparatus_id === "ice_bath"
+        && Math.hypot(dropped.x_mm - b.x_mm, dropped.z_mm - b.z_mm) <= 63
+        && (b.volume_mL > 1e-6 || b.solids.length > 0));
+      const inBath = dropped.bath_of?.bath_id ?? null;
+      const nextBath = bath?.instance_id ?? null;
+      if (inBath !== nextBath) {
+        set({
+          items: get().items.map((i) => i.instance_id === dropped.instance_id
+            ? { ...i, bath_of: nextBath ? { bath_id: nextBath, at_ms: Date.now() } : undefined }
+            : i),
+        });
+      }
+    }
+
+    if (dropped.apparatus_id !== "gas_jar_250ml" || dropped.submerged_in) return;
     const trough = st.items.find((t) => {
       if (t.apparatus_id !== "pneumatic_trough") return false;
       const geo = troughGeometry(t);
@@ -1883,6 +2032,16 @@ export const useLab = create<LabState>((set, get) => ({
       const srcVolume = Math.max(0, src.volume_mL - moved);
       // 悬浮的沉淀随液流进锥斗，等着被滤纸截留（否则漏斗里只有清液，滤不出滤饼）
       const precip = splitPrecipitates(src.precipitates, ratio);
+      // 投料账跟着液体走：倒进漏斗的那一份记在漏斗头上（滤液再进瓶时继续带）
+      const movedCharge = (src.charge ?? [])
+        .map((c) => ({ ...c, anhydrous_g: c.anhydrous_g * ratio }))
+        .filter((c) => c.anhydrous_g > 1e-9);
+      // 倒进漏斗的可能是 80 ℃ 的热溶剂（热过滤/重结晶）：温度按热容混合，
+      // 否则滤饼永远在室温、永远不溶，提纯链在物理上不成立。
+      const mixedTF = mixTemperatureK(
+        src.temperature_K, itemLoadMassG(src, get().solids) * ratio,
+        dst.temperature_K, itemLoadMassG(dst, get().solids),
+      );
       set({
         items: items.map((it) => {
           if (it.instance_id === src.instance_id) {
@@ -1890,16 +2049,19 @@ export const useLab = create<LabState>((set, get) => ({
               ...it, volume_mL: srcVolume, solids: leftSolids,
               precipitates: precip.left.length > 0 ? precip.left : undefined,
               contents: srcVolume > 1e-3 ? leftLiquid : [],
+              charge: scaleCharge(it.charge, 1 - ratio),
             };
           }
           if (it.instance_id === dst.instance_id) {
             return {
               ...it,
+              temperature_K: mixedTF,
               volume_mL: it.volume_mL + moved,
               contents: mergeContents(it.contents, movedLiquid),
               // 悬浮固体跟着液体一起落在纸上，等着被截留
               solids: [...it.solids, ...movedSolids],
               precipitates: mergePrecipitates(it.precipitates, precip.moved),
+              charge: mergeCharge(it.charge, movedCharge),
             };
           }
           return it;
@@ -1927,6 +2089,16 @@ export const useLab = create<LabState>((set, get) => ({
     const remaining = src.contents.map((c) => ({ ...c, volume_L: c.volume_L * (1 - ratio) }));
     const srcVolume = Math.max(0, src.volume_mL - transferred);
     const precip = splitPrecipitates(src.precipitates, ratio);
+    // 投料账随液体转移（016，D-016-14）：倒走的溶质不再属于源容器，
+    // 否则「倒掉一半母液」之后收率还按全量算，账立刻不平。
+    const movedCharge = (src.charge ?? [])
+      .map((c) => ({ ...c, anhydrous_g: c.anhydrous_g * ratio }))
+      .filter((c) => c.anhydrous_g > 1e-9);
+    // 混合温度：热水倒进冷水，水就是温的——这条不做，热过滤与重结晶都无从谈起。
+    const mixedT = mixTemperatureK(
+      src.temperature_K, itemLoadMassG(src, get().solids) * ratio,
+      dst.temperature_K, itemLoadMassG(dst, get().solids),
+    );
     set({
       items: items.map((it) => {
         if (it.instance_id === src.instance_id) {
@@ -1934,6 +2106,7 @@ export const useLab = create<LabState>((set, get) => ({
             ...it, volume_mL: srcVolume,
             precipitates: precip.left.length > 0 ? precip.left : undefined,
             contents: srcVolume > 1e-3 ? remaining : [],
+            charge: scaleCharge(it.charge, 1 - ratio),
           };
         }
         if (it.instance_id === dst.instance_id) {
@@ -1942,10 +2115,12 @@ export const useLab = create<LabState>((set, get) => ({
           }
           return {
             ...it,
+            temperature_K: mixedT,
             volume_mL: it.volume_mL + transferred,
             contents: mergeContents(it.contents, moved),
             // 悬浮的沉淀随液流走：倒进另一只烧杯，浑浊也跟着过去（不会「固相留在原瓶」）
             precipitates: mergePrecipitates(it.precipitates, precip.moved),
+            charge: mergeCharge(it.charge, movedCharge),
           };
         }
         return it;
@@ -2264,8 +2439,16 @@ export const useLab = create<LabState>((set, get) => ({
     const same = merged.find((s) => s.compound_id === heldSolid.compound_id);
     if (same) same.mass_g += heldSolid.mass_g;
     else merged.push({ ...heldSolid });
+    // 投料账入账（016，D-016-14）：称了多少就记多少，折无水物（水合物的结晶水不算盐）。
+    // 收率的分母从这里来——不是从「当前溶液浓度」倒推，否则分子分母同源、实现错了也恒成立。
+    const spec = get().solids.find((x) => x.compound_id === heldSolid.compound_id);
+    const anhy = spec
+      ? heldSolid.mass_g * (molarMassAnhydrous(spec) / Math.max(1e-6, spec.molar_mass_g_mol))
+      : heldSolid.mass_g;
     set({
-      items: items.map((it) => it.instance_id === targetId ? { ...it, solids: merged } : it),
+      items: items.map((it) => it.instance_id === targetId
+        ? { ...it, solids: merged, charge: accrueCharge(it.charge, heldSolid.compound_id, anhy) }
+        : it),
       heldSolid: null,
       selectedId: targetId,
       error: null,
@@ -2344,13 +2527,10 @@ export const useLab = create<LabState>((set, get) => ({
         }
       }
       // ── 熔化（016）──────────────────────────────────────────────────────
-      // 温度越过熔点：固体按换热速率熔化并吸潜热（冰水浴恒温、醋酸钠熔体都由它给出）。
-      const melt = meltStep(cur, specs, dtS);
-      if (melt.melted_g > 1e-9) {
-        changed = true;
-        if (Math.abs(melt.heat_J) > 1e-9) heat[it.instance_id] = (heat[it.instance_id] ?? 0) + melt.heat_J;
-        cur = { ...cur, contents: melt.contents, solids: melt.solids, volume_mL: melt.volume_mL };
-      }
+      // 不在这里熔：熔化是**热账的结果**，由 tickHeat 把 phases 交给求解器，
+      // 求解器在相变点上钉住温度、灌满潜热，再把 `transforms` 回给
+      // `applyMeltTransforms()` 落地。前端再按 dm/dt = h·A·ΔT/L 熔一次
+      // 会与潜热平台双重计数，且那个 h 是拍出来的（D-016-12）。
 
       const rate = stirring?.vesselId === it.instance_id ? stirring.rateRadS : 0;
       const out = dissolveStep(cur, specs, dtS, rate, capacityOf(it));
@@ -2722,28 +2902,74 @@ export const useLab = create<LabState>((set, get) => ({
     // NaN 能穿过 `dtS <= 0`（比较恒为 false），再序列化成 null 发给网关 →
     // 502 → 弹一条假错误。非法步长直接当作「这一拍没有推进」（011 复审 P1-26）。
     if (!Number.isFinite(dtS) || dtS <= 0) return;
-    const pairs = get().heatings;
+    // 需要推进热账的**不只是**点火那一对（016 返修）。
+    //
+    // 旧实现 `if (heatings.length === 0) return` 把热演化绑死在「有火」上，于是三件事
+    // 同时不成立：撤火后杯子永不降温、冰浴不降温（它不是火）、结晶放热看不见（没有火
+    // 就不结算 pendingHeatJ）。真实实验室里每个容器都在跟环境换热——撤火自然冷却、
+    // 冰浴里被冷水带走、结晶放热让温度回升，这些都不需要火焰。
+    //
+    // 判据只三条：有内容物、未破、且「需要变温」（偏离环境 > 0.15 K，或欠着一笔热，
+    // 或还有能在当前温度附近熔化的固相）。三条都不满足就不发请求，避免空转。
+    const itemsNow = get().items;
+    const pendingNow = get().pendingHeatJ;
+    // 固体卡的索引：相变清单与封顶都要按 compound_id 查熔点/潜热/相图。
+    const specMap: Record<string, SolidSpec> = {};
+    for (const s of get().solids) specMap[s.compound_id] = s;
+    const pairs: { heaterId: string | null; vesselId: string }[] =
+      get().heatings.map((p) => ({ heaterId: p.heaterId, vesselId: p.vesselId }));
+    for (const it of itemsNow) {
+      if (it.kind === "heater" || isBroken(it)) continue;
+      if (it.contents.length === 0 && it.solids.length === 0) continue;
+      if (pairs.some((p) => p.vesselId === it.instance_id)) continue;
+      const envK = envTemperatureKOf(it, itemsNow);
+      const drift = Math.abs(it.temperature_K - envK) > 0.15;
+      const owed = Math.abs(pendingNow[it.instance_id] ?? 0) > 0.5;
+      // 第三个条件：有「比当前温度冷、还等着被熔化」的固相。
+      // 冰浴盆自己就是这种容器——它跟室温没有温差（都是 25 ℃），但盆里的冰在化，
+      // 不推进这一拍，浴温就永远是 25 ℃，坐进去的烧杯也不会被降温。
+      const melting = phaseListOf(it, specMap)
+        .some((ph) => ph.temperature_K < it.temperature_K - 1e-9);
+      if (!drift && !owed && !melting) continue;
+      pairs.push({ heaterId: null, vesselId: it.instance_id });
+    }
     if (pairs.length === 0) return;
     // 多盏灯：逐对推进。响应里各自的温度/体积/物种只写回自己的容器。
     for (const h of pairs) {
-      const heater = get().items.find((i) => i.instance_id === h.heaterId);
+      const heater = h.heaterId ? get().items.find((i) => i.instance_id === h.heaterId) : undefined;
       const vessel = get().items.find((i) => i.instance_id === h.vesselId);
       // 016：只有干固体也能加热（否则「干熔三水合醋酸钠」在加热链路起点就被跳过）
-      if (!heater?.lit || !vessel || (vessel.contents.length === 0 && vessel.solids.length === 0) || isBroken(vessel)) continue;
+      if (h.heaterId && !heater?.lit) continue;
+      if (!vessel || (vessel.contents.length === 0 && vessel.solids.length === 0) || isBroken(vessel)) continue;
       try {
       // 受热面积由容器几何派生（底面积 ∩ 加热网面积），不写死：
       // 烧杯 78 mm 外径 ≈ 4071 mm²；早期硬编码 0.01 m² 使升温速率虚高一倍以上。
       const shape = shapeOf(vessel);
       const baseR = shape.kind === "box" ? shape.width_mm / 2 - shape.wall_mm : shape.width_mm / 2 - 1.5;
       const contactMm2 = Math.min(Math.PI * baseR * baseR, Math.PI * 36 * 36);
+      // 冰浴盆要吃掉坐进来的容器倒出的热：这些 J 由上一拍容器的 heat_lost_J 记账搬过来，
+      // 进同一本能量账（冰按潜热化掉、浴温就钉在 0 ℃；冰化完浴温自然回升）。
+      const bathGainJ = vessel.apparatus_id === "ice_bath"
+        ? (get().bathHeatJ[vessel.instance_id] ?? 0) : 0;
       const res = await fetch("/api/v1/bench/thermal", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
           container_id: vessel.instance_id, substances: vessel.contents,
-          temperature_K: vessel.temperature_K, power_W: heater.power_W ?? 0,
-          // 溶解/结晶热随热源一起结算（正=放热，故取 dissolveStep 焦耳数的相反数）
-          extra_heat_J: -(get().pendingHeatJ[vessel.instance_id] ?? 0),
-          dt_s: dtS, exposed_area_m2: contactMm2 * 1e-6, env_temperature_K: ENV_TEMPERATURE_K,
+          temperature_K: vessel.temperature_K, power_W: heater?.power_W ?? 0,
+          // 溶解/结晶热随热源一起结算（正=放热，故取 dissolveStep 焦耳数的相反数）；
+          // 冰浴盆另加坐浴容器传来的热（正 = 浴水吸热）。
+          extra_heat_J: -(get().pendingHeatJ[vessel.instance_id] ?? 0) + bathGainJ,
+          dt_s: dtS,
+          // 换热面积：加热时是「底面积 ∩ 加热网」；坐进浴里时是**浸湿面积**
+          // （底面 + 侧壁浸入段，按浴深与液高取较小者）。
+          exposed_area_m2: (vessel.bath_of
+            ? bathWettedAreaMm2(vessel, get().items)
+            : contactMm2) * 1e-6,
+          // 环境温度：默认室温；坐进冰浴时是浴温（冰浴自己的热账算出来的，不是常数）
+          env_temperature_K: envTemperatureKOf(vessel, get().items),
+          // 换热系数：空气自然对流 12（物化 ruleset），水浴里换 400（见常量注释）。
+          // 不传这一项，冰浴的降温速率会跟空气里一模一样——那冰浴就只是个摆设。
+          ...(vessel.bath_of ? { heat_loss_W_per_m2K: BATH_HEAT_LOSS_W_PER_M2K } : {}),
           // 标准大气压（760 mmHg）；站点/海拔气压接入后改为运行时输入
           pressure_mmHg: 760, timestamp_ms: Date.now(),
           // 015：沸腾蒸发会降低液层高度，颜色随之变浓——光程必须每拍上报
@@ -2752,6 +2978,11 @@ export const useLab = create<LabState>((set, get) => ({
           // 比热取盐类晶体常见量级 0.8 J/(g·K)；卡上暂无逐物质 cp，量级差 < 2 倍，不影响相变顺序。
           solids_mass_g: vessel.solids.reduce((m, x) => m + x.mass_g, 0),
           solid_cp_J_per_gK: 0.8,
+          // 016 返修：相变清单与液相线封顶都交给热账，不在前端拍 h·A·ΔT。
+          // phases 是「当前会被加热熔化的固相」（跳过 modeled=false 的无水熔盐）；
+          // max_temperature_K 是有晶体时的液相线（无晶体不封顶，过冷亚稳态要留着）。
+          phases: phaseListOf(vessel, specMap),
+          max_temperature_K: liquidusCapK(vessel, specMap),
         }),
         // 客户端超时兜底：网关 10 s 会断，但浏览器不设上限时若服务端卡死，
         // 定时器会一直挂着 inflight，加热永久停摆且没有任何提示。
@@ -2762,6 +2993,12 @@ export const useLab = create<LabState>((set, get) => ({
         temperature_K: number; volume_mL: number; boiling: boolean; boiling_point_C: number;
         concentrated_substances: BenchItem["contents"];
         speciation: SolutionSpeciation; directives: PhenomenonDirective[];
+        /** 016：本拍熔掉的固相（求解器在相变点上钉温、灌满潜热后回传） */
+        transforms?: { mass_g: number; compound_id?: string | null; temperature_K?: number }[];
+        /** 016：被液相线截住的显热 J（要拿去把晶体按相平衡溶回去） */
+        heat_capped_J?: number;
+        /** 016：能量账出口。热量去哪儿了必须能对上（散热项用于冰浴耦合） */
+        energy?: { heat_lost_J?: number; energy_balance_J?: number };
       };
       // 契约守卫：网关在并发/缓存竞态下曾把「上一次操作结算」当成热演化结果返回，
       // 缺少 temperature_K / volume_mL 时若照单写入 store，会让温度变成 undefined
@@ -2771,6 +3008,21 @@ export const useLab = create<LabState>((set, get) => ({
       }
       const panel = fromSpeciation(d.speciation);
       panel.phenomena = d.directives;
+
+      // ── 相变落地（016 返修）──────────────────────────────────────────────
+      // 求解器在相变点上把温度钉住、把本拍余能灌进潜热，然后回传「哪些固体熔了多少」。
+      // 前端只负责把这份质量搬进液相——热已经算过了，这里**绝不**再按 h·A·ΔT 熔一次
+      // （那会与潜热平台双重计数，且 h 是拍出来的）。
+      const afterSolve: BenchItem = {
+        ...vessel,
+        contents: Array.isArray(d.concentrated_substances) ? d.concentrated_substances : vessel.contents,
+        temperature_K: d.temperature_K,
+      };
+      const melt = applyMeltTransforms(afterSolve, specMap, d.transforms ?? []);
+      // 被液相线截住的能量把晶体溶回去：温度停在液相线上不动，组成沿液相线走。
+      // 这不是「限幅常数」——截住多少焦耳，就正好溶掉等量结晶潜热的晶体（相平衡路径）。
+      const rebal = dissolveByHeat({ ...afterSolve, ...melt }, specMap, d.heat_capped_J ?? 0);
+
       // ── 暴沸飞溅（016 裁决 4：蒸发皿 + 搅拌防溅）────────────────────────
       // 沸腾时热量从底部进来、靠对流和搅拌散开。液层薄（蒸发皿）又不搅，局部过热到
       // 远高于沸点才成核，一冒就是一大泡，把液滴连同溶质一起带出去——这就是暴沸。
@@ -2785,9 +3037,10 @@ export const useLab = create<LabState>((set, get) => ({
         return {
           items: s.items.map((it) => it.instance_id === h.vesselId
             ? { ...it, temperature_K: d.temperature_K,
-              volume_mL: Math.max(0, d.volume_mL - lostMl),
-              contents: (Array.isArray(d.concentrated_substances) ? d.concentrated_substances : it.contents)
-                .map((c) => ({ ...c, volume_L: c.volume_L * (1 - (lostMl > 0 ? lostMl / Math.max(1e-9, d.volume_mL) : 0)) })),
+              volume_mL: Math.max(0, rebal.volume_mL - lostMl),
+              solids: rebal.solids,
+              contents: rebal.contents
+                .map((c) => ({ ...c, volume_L: c.volume_L * (1 - (lostMl > 0 ? lostMl / Math.max(1e-9, rebal.volume_mL) : 0)) })),
               // 飞溅的落点在液面：场景层据此在液面炸开一小簇液滴（复用倾倒溅落池）
               ...(lostMl > 0 ? { splash_at_ms: Date.now(), splash_intensity: Math.min(1, lostMl / 1.6) } : {}),
             }
@@ -2798,6 +3051,17 @@ export const useLab = create<LabState>((set, get) => ({
           temperatureHistory: { ...s.temperatureHistory, [h.vesselId]: nextHist },
           // 反应热已在本次请求里结算掉，清零避免重复计入
           pendingHeatJ: { ...s.pendingHeatJ, [h.vesselId]: 0 },
+          // 冰浴耦合（能量不凭空消失）：本容器散给「浴」的热，记到浴的账上；
+          // 盆自己这一拍已经吃掉的 bathGainJ 同时清零，不会重复计。
+          bathHeatJ: (() => {
+            const next = { ...s.bathHeatJ };
+            if (vessel.apparatus_id === "ice_bath") next[h.vesselId] = 0;
+            const hostBath = vessel.bath_of?.bath_id;
+            if (hostBath) {
+              next[hostBath] = (next[hostBath] ?? 0) + (d.energy?.heat_lost_J ?? 0);
+            }
+            return next;
+          })(),
           error: null,
         };
       });
@@ -2820,6 +3084,7 @@ export const useLab = create<LabState>((set, get) => ({
     const { [instanceId]: _panel, ...panelByContainer } = s.panelByContainer;
     const { [instanceId]: _hist, ...temperatureHistory } = s.temperatureHistory;
     const { [instanceId]: _heat, ...pendingHeatJ } = s.pendingHeatJ;
+    const { [instanceId]: _bathHeat, ...bathHeatJ } = s.bathHeatJ;
     const heatings = s.heatings.filter((p) => p.heaterId !== instanceId && p.vesselId !== instanceId);
     return {
       items: s.items.filter((i) => i.instance_id !== instanceId),
@@ -2829,6 +3094,7 @@ export const useLab = create<LabState>((set, get) => ({
         Object.entries(s.speciationById).filter(([k]) => k !== instanceId)),
       temperatureHistory,
       pendingHeatJ,
+      bathHeatJ,
       joints: s.joints.filter((j) => j.host_id !== instanceId && j.guest_id !== instanceId),
       selectedId: s.selectedId === instanceId ? null : s.selectedId,
       selectedPanel: s.selectedId === instanceId ? null : s.selectedPanel,
@@ -2859,7 +3125,7 @@ export const useLab = create<LabState>((set, get) => ({
     metalFlame.clear();
     set({
       items: [], panelByContainer: {}, speciationById: {}, selectedPanel: null,
-      temperatureHistory: {}, pendingHeatJ: {}, snapshot: null,
+      temperatureHistory: {}, pendingHeatJ: {}, bathHeatJ: {}, snapshot: null,
       nearby: null, error: null, heating: null, heatings: [], stirring: null, heldSolid: null, scoopHold: null,
       dropperHold: null,
       mode: "idle", drag: null,
@@ -2867,6 +3133,8 @@ export const useLab = create<LabState>((set, get) => ({
       debris: [], joints: [], notice: null,
     });
   },
+
+  setClockPaused: (paused) => set({ clockPaused: paused }),
 
   reportOp: async (opType, detail) => {
     try {
@@ -3759,5 +4027,11 @@ if (import.meta.env.DEV) {
   (window as unknown as Record<string, unknown>).__stDev = () => deviceStore;
   (window as unknown as Record<string, unknown>).__stLib = {
     balanceReadingOf, itemLoadMassG, emptyMassOf, onPanOf, shapeOf, toolBaseYOf, solveContainer,
+    // 016 提纯读数：纯函数、只读台面数据。脚本用它复算收率/纯度/已析出分数，
+    // 与玩家看到的 HUD 是**同一份实现**——不是另写一套公式来「验证」自己。
+    chargeYieldOf, cakePurityOf, crystallizedFractionOf, molarMassAnhydrous,
+    // 016 诊断出口：脚本要判断「为什么没起晶」时，用它复算 σ 与阈值，
+    // 而不是在采集脚本里重写一份 CNT/溶解度（那样两边会各说各话）。
+    crystallizationStep, saturationAnhydrousPer100g, dissolvedAnhydrousMassG, waterMassG,
   };
 }

@@ -615,6 +615,56 @@ export function gasJar250(): LatheShape {
  * 剖面用 y ∝ r^1.7 的浅碗（真实蒸发皿是浅球冠，不是圆锥——锥形会让液体在中心堆成尖，
  * 液面高度与体积的关系完全错）。壁厚 2.6 mm：瓷壁比玻璃厚，厚壁才配得上「局部过热会暴沸」。
  */
+/**
+ * 冰浴盆：口径 140 mm、深 75 mm 的大口盆（近直筒、略带锥度、口沿外翻）。
+ *
+ * 为什么单独一层剖面而不是复用蒸发皿：蒸发皿是 90 mm 浅皿（h/R ≈ 0.44），
+ * 冰浴要装得下整只 250 mL 烧杯并让液面淹到杯身（h/R ≈ 1.07）。
+ * 形状错了，玩家看到的是「杯底泡在一只浅碟里」，冰浴这件事就读不出来。
+ */
+export function iceBath(): LatheShape {
+  const R = 70, H = 75, base = 4.0, wall = 3.0;
+  const Ri = R - wall;
+  // 盆不是漏斗：底要平、壁要接近竖直。早先指数取 1.15，剖面几乎是直线，
+  // 渲染出来像一只马天尼杯（而不是"能坐进烧杯的盆"）。
+  const innerY = (t: number) => base + (H - 6 - base) * Math.pow(t, 2.6);
+  const shell: Array<[number, number]> = [];
+  shell.push([0, base]);
+  for (let i = 1; i <= 16; i++) {
+    const t = i / 16;
+    shell.push([Ri * t, innerY(t)]);
+  }
+  // 口沿外翻：冰浴盆的唇边要能挂住滴落的水
+  shell.push([R + 1.6, H - 0.8]);
+  shell.push([R + 0.6, H]);
+  for (let i = 16; i >= 0; i--) {
+    const t = i / 16;
+    shell.push([R * t, (H - 2.2) * Math.pow(t, 2.8)]);
+  }
+  const cavity: Array<[number, number]> = [[0, base]];
+  for (let i = 1; i <= 16; i++) {
+    const t = i / 16;
+    cavity.push([Ri * t, innerY(t)]);
+  }
+  const outer: Array<[number, number]> = [[0, 0]];
+  for (let i = 1; i <= 16; i++) {
+    const t = i / 16;
+    outer.push([R * t, (H - 2.2) * Math.pow(t, 2.8)]);
+  }
+  return {
+    kind: "lathe",
+    shell,
+    cavity,
+    outer,
+    height_mm: H,
+    width_mm: R * 2,
+    wall_mm: wall,
+    baseThickness_mm: base,
+    capacity_mL: 1000,
+    mouthRadius_mm: Ri,
+  } as LatheShape;
+}
+
 export function evaporatingDish(): LatheShape {
   const R = 45, H = 40, base = 3.4, wall = 2.6;
   const Ri = R - wall;
@@ -666,6 +716,7 @@ export function shapeFor(apparatusId: string, capacityMl?: number): VesselShape 
     case "evaporating_dish_90mm": return evaporatingDish();
     // 结晶皿与蒸发皿同为浅皿，只是更矮更宽（口径 90 / 高 30）；共用剖面，口径与高度由卡决定
     case "crystallizing_dish_90mm": return evaporatingDish();
+    case "ice_bath": return iceBath();
     case "pneumatic_trough": return troughShape();
     default:
       if ((capacityMl ?? 0) >= 200) return beaker250();

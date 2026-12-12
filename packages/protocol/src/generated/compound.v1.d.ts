@@ -235,9 +235,17 @@ export interface CompoundProperties {
      */
     phase_diagram?: string;
     source?: Source1;
+    /**
+     * 引擎是否建模该熔化。true = 加热越过熔点即按潜热平台熔化（水合物熔成自身结晶水溶液、冰熔成水）；false = 只登记热化学事实供 Turnbull 等审计——无水盐熔体属非水体系，本片不建模（spec-016 §不做），不得假装能熔。
+     */
+    modeled?: boolean;
+    /**
+     * 口径说明（同元/不一致、为何 modeled=false 等）
+     */
+    note?: string;
   };
   /**
-   * 成核参数（016）：γ 由溶解度与晶体密度经 Mersmann/Turnbull 关联式导出，来源标 derived；sigma_star 优先取实测 MSZW 反推。诱导时间是过程量不是物质常数——只承诺函数形式与由可计算参数定标。
+   * 成核参数（016/返修）：γ 是**「晶体—液相」这一对的性质**，不是物质常数——晶体与自身熔体的界面能（Turnbull，60–110 mJ/m²）和与稀溶液的界面能（Mersmann，2–18 mJ/m²）本就差一个量级，故用 gamma_domain 显式区分，禁止跨域混用。σ* 由 γ 经 CNT 成核率阈值算出（逐物质不同），有实测 MSZW 时以实测封顶。诱导期是过程量，只承诺函数形式。
    */
   nucleation?: {
     /**
@@ -250,19 +258,23 @@ export interface CompoundProperties {
     gamma_method: "mersmann" | "turnbull" | "measured";
     gamma_source?: Source1;
     /**
-     * 两式交叉校验快照（tools/derive-nucleation.py 输出）：另一式的结果与相对差。
+     * 交叉校验快照（tools/derive-nucleation.py 输出）。**必须注明比较对象**——`rel_diff` 本身没有意义，只有「哪两个量之差」才有意义（旧实现把「实测 vs Mersmann」的比值记在 crosscheck 里，制造了「做过两式校验」的假象）。
      */
     gamma_crosscheck?: {
-      method?: "mersmann" | "turnbull";
-      gamma_mJ_m2?: number;
-      rel_diff?: number;
+      method: "mersmann" | "turnbull";
+      gamma_mJ_m2: number;
+      rel_diff: number;
+      /**
+       * 比较对象：measured_vs_mersmann = 实测 γ 与 Mersmann 关联值之差（溶液域审计）；turnbull_vs_mersmann = 熔体域与溶液域两式之差（范畴不同，只作记录）；turnbull_vs_measured = 熔体域 Turnbull 与熔体实测之差（真正可判合格与否）。
+       */
+      compared: "measured_vs_mersmann" | "turnbull_vs_mersmann" | "turnbull_vs_measured";
     };
     /**
-     * 介稳阈值 σ*（Δc/c_sat 或熔体过冷的无量纲驱动力）。σ < σ* 永不自发成核。有实测 MSZW 由 MSZW 反推（measured），否则由 γ 经 CNT 临界核算出（derived）。
+     * 介稳阈值 σ*（按 sigma_basis 的口径）。**定义**：均质成核率首次达到 1 cm⁻³·s⁻¹ 的过饱和度（MSZW 的操作定义），由 γ、分子体积与温度经 CNT 算出——逐物质不同、可复算。有实测 MSZW 时取实测值（measured），否则取 CNT 值（derived）。σ < σ* 永不自发成核。
      */
     sigma_star?: number;
     /**
-     * 均质成核的介稳阈值上界（CNT 临界核 r*=2 nm 反推）。实际烧杯里的成核多由器壁与杂质催化（异质），因此 sigma_star ≤ 本值；两个数都留，便于审计「有效阈值是收紧的，不是放宽的」。
+     * 均质 CNT 上界：成核率 J = A·exp(−16πγ³v²/(3k³T³ln²S)) 达到 1 cm⁻³·s⁻¹ 的 σ（A = 1e33 m⁻³s⁻¹，经典 CNT 动力学前因子）。有效 σ* 只许 ≤ 本值（异质催化只会降低阈值），两个数都留档，便于审计「收紧而非放宽」。
      */
     sigma_star_homogeneous?: number;
     /**
@@ -277,6 +289,27 @@ export interface CompoundProperties {
      * 取值说明与输入快照路径
      */
     note?: string;
+    /**
+     * γ 的适用域：solution = 晶体与**稀溶液**的界面（由 Mersmann 关联式或实测给出，引擎的溶液结晶走这条）；melt = 晶体与**自身熔体**的界面（Turnbull 或熔体过冷实测）。跨域不得混用：Turnbull 值写进 solution 域、或拿熔体 γ 去算溶液过饱和度，门禁一律判错。
+     */
+    gamma_domain: "solution" | "melt";
+    /**
+     * σ 的口径，**只有一种**：σ = c/c_sat(T) − 1（无量纲）。整条链（成核判据、诱导期、σ*、γ 对拍、HUD 读数）都用这一个量，不提供 ΔT 口径——熔体域的最大过冷度是 γ 的**取证依据**（由 ΔT_max 反推 γ），不是 σ 的另一个单位。两种口径并存时，同一杯液体会同时有 σ_c=0.08 与 σ_T=54，判据就会各说各话。
+     */
+    sigma_basis: "concentration_ratio";
+    /**
+     * 熔体域界面能（审计用）：同一晶体与自身熔体的界面。有熔化焓的卡必须落此值（Turnbull），有实测（如由最大过冷度反推）则优先实测。它与 gamma_mJ_m2（溶液域）不是同一个量，**不得**互相替代。
+     */
+    gamma_melt?: {
+      gamma_mJ_m2: number;
+      method: "turnbull" | "measured";
+      source?: Source1;
+      note?: string;
+    };
+    /**
+     * 实测介稳区反推的 σ*（按 sigma_basis 口径）。有它才叫「实测封顶」：σ* 取本值，CNT 值另存 sigma_star_homogeneous 作对拍（比值须在 0.5–2，超出说明 γ 或 MSZW 至少有一个错）。没有实测 MSZW 的物质不填本字段。
+     */
+    sigma_star_measured?: number;
   };
   /**
    * 该物质完全解离后贡献的 PHREEQC 元素计量（元素名 → 每分子系数，如 AgNO3 → {Ag:1,N(5):1}）。求解器只从此字段读计量，不在代码里维护物质→元素表（014）。

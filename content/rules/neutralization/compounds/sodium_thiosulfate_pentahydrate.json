@@ -84,17 +84,43 @@
     "strong_electrolyte": true,
     "solubility_note": "硫代硫酸根不在 minteq 主库：本卡按旁观强电解质计入钠与质量账，不参与平衡求解（与 014 的惰性固相口径一致）；结晶与溶解行为只依赖本卡的溶解度曲线。",
     "nucleation": {
-      "gamma_mJ_m2": 3.46,
+      "gamma_mJ_m2": 7.308,
       "gamma_method": "mersmann",
       "gamma_source": {
         "kind": "computed",
         "ref": "tools/derive-nucleation.py (Mersmann 1990; inputs: solubility_curve + crystal_density)"
       },
-      "sigma_star": 0.05,
-      "sigma_star_homogeneous": 0.231,
+      "sigma_star": 0.3547,
+      "sigma_star_homogeneous": 0.3547,
       "induction_ref_s": 10,
       "level": "derived",
-      "note": "γ 由 Mersmann 关联式从既有数据算出（c_sol=6716.9, c_eq=3018.9 mol/m³）；σ* 取临界核 r*=2 nm 的过饱和度。诱导时间按 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测标定量。"
+      "note": "γ 由 Mersmann 关联式从溶解度与晶体密度算出（c_sol=76.65 g 无水物/100 g 水，M_anhy=158.103 g/mol，ρ_c=1.667 g/cm³）；σ* 由该 γ 经 CNT 成核率阈值（J=1 cm⁻³s⁻¹，A=1e33 m⁻³s⁻¹）算得 exp(√(B/ln(A/J)))−1 = 0.3547——逐物质不同、可复算，不是统一常数。诱导时间 t_ind=t_ref·(σ/σ*−1)^−2，t_ref 为唯一可测量标定量。",
+      "gamma_domain": "solution",
+      "sigma_basis": "concentration_ratio",
+      "gamma_melt": {
+        "gamma_mJ_m2": 70.073,
+        "method": "turnbull",
+        "source": {
+          "kind": "computed",
+          "ref": "Turnbull 关系 k=0.32（tools/derive-nucleation.py；输入 melting.enthalpy_J_per_g 与晶体密度）"
+        },
+        "note": "熔体域值，只作审计：与溶液域的 Mersmann 值不是同一个量，不参与溶液成核计算。"
+      }
+    },
+    "melting": {
+      "type": "congruent",
+      "melting_temp_K": 321.15,
+      "enthalpy_J_per_g": 209.3,
+      "source": {
+        "kind": "literature",
+        "ref": "Na₂S₂O₃·5H₂O 相变材料文献：相变温度 48–48.5 ℃、潜热 209–210 J/g（Gu et al. 2024 给 48 ℃/209.3 J/g；Liu et al. 2019 给 48.5 ℃/209.0 J/g）；同元熔化",
+        "endpoint": null,
+        "license": "literature values",
+        "version": null,
+        "snapshot_date": "2026-12-12",
+        "sha256": null
+      },
+      "note": "在自身结晶水里熔化（5 个结晶水 = 36.3 wt%）；熔体是 63.7 wt% 浓溶液，冷却时是著名的「过冷后投晶种才结晶」体系。"
     }
   },
   "safety": {
