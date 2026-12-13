@@ -11,7 +11,7 @@
  * 用法（先起 pnpm dev）：
  *   xvfb-run -a node tests/visual-baseline/capture-redox.mjs
  */
-import { chromium } from '/root/.nvm/versions/node/v22.13.1/lib/node_modules/playwright/index.mjs';
+import { chromium } from './_playwright.mjs';
 
 const TARGET = process.env.ST_URL ?? 'http://localhost:5173/';
 const OUT = new URL('.', import.meta.url).pathname;

@@ -8,7 +8,7 @@
  *
  * 与 capture.mjs 的约定一致：固定视口 1600×1000、DPR 1、固定相机，动画靠 drive() 显式推帧。
  */
-import { chromium } from '/root/.nvm/versions/node/v22.13.1/lib/node_modules/playwright/index.mjs';
+import { chromium } from './_playwright.mjs';
 
 const TARGET = process.env.ST_URL ?? 'http://localhost:5173/';
 const OUT = new URL('.', import.meta.url).pathname;

@@ -39,6 +39,8 @@ jobs:
         run: packages/gateway/node_modules/.bin/tsx tests/device-physics/device-state.test.mjs
       - name: 结晶与提纯单测（水合物计量/收率/介稳/诱导期形式/引晶/刮壁/生长/相图）
         run: packages/gateway/node_modules/.bin/tsx tests/crystallization/test.mjs
+      - name: 黄金截图可复现门禁（同输入逐位相同 + 扰动可证伪）
+        run: packages/gateway/node_modules/.bin/tsx tests/visual-baseline/repro-check.mjs
 
   content-validate:
     runs-on: ubuntu-latest

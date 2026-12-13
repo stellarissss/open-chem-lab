@@ -9,7 +9,7 @@
  * 每张图同时打印**求解侧下发的 RGB 与物理量**——截图不是唯一证据，
  * 「屏上看到的颜色 = 指令里的 rgb」才是这条管线要证的事。
  */
-import { chromium } from '/root/.nvm/versions/node/v22.13.1/lib/node_modules/playwright/index.mjs';
+import { chromium } from './_playwright.mjs';
 
 const TARGET = process.env.ST_URL ?? 'http://localhost:5173/';
 const OUT = new URL('.', import.meta.url).pathname;

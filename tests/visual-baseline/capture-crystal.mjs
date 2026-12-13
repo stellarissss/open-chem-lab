@@ -18,7 +18,7 @@
  * 唯一允许的 `setState` 是清场。时间可以快进（批量调 tick），但快进的是时间，
  * 不是结果——每一拍仍然过 `dissolveStep` / `crystallizationStep` / `thermal`。
  */
-import { chromium } from '/root/.nvm/versions/node/v22.13.1/lib/node_modules/playwright/index.mjs';
+import { chromium } from './_playwright.mjs';
 
 const TARGET = process.env.ST_URL ?? 'http://localhost:5174/';
 const OUT = new URL('.', import.meta.url).pathname;
@@ -191,6 +191,14 @@ async function runCrystallization({
   // 34 的反证全靠这一步：只要杯底还剩一粒同种固体，`crystallizationStep` 就会
   // 走 seed 通道把它当晶种——那拍出来的「过冷态」里带着 6 g 晶体，反证当场作废。
   // 所以这里一直溶到「看不见未溶固体」为止，最多 1200 拍（10 min 模拟）。
+  //
+  // 016 二次返修诊断：阈值刻意保留 0.005 g（= 5 mg，肉眼看不到的残量）。
+  // 曾试图收紧到 1e-4 / 1e-9 想让 KNO₃ 走均质成核长满，实测反而更糟：
+  // Noyes–Whitney 指数趋近的渐近线让残留卡在 ~1e-8 g 清不空，那点残量仍走
+  // seed 通道，d50 从 0.25 mm 起、扩散控制生长慢，产量从 19 g 掉到 0.6 g。
+  // 结论：19 g 是「有晶种 + 扩散控制生长」的真实结果，不是模型缺陷（纯函数
+  // 从干净过饱和起步 300 s 就到 88 g 已复算证实）。不为了图好看扭曲物理，
+  // 保留真实链路的真实产量。
   const cleared = await lab(([b]) => {
     const g = window.__stLab.getState();
     for (let i = 0; i < 1200; i++) {
@@ -357,9 +365,12 @@ if (want('34')) { await reset();
     solidId: 'sodium_acetate_trihydrate', waterMl: 4, solidG: 80, heatToK: 358.15, settleTicks: 600, jars: 2, coolToK: 288,
   });
   console.log('  34', JSON.stringify(r.grown));
-  // 过冷态：屏上**一个晶体都没有**——这是「无源不画」唯一能证伪的一枪
+  // 过冷态：屏上**一个晶体都没有**——这是「无源不画」唯一能证伪的一枪。
+  // 016 二次返修：这里必须**抛错**，不是「打一行警告仍然出图」。若过冷态真长出晶体，
+  // 说明成核状态没归零 / σ* 判据失效 / 引晶源泄漏——那是要修的 bug，绝不能盖一张
+  // 名为「无晶体」的图过去（否则验证的是「看起来对」而不是「真的没发生」）。
   if (r.grown.crystal_g !== 0) {
-    console.log(`  ! 34 过冷态已有 ${r.grown.crystal_g} g 晶体（σ 未达阈值或已自发成核），本图记录实际状态`);
+    throw new Error(`34 过冷态出现 ${r.grown.crystal_g} g 晶体（σ<σ* 却自发成核，或成核状态未归零），拒绝出图`);
   }
   await view(4.2, 0, 26);
   await shot('34-hot-ice-supercooled.png', NEAR_TIGHT);

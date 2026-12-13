@@ -56,17 +56,28 @@ const HOT = new Color(0.5, 0.16, 0.04);
 /** 悬浮颗粒池大小：够把「乳浊」读出来，又不至于像撒了一把盐（单容器常驻，不随帧分配）。 */
 const FLOC_COUNT = 150;
 
-/** 晶体簇实例池大小：够读出「一簇晶体」，又不至于变成沙堆。 */
-const CRYSTAL_COUNT = 48;
+/** 晶体簇实例池大小：够读出「一簇晶体」，又留出液柱内的悬浮晶体段。 */
+const CRYSTAL_COUNT = 64;
 /** 晶体在杯底聚成几簇：真实结晶从有限的成核点长出，不是均匀撒一层。 */
 const CRYSTAL_CLUSTERS = 3;
+/**
+ * 表现层粒度增益（016 二次返修，观感）：物理 d50 是真实晶粒中位径，一个像素级数字，
+ * 直接当渲染尺寸时 ≤1 mm 的晶体在近景里读不出来（d50 不因此改变，账仍诚实）。
+ * 04 §五允许表现层近似：把「读得出晶面」的尺寸下限抬到可见区间，上限仍封顶避免巨晶。
+ * 这是**显示**尺寸，不进任何质量/收率/溶解度计算——纯函数读到的一直是物理 d50。
+ */
+const CRYSTAL_DISPLAY_GAIN = 2.0;
+const CRYSTAL_DISPLAY_MIN_MM = 1.6;
+const CRYSTAL_DISPLAY_MAX_MM = 6.5;
+/** 悬浮晶体占实例池的比例上限：生长初期晶体悬浮在液柱里，静置才沉底杯簇。 */
+const SUSPENDED_FRACTION = 0.45;
 
 /** 晶习 → 单位晶体的长宽比（立方/针/片/柱/八面体/粉）。 */
 const HABIT_SCALE: Record<string, [number, number, number]> = {
   cubic: [1, 1, 1],
-  needle: [0.28, 2.6, 0.28],
+  needle: [0.32, 2.4, 0.32],
   plate: [1.2, 0.16, 1.2],
-  prismatic: [0.55, 1.8, 0.55],
+  prismatic: [0.7, 1.7, 0.7],
   octahedral: [1, 1, 1],
   powder: [0.8, 0.8, 0.8],
 };
@@ -406,12 +417,25 @@ export class VesselObject {
     mat.depthWrite = true;
 
     const baseR = Math.max(2, this.shape.width_mm / 2 - 3);
-    // 可见下限 0.9 mm：20 µm 的初生晶核在 0.4 mm/px 的镜头上不到一个像素，
-    // 但「有没有晶体」仍严格由质量决定（表现层下限，04 §五 允许）。
-    const size = Math.max(0.9, Math.min(7, d50Mm));
+    // 表现层粒度补偿：物理 d50（真实中位粒径）原样进账，这里只把「画出来的晶面」抬到可见区间。
+    // 1 mm 以下的晶粒在近景里是像素噪点，读不出「长出了晶体」——04 §五允许的表现层近似。
+    // 补偿是**有界**的：下限保证可见，上限避免「把细晶画成鸡蛋」；纯函数读到的 d50 未变。
+    const size = Math.max(CRYSTAL_DISPLAY_MIN_MM,
+      Math.min(CRYSTAL_DISPLAY_MAX_MM, d50Mm * CRYSTAL_DISPLAY_GAIN));
     // 质量 → 实例数：一颗实例代表「一小堆晶体」，不是一颗真晶体。
-    // 12 g 的 1.6 mm 胆矾是两千多颗，画 16 颗读不出质量；48 颗封顶既是性能上限，也是「一簇」的视觉饱和点。
+    // 实例池分两段：杯底晶簇（沉底）+ 液柱悬浮晶体（刚长出还没沉）。悬浮段随质量增长，
+    // 让「整杯在结晶」可读——尤其是热冰那种「一杯 suddenly 发白」的观感；静止后晶体会沉底，
+    // 但本引擎不建模再悬浮/沉降的时间过程，故悬浮段作为**表现层近似**常驻（04 §五）。
     const count = Math.max(6, Math.min(CRYSTAL_COUNT, Math.round(6 + massG * 3.4)));
+    const suspendedCount = Math.min(Math.floor(count * SUSPENDED_FRACTION),
+      Math.max(0, CRYSTAL_COUNT - 6));
+    const bottomCount = count - suspendedCount;
+    // 液柱高度（applyState 先于本方法调用，level_mm 已是本帧的真值）；悬浮晶体只散布在液面以下。
+    const liquidTop = Math.max(this.shape.baseThickness_mm + 0.5, this.level_mm - 0.5);
+    const liquidH = Math.max(0.5, liquidTop - this.shape.baseThickness_mm);
+    const suspendR = Math.max(2, this.levelRadius() * 0.82);
+    const ratio = HABIT_SCALE[habit] ?? HABIT_SCALE.powder!;
+    const [sx, sy, sz] = ratio;
     const dummy = new Object3D();
     for (let i = 0; i < CRYSTAL_COUNT; i += 1) {
       if (i >= count) {
@@ -426,6 +450,23 @@ export class VesselObject {
       const r2 = fract(Math.sin(i * 78.233 + 1.7321) * 12543.1234);
       const r3 = fract(Math.sin(i * 39.425 + 2.7182) * 9871.2345);
       const s = size * (0.9 + 0.6 * r3);
+      if (i >= bottomCount) {
+        // ── 悬浮段：在液柱内散布，读起来是「整杯都在结晶」────────────────
+        // 数量严格随 massG 增长（suspendedCount 由 count 派生，count 由 massG 派生），
+        // 过冷态 massG=0 → on=false → 整个 InstancedMesh 不可见，反证链不变。
+        const a = r1 * Math.PI * 2;
+        const rad = suspendR * Math.sqrt(r2);
+        const y = this.shape.baseThickness_mm + liquidH * (0.12 + 0.8 * r3);
+        dummy.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
+        dummy.rotation.set(r2 * 1.2, a, r1 * 1.2);
+        // 悬浮晶粒略小（还没长到沉底大晶体的尺寸），但仍受显示下限约束
+        const ss = s * 0.82;
+        dummy.scale.set(ss * sx, ss * sy, ss * sz);
+        dummy.updateMatrix();
+        this.crystal.setMatrixAt(i, dummy.matrix);
+        continue;
+      }
+      // ── 杯底簇段 ────────────────────────────────────────────────────────
       // 成簇：先取一个成核点（3 簇沿杯底错开），再在簇内半径内散布。
       // 均匀撒满杯底看起来像「一层沙子」，真实结晶是几个明显的晶簇。
       const cl = i % CRYSTAL_CLUSTERS;
@@ -447,13 +488,12 @@ export class VesselObject {
       // 簇内成丘：靠近簇心的晶体被后长的晶体顶高，整簇读起来是「一丘晶体」而不是「平铺一层」。
       // 丘高由**固相体积摊在簇面积上**给出：1 g 晶体 ≈ 667 mm³（密度 1.5 g/cm³），
       // 12 g 摊成三簇约 4 mm，55 g 约 5 mm 但铺满杯底——与真实杯底那一层同量级。
-      const pileMm = (Math.max(0, massG) * 667) / (CRYSTAL_CLUSTERS * Math.PI * spreadBase * spreadBase);
+      const bottomMass = massG * (bottomCount / Math.max(1, count));
+      const pileMm = (Math.max(0, bottomMass) * 667) / (CRYSTAL_CLUSTERS * Math.PI * spreadBase * spreadBase);
       const mound = Math.min(16, pileMm) * (1 - spread / Math.max(1e-6, spreadBase));
       dummy.position.set(px * k, this.shape.baseThickness_mm + s * 0.5 + mound, pz * k);
       // 向上为主（晶面朝上生长），只留少量倾倒
       dummy.rotation.set(r1 * 0.5 - 0.25, ang, r2 * 0.5 - 0.25);
-      const ratio = HABIT_SCALE[habit] ?? HABIT_SCALE.powder!;
-      const [sx, sy, sz] = ratio;
       dummy.scale.set(s * sx, s * sy, s * sz);
       dummy.updateMatrix();
       this.crystal.setMatrixAt(i, dummy.matrix);

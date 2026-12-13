@@ -2,7 +2,7 @@
  * 塞飞抛体的一次性验证（不进黄金截图）：塞子被顶飞后应当有抛物线飞行、
  * 落台弹跳、然后停在台面上（store 里的 x_mm 变成落点、eject 清空）。
  */
-import { chromium } from '/root/.nvm/versions/node/v22.13.1/lib/node_modules/playwright/index.mjs';
+import { chromium } from './_playwright.mjs';
 
 const browser = await chromium.launch({
   headless: false,
