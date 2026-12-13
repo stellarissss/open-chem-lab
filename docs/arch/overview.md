@@ -8,11 +8,13 @@ flowchart TB
   subgraph C[浏览器 · 表现层（固定 60fps）]
     UI[React DOM HUD<br/>台面贴标/图鉴/物种面板/台面快照]
     W[Three.js 2.5D 场景<br/>正交相机·程序化器材·PBR 玻璃/液体·粒子·后处理]
-    R2[程序化几何 + 缩略图 · tikz-chemlab 派生]
+    RB[rapier2d 台面刚体<br/>XY 平面·支撑/碰撞/倾覆]
+    R2[程序化几何 + 抽屉缩略图 · tikz-chemlab / open-lab-components]
     V3D[3Dmol.js 分子·晶体·球棍]
     UI --> R2
     UI --> V3D
     UI <-->|读数/选中/抽屉| W
+    W <-->|位形同步| RB
   end
   subgraph S[服务端 · 常驻（本地服务器，唯一事实源）]
     GW[API 网关 Fastify REST/WS<br/>鉴权·会话·限流]
@@ -28,7 +30,7 @@ flowchart TB
   subgraph D[内容与资产]
     CONTENT[人工精校真实反应库<br/>权威源→AI 对拍→用户签核→黄金用例]
     TP[data-thirdparty 统一独立仓<br/>ord CC-BY-SA / cameo 事实性结论]
-    ART[程序化几何(主) · tikz-chemlab(缩略图/轮廓) · open-lab-components(UI)]
+    ART[程序化几何(主) · tikz-chemlab(场景轮廓) · open-lab-components(抽屉缩略图)]
     CONTENT --> RULES
     TP -.事实性数据.-> RULES
     ART --> R2
@@ -44,7 +46,7 @@ flowchart TB
 | 静态参数层（事实层） | 服务端内存 / PG | Ka/Kb/Ksp/E°/ΔG、动力学、计量、适用条件，带 source/confidence | 只读、版本化、零错签核 |
 | 动态求解层 | 服务端 worker | 物种分布、平衡、pH/浓度/活度、电离/水解、热效应；隐藏反应真实发生 | 独立 worker，不占帧预算 |
 | 调度层 | 服务端 | 关注度分数、帧预算配额、事件唤醒、稳态冻结与缓存 | 16.7ms 帧预算；**009 起为必须实现的核心组件（实时求解的承载者）**，不再是纸面约束 |
-| 表现层 | 浏览器 Three.js/DOM | 自由台面（拖放/倾倒/操作原语）、容器内现象、写实 2.5D、分子级 3D、物种面板/台面快照 | 固定 60fps，与求解耗时彻底解耦；操作手感优先；视觉参数见 `04-Visual-Spec.md` |
+| 表现层 | 浏览器 Three.js/DOM/rapier2d | 自由台面（拖放/倾倒/操作原语）、刚体位形（支撑/碰撞/倾覆）、容器内现象、写实 2.5D、分子级 3D、物种面板/台面快照 | 固定 60fps，与求解耗时彻底解耦；操作手感优先；视觉参数见 `04-Visual-Spec.md`，刚体见 `arch/physics.md` §一 |
 | 教学层 | 长线 | 附加内容，后置长线 | 不进前期阶段验收 |
 
 **关键解耦**：求解器只认数值、不认渲染；渲染器只认现象 ID、不认分子；二者通过 `st.phenomenon.v1` 协议通信，渲染器与求解器可独立替换。WASM 只做现象指令到表现参数的确定性变换，**不承担渲染**。

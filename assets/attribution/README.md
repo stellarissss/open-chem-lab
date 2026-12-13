@@ -1,7 +1,7 @@
 # 逐资产署名清单 · Asset Attribution
 
 本目录维护**每一个入库美术资产**的许可与署名记录，是合规硬要求（视觉定义见 `docs/01-Architecture.md` 第二节）。
-**《ST实验室》主视觉为出版级写实 2D**：tikz-chemlab 编译输出物为**唯一主资产**；`@itkdm/open-lab-components` 是 HTML fragment 库（非 React），**仅作 UI 元素与缩略图**、不进实验台写实主视图；3D 只做分子 / 晶体 / 球棍模型。卡通风格资产不与写实主调混用。
+**《ST实验室》主视觉为出版级写实 2D**：tikz-chemlab 编译输出物为**唯一主资产**；`@itkdm/open-lab-components` 是 HTML fragment 库（非 React），**是抽屉卡片缩略图的唯一来源**（`components/chemistry/labware/*`，按 `props` 注入尺寸/液面/颜色/描边）、不进实验台写实主视图；3D 只做分子 / 晶体 / 球棍模型。卡通风格资产不与写实主调混用。
 
 ## 文件
 

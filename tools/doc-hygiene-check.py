@@ -129,7 +129,7 @@ def main() -> int:
         agents = agents_path.read_text(encoding="utf-8")
         focus = agents.split("## 当前焦点", 1)[1] if "## 当前焦点" in agents else ""
         focus = focus.split("\n## ", 1)[0]
-        m = re.search(r"specs/(spec-\d+[^)\s]*\.md)", focus)
+        m = re.search(r"specs/((?:spec-\d+|20\d{2}-\d{2}-\d{2})[^)\s]*\.md)", focus)
         if m:
             sp = root / "docs" / "specs" / m.group(1)
             if not sp.is_file():

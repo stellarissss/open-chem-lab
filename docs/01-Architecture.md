@@ -22,9 +22,9 @@
 4. **规模**——1000+ 可验算物种为下限、长线不封顶；真实反应由物种网络联立涌现。
 5. **性能与可维护性**——自适应调度、双平台、契约先行；是达成前四项的手段。
 
-**「超自由」的精确定义**：写实 2.5D 台面上器材自由拖放、玩家以真实实验室方式手动操作一切；物质按真实物理化学法则**实时**相互作用，后果如实发生；涌现来自海量物种网络组合与玩家的认知未知——引擎是确定性物理化学，惊喜来自玩家不知道混合会发生什么，而非伪随机。**绝不**接受虚构物质、自制物质、自定义规则、MOD/工坊；**绝不**预设「实验」「反应单元」「配比方案」让玩家按按钮。
+**「超自由」的定义**：写实 2.5D 台面上器材自由拖放、以真实实验室方式手动操作一切；物质按真实法则**实时**相互作用、后果如实发生；涌现来自物种网络组合与玩家的认知未知。**绝不**接受虚构物质/自定义规则/MOD；**绝不**预设「实验/反应单元/配比」让玩家按按钮。
 
-**操作原语的口径**（倾角倾倒、逐滴、搅拌、称量的物理定义与手感）见 [`04-Visual-Spec.md`](04-Visual-Spec.md) §十二「操作规格」——那是「好不好玩」的规格，与视觉同等重要。
+**操作原语口径**（倾角倾倒、逐滴、搅拌、称量）见 [`04-Visual-Spec.md`](04-Visual-Spec.md) §十二，与视觉同级。
 
 ## 二、产品定义（摘要；全文见 [`arch/product.md`](arch/product.md)）
 
@@ -32,14 +32,14 @@
 |---|---|
 | 名称 | 《ST实验室》/ `ST Crucible`；仓库 `open-chem-lab`（仓库名 ≠ 产品名） |
 | 形态 | 前后端常驻的本地服务器，浏览器访问；**Windows + Linux 双平台**硬约束 |
-| 主视图 | **正立面 2.5D 实验台**：下部柜体 + 中部台面 + 上部两层试剂架；x 左右、y 离台面高度、重力竖直向下；无侧栏 UI |
+| 主视图 | **正立面 2.5D 实验台**：下部柜体（唯一取用层）+ 中部台面（实体一律刚体）+ 上部常用架 6 位；x 左右、y 高度、重力竖直向下；无侧栏 UI |
 | 视觉 | Three.js 正交 2.5D（1 unit = 1 mm、程序化旋转体、PBR 玻璃/液体）；禁俯视沙盒平面、纯 DOM 主视图、落沙网格 |
 | 核心玩法 | **手动操作一切**：取放/倾倒/逐滴/加热/搅拌/称量/测温；后果写实发生、绝不弹窗阻止 |
 | 化学库 | 真实库；1000+ 可验算物种起步、长线不封顶；难实时求解的反应走**终态半定量 + 定性现象**诚实出口 |
 | 内容组织 | 以**物质**为本体（物质卡 → 性质与典型反应）；不设「实验/关卡/课题」会话单位 |
 | 底线 | LGPL-3.0、可自托管、无会员墙；**废弃断网可玩**（本地服务器必须在线） |
 
-**科学边界**：「任意两种物质混合生成什么」在化学上不可判定。求解通过 `solution_speciation` 的 `outcome` 如实给三态：`solved` / `no_significant_change`（合法结论）/ `degraded`（超适用域，带置信度）。三态不掩盖为定量结论。
+**科学边界**：「任意两种物质混合生成什么」化学上不可判定。`solution_speciation.outcome` 如实给三态：`solved` / `no_significant_change`（合法结论）/ `degraded`（超适用域，带置信度），不掩盖为定量结论。
 
 ## 三、系统形状（全文见 [`arch/overview.md`](arch/overview.md)）
 
@@ -50,11 +50,11 @@ flowchart LR
     U[React DOM HUD<br/>贴标·物种面板·快照]
   end
   subgraph S[本地服务端 · 唯一事实源]
-    G[Fastify REST/WS] --> C[调度器<br/>关注度·帧预算·稳态缓存]
+    G[Fastify REST/WS] --> C[调度器<br/>关注度·帧预算·缓存]
     C --> V[求解 worker<br/>phreeqpython 主引擎]
     V --> K[(容器状态缓存)]
   end
-  D[content/ 事实层<br/>schema→规则卡→物化 ruleset] --> V
+  D[content/<br/>schema→规则卡→ruleset] --> V
   W <-->|操作事件 / 状态| G
   U <--> W
 ```
@@ -72,18 +72,18 @@ flowchart LR
 | 层 | 选型 |
 |---|---|
 | 语言 | TypeScript（前端/网关）、Rust→WASM（现象指令变换）、Python 3.11 + 固定 lockfile（求解） |
-| 前端 | React + Vite + Zustand + **Three.js 0.187**（正交 2.5D） |
+| 前端 | React + Vite + Zustand + **Three.js 0.187**（正交 2.5D）+ **`@dimforge/rapier2d`**（台面刚体，XY 平面、Apache-2.0） |
 | 定量求解 | **phreeqpython**（水溶液主引擎）+ SciPy LSODA + chempy 对拍 + Cantera（瞬态）+ reaktoro-service（多相，可选微服务） |
 | 网关 / 数据 | **Fastify**（REST+WS）；PostgreSQL / Redis（可选） |
-| 资产 | tikz-chemlab 编译输出物（缩略图/轮廓）、open-lab-components（仅 UI）、`assets/attribution/` 逐项署名 |
+| 资产 | tikz-chemlab 编译输出物（场景器材轮廓）、**open-lab-components**（抽屉卡片缩略图，MIT）、`assets/attribution/` 逐项署名 |
 
 **全链许可须兼容 LGPL-3.0**；数据库按「只读基线 + 增量 overlay」组织（见 [`arch/database.md`](arch/database.md)）——缺物种靠扩展层补齐，**不换库、不搁置**。
 
 ## 五、数据模型（全文见 [`arch/entities.md`](arch/entities.md)）
 
-权威链（逐层派生，不并列争夺「唯一」）：**数值层** `.dat` 快照 → **结构层** `schemas/` → **精校层** `content/rules/`（化学）与 `content/optics/`（光谱） → **运行层** `content/materialized/ruleset.json` → **投影层** `st.bench_snapshot.v1`。数字一律下沉到权威文件，不在文档复写。
+权威链（逐层派生，不并列争夺「唯一」）：`.dat` 快照 → `schemas/` → `content/rules/`（化学）与 `content/optics/`（光谱） → `content/materialized/ruleset.json` → `st.bench_snapshot.v1`。数字一律下沉到权威文件，不在文档复写。
 
-现行实体（字段见 [`arch/entities.md`](arch/entities.md) §5.1）：`compound`、`apparatus`、`reaction_rule`、`thermal_constants`、`species_spectra`（015：溶液颜色的数据层，主键 `species_id`）、`flame_lines`（015：焰色数据层，主键元素）、`visual_audit`（015 视觉抽检台账）、`capability_ledger`（015 能力承接清单）、`solution_speciation`、`phenomenon`、`bench_world`、`operation_event`、`container_state`、`device_graph`、`bench_snapshot`、`phase_diagram`（016 相图）。
+现行实体 16 个（字段与说明见 [`arch/entities.md`](arch/entities.md) §5.1）：`compound`、`apparatus`、`reaction_rule`、`thermal_constants`、`species_spectra`、`flame_lines`、`visual_audit`、`capability_ledger`、`solution_speciation`、`phenomenon`、`bench_world`、`operation_event`、`container_state`、`device_graph`、`bench_snapshot`、`phase_diagram`。
 
 **契约先行**：改字段先改 `schemas/` → 生成类型 → 再改实现。反向修改必然产生双真理源。
 
@@ -91,7 +91,7 @@ flowchart LR
 
 pnpm Monorepo：`packages/{protocol, solver-worker, reaktoro-service, wasm-view, web-ui, gateway}` + `content/`（数据，不被 import）+ `schemas/`（结构事实源）+ `tools/` + `tests/` + `docs/`。
 
-依赖规则：`protocol` 最底层不依赖任何包；solver(Python)/wasm(Rust) 经协议 JSON 通信、互不 import；`web-ui` 不直连求解库、一律经 gateway；**包名以 [`arch/engineering.md`](arch/engineering.md) 为准，偏差先问**。
+依赖规则：`protocol` 最底层；solver/wasm 经协议 JSON 通信、互不 import；`web-ui` 不直连求解库、经 gateway；包名以 [`arch/engineering.md`](arch/engineering.md) 为准。
 
 ## 七、路由表（本文件最该被用的一节）
 
@@ -100,7 +100,7 @@ pnpm Monorepo：`packages/{protocol, solver-worker, reaktoro-service, wasm-view,
 | 你要做的事 | 必读 | 常配 |
 |---|---|---|
 | 新增/修改 schema、契约字段、枚举 | [`arch/entities.md`](arch/entities.md) | [`arch/gates.md`](arch/gates.md)、[`arch/engineering.md`](arch/engineering.md) |
-| 新增物质/器材（化合物卡、几何与材质） | [`arch/entities.md`](arch/entities.md)；物质加 [`decisions/precipitation.md`](decisions/precipitation.md)，器材加 [`04-Visual-Spec.md`](04-Visual-Spec.md) §三 | [`decisions/measurement.md`](decisions/measurement.md)、[`arch/overview.md`](arch/overview.md) |
+| 新增物质/器材 | [`arch/entities.md`](arch/entities.md)；物质加 [`decisions/precipitation.md`](decisions/precipitation.md)，器材加 [`04-Visual-Spec.md`](04-Visual-Spec.md) §三 | [`decisions/measurement.md`](decisions/measurement.md)、[`arch/overview.md`](arch/overview.md) |
 | 批量入库物质（≥20 个/批） | [`arch/material-intake.md`](arch/material-intake.md) | [`arch/visual-data.md`](arch/visual-data.md) §五、[`arch/database.md`](arch/database.md) |
 | 改求解数值、常数、平衡口径 | [`arch/stack.md`](arch/stack.md)、[`decisions/solver.md`](decisions/solver.md) | [`arch/entities.md`](arch/entities.md)、[`arch/database.md`](arch/database.md) |
 | 改沉淀/相平衡/晶型/熟化 | [`decisions/precipitation.md`](decisions/precipitation.md)、[`arch/stack.md`](arch/stack.md) | [`arch/entities.md`](arch/entities.md)、[`arch/database.md`](arch/database.md)、[`decisions/filtration.md`](decisions/filtration.md) |
@@ -110,7 +110,8 @@ pnpm Monorepo：`packages/{protocol, solver-worker, reaktoro-service, wasm-view,
 | 改装置/密封/漏气/塞飞/热震 | [`decisions/device-seal.md`](decisions/device-seal.md) | [`arch/physics.md`](arch/physics.md)、[`decisions/device-gas.md`](decisions/device-gas.md) |
 | 改集气/水封/倒吸/产气 | [`decisions/device-gas.md`](decisions/device-gas.md) | [`arch/physics.md`](arch/physics.md) |
 | 改过滤/洗涤/结晶/成核/相图/收率 | [`decisions/filtration.md`](decisions/filtration.md)、[`decisions/crystallization.md`](decisions/crystallization.md) | [`arch/physics.md`](arch/physics.md)、[`decisions/precipitation.md`](decisions/precipitation.md) |
-| 改热演化/沸腾/蒸发/气压 | [`arch/physics.md`](arch/physics.md) | [`arch/stack.md`](arch/stack.md) |
+| 改热演化/沸腾/蒸发/气压 | [`arch/physics.md`](arch/physics.md) §二 | [`arch/stack.md`](arch/stack.md) |
+| 改刚体/掉落/碰撞/倾覆/取用层（柜·抽屉·常用架·缩略图） | [`arch/physics.md`](arch/physics.md) §一、[`04-Visual-Spec.md`](04-Visual-Spec.md) §3.2/§六 | [`04-Visual-Spec.md`](04-Visual-Spec.md) §七/§十二、[`arch/stack.md`](arch/stack.md) |
 | 改场景/器材几何/材质/液体/现象渲染 | [`04-Visual-Spec.md`](04-Visual-Spec.md) §一–§五 | [`arch/overview.md`](arch/overview.md)、[`arch/stack.md`](arch/stack.md) |
 | 改 HUD/交互/操作手感/反馈 | [`04-Visual-Spec.md`](04-Visual-Spec.md) §七–§十二 | [`arch/product.md`](arch/product.md) |
 | 出视觉验收/黄金截图 | [`04-Visual-Spec.md`](04-Visual-Spec.md) §十 | `tests/visual-baseline/REPORT.md` |
@@ -121,7 +122,7 @@ pnpm Monorepo：`packages/{protocol, solver-worker, reaktoro-service, wasm-view,
 
 ## 八、红线（违反即推倒重来；细则见 [`arch/gates.md`](arch/gates.md)）
 
-1. **诚实计算**：数值来自实时求解，不虚构、不硬编码、来源锚定；定性近似只用于「快速/不可实时求解」的诚实出口，须标置信度、区分速率与现象、来源锚定。
+1. **诚实计算**：数值来自实时求解，不虚构、不硬编码、来源锚定；定性近似只用于「不可实时求解」的诚实出口，标置信度、区分速率与现象。
 2. **玩法真实与自由**：自由台面、手动操作一切、物质为本体、后果如实发生；禁预设配比/反应单元/「实验」会话/按钮化操作。
 3. **真实库、无工坊**：不虚构物质、不做自定义规则/MOD。
 4. **许可证边界**：主代码 LGPL-3.0；AGPL/GPLv2-only 严格隔离；CC-BY-SA 数据独立仓；LPPL 只取编译输出物。
@@ -129,5 +130,6 @@ pnpm Monorepo：`packages/{protocol, solver-worker, reaktoro-service, wasm-view,
 6. **前后端常驻、双平台兼容**；废弃断网可玩。
 7. **颜色由物理推导**：溶液颜色来自「物种 × 浓度 × 光程」，不手工定值、不按 pH 插值；无色物种不造色。
 8. **不重复造轮子**：动手前先搜开源成品与官方文档；困难/法律/坐标类问题先查证再给方案。
+9. **台面实体是刚体**：有质量、受重力、需支撑、可推可倒（[`arch/physics.md`](arch/physics.md) §一）；禁放置即锁定/瞬移回台面/动画冒充倾覆；洒液计入物料账。
 
 > 验证与门禁清单、对外口径、已知限制分别见 [`arch/gates.md`](arch/gates.md)、[`arch/positioning.md`](arch/positioning.md)。

@@ -54,3 +54,28 @@ ocl_evaporating_dish_90mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项�
 ocl_ice_bath,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/ice_bath
 ocl_watch_glass_90mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/watch_glass_90mm
 ocl_magnifier_50mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/magnifier_50mm
+olc_narrow_mouth_bottle,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.narrow-mouth-bottle.basic rendered via CSS variable parameterization (liquidLevel/liquidColor/capColor),ui/thumbnail
+olc_wide_mouth_bottle,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.wide-mouth-bottle.basic rendered via CSS variable parameterization (solidLevel/solidColor),ui/thumbnail
+olc_beaker_graduated,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.beaker.graduated.basic,ui/thumbnail
+olc_erlenmeyer_flask,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.erlenmeyer-flask.basic,ui/thumbnail
+olc_graduated_cylinder,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.graduated-cylinder.basic,ui/thumbnail
+olc_test_tube,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.test-tube.basic,ui/thumbnail
+olc_test_tube_rack,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.test-tube-rack.basic,ui/thumbnail
+olc_round_bottom_flask,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.round-bottom-flask.basic,ui/thumbnail
+olc_evaporating_dish,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.evaporating-dish.basic,ui/thumbnail
+olc_crucible,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.crucible.basic,ui/thumbnail
+olc_funnel,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.funnel.basic,ui/thumbnail
+olc_separating_funnel,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.separating-funnel.basic,ui/thumbnail
+olc_gas_jar,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.gas-jar.basic,ui/thumbnail
+olc_glass_rod,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.glass-rod.basic,ui/thumbnail
+olc_spatula,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.spatula.basic,ui/thumbnail
+olc_dropper,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.dropper.basic,ui/thumbnail
+olc_bunsen_burner,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.bunsen-burner.basic,ui/thumbnail
+olc_alcohol_lamp,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.alcohol-lamp.basic,ui/thumbnail
+olc_stand,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.stand.basic,ui/thumbnail
+olc_tripod,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.tripod.basic,ui/thumbnail
+olc_wire_gauze,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.wire-gauze.basic,ui/thumbnail
+olc_wash_bottle,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.wash-bottle.basic,ui/thumbnail
+olc_burette,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.burette.basic,ui/thumbnail
+olc_condenser,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.condenser.basic,ui/thumbnail
+olc_distillation_flask,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.distillation-flask.basic,ui/thumbnail
