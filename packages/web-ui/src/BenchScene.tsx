@@ -9,7 +9,7 @@ import ApparatusDrawer from "./ApparatusDrawer";
 import SpeciesPanel from "./SpeciesPanel";
 import SnapshotPanel from "./SnapshotPanel";
 import TemperatureAxis from "./TemperatureAxis";
-import { balanceReadingOf, shapeOf, solveContainer, useLab, type NearbyAction } from "./lab";
+import { balanceReadingOf, shapeOf, solveContainer, usageHintOf, useLab, type NearbyAction } from "./lab";
 import { cakePurityOf, chargeYieldOf, crystallizedFractionOf } from "./benchSolids";
 import { LabStage, type StageStats } from "./scene/stage";
 import type { ShelfReagent } from "./scene/bench";
@@ -73,6 +73,8 @@ interface LabelInfo {
   id: string;
   title: string;
   meta: string;
+  /** 痕量试剂的操作提示（来自试剂卡 applicability，不是前端硬编码名单） */
+  hint?: string | null;
 }
 
 export default function BenchScene() {
@@ -349,13 +351,14 @@ export default function BenchScene() {
         const reagentG = sel
           ? sel.solids.filter((x) => x.origin !== "crystal").reduce((n, x) => n + x.mass_g, 0) : 0;
         const key = sel
-          ? `${sel.instance_id}|${sel.label}|${(sel.volume_mL ?? 0).toFixed(1)}|${Number.isFinite(panel?.ph) ? panel!.ph!.toFixed(2) : "-"}|${(sel.temperature_K ?? 0).toFixed(1)}|${bal ? bal.reading_g : ""}|${cy?.crystal_g.toFixed(2) ?? ""}|${cy?.yield_frac.toFixed(3) ?? ""}|${cy?.charge_g.toFixed(2) ?? ""}|${reagentG.toFixed(2)}|${sel.filter?.cake_g ?? ""}|${sel.filter?.crystal_g ?? ""}`
+          ? `${sel.instance_id}|${sel.label}|${usageHintOf(sel) ?? ""}|${(sel.volume_mL ?? 0).toFixed(1)}|${Number.isFinite(panel?.ph) ? panel!.ph!.toFixed(2) : "-"}|${(sel.temperature_K ?? 0).toFixed(1)}|${bal ? bal.reading_g : ""}|${cy?.crystal_g.toFixed(2) ?? ""}|${cy?.yield_frac.toFixed(3) ?? ""}|${cy?.charge_g.toFixed(2) ?? ""}|${reagentG.toFixed(2)}|${sel.filter?.cake_g ?? ""}|${sel.filter?.crystal_g ?? ""}`
           : "";
         if (key !== lastKey) {
           lastKey = key;
           setLabel(sel ? {
             id: sel.instance_id,
             title: sel.label,
+            hint: usageHintOf(sel),
             meta: isBalance && bal
               ? (bal.reading_g === null
                 ? `超量程 EEEE（量程 ${bal.capacity_g} g）`
@@ -523,6 +526,7 @@ export default function BenchScene() {
           <span className="scene-label__line" aria-hidden="true" />
           <strong>{label.title}</strong>
           <span className="scene-label__meta">{label.meta}</span>
+          {label.hint && <span className="scene-label__hint">{label.hint}</span>}
         </div>
       )}
 

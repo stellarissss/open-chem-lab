@@ -67,6 +67,11 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   white-space: nowrap; /* 读数（体积/pH/温度/未溶）一行读完，折行会把 °C 甩到下一行 */
 }
+/* 痕量试剂提示：用琥珀色而不是红色——这是「更省事」的建议，不是危险警告 */
+.scene-label__hint {
+  font-size: 11px; line-height: 1.35; color: #8a5a12; white-space: normal;
+  border-top: 1px dashed #e3d3b4; padding-top: 3px; margin-top: 1px;
+}
 
 /* ---------- 临近交互浮标 ---------- */
 .nearby-action {

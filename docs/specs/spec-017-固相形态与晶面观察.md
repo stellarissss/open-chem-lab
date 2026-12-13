@@ -180,6 +180,18 @@
 
 ## 档案（本稿读过的文档与代码）
 
+| 2026-12-13 交付返修补读 | 用途 |
+|---|---|
+| `docs/04-Visual-Spec.md` | §4.1 液体材质、§5.3 无色物种不造色、§八 禁止上屏开发信息（`D-015-20`） |
+| `docs/arch/engineering.md` | 镜像构建上下文与事实层闭合（部署阻断的工程口径） |
+| `docs/arch/gates.md` | 「真实起服 + catalog 断言」为何必须进部署门禁 |
+| `docs/arch/overview.md` | web / gateway / solver 的分层职责与只读事实层 |
+| `docs/arch/stack.md` | 求解链、容器内路径与物化产物 |
+| `docs/decisions/measurement.md` | 溶解与热账口径（`D-010-01`/`D-010-02`/`D-010-03`） |
+| `docs/decisions/optics.md` | 无色不造色（`D-015-20`）、色相归谱 |
+| `docs/decisions/solver.md` | 事实层路径单一口径（`D-003-08`） |
+
+
 `01-Architecture.md` §一（自由/真实/诚实计算）、§五（表现层）；`02-Roadmap.md` §六；`04-Visual-Spec.md` §五（5.1/5.2）、§九（性能）、§十（黄金截图）、§十二（操作规格）；`docs/decisions/precipitation.md` `D-014-07`（持液）、`D-014-09`（沉降速度由求解给）；`docs/decisions/crystallization.md` `D-016-12`（相变逐段）、`D-016-13`（真实 e2e）、`D-016-15`（纯度）；`docs/arch/entities.md` §5.1（`bench_world` 的 `filter`/`charge`）；`packages/web-ui/src/scene/vessel.ts:388`（`setCrystals`）；`packages/web-ui/src/lab.ts:1531`（悬浮液倾倒）；`content/rules/neutralization/apparatus/*.json`（天平/漏斗/蒸发皿）。
 
 ## 状态

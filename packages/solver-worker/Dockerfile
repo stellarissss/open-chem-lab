@@ -7,16 +7,21 @@ WORKDIR /app
 # 从已配置的镜像源安装 uv（镜像站可达性优于默认 PyPI / ghcr），避免构建卡在外网拉取。
 RUN pip install --no-cache-dir uv==0.10.0 --index-url https://mirrors.aliyun.com/pypi/simple/
 COPY packages/solver-worker/pyproject.toml packages/solver-worker/uv.lock ./
+# 求解链要拉 jupyter 系（chempy→pyodesys→notebook），包大且在国内网络下 30 s 默认超时
+# 经常在解压阶段失败。放宽到 300 s：失败原因应该是「没有网络」，不是「网慢」。
+ENV UV_HTTP_TIMEOUT=300
 RUN uv sync --frozen --no-install-project
 
 COPY packages/solver-worker/src ./src
-# solver 求解时读取已物化 ruleset 与权威源 .dat 快照（只读事实层）。
-COPY content/materialized ./content/materialized
-COPY content/ai-crosscheck ./content/ai-crosscheck
-# spec-006 报告汇编的来源锚点读取黄金用例 database_sha256（只读事实层）。
-COPY content/golden-cases ./content/golden-cases
+# 求解器读取的事实层全部在 content/ 下：materialized(ruleset)、ai-crosscheck(.dat 快照)、
+# golden-cases(报告来源锚点)、rules(物理常数)、optics(物种谱/焰线)、db(overlay)、phase-diagrams。
+# 整目录 COPY，避免逐个列举再漏一个：历史上只 COPY 前三块，constants.py / colorimetry.py
+# 读 rules、optics 时 FileNotFound，容器启动即崩（本地 workspace 有全量文件，永远复现不了）。
+COPY content ./content
 
 ENV PYTHONPATH=/app/src
+# 容器内 content/ 与 src/ 平级；paths.repo_root() 也按事实层标记上溯，双保险。
+ENV ST_REPO_ROOT=/app
 ENV VIRTUAL_ENV=/app/.venv
 ENV PATH="/app/.venv/bin:$PATH"
 ENV HEARTBEAT_SECONDS=5

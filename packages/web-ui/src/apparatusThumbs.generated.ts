@@ -23,6 +23,7 @@ export const APPARATUS_THUMB_IDS: readonly string[] = [
   "glass_tube_delivery",
   "glass_tube_straight",
   "graduated_cylinder_100ml",
+  "ice_bath",
   "iron_ring",
   "ph_meter_pen",
   "pneumatic_trough",

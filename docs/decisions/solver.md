@@ -40,3 +40,10 @@
 ### D-003-07 实例复用 + 读数快照（内存与正确性双约束）
 
 `PhreeqPython` 在求解进程内**单实例复用**（每实例重载 minteq.dat，实测 200 次调用常驻内存 49 MB → 673 MB，加热数分钟后 OOM 表现为「实验室失联」），每次求解前 `DELETE; -all` 清场、`RLock` 串行（IPhreeqc 非线程安全）。**代价是 `Solution` 是活引用**——只持实例 + 溶液编号，`pH`/`I`/`molality`/`species` 全是 property、每次访问回当前状态现读；清场后编号又从 1 开始，故第二次求解会覆写同一编号的读数，先取到的对象会「跟着变」（实测 1°C 与 99°C 两次调用返回同一 pH）。因此**读数必须在锁内取完、只把 float 带出**，对外返回 `SolutionSnapshot` 而非 `Solution`（`solve_pure_water` 已按此固化，纯水温度依赖断言即该缺陷的回归测试）。
+
+<a id="D-003-08"></a>
+### D-003-08 事实层路径只有单一口径（禁止 parents[N]）
+
+求解器要读的所有事实层都在仓库根的 `content/` 下，但「仓库根在哪」随打包方式变化：本地是 `packages/solver-worker/src/st_solver_worker/` 上溯四层，容器是 `/app/src/st_solver_worker/` 上溯两层。历史上 `constants.py` / `colorimetry.py` 各自写死 `parents[4]`、只有 `solver.py` 认 `ST_REPO_ROOT`——本地全绿，`docker compose up` 起服时 `constants.py:19` 直接 `IndexError: 4`，整个求解器启动即崩（2026-12-13 玩家测评 P0-1）。
+
+现行口径：只有 `paths.repo_root()` 能回答这个问题——`ST_REPO_ROOT` 优先；否则从本文件上溯，**按事实层标记文件**（`content/rules/neutralization/physics/thermal.json`）认定根，不数层数；都找不到抛 `RuntimeError` 并打印已搜索路径，不许带着猜的路径继续跑。门禁 `tests/solver-paths/test_paths.py` 在两种布局下各 import 一次，并静态禁止其它模块出现 `parents[` 或自行读环境变量。

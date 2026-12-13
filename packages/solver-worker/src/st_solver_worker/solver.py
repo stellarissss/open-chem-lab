@@ -15,7 +15,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import os
 import re
 import threading
 from pathlib import Path
@@ -25,6 +24,7 @@ from phreeqpython import PhreeqPython
 import phreeqpython as _phreeqpython_pkg
 
 from . import complexity, constants, kinetics
+from .paths import repo_root
 
 # 单位换算：输入浓度 mol/L → phreeqpython add_solution_simple 的 mmol（默认水 1L）
 _MMOL_PER_MOL_L = 1000.0
@@ -116,12 +116,9 @@ _MASTER_CACHE: dict[str, dict[str, set[str]]] = {}
 
 
 def _repo_root() -> Path:
-    # 容器部署时仓库根为 /app（Dockerfile 把 content/ 与 src/ 平级放置），
-    # 本地开发时从 src/st_solver_worker/solver.py 上溯四层到仓库根。
-    override = os.environ.get("ST_REPO_ROOT")
-    if override:
-        return Path(override).resolve()
-    return Path(__file__).resolve().parents[4]
+    # 单一口径：容器读 ST_REPO_ROOT，本地按事实层标记上溯（paths.repo_root）。
+    # 旧实现这里内联、constants/colorimetry 却硬编码 parents[4]，容器里后者直接崩。
+    return repo_root()
 
 
 def load_ruleset(root: Path | None = None) -> dict[str, Any]:

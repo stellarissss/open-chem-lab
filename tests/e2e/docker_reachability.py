@@ -38,6 +38,23 @@ def main() -> int:
         assert code == 200 and health["status"] == "ok", f"gateway health 异常: {health}"
         print(f"[docker] OK gateway health v{health['version']}")
 
+        # 台面目录（P0-3 回归）：这是 web-ui 首屏唯一的数据源。
+        # 镜像缺 content/materialized 时这里 500，前端整台实验台空白；
+        # 缺 content/phase-diagrams 时目录能出，但固体的相图全为 null（016 熔化会退化成常数）。
+        # 只打 /health 与 /speciation 的旧门禁放过了这个缺口，故必须在此断言「有货」。
+        catalog, code = request("GET", GATEWAY + "/api/v1/bench/catalog")
+        assert code == 200, f"bench/catalog HTTP {code}"
+        reagents, apparatus, solids = catalog["reagents"], catalog["apparatus"], catalog["solids"]
+        assert len(reagents) >= 20, f"试剂架为空或过少: {len(reagents)}"
+        assert len(apparatus) >= 30, f"器材柜为空或过少: {len(apparatus)}"
+        assert len(solids) >= 5, f"固体试剂为空或过少: {len(solids)}"
+        assert all(r.get("label") and r.get("compound_id") for r in reagents), "试剂缺可读名/ID"
+        assert all(a.get("names", {}).get("zh") for a in apparatus), "器材缺中文名"
+        phased = [s["compound_id"] for s in solids if s.get("phase_diagram")]
+        assert phased, "没有任何固体带相图：content/phase-diagrams 未进镜像（P0-3 同类缺口）"
+        print(f"[docker] OK 台面目录 试剂 {len(reagents)} / 器材 {len(apparatus)} / 固体 {len(solids)}"
+              f" / 相图 {len(phased)}（{', '.join(phased[:3])}…）")
+
         # 求解
         acid = {"container_id": "b1", "substances": [
             {"compound_id": "hcl", "concentration_mol_L": 0.1, "volume_L": 1.0}]}

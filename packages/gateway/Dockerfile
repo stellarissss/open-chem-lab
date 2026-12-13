@@ -27,6 +27,11 @@ COPY --from=build /app/packages/gateway ./packages/gateway
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/packages/gateway/node_modules ./packages/gateway/node_modules
 COPY --from=deps /app/packages/protocol/node_modules ./packages/protocol/node_modules
+# gateway 运行时读取 content/materialized/ruleset.json（台面目录）与 content/phase-diagrams/（相图）。
+# 缺这两块时 /api/v1/bench/catalog 直接 500 → 前端拿不到试剂与器材 → 实验台永远是空台面。
+# 本地 workspace 有全量文件、门禁也只打接口，所以这个缺口必须由「真实起服 + catalog 断言」兜住。
+COPY content/materialized ./content/materialized
+COPY content/phase-diagrams ./content/phase-diagrams
 USER node
 ENV PORT=3001 HOST=0.0.0.0
 EXPOSE 3001

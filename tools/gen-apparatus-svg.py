@@ -264,6 +264,22 @@ def dish(w: float, h: float) -> str:
     )
     return svg(w, h, body)
 
+
+def ice_bath(w: float, h: float) -> str:
+    """冰浴盆：宽口浅盆 + 浮冰。
+
+    与 3D 同形（140×75 的塑料盆），水里画两块斜置方冰——
+    「盆」和「水槽」在缩略图上必须一眼分得开，否则玩家会拿错器材。
+    """
+    body = (
+        f'<path d="M{w*0.03} {h*0.18}h{w*0.94}v{h*0.70}H{w*0.03}Z"/>'
+        f'<path d="M{w*0.10} {h*0.18}v{h*0.60}h{w*0.80}v-{h*0.60}"/>'
+        f'<path d="M{w*0.10} {h*0.40}h{w*0.80}"/>'
+        f'<path d="M{w*0.22} {h*0.34}l{w*0.10} -{h*0.08}l{w*0.10} {h*0.08}l-{w*0.10} {h*0.08}Z"/>'
+        f'<path d="M{w*0.54} {h*0.38}l{w*0.11} -{h*0.09}l{w*0.11} {h*0.09}l-{w*0.11} {h*0.09}Z"/>'
+    )
+    return svg(w, h, body)
+
 def soap(w: float, h: float) -> str:
     body = (
         f'<path d="M{w*0.2} {h*0.32}h{w*0.6}v{h*0.62}H{w*0.2}Z"/>'
@@ -324,6 +340,7 @@ RENDER = {
     "flask_250ml": flask,
     "evaporating_dish_90mm": dish,
     "crystallizing_dish_90mm": dish,
+    "ice_bath": ice_bath,
 }
 
 

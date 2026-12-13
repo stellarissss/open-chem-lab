@@ -34,6 +34,8 @@ from typing import Any
 
 import numpy as np
 
+from .paths import repo_root
+
 # 积分区间：CIE 1931 2°（360–830 nm）与 D65（300–780 nm）的交集取 360–780 nm。
 _WL_START, _WL_END, _WL_STEP = 360.0, 780.0, 1.0
 _WL = np.arange(_WL_START, _WL_END + 1e-9, _WL_STEP)
@@ -123,7 +125,7 @@ _CACHE_KEY: dict[str, tuple[float, int]] = {}
 
 def load_spectra(root: Path | None = None) -> dict[str, Any]:
     """读取物种光谱数据层（按 mtime+size 缓存，改谱表即失效）。"""
-    base = root or Path(__file__).resolve().parents[4]
+    base = root or repo_root()
     path = base / "content" / "optics" / "species_spectra.json"
     if not path.exists():
         return {"schema_version": "st.species_spectra.v1", "records": []}
@@ -147,7 +149,7 @@ _FLAME_KEY: dict[str, tuple[float, int]] = {}
 
 def load_flame_lines(root: Path | None = None) -> dict[str, Any]:
     """读取元素发射谱线层（按 mtime+size 缓存，改表即失效）。"""
-    base = root or Path(__file__).resolve().parents[4]
+    base = root or repo_root()
     path = base / "content" / "optics" / "flame_lines.json"
     if not path.exists():
         return {"version": "unknown", "elements": {}, "t_ref": 5000.0, "t_flame": 2000.0}

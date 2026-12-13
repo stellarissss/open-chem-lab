@@ -16,7 +16,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-_JSON = Path(__file__).resolve().parents[4] / "content" / "rules" / "neutralization" / "physics" / "thermal.json"
+from .paths import repo_root
+
+# 路径解析统一走 paths.repo_root()：本地是 packages/solver-worker/src/...，容器是 /app/src/...，
+# 层数不同。写死 parents[4] 在容器里会直接 IndexError（016 交付事故的根因之一）。
+_JSON = repo_root() / "content" / "rules" / "neutralization" / "physics" / "thermal.json"
 
 
 @lru_cache(maxsize=1)

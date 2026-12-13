@@ -969,6 +969,19 @@ export function isBroken(item: BenchItem | undefined | null): boolean {
   return Boolean(item?.status?.startsWith("broken"));
 }
 
+/**
+ * 试剂的操作提示（2026-12-13 测评 4.3）。
+ *
+ * 判据直接来自事实层 `reagent_solution.applicability`（如「酸碱指示剂，痕量滴加」），
+ * 不在前端维护「酚酞/甲基橙」名单——试剂卡说它是痕量试剂，界面才提示；
+ * 新增指示剂只要卡上写了，提示自动出现。
+ */
+export function usageHintOf(item: BenchItem | undefined | null): string | null {
+  const text = item?.reagent?.applicability ?? "";
+  if (!/痕量|指示剂|逐滴/.test(text)) return null;
+  return "建议用滴管逐滴：指示剂痕量即够，直接倾倒会严重过量";
+}
+
 export function capacityOf(item: BenchItem): number {
   if (item.apparatus_id === "pneumatic_trough") {
     const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === item.apparatus_id);
@@ -2917,7 +2930,10 @@ export const useLab = create<LabState>((set, get) => ({
     const specMap: Record<string, SolidSpec> = {};
     for (const s of get().solids) specMap[s.compound_id] = s;
     const pairs: { heaterId: string | null; vesselId: string }[] =
-      get().heatings.map((p) => ({ heaterId: p.heaterId, vesselId: p.vesselId }));
+      get().heatings
+        // 破损容器不再向求解器要热账：容器没了，热演化就结束（4.1 的防御性第二道闸）。
+        .filter((p) => !isBroken(itemsNow.find((i) => i.instance_id === p.vesselId)))
+        .map((p) => ({ heaterId: p.heaterId, vesselId: p.vesselId }));
     for (const it of itemsNow) {
       if (it.kind === "heater" || isBroken(it)) continue;
       if (it.contents.length === 0 && it.solids.length === 0) continue;
@@ -3773,8 +3789,22 @@ export const useLab = create<LabState>((set, get) => ({
     for (const acc of suckToVessel.values()) {
       if (acc.troughId) waterLoss.set(acc.troughId, (waterLoss.get(acc.troughId) ?? 0) + acc.mL);
     }
+    // 炸裂即断热（2026-12-13 测评 4.1）：容器都没了，火不能还烧着。
+    // 旧实现只把 status 改成 broken，heatings 与 heater.lit 原样留着 → 本生灯继续冒火、
+    // HUD 继续读「加热中 · 温度实时演化」，后果与反馈自相矛盾。
+    // 热源对必须和 status 在**同一个 set** 里拆掉，不给「渲染比状态慢一拍」留窗口。
+    const brokenIds = new Set(
+      [...patches.entries()].filter(([, p]) => p.status === "broken").map(([id]) => id));
+    // 与本拍写回同源：热源对从「这一拍开始时的 heatings」派生，再和 status 一次写完。
+    const heatingsBefore = get().heatings;
+    const deadHeaters = new Set(
+      heatingsBefore.filter((p) => brokenIds.has(p.vesselId) || brokenIds.has(p.heaterId))
+        .map((p) => p.heaterId));
+    const survivingHeatings = heatingsBefore.filter(
+      (p) => !brokenIds.has(p.vesselId) && !brokenIds.has(p.heaterId));
     set((s0) => ({
       items: s0.items.map((it) => {
+        if (deadHeaters.has(it.instance_id)) return { ...it, lit: false };
         const suck = suckToVessel.get(it.instance_id);
         if (suck && suck.mL > 0) {
           const p = patches.get(it.instance_id) ?? {};
@@ -3837,12 +3867,19 @@ export const useLab = create<LabState>((set, get) => ({
         return p ? { ...it, ...p } : it;
       }),
       joints: s0.joints.filter((j) => !ejectIds.has(j.guest_id) && !dropIds.has(j.guest_id)),
-      notice: ejectIds.size
-        ? { text: "塞子被顶飞了 —— 里面憋住的气把塞子顶开了（塞得越紧越容易发生）", at: Date.now() }
-        : s0.notice,
+      notice: brokenIds.size
+        ? { text: "容器炸裂：热源已熄灭，碎片散落在台面（损坏的玻璃不能再加热）", at: Date.now() }
+        : ejectIds.size
+          ? { text: "塞子被顶飞了 —— 里面憋住的气把塞子顶开了（塞得越紧越容易发生）", at: Date.now() }
+          : s0.notice,
       debris: born.length ? [...s0.debris, ...born] : s0.debris,
       selectedId: s0.items.some((it) => it.instance_id === s0.selectedId
         && patches.get(it.instance_id)?.status === "broken") ? null : s0.selectedId,
+      heatings: survivingHeatings,
+      heating: survivingHeatings[0] ?? null,
+      mode: survivingHeatings.length > 0 ? "heating" : (s0.mode === "heating" ? "idle" : s0.mode),
+      // 搅拌棒插在破杯子里同样是「状态挂着没清」：杯没了，搅拌也得停
+      stirring: s0.stirring && brokenIds.has(s0.stirring.vesselId) ? null : s0.stirring,
     }));
 
     for (const j of ejected) {
@@ -4019,7 +4056,8 @@ export function currentFlow(item: BenchItem): number {
 }
 
 /** 开发期测试钩子（仅 DEV，生产构建 tree-shake）：供视觉基线脚本读取台面状态，不注入任何数值。 */
-if (import.meta.env.DEV) {
+// `?.` 与 window 守卫：让 store 能在 Node（门禁用例）里 import，不因缺少 Vite 注入而炸。
+if (import.meta.env?.DEV && typeof window !== "undefined") {
   (window as unknown as Record<string, unknown>).__stLab = useLab;
   // 纯函数出口：脚本若要复算天平读数/载荷，直接用页面这一份模块，
   // 不要 `import('/src/lab.ts')`——那会让 Vite 新建一个模块实例、

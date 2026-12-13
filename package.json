@@ -39,7 +39,9 @@
     "validate:spectra-hash": "python3 tools/stamp-spectra.py --check",
     "validate:flame-hash": "python3 tools/stamp-flame-lines.py --check",
     "validate:fixture": "packages/solver-worker/.venv/bin/python tools/gen-colour-fixture.py --check",
-    "validate:capabilities": "python3 tools/capability-check.py"
+    "validate:capabilities": "python3 tools/capability-check.py",
+    "validate:paths": "python3 tests/solver-paths/test_paths.py",
+    "validate:web-ui": "packages/gateway/node_modules/.bin/tsx tests/web-ui/test.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3"

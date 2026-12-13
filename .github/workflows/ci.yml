@@ -39,6 +39,8 @@ jobs:
         run: packages/gateway/node_modules/.bin/tsx tests/device-physics/device-state.test.mjs
       - name: 结晶与提纯单测（水合物计量/收率/介稳/诱导期形式/引晶/刮壁/生长/相图）
         run: packages/gateway/node_modules/.bin/tsx tests/crystallization/test.mjs
+      - name: 台面状态机回归（干烧炸裂即断热 / 痕量试剂提示来自事实层）
+        run: packages/gateway/node_modules/.bin/tsx tests/web-ui/test.mjs
 
   content-validate:
     runs-on: ubuntu-latest
@@ -101,6 +103,9 @@ jobs:
         run: uv sync --frozen
       - name: 证据自证门禁（声称的对拍工具须真调用、期望值须标独立来源）
         run: python3 tests/evidence-check/check.py
+
+      - name: 求解器事实层路径门禁（本地与容器展平布局同一口径，旧 parents[4] 必红）
+        run: python3 tests/solver-paths/test_paths.py
 
       - name: 溶液颜色物理门禁（Beer–Lambert 线性/加和、光程单调、无色零数据、色域合法、fixture 对拍、焰色观感）
         run: packages/solver-worker/.venv/bin/python tests/optics/test.py

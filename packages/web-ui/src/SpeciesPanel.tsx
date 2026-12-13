@@ -34,7 +34,9 @@ export default function SpeciesPanel({ data, systemLabel, loading, error, timest
       <div className="panel__head">
         <div>
           <h2>物种面板</h2>
-          <p className="muted">{systemLabel} · 容器 {data.containerId}</p>
+          {/* 实例 ID（vessel-1 / reagent-7）是开发信息，不上屏（04 §八）。
+              仍留在 data 属性里供诊断与截图脚本定位，玩家只读得到容器名。 */}
+          <p className="muted" data-container-id={data.containerId}>{systemLabel}</p>
         </div>
         <span className={`outcome outcome--${data.outcome}`}>
           {OUTCOME_LABEL[data.outcome] ?? data.outcome}
