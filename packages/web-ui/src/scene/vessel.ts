@@ -69,8 +69,6 @@ const CRYSTAL_CLUSTERS = 3;
 const CRYSTAL_DISPLAY_GAIN = 2.0;
 const CRYSTAL_DISPLAY_MIN_MM = 1.6;
 const CRYSTAL_DISPLAY_MAX_MM = 6.5;
-/** 悬浮晶体占实例池的比例上限：生长初期晶体悬浮在液柱里，静置才沉底杯簇。 */
-const SUSPENDED_FRACTION = 0.45;
 
 /** 晶习 → 单位晶体的长宽比（立方/针/片/柱/八面体/粉）。 */
 const HABIT_SCALE: Record<string, [number, number, number]> = {
@@ -118,6 +116,14 @@ export class VesselObject {
    * 用 InstancedMesh 固定池：晶体数量随质量增长，但每帧不分配对象。
    */
   private readonly crystal: InstancedMesh;
+  /**
+   * 沉降晶体的质心（容器局部坐标 mm）：放大镜要「对着有晶体的地方」看。
+   * 这是**派生量**——由本帧画出的晶粒位置平均得到，不参与任何质量账；
+   * 没有它，放大镜只能死盯皿心，拍到的是空皿底（真实人也会把镜片移到有晶体的位置）。
+   */
+  readonly crystalCentroid = new Vector3();
+  /** 连片凝固块（016 补章）：晶体搭成骨架把母液锁住时，整杯成一团乳白胶体。 */
+  private readonly solidBlock: Mesh;
   private crystalHabit: string | null = null;
   /**
    * 悬浮颗粒云（014）：浑浊不是「一杯均匀的白汤」——真实悬浊液里看得见细颗粒在动。
@@ -291,6 +297,25 @@ export class VesselObject {
     this.crystal.userData.pickId = opts.id;
     this.model.add(this.crystal);
 
+    // 连片凝固块：杯底向上长的乳白胶体，晶体骨架嵌在其中（`gelled=true` 才出现）。
+    // 走 transparent + renderOrder 3（在晶体 4 之下）：先铺一层「锁住母液的骨架」，
+    // 再把晶粒画在它上面——读起来是「一杯连成块的晶体」，不是「杯底一堆沙」。
+    this.solidBlock = new Mesh(
+      new CylinderGeometry(1, 1, 1, 40, 1, false).translate(0, 0.5, 0),
+      new MeshStandardMaterial({
+        color: new Color("#f7f6f2"),
+        roughness: 0.86,
+        transparent: true,
+        opacity: 0.62,
+        depthWrite: false,
+      }),
+    );
+    this.solidBlock.renderOrder = 3;
+    this.solidBlock.visible = false;
+    this.solidBlock.receiveShadow = true;
+    this.solidBlock.userData.pickId = opts.id;
+    this.model.add(this.solidBlock);
+
     // 沉降层：底面贴在杯底，向上长高；与「未溶固体堆」形状不同（沉淀是平的饼，不是休止角锥）
     this.sediment = new Mesh(
       new CylinderGeometry(1, 1, 1, 44, 1, false).translate(0, 0.5, 0),
@@ -396,10 +421,16 @@ export class VesselObject {
    * 粒度取固相上的 d50（由生长模型给出），不是投料粉末的 d32。
    * 数量随质量增长但封顶，避免一颗大晶体被画成 100 颗小的。
    */
-  setCrystals(massG: number, d50Mm: number, color: string, habit: string): void {
+  setCrystals(
+    massG: number, d50Mm: number, color: string, habit: string,
+    form?: { suspendedG: number; settledG: number; gelled: boolean; fillFrontFrac: number },
+  ): void {
     const on = massG > 0.004;
     this.crystal.visible = on;
-    if (!on) return;
+    if (!on) {
+      this.solidBlock.visible = false;
+      return;
+    }
     this.ensureCrystalGeometry(habit);
     const mat = this.crystal.material as MeshStandardMaterial;
     // 晶体是**反射色**、溶液是**透射色**（04 §10.1 第 31 条）：同一套颜色链，亮度不同。
@@ -409,26 +440,37 @@ export class VesselObject {
     mat.envMapIntensity = 1.3;
     // 自发光取**卡色本身**（不取白化后的颜色）：晶体内部全反射把光送回眼睛，
     // 提亮的同时保住饱和度——白化过的颜色会读成「灰色石头」，而胆矾是「亮蓝晶体」。
-    mat.emissive.set(color).multiplyScalar(0.62);
+    //
+    // 强度必须随晶体**明度**反过来走：自发光对深色晶体是「透亮」，对无色晶体是「抹平」。
+    // 明矾（#f0f4f7，相对亮度 0.94）若也加 0.62 的自发光，八个面亮度全被拉到接近 1，
+    // 放大镜下就只剩一团白——而晶面观察靠的正是**面与面的明暗差**（同一光源不同法线）。
+    const base = new Color(color);
+    const lumIn = 0.2126 * base.r + 0.7152 * base.g + 0.0722 * base.b;
+    mat.emissive.copy(base).multiplyScalar(0.62 * Math.max(0, 1 - lumIn * 1.15));
     // 0.92 的不透明度买的是「浸没感」：晶体画在液体之后，剩下 8% 的液体色混进来，
     // 读起来是「泡在母液里的晶体」而不是「贴在杯前的贴纸」。depthWrite 保持 true，
     // 实例之间仍按真实前后互相遮挡。
     mat.opacity = 0.92;
     mat.depthWrite = true;
 
-    const baseR = Math.max(2, this.shape.width_mm / 2 - 3);
+    // 铺开半径 = **该高度处的内腔半径**，不是「宽/2−3」：表面皿是平碟，皿底 2 mm 高处
+    // 内半径只有十几毫米，按外形宽度摊开会把晶体撒到碟壁上（读起来像撒了一台面）。
+    // 烧杯这类直壁容器两者几乎相同，所以这一改只对浅碟起作用。
+    const baseR = Math.max(2, innerRadiusAt(this.shape, this.shape.baseThickness_mm + 0.5) - 1);
     // 表现层粒度补偿：物理 d50（真实中位粒径）原样进账，这里只把「画出来的晶面」抬到可见区间。
     // 1 mm 以下的晶粒在近景里是像素噪点，读不出「长出了晶体」——04 §五允许的表现层近似。
     // 补偿是**有界**的：下限保证可见，上限避免「把细晶画成鸡蛋」；纯函数读到的 d50 未变。
     const size = Math.max(CRYSTAL_DISPLAY_MIN_MM,
       Math.min(CRYSTAL_DISPLAY_MAX_MM, d50Mm * CRYSTAL_DISPLAY_GAIN));
     // 质量 → 实例数：一颗实例代表「一小堆晶体」，不是一颗真晶体。
-    // 实例池分两段：杯底晶簇（沉底）+ 液柱悬浮晶体（刚长出还没沉）。悬浮段随质量增长，
-    // 让「整杯在结晶」可读——尤其是热冰那种「一杯 suddenly 发白」的观感；静止后晶体会沉底，
-    // 但本引擎不建模再悬浮/沉降的时间过程，故悬浮段作为**表现层近似**常驻（04 §五）。
     const count = Math.max(6, Math.min(CRYSTAL_COUNT, Math.round(6 + massG * 3.4)));
-    const suspendedCount = Math.min(Math.floor(count * SUSPENDED_FRACTION),
-      Math.max(0, CRYSTAL_COUNT - 6));
+    // 悬浮/沉降的**比例由物理给**（`solidForm.settle`）：细晶悬着、粗晶沉底，
+    // 不再用一个常数 0.45 假装「总有一部分在飘」。没有物理出口时（旧调用）退回全沉底。
+    const gelled = form?.gelled === true;
+    const susFrac = form && massG > 1e-9
+      ? Math.max(0, Math.min(1, form.suspendedG / massG)) : 0;
+    const suspendedCount = gelled ? 0
+      : Math.min(Math.floor(count * susFrac), Math.max(0, CRYSTAL_COUNT - 6));
     const bottomCount = count - suspendedCount;
     // 液柱高度（applyState 先于本方法调用，level_mm 已是本帧的真值）；悬浮晶体只散布在液面以下。
     const liquidTop = Math.max(this.shape.baseThickness_mm + 0.5, this.level_mm - 0.5);
@@ -437,6 +479,8 @@ export class VesselObject {
     const ratio = HABIT_SCALE[habit] ?? HABIT_SCALE.powder!;
     const [sx, sy, sz] = ratio;
     const dummy = new Object3D();
+    const cSum = new Vector3();
+    let cCount = 0;
     for (let i = 0; i < CRYSTAL_COUNT; i += 1) {
       if (i >= count) {
         dummy.scale.set(0, 0, 0);
@@ -450,6 +494,22 @@ export class VesselObject {
       const r2 = fract(Math.sin(i * 78.233 + 1.7321) * 12543.1234);
       const r3 = fract(Math.sin(i * 39.425 + 2.7182) * 9871.2345);
       const s = size * (0.9 + 0.6 * r3);
+      if (gelled) {
+        // ── 连片凝固：晶粒从杯底一直嵌到凝固前沿（由下往上）───────────────
+        // 前沿高度由物理层的 φ 推（`fillFrontFrac`）：刚锁住时半杯，继续结晶向上长满。
+        const a = r1 * Math.PI * 2;
+        const rad = suspendR * Math.sqrt(r2);
+        const front = Math.max(0.15, Math.min(1, form?.fillFrontFrac ?? 1));
+        const y = this.shape.baseThickness_mm + liquidH * front * (0.05 + 0.9 * r3);
+        dummy.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
+        cSum.x += dummy.position.x; cSum.y += dummy.position.y; cSum.z += dummy.position.z;
+        cCount += 1;
+        dummy.rotation.set(r2 * 1.4, a, r1 * 1.4);
+        dummy.scale.set(s * sx, s * sy, s * sz);
+        dummy.updateMatrix();
+        this.crystal.setMatrixAt(i, dummy.matrix);
+        continue;
+      }
       if (i >= bottomCount) {
         // ── 悬浮段：在液柱内散布，读起来是「整杯都在结晶」────────────────
         // 数量严格随 massG 增长（suspendedCount 由 count 派生，count 由 massG 派生），
@@ -492,12 +552,31 @@ export class VesselObject {
       const pileMm = (Math.max(0, bottomMass) * 667) / (CRYSTAL_CLUSTERS * Math.PI * spreadBase * spreadBase);
       const mound = Math.min(16, pileMm) * (1 - spread / Math.max(1e-6, spreadBase));
       dummy.position.set(px * k, this.shape.baseThickness_mm + s * 0.5 + mound, pz * k);
+      cSum.x += dummy.position.x; cSum.y += dummy.position.y; cSum.z += dummy.position.z;
+      cCount += 1;
       // 向上为主（晶面朝上生长），只留少量倾倒
       dummy.rotation.set(r1 * 0.5 - 0.25, ang, r2 * 0.5 - 0.25);
       dummy.scale.set(s * sx, s * sy, s * sz);
       dummy.updateMatrix();
       this.crystal.setMatrixAt(i, dummy.matrix);
     }
+    // 连片凝固块：从杯底长到前沿（由下往上）。晶粒 renderOrder 4 画在它（3）之上，
+    // 读起来是「晶体骨架锁住母液」，而不是「杯底一层沙」。非凝胶态直接不画。
+    if (gelled) {
+      const front = Math.max(0.15, Math.min(1, form?.fillFrontFrac ?? 1));
+      const r = this.levelRadius() * 0.95;
+      this.solidBlock.visible = true;
+      this.solidBlock.scale.set(r, Math.max(1, liquidH * front), r);
+      this.solidBlock.position.set(0, this.shape.baseThickness_mm + 0.1, 0);
+      const bm = this.solidBlock.material as MeshStandardMaterial;
+      bm.color.set(color).lerp(WHITE, 0.62);
+      bm.opacity = 0.52 + 0.22 * front;
+    } else {
+      this.solidBlock.visible = false;
+    }
+    // 质心：只统计「落底/嵌在凝固层里」的晶粒——悬浮那批本来就不该被对准（它们在动）
+    if (cCount > 0) this.crystalCentroid.set(cSum.x / cCount, cSum.y / cCount, cSum.z / cCount);
+    else this.crystalCentroid.set(0, this.shape.baseThickness_mm + 1, 0);
     this.crystal.instanceMatrix.needsUpdate = true;
   }
 

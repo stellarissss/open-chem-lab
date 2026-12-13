@@ -9,7 +9,7 @@
  */
 import {
   BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group,
-  LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
+  LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry,
   SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -662,4 +662,43 @@ function glassMaterialJar(): MeshStandardMaterial {
     color: new Color("#e9f2f2"), roughness: 0.08, metalness: 0,
     transparent: true, opacity: 0.34, envMapIntensity: 1.2,
   });
+}
+
+/* ------------------------------------------------------------------ 放大镜（016 补章） */
+
+/**
+ * 手持放大镜：φ50 镜片 + 镜框 + 短柄，平放台面。
+ *
+ * 这里只建模**外观**；真正的放大像由 `stage` 用同场景同材质的第二次渲染给出
+ * （D-017-05：真实光学，不是 UI 缩放、不是贴图替换）。镜片本身做成一片薄玻璃，
+ * 不参与成像——玩家看到的「放大」来自把放大镜移到表面皿上方时出现的视口。
+ */
+export class MagnifierObject extends ToolBase {
+  constructor(id: string, card: ToolCard | undefined) {
+    super(id, "magnifier");
+    // 镜片口径取卡上的 lens_diameter_mm（缺省 50），这里按半径用
+    const R = 25;
+    // 手柄：沿 +x 平放，末端略粗
+    const handle = new Mesh(
+      new CylinderGeometry(3.6, 3.2, 46, 14).rotateZ(Math.PI / 2),
+      metalMaterial("#3f4548", 0.52),
+    );
+    handle.position.set(R + 12, 5, 0);
+    this.register(handle);
+    // 镜框
+    const ring = new Mesh(new TorusGeometry(R, 2.2, 12, 44), metalMaterial("#ccd1d5", 0.26));
+    ring.position.set(0, 7.5, 0);
+    ring.rotation.x = Math.PI / 2;
+    this.register(ring);
+    // 镜片（一片薄玻璃；成像在视口里）
+    const lens = new Mesh(
+      new CylinderGeometry(R - 1, R - 1, 1.4, 44),
+      new MeshPhysicalMaterial({
+        color: new Color("#e6f2f8"), roughness: 0.03, metalness: 0,
+        transmission: 0.9, thickness: 1.6, transparent: true, opacity: 0.55,
+      }),
+    );
+    lens.position.set(0, 7.5, 0);
+    this.register(lens);
+  }
 }

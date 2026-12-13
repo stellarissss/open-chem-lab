@@ -188,8 +188,10 @@ function buildApparatusSources(): { group: Group; sources: Map<string, Vector3> 
   const spots: Array<{ id: string; x: number }> = [
     { id: "beaker_250ml", x: -660 },
     { id: "graduated_cylinder_100ml", x: -560 },
-    { id: "dropper", x: -492 },
-    { id: "bunsen_burner", x: -360 },
+    { id: "dropper", x: -490 },
+    { id: "watch_glass_90mm", x: -405 },
+    { id: "magnifier_50mm", x: -295 },
+    { id: "bunsen_burner", x: -175 },
     { id: "electronic_balance", x: 190 },
     { id: "spatula", x: 340 },
     { id: "stirring_rod", x: 480 },

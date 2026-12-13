@@ -51,7 +51,9 @@ export interface Apparatus {
     | "soap_bottle"
     | "cleaning_cloth"
     | "splint"
-    | "other";
+    | "other"
+    | "watch_glass"
+    | "magnifier";
   /**
    * 容量 mL，驱动物理容量约束
    */
@@ -220,6 +222,18 @@ export interface Physics {
    * 导气管出口相对管座的 y 偏移 mm（负值为向下垂入水中，011）
    */
   tube_outlet_dy_mm?: number;
+  /**
+   * 放大镜通光口径 mm（016 补章·晶面观察）
+   */
+  lens_diameter_mm?: number;
+  /**
+   * 放大镜焦距 mm；明视距离 250 mm → 倍率 250/f（016 补章）
+   */
+  focal_length_mm?: number;
+  /**
+   * 放大镜倍率（=250/f，几何光学，非 UI 缩放）
+   */
+  magnification?: number;
 }
 /**
  * 正立面渲染尺寸锚点：真实外形尺寸 mm（容量/SVG 比例联合校准）+ SVG 液位锚点，驱动台面真实比例与液面/倾倒物理

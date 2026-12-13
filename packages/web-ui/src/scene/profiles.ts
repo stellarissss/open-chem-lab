@@ -704,6 +704,40 @@ export function troughShape(): BoxShape {
   };
 }
 
+/**
+ * 表面皿（016 补章）：φ90 的**浅碟**，外缘微微上翘。
+ *
+ * 与蒸发皿同为回转体，但只有 14 mm 深（蒸发皿 40 mm）：它是「把少量晶体捞出来看」
+ * 的载体，不是容器。浅是功能性的——深了就是皿，晶体掉进底下看不到晶面。
+ */
+export function watchGlass(): LatheShape {
+  const R = 45, H = 14, base = 2.2, wall = 1.8;
+  const Ri = R - wall;
+  const innerY = (t: number) => base + (H - 4 - base) * Math.pow(t, 2.2);
+  const shell: Array<[number, number]> = [];
+  shell.push([0, base]);
+  for (let i = 1; i <= 12; i++) {
+    const t = i / 12;
+    shell.push([Ri * t, innerY(t)]);
+  }
+  shell.push([R + 1.2, H - 0.8]);
+  shell.push([R + 1.0, H]);
+  for (let i = 12; i >= 0; i--) {
+    const t = i / 12;
+    shell.push([R * t, (H - 1.6) * Math.pow(t, 2.4)]);
+  }
+  const cavity: Array<[number, number]> = [[0, base]];
+  for (let i = 1; i <= 12; i++) {
+    const t = i / 12;
+    cavity.push([Ri * t, innerY(t)]);
+  }
+  cavity.push([Ri + 0.9, H]);
+  return {
+    kind: "lathe", shell, cavity, height_mm: H, width_mm: R * 2,
+    mouthRadius_mm: Ri, capacity_mL: 20, baseThickness_mm: base,
+  };
+}
+
 /** 试剂卡 → 形状（唯一入口；未知器材按容量回退到最接近的器型）。 */
 export function shapeFor(apparatusId: string, capacityMl?: number): VesselShape {
   switch (apparatusId) {
@@ -716,6 +750,8 @@ export function shapeFor(apparatusId: string, capacityMl?: number): VesselShape 
     case "evaporating_dish_90mm": return evaporatingDish();
     // 结晶皿与蒸发皿同为浅皿，只是更矮更宽（口径 90 / 高 30）；共用剖面，口径与高度由卡决定
     case "crystallizing_dish_90mm": return evaporatingDish();
+    // 表面皿是更浅的碟（14 mm），晶体捞出来后要能在放大镜下看晶面
+    case "watch_glass_90mm": return watchGlass();
     case "ice_bath": return iceBath();
     case "pneumatic_trough": return troughShape();
     default:

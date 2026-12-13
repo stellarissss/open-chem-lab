@@ -5639,6 +5639,59 @@
     },
     {
       "schema_version": "st.apparatus.v1",
+      "apparatus_id": "magnifier_50mm",
+      "names": {
+        "zh": "放大镜 50 mm",
+        "en": "Magnifying glass 50 mm"
+      },
+      "type": "magnifier",
+      "asset": "assets/apparatus/magnifier_50mm.svg",
+      "physics": {
+        "lens_diameter_mm": 50,
+        "focal_length_mm": 50,
+        "magnification": 5,
+        "empty_mass_g": 30,
+        "material": "soda_lime",
+        "notes": "φ50、f=50 mm 单片凸透镜，明视距离 250 mm → 倍率 250/f = 5×。真实光学：放大像是同一场景同材质的近距视场，不是贴图放大。",
+        "max_pressure_kPa": 101.3
+      },
+      "render": {
+        "height_mm": 24,
+        "width_mm": 62,
+        "baseline_frac": 0.98,
+        "mouth_frac": 0.02,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规 φ50 mm 手持放大镜（f=50 mm，5×）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-13",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规 φ50 mm 手持放大镜（f=50 mm，5×）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-13",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规光学器材规格（口径/焦距/倍率），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "016 补章 · 晶面观察",
+        "date": "2026-12-13"
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
       "apparatus_id": "ph_meter_pen",
       "names": {
         "zh": "笔式 pH 计",
@@ -6291,6 +6344,60 @@
         "reviewer": "spec-011 范围裁决",
         "date": "2026-12-02",
         "ai_crosscheck": null
+      },
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "watch_glass_90mm",
+      "names": {
+        "zh": "表面皿 90 mm",
+        "en": "Watch glass 90 mm"
+      },
+      "type": "watch_glass",
+      "asset": "assets/apparatus/watch_glass_90mm.svg",
+      "capacity_mL": 20,
+      "physics": {
+        "wall_thickness_mm": 1.8,
+        "thermal_shock_limit_K": 120,
+        "notes": "φ90 硼硅玻璃表面皿（浅碟），自重约 50 g。用来把少量晶体从母液里捞出来，在放大镜下看晶面；皿太浅，不盛大量液体、不作加热容器。",
+        "empty_mass_g": 50,
+        "material": "borosilicate_3_3",
+        "max_pressure_kPa": 101.3
+      },
+      "render": {
+        "height_mm": 16,
+        "width_mm": 90,
+        "baseline_frac": 0.99,
+        "mouth_frac": 0.94,
+        "liquid_top_frac": 0.5,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规 90 mm 硼硅玻璃表面皿（口径 90 mm / 浅碟 / 自重约 50 g）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-13",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规 90 mm 硼硅玻璃表面皿（口径 90 mm / 浅碟 / 自重约 50 g）",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-13",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "016 补章 · 晶面观察",
+        "date": "2026-12-13"
       },
       "rule_revision": 1
     },
@@ -7215,5 +7322,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "29211d0cae0ee54137e80ae3a00fa0efef11201c43fe2c87b67c26acdf4708f3"
+  "ruleset_sha256": "db81df5a6a767c95a585cb2d517d973ef505546bdbf0930523351cb532a9a1d7"
 }

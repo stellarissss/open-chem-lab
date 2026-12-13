@@ -127,6 +127,8 @@ class Handler(BaseHTTPRequestHandler):
                     phases=payload.get("phases") or None,
                     max_temperature_K=(float(payload["max_temperature_K"])
                                        if payload.get("max_temperature_K") is not None else None),
+                    # 016 补章：连片凝固（φ/凝胶）切换有效换热，凝固后降温更慢
+                    slurry=payload.get("slurry") or None,
                     solid_cp_J_per_gK=float(payload.get("solid_cp_J_per_gK", 0.8)),
                     # 光程跟着体积一起变：热蒸发改变液层高度，颜色必须同步
                     path_mm=payload.get("path_mm"),
