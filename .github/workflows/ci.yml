@@ -41,6 +41,8 @@ jobs:
         run: packages/gateway/node_modules/.bin/tsx tests/crystallization/test.mjs
       - name: 台面状态机回归（干烧炸裂即断热 / 痕量试剂提示来自事实层）
         run: packages/gateway/node_modules/.bin/tsx tests/web-ui/test.mjs
+      - name: 黄金截图可复现门禁（同输入逐位相同 + 扰动可证伪）
+        run: packages/gateway/node_modules/.bin/tsx tests/visual-baseline/repro-check.mjs
 
   content-validate:
     runs-on: ubuntu-latest

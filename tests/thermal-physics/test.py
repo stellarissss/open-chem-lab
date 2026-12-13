@@ -314,6 +314,39 @@ def main() -> None:
     ck(abs(st14["energy_balance_J"]) < 1e-6,
        f"盐相冷却的能量账仍平（{st14['energy_balance_J']:.2e}）")
 
+    # ── 016 补章：连片凝固（gelled）后自然对流掐断，降温变慢 ──────────────
+    # 同一杯 200 mL 水坐在 0 ℃ 水浴里（h=400 对流）；凝固后表面换热降为导热主导
+    # h_cond = k_eff/L（Maxwell–Eucken）。判据：降同样 5 K，凝固后用时显著更长；
+    # 若不传 slurry（k_eff 不生效），两段等长——这就是可证伪点。
+    def time_to_drop_5k(slurry):
+        t = 333.15
+        last = None
+        ticks = 20000
+        for i in range(1, 20001):
+            last = thermal.thermal_step(
+                temperature_K=t, volume_mL=200.0, power_W=0,
+                heat_loss_W_per_m2K=400, exposed_area_m2=0.03,
+                env_temperature_K=273.15, dt_s=1.0,
+                slurry=slurry, consts=consts,
+            )
+            t = last["temperature_K"]
+            if t <= 328.15:
+                ticks = i
+                break
+        ck(last is not None and abs(last["energy_balance_J"]) < 1e-6,
+           "凝固降温的能量账仍平（逐拍守恒）")
+        return ticks
+
+    t_free = time_to_drop_5k(None)
+    t_gel = time_to_drop_5k({"gelled": True, "phi": 0.2, "k_s": 1.0, "k_l": 0.6, "depth_m": 0.05})
+    ck(t_gel > t_free * 2,
+       f"凝固后降 5 K 用时是凝固前的 {t_gel / max(1, t_free):.1f} 倍（h_eff = k_eff/L 生效）")
+
+    # φ 越大，k_eff 越大（k_s > k_l 时），降温略快——证明 φ 真的进了 Maxwell–Eucken
+    t_gel_hi = time_to_drop_5k({"gelled": True, "phi": 0.4, "k_s": 1.0, "k_l": 0.6, "depth_m": 0.05})
+    ck(t_gel_hi < t_gel,
+       f"φ 从 0.2 增到 0.4 时 k_eff 上升、降温更快（{t_gel_hi} vs {t_gel} 拍）")
+
     print(f"[thermal-physics] 通过：{passed} 项断言，常数来源=物化 ruleset physics_constants")
 
 

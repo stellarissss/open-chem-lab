@@ -12,6 +12,7 @@ import {
   envTemperatureKOf as envTempOfPure, mergeCharge, scaleCharge,
   molarMassAnhydrous, dissolvedAnhydrousMassG, saturationAnhydrousPer100g, type ChargeEntry,
   metalReactionStep,
+  solidFormStep, type SolidForm,
   boilOverLossMl, motherLiquorOutflow, payloadMassG, scaleContents, washHoldUp,
   precipitateMassG, splitAliquot, WATER_DENSITY_G_ML, waterMassG,
   type ContentsEntry, type NucleationState, type PrecipitateEntry, type PrecipitateSpec,
@@ -145,6 +146,10 @@ export interface ApparatusOption {
     cloth_area_mm2?: number;
     /** 接口种类（011 §2 装置拓扑） */
     port_kinds?: string[];
+    /** 放大镜口径/焦距/倍率（016 补章·晶面观察）：倍率 = 250/f */
+    lens_diameter_mm?: number;
+    focal_length_mm?: number;
+    magnification?: number;
   };
 }
 
@@ -177,6 +182,11 @@ export interface BenchItem {
    * 该等多久还是多久，而不是「回来就结晶」。
    */
   nucleation?: Record<string, NucleationState>;
+  /**
+   * 固相形态（016 补章）：每个晶体相的悬浮/沉降分布与容器级 φ/凝胶判据。
+   * 纯派生量，由 `solidFormStep` 每拍按 Stokes 与真实 dt 算出；不进任何质量账。
+   */
+  solidForm?: SolidForm;
   /**
    * 沉淀（014）：相平衡解出来的固相。与 `solids` 分栏——solids 走溶解度曲线，
    * 沉淀走 log K；混在一起会让「再加酸能不能溶」这两条判据互相冒充。
@@ -629,7 +639,7 @@ export const BATH_HEAT_LOSS_W_PER_M2K = 400;
 const ACID_IDS = new Set(["hcl", "hno3", "sulfuric_acid_conc", "acetic_acid"]);
 
 /** 工具类器材的 apparatus 卡 type（不装液体、无腔体，交互各自定义）。 */
-const TOOL_TYPES = new Set(["balance", "spatula", "stirrer", "thermometer", "ph_meter", "dropper", "splint"]);
+const TOOL_TYPES = new Set(["balance", "spatula", "stirrer", "thermometer", "ph_meter", "dropper", "splint", "magnifier"]);
 /**
  * 装置类（011）：没有液体、没有读数，但有接口与装配关系。它们在台面上按「工具」路径处理
  * （kind = "tool" → 用卡里的 render 尺寸判占地、按 toolBaseYOf 落位），
@@ -645,6 +655,15 @@ const RIG_TYPES = new Set([
  * 玻璃棒不在其列——它要偏离轴心划圈才产生搅拌半径（20 mm）。
  */
 const INSERTS_INTO_VESSEL = new Set(["dropper", "digital_thermometer", "ph_meter_pen"]);
+
+/**
+ * 悬在器皿**上方**观察的器械：它不占台面面积，与下方的皿是上下关系。
+ *
+ * 放大镜 φ50 要对准 φ90 的表面皿观察晶面，两者的占地圆必然相交（中心距 <35 mm 才
+ * 完全不交），若按 2D 占地判冲突，「举着放大镜看晶体」这个动作在几何上永远成立不了——
+ * 而它正是这一片（晶面观察）唯一的操作。与滴管插杯口同理：上下叠放不是抢台面。
+ */
+const HOVERS_OVER = new Set(["magnifier_50mm"]);
 
 /**
  * 装置状态机（011 §6）：容器 → 顶空压强 → 漏气 → 塞飞/开裂。
@@ -1541,6 +1560,26 @@ export function selectedDirectives(panel: PanelData | null): PhenomenonDirective
 }
 
 /**
+ * 固相形态是否变化到需要写回 store。
+ *
+ * 悬浮/沉降是连续过程，每拍都变；若逐拍 set 会让整个台面每帧重渲染。判据取
+ * 有物理意义的阈值：悬浮质量变化 >0.1 mg、φ 变化 >1e-4、或凝胶态翻转。
+ * 无晶体（settle 为空）时恒为 false，空杯子不会因为这条被判「变了」。
+ */
+function solidFormChanged(a: SolidForm | undefined, b: SolidForm): boolean {
+  if (!a) return b.settle.length > 0;
+  if (a.settle.length !== b.settle.length) return true;
+  if (a.slurry.gelled !== b.slurry.gelled) return true;
+  if (Math.abs(a.slurry.phi - b.slurry.phi) > 1e-4) return true;
+  for (let i = 0; i < b.settle.length; i += 1) {
+    const cur = b.settle[i];
+    if (!cur) continue;
+    if (Math.abs((a.settle[i]?.suspended_g ?? 0) - cur.suspended_g) > 1e-4) return true;
+  }
+  return false;
+}
+
+/**
  * 悬浮液倾倒：析出的固相随液流按同一比例走。
  *
  * 为什么与未溶固体（`solids`，倾倒也留在杯底）不同：沉淀粒度 3–8 µm，搅拌/倾倒时
@@ -1659,12 +1698,13 @@ export const useLab = create<LabState>((set, get) => ({
     const items = get().items;
     let item: BenchItem;
     // 落位：指定坐标若已占用则就近安置；无空位则拒绝（04 §二.2 禁叠放）
-    const resolveSpot = (widthMm: number, depthMm: number, fallbackZ: number) => {
+    const resolveSpot = (widthMm: number, depthMm: number, fallbackZ: number, hover = false) => {
       const halfW = widthMm / 2 + 2;
       const halfD = depthMm / 2 + 2;
       if (xMm != null) {
         const want = { x_mm: xMm, z_mm: zMm ?? fallbackZ };
-        if (!hitsExisting(want.x_mm, want.z_mm, halfW, halfD, items)) return want;
+        // 上方观察型器械不占台面：给在哪就落在哪，不必给它腾一块空地
+        if (hover || !hitsExisting(want.x_mm, want.z_mm, halfW, halfD, items)) return want;
       }
       return findFreeSpot(items, widthMm, depthMm, zMm ?? fallbackZ);
     };
@@ -1705,7 +1745,7 @@ export const useLab = create<LabState>((set, get) => ({
       const isTool = TOOL_TYPES.has(ap.type) || RIG_TYPES.has(ap.type);
       const shape = shapeFor(ap.apparatus_id, ap.capacity_mL);
       const size = isHeater ? 96 : (ap.render?.width_mm ?? shape.width_mm);
-      const spot = resolveSpot(size, size, isHeater ? -40 : 60);
+      const spot = resolveSpot(size, size, isHeater ? -40 : 60, HOVERS_OVER.has(ap.apparatus_id));
       if (!spot) { set({ error: "台面已无空位：先移走或移除器材" }); return null; }
       item = {
         instance_id: nextId(isHeater ? "burner" : isTool ? "tool" : "vessel"), apparatus_id: ap.apparatus_id,
@@ -1803,6 +1843,9 @@ export const useLab = create<LabState>((set, get) => ({
       // 被天平挡住——真实操作里这三者是上下叠放，不是抢同一块台面。
       const inserts = INSERTS_INTO_VESSEL.has(item.apparatus_id) || INSERTS_INTO_VESSEL.has(it.apparatus_id);
       if (inserts) return false;
+      // 放大镜悬在皿上方观察晶面：同上，是上下关系而不是抢台面
+      const hovers = HOVERS_OVER.has(item.apparatus_id) || HOVERS_OVER.has(it.apparatus_id);
+      if (hovers) return false;
       // 集气瓶要能拖到水槽上（松手即倒扣入水）；毛玻璃片也要能盖到水下的瓶口上。
       // 按 2D 占地判冲突会让这两步永远落不下去。
       const overTrough = it.apparatus_id === "pneumatic_trough"
@@ -2026,7 +2069,12 @@ export const useLab = create<LabState>((set, get) => ({
       const funnelCapMl = get().apparatus.find((a) => a.apparatus_id === dst.apparatus_id)
         ?.capacity_mL ?? 60;
       const roomMl = Math.max(0, funnelCapMl - dst.volume_mL);
-      const moved = Math.min(pour.transferred_mL, src.volume_mL, roomMl);
+      // 凝胶态：倒进漏斗也只能一滴一滴渗（与普通倾倒同一口径）
+      const gelledF = src.solidForm?.slurry.gelled === true;
+      const moved = Math.min(
+        pour.transferred_mL, src.volume_mL, roomMl,
+        gelledF ? 0.15 * dtS : Number.POSITIVE_INFINITY,
+      );
       if (moved <= 1e-4) {
         if (roomMl <= 0.01 && get().error !== "漏斗满了") {
           set({ error: "漏斗满了：等它漏下去再倒" });
@@ -2037,9 +2085,9 @@ export const useLab = create<LabState>((set, get) => ({
       const movedLiquid = src.contents.map((c) => ({ ...c, volume_L: c.volume_L * ratio }));
       const leftLiquid = src.contents.map((c) => ({ ...c, volume_L: c.volume_L * (1 - ratio) }));
       const movedSolids = src.solids
-        .map((s) => ({ ...s, mass_g: s.mass_g * ratio }))
+        .map((s) => ({ ...s, mass_g: gelledF ? 0 : s.mass_g * ratio }))
         .filter((s) => s.mass_g > 1e-9);
-      const leftSolids = src.solids
+      const leftSolids = gelledF ? src.solids : src.solids
         .map((s) => ({ ...s, mass_g: s.mass_g * (1 - ratio) }))
         .filter((s) => s.mass_g > 1e-9);
       const srcVolume = Math.max(0, src.volume_mL - moved);
@@ -2095,9 +2143,26 @@ export const useLab = create<LabState>((set, get) => ({
     // 体积守恒：转移量同时受流速、源余量、目标剩余容量三者约束。
     // 只对 volume 做 min(capacity) 而 contents 全量合并，会让「体积」与「组成」脱钩
     // （物质凭空消失/凭空浓缩），这是状态自洽的硬约束。
-    const transferred = Math.min(flow.transferred_mL, src.volume_mL, room);
+    // 凝胶态（016 补章）：固相搭成骨架锁住母液，倾角再大也只能一滴一滴渗出来。
+    // 3 滴/秒 ≈ 0.15 mL/s（一滴 0.05 mL）——倒扣 5 s 流出 <1 mL，与 D-017-03 同口径。
+    const gelled = src.solidForm?.slurry.gelled === true;
+    const flowCapMl = gelled ? 0.15 * dtS : Number.POSITIVE_INFINITY;
+    const transferred = Math.min(flow.transferred_mL, src.volume_mL, room, flowCapMl);
     if (transferred <= 1e-4) return;
     const ratio = transferred / src.volume_mL;
+    // 悬浮的晶体随液流走、沉底的留在原容器；未溶试剂（reagent）按 016 口径留在杯底。
+    // 凝胶态整杯冻结：晶体与孔隙液都不参与倾倒，只有极少量母液从表面渗出。
+    const movedSolids: SolidEntry[] = [];
+    const leftSolids: SolidEntry[] = [];
+    for (const s of src.solids) {
+      const sf = s.origin === "crystal"
+        ? src.solidForm?.settle.find((x) => x.compound_id === s.compound_id) : undefined;
+      const travel = gelled || !sf ? 0 : Math.min(s.mass_g, sf.suspended_g);
+      const out = travel * ratio;
+      if (out > 1e-9) movedSolids.push({ ...s, mass_g: out });
+      const rest = s.mass_g - out;
+      if (rest > 1e-9) leftSolids.push({ ...s, mass_g: rest });
+    }
     const moved = src.contents.map((c) => ({ ...c, volume_L: c.volume_L * ratio }));
     const remaining = src.contents.map((c) => ({ ...c, volume_L: c.volume_L * (1 - ratio) }));
     const srcVolume = Math.max(0, src.volume_mL - transferred);
@@ -2119,6 +2184,7 @@ export const useLab = create<LabState>((set, get) => ({
             ...it, volume_mL: srcVolume,
             precipitates: precip.left.length > 0 ? precip.left : undefined,
             contents: srcVolume > 1e-3 ? remaining : [],
+            solids: leftSolids,
             charge: scaleCharge(it.charge, 1 - ratio),
           };
         }
@@ -2131,6 +2197,8 @@ export const useLab = create<LabState>((set, get) => ({
             temperature_K: mixedT,
             volume_mL: it.volume_mL + transferred,
             contents: mergeContents(it.contents, moved),
+            // 悬浮的晶体随液流走到新容器（沉底的留在原处）
+            solids: movedSolids.length > 0 ? [...it.solids, ...movedSolids] : it.solids,
             // 悬浮的沉淀随液流走：倒进另一只烧杯，浑浊也跟着过去（不会「固相留在原瓶」）
             precipitates: mergePrecipitates(it.precipitates, precip.moved),
             charge: mergeCharge(it.charge, movedCharge),
@@ -2419,8 +2487,12 @@ export const useLab = create<LabState>((set, get) => ({
     // 仍是 NaN，罐内质量被写成 0——一个坏入参凭空蒸发整罐固体（011 复审 P1-24）。
     if (!Number.isFinite(fillRatio)) return 0;
     const jar = items.find((i) => i.instance_id === jarId);
-    const entry = jar?.solids.find((s) => s.mass_g > 1e-9);
-    if (!jar || !entry) return 0;
+    if (!jar) return 0;
+    // 舀取顺序：先刮杯底晶体，再舀投料粉末。真实操作就是这个顺序——杯底那层晶体
+    // 是看得见的、要单独取出来观察的，而勺头一次只装一样东西。
+    const crystal = jar.solids.find((s) => s.origin === "crystal" && s.mass_g > 1e-9);
+    const entry = crystal ?? jar.solids.find((s) => s.mass_g > 1e-9);
+    if (!entry) return 0;
     const spec = get().solids.find((s) => s.compound_id === entry.compound_id);
     if (!spec) return 0;
     const spoon = apparatus.find((a) => a.apparatus_id === "spatula");
@@ -2436,7 +2508,10 @@ export const useLab = create<LabState>((set, get) => ({
             .map((s) => (s === entry ? { ...s, mass_g: left } : s))
             .filter((s) => s.mass_g > 1e-9) }
         : it),
-      heldSolid: { compound_id: entry.compound_id, mass_g: taken, d32_mm: entry.d32_mm },
+      // 整条 spread 带走 origin/d50_mm/no_melt/anhydrous：晶体舀到表面皿上仍要按晶习、
+      // 按真实粒度渲染。只留 compound_id + mass，等于把晶体降级成试剂粉末——表现层
+      // 读不到真相，只能猜一个形状，那就不再是「同一批晶体换了个地方」。
+      heldSolid: { ...entry, mass_g: taken },
       selectedId: jarId,
       error: null,
     });
@@ -2449,7 +2524,13 @@ export const useLab = create<LabState>((set, get) => ({
     const target = items.find((i) => i.instance_id === targetId);
     if (!target || target.kind === "heater" || target.kind === "solid_jar") return;
     const merged = [...target.solids];
-    const same = merged.find((s) => s.compound_id === heldSolid.compound_id);
+    // 按（物质 + 来源）配对：晶体与同名投料粉末是两种固相，混成一条就把 origin 丢了，
+    // 杯底那堆晶体会被当成「还有粉末没溶」，沉降账与渲染一起错。
+    const originOf = (s: { origin?: "reagent" | "crystal" }): "reagent" | "crystal" =>
+      s.origin ?? "reagent";
+    const wantOrigin = originOf(heldSolid);
+    const same = merged.find((s) => s.compound_id === heldSolid.compound_id
+      && originOf(s) === wantOrigin);
     if (same) same.mass_g += heldSolid.mass_g;
     else merged.push({ ...heldSolid });
     // 投料账入账（016，D-016-14）：称了多少就记多少，折无水物（水合物的结晶水不算盐）。
@@ -2506,7 +2587,17 @@ export const useLab = create<LabState>((set, get) => ({
       // 否则介稳区、晶种、刮壁这一整套真实体验永远不会发生（016 根因之一）。
       if (it.kind === "heater" || it.kind === "solid_jar") return it;
       if (isBroken(it)) return it;
-      if (it.volume_mL <= 0.05) return it;
+      if (it.volume_mL <= 0.05) {
+        // 干堆（表面皿/蒸发皿上的晶体）没有液体，溶解与成核都无从谈起，但**固相形态仍然存在**：
+        // 粒度、晶习、全部落底这三件事与有没有母液无关。若在此直接返回，`solidForm` 永远
+        // 是 undefined——渲染层读不到真相，只能把「一堆晶体」画成默认形状，物理层就断了一截。
+        const sfDry = solidFormStep(it, specs, dtS, { stirRateRadS: 0, levelHeightMm: 0 });
+        if (solidFormChanged(it.solidForm, sfDry)) {
+          changed = true;
+          return { ...it, solidForm: sfDry };
+        }
+        return it;
+      }
 
       // ── 活泼金属 + 水：计量终态 ──────────────────────────────────────────
       // 钠/钾在水里不是「溶解」，是不可逆反应：金属被吃掉、碱进溶液、氢气冒出来、
@@ -2587,7 +2678,8 @@ export const useLab = create<LabState>((set, get) => ({
         stirRateRadS: rate,
       });
       const stateChanged = cry.nucleation !== (dissolved.nucleation ?? {});
-      if (cry.grown_g > 1e-9 || cry.events.length > 0) {
+      const grew = cry.grown_g > 1e-9 || cry.events.length > 0;
+      if (grew) {
         changed = true;
         if (Math.abs(cry.heat_J) > 1e-9) heat[it.instance_id] = (heat[it.instance_id] ?? 0) + cry.heat_J;
         for (const ev of cry.events) {
@@ -2605,13 +2697,23 @@ export const useLab = create<LabState>((set, get) => ({
             });
           }
         }
-        return {
+      }
+      const afterCry: BenchItem = grew
+        ? {
           ...dissolved, contents: cry.contents, solids: cry.solids,
           volume_mL: cry.volume_mL, nucleation: cry.nucleation,
-        };
-      }
-      if (stateChanged) return { ...dissolved, nucleation: cry.nucleation };
-      return dissolved === it ? it : dissolved;
+        }
+        : stateChanged ? { ...dissolved, nucleation: cry.nucleation } : dissolved;
+
+      // ── 固相形态（016 补章）：Stokes 沉降 + 搅拌再悬浮 + φ/凝胶 ────────────
+      // 每拍按真实 dt 积分悬浮/沉降；纯派生量，不进质量账。液柱高取求解同一口径
+      // （`pathMmOf`），所以半满的杯子沉降更慢是几何后果，不是另一套参数。
+      const sf = solidFormStep(afterCry, specs, dtS, {
+        stirRateRadS: rate, levelHeightMm: pathMmOf(afterCry),
+      });
+      if (solidFormChanged(it.solidForm, sf)) changed = true;
+      const outItem: BenchItem = it.solidForm === sf ? afterCry : { ...afterCry, solidForm: sf };
+      return outItem === it ? it : outItem;
     });
     if (changed) {
       set({
@@ -2999,6 +3101,18 @@ export const useLab = create<LabState>((set, get) => ({
           // max_temperature_K 是有晶体时的液相线（无晶体不封顶，过冷亚稳态要留着）。
           phases: phaseListOf(vessel, specMap),
           max_temperature_K: liquidusCapK(vessel, specMap),
+          // 016 补章：连片凝固后自然对流被掐断，求解侧按 k_eff 降低表面换热。
+          // φ 来自物理层 solidForm；k_s 缺省 1.0（卡上暂无逐物质热导，CREDITS 标注 estimated），
+          // k_l 取水 0.6，L 取光程（与颜色同源的液柱高）。
+          slurry: vessel.solidForm?.slurry.gelled
+            ? {
+              gelled: true,
+              phi: vessel.solidForm.slurry.phi,
+              k_s: 1.0,
+              k_l: 0.6,
+              depth_m: Math.max(0.001, pathMmOf(vessel) / 1000),
+            }
+            : undefined,
         }),
         // 客户端超时兜底：网关 10 s 会断，但浏览器不设上限时若服务端卡死，
         // 定时器会一直挂着 inflight，加热永久停摆且没有任何提示。

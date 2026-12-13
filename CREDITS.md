@@ -120,6 +120,20 @@
 
 - NB实验室功能对标资料来自其 [官网](https://www.nobook.com/index.html)、[价格页](https://www.nobook.com/price.html)、[NB化学实验资源页](https://hx.nobook.com/index.html)、应用商店官方描述与百科词条。**只采信一级来源**，推广稿中的「几万种物质」「免费版 20%」等未证实表述一律不采信。**本项目不复用其任何代码、素材、商标或界面设计**。
 
+### 10.4 固相形态与传热的常数来源（016 补章）
+
+| 常数 | 取值 | 出处与适用域 |
+|---|---|---|
+| 水动力黏度 `μ` | 0.890 mPa·s（25 ℃） | NIST Chemistry WebBook（Water, liquid viscosity）。Stokes 式与 014 沉淀沉降同式同常数，全库只有这一份 μ |
+| `phi_gel` 针状/枝晶 | 0.12 | 悬浮体屈服应力起始区间 φ ≥ 0.2–0.3（Castruccio et al. 2010；Del Gaudio et al. 2013）与临界固相分数 Φc ≈ 0.33–0.40（Liu et al., *J. Non-Cryst. Solids* 493:65, 2018）之间的**枝晶骨架**下限：长径比 > 10 的针晶在更低固相分数就搭成网 |
+| `phi_gel` 片状 | 0.18 | 同上，长径比 3–10 |
+| `phi_gel` 等轴（立方/八面体/柱状） | 0.30 | 同上，等轴悬浮体在 Φc ≈ 0.3 附近失去流动性 |
+| 水热导 `k_l` | 0.6 W/(m·K) | CRC Handbook of Chemistry and Physics（water, 25 ℃） |
+| 晶体热导 `k_s` | 卡上 `thermal_coefficient_W_mK`，缺省 1.0 | 缺省值标 `estimated`（多数离子晶体 0.6–2 W/(m·K)），有实测的卡直接给实测值 |
+| 混合相热导 | Maxwell–Eucken（球形夹杂） | Maxwell, *A Treatise on Electricity and Magnetism*（1873）的体积分数有效介质式；Eucken 1932 推广到热导。适用域： dilute–moderate φ（< 0.5）、无对流 |
+
+> **Stokes 的适用域**：本片用全区间 Stokes 式（未做 Re 修正），1 mm 晶体的终端速度算出 905 mm/s 明显高于真实值（Re ≈ 900，拖曳已进入 Newton 区）。这不影响「细晶悬、粗晶沉」的**排序**与「没给速度就不动」的约束，但会让 1 mm 晶体的沉降时间偏短约一个数量级。Re 修正（Schiller–Naumann）登记为后续口径，改动时须同时改 014 沉淀的沉降出口，不许只改一处。
+
 ## 10.5 运行时与构建直接依赖（spec-015 阶段 F 补登）
 
 > 本节是「U ⊆ D」门禁（`tests/license-scan/coverage.py`）的登记面：U 由 `pnpm-lock.yaml`

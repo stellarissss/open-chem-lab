@@ -1,0 +1,54 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "watch_glass_90mm",
+  "names": {
+    "zh": "表面皿 90 mm",
+    "en": "Watch glass 90 mm"
+  },
+  "type": "watch_glass",
+  "asset": "assets/apparatus/watch_glass_90mm.svg",
+  "capacity_mL": 20,
+  "physics": {
+    "wall_thickness_mm": 1.8,
+    "thermal_shock_limit_K": 120,
+    "notes": "φ90 硼硅玻璃表面皿（浅碟），自重约 50 g。用来把少量晶体从母液里捞出来，在放大镜下看晶面；皿太浅，不盛大量液体、不作加热容器。",
+    "empty_mass_g": 50,
+    "material": "borosilicate_3_3",
+    "max_pressure_kPa": 101.3
+  },
+  "render": {
+    "height_mm": 16,
+    "width_mm": 90,
+    "baseline_frac": 0.99,
+    "mouth_frac": 0.94,
+    "liquid_top_frac": 0.5,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规 90 mm 硼硅玻璃表面皿（口径 90 mm / 浅碟 / 自重约 50 g）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-13",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规 90 mm 硼硅玻璃表面皿（口径 90 mm / 浅碟 / 自重约 50 g）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-13",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "常规实验器材规格（尺寸/自重/材质），非化学数值"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "016 补章 · 晶面观察",
+    "date": "2026-12-13"
+  },
+  "rule_revision": 1
+}

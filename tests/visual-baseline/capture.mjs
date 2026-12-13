@@ -5,7 +5,7 @@
  *   xvfb-run -a node tests/visual-baseline/capture.mjs
  * 产物落在 tests/visual-baseline/*.png。
  */
-import { chromium } from '/root/.nvm/versions/node/v22.13.1/lib/node_modules/playwright/index.mjs';
+import { chromium } from './_playwright.mjs';
 
 const TARGET = process.env.ST_URL ?? 'http://127.0.0.1:5173/';
 const OUT = new URL('.', import.meta.url).pathname;

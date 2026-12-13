@@ -73,6 +73,7 @@ def thermal_step(
     solid_cp_J_per_gK: float = 0.8,
     phases: list[dict[str, Any]] | None = None,
     max_temperature_K: float | None = None,
+    slurry: dict[str, Any] | None = None,
     consts: dict[str, Any] | None = None,
     root: Path | None = None,
 ) -> dict[str, Any]:
@@ -127,7 +128,21 @@ def thermal_step(
             "boiling_point_C": t_bp_C, "energy_balance_J": 0.0,
         }
 
-    heat_lost_J = heat_loss_W_per_m2K * exposed_area_m2 * (temperature_K - t_env) * dt
+    # 016 补章：连片凝固（slurry）后自然对流被掐断，表面换热从「对流」降为「导热」。
+    # 有效热导取 Maxwell–Eucken（球形夹杂）：
+    #   k_eff = k_l·(k_s + 2k_l − 2φ(k_l − k_s)) / (k_s + 2k_l + φ(k_l − k_s))
+    # 导热主导的表面换热 h_cond = k_eff / L（L = 液柱高，与 path_mm 同源），
+    # 取 h 与 h_cond 的较小值。凝固后同一杯降同样的温要更久——这是断言，不是感觉。
+    h_surface = heat_loss_W_per_m2K
+    if slurry and slurry.get("gelled"):
+        phi = min(0.95, max(0.0, float(slurry.get("phi", 0.0))))
+        k_s = float(slurry.get("k_s", 1.0))
+        k_l = float(slurry.get("k_l", 0.6))
+        k_eff = k_l * (k_s + 2 * k_l - 2 * phi * (k_l - k_s)) / (k_s + 2 * k_l + phi * (k_l - k_s))
+        depth_m = max(1e-3, float(slurry.get("depth_m", 0.05)))
+        h_surface = min(heat_loss_W_per_m2K, k_eff / depth_m)
+
+    heat_lost_J = h_surface * exposed_area_m2 * (temperature_K - t_env) * dt
     # 热源做功 + 反应热（可为负）：两者都是"进入这杯液体的能量"，同账结算
     heat_in_J = power_W * dt + extra_heat_J
     # 散热可能使净热为负（冷却）；显热可为负（降温）
@@ -351,6 +366,7 @@ def thermal_settle(
     solid_cp_J_per_gK: float = 0.8,
     phases: list[dict[str, Any]] | None = None,
     max_temperature_K: float | None = None,
+    slurry: dict[str, Any] | None = None,
     root: Path | None = None,
     path_mm: float | None = None,
 ) -> dict[str, Any]:
@@ -376,6 +392,7 @@ def thermal_settle(
         pressure_mmHg=pressure_mmHg, extra_heat_J=extra_heat_J,
         solids_mass_g=solids_mass_g, solid_cp_J_per_gK=solid_cp_J_per_gK,
         phases=phases, max_temperature_K=max_temperature_K,
+        slurry=slurry,
         consts=consts, root=root,
     )
     volume_after_mL = step["volume_mL"]

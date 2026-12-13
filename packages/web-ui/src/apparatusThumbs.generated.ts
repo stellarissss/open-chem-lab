@@ -25,6 +25,7 @@ export const APPARATUS_THUMB_IDS: readonly string[] = [
   "graduated_cylinder_100ml",
   "ice_bath",
   "iron_ring",
+  "magnifier_50mm",
   "ph_meter_pen",
   "pneumatic_trough",
   "reagent_bottle",
@@ -37,6 +38,7 @@ export const APPARATUS_THUMB_IDS: readonly string[] = [
   "spatula",
   "stirring_rod",
   "tripod_stand",
+  "watch_glass_90mm",
   "wire_gauze",
   "wooden_splint"
 ];

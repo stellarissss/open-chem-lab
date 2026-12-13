@@ -157,3 +157,16 @@
 门禁：`docs:check`、`doc-hygiene`、`validate:content`、`validate:golden`、`validate:physics`、`validate:crystallization`（173 项）、`validate:nucleation`、`validate:kinetics`、`validate:optics`、`validate:precip`、`validate:redox`、`validate:constants`、`validate:complexity`、`validate:db-overlay`、`validate:visual`、`validate:fixture`、`validate:capabilities`、`thermal-physics`（41 项）、`tests/content-consistency`、`license:scan`、`typecheck`、`build` 全绿。
 
 **本片不承诺**（已登记 017 候选）：滤饼在锥斗里与滤纸同色系、主要靠读数辨认；热冰「整杯发白」的枝晶骨架；1 mm 晶面需「取出观察」才能看清。三条都是视觉表达，不是物理读数。
+
+### 二次返修（2026-12-13，验收 PASS 后的观感与工程收尾）
+
+规格与实测见 [`016-二次返工规格.md`](016-二次返工规格.md)、`tests/visual-baseline/REPORT.md` §十一。四项非阻断遗留问题闭环，**物理账一字未改**：
+
+| 项 | 实现 | 判据 / 证据 |
+|---|---|---|
+| 观感 | `vessel.ts` 有界显示粒度增益（物理 d50 不变）+ 杯底簇/液柱悬浮双段 | 31/34 近景晶体可读；过冷态仍严格 0 晶体；结晶 173 项全绿 |
+| 工程 | `_playwright.mjs` 共享解析层，6 脚本去硬编码路径 | 本机 v22.22.3 实测解析成功，版本无关 |
+| 反证 | 34 过冷态出现晶体改 `throw` | 出现即拒绝出图（不再"警告仍出图"） |
+| 复现 | `repro-check.mjs` + `ci.yml` | 同输入逐位相同 + 投料 +10% 必 FAIL |
+
+硝酸钾 19 g 疑案经实测**不是缺陷**：纯函数从干净过饱和 300 s 到 88 g，物理正确；脚本 19 g 是「5 mg 晶种残留 + d50 从 0.25 mm 起 + 扩散控制慢生长」的真实结果，收紧全溶阈值反而崩到 0.6 g（渐近线清不空），已回退并如实留档。**不为图好看篡改物理**。全门禁绿 + 6 张黄金截图重拍（三服务实跑）。

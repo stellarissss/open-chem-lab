@@ -1785,3 +1785,150 @@ export function envTemperatureKOf(
   const t = bath?.temperature_K;
   return typeof t === "number" && Number.isFinite(t) ? t : fallbackK;
 }
+
+/* ───────────────── 固相形态：悬浮/沉降与凝胶（016 补章 · 晶体）──────────────────── */
+
+/**
+ * 凝胶阈值按**晶习**分档，不用一个常数。
+ *
+ * 一根针的长径比 10 以上，搭桥锁住母液所需的固相分数远低于等轴颗粒——同一杯
+ * 8 % 固相的胆矾立方晶是「一堆沙」，10 % 的醋酸钠针晶却已经倒不出来。
+ *
+ * 来源（写进 CREDITS）：
+ * - 等轴档 0.30：悬浮体屈服应力起始 φ≥0.2–0.3（Castruccio et al. 2010; Del Gaudio
+ *   et al. 2013），临界固相分数 Φc≈0.33–0.40（Liu et al. 2018, J. Non-Cryst. Solids
+ *   493:65，BOF 渣流变实测）；
+ * - 针状/枝晶档 0.12：枝晶 entanglement 形成 coherent mush 的固相分数显著低于等轴
+ *   （Ludwig et al. 2005, Al-Cu 合金流变）；
+ * - 片状档 0.18：长径比介于两者之间，按档插值。
+ */
+export const PHI_GEL_BY_HABIT: Record<string, number> = {
+  needle: 0.12, dendrite: 0.12,
+  plate: 0.18,
+  cubic: 0.30, octahedral: 0.30, prismatic: 0.30, powder: 0.30,
+};
+
+/** 某个晶体相的悬浮/沉降分布（派生量，不进质量账）。 */
+export interface SolidFormSettleEntry {
+  compound_id: string;
+  habit: string;
+  d50_mm: number;
+  /** Stokes 终端速度 mm/s：物理层给，渲染只读（D-017-01） */
+  v_mm_s: number;
+  /** 仍悬浮的质量 g（时间积分状态） */
+  suspended_g: number;
+  /** 已沉底的质量 g = 晶体总质量 − suspended_g */
+  settled_g: number;
+}
+
+/** 容器级固相分数与凝胶判据。 */
+export interface SolidFormSlurry {
+  phi: number;
+  phi_gel: number;
+  gelled: boolean;
+  /** 质量最大的晶体相晶习；无晶体时 null */
+  habit: string | null;
+}
+
+/** `solidFormStep` 的出口：全部为派生量，不改变任何质量/收率/溶解度读数。 */
+export interface SolidForm {
+  settle: SolidFormSettleEntry[];
+  slurry: SolidFormSlurry;
+}
+
+const EMPTY_SOLID_FORM: SolidForm = {
+  settle: [],
+  slurry: { phi: 0, phi_gel: 0, gelled: false, habit: null },
+};
+
+/**
+ * 推进一拍的固相形态：Stokes 沉降 + 搅拌再悬浮 + 固相分数。
+ *
+ * 时间积分用解析解而不是逐帧累乘，保证与帧率无关：
+ * 静置时 `sup ← sup·e^(−v·dt/H)`（Stokes 沉降的指数解，τ = H/v）；
+ * 搅拌时 `sup ← sup + (m−sup)·(1−e^(−dt/τ_s))`，`τ_s` 随转速缩短。
+ *
+ * `levelHeightMm` 是液柱高（几何量，由调用方按容器形状给）；缺省 50 mm 并在注释
+ * 说明——没有几何时按典型烧杯液柱，调用方应从 `liquidHeightMm` 传入真值。
+ */
+export function solidFormStep(
+  item: SolidContainer & { solidForm?: SolidForm },
+  specs: Record<string, SolidSpec>,
+  dtS: number,
+  opts: { stirRateRadS?: number; levelHeightMm?: number } = {},
+): SolidForm {
+  // 聚合晶体相（同一物质可能有多条 solids 记录）：质量求和、d50 质量加权。
+  const byId = new Map<string, { mass: number; d50w: number }>();
+  for (const s of item.solids) {
+    if (s.origin !== "crystal" || s.mass_g <= 1e-9) continue;
+    const d50 = s.d50_mm ?? s.d32_mm ?? 0.5;
+    const e = byId.get(s.compound_id) ?? { mass: 0, d50w: 0 };
+    e.mass += s.mass_g;
+    e.d50w += s.mass_g * d50;
+    byId.set(s.compound_id, e);
+  }
+  if (byId.size === 0) return EMPTY_SOLID_FORM;
+
+  const rhoL = item.volume_mL > 1e-6
+    ? Math.max(0.5, solutionMassG(item, specs) / item.volume_mL)
+    : WATER_DENSITY_G_ML;
+  const levelMm = Math.max(1, opts.levelHeightMm ?? 50);
+  const rate = Math.max(0, opts.stirRateRadS ?? 0);
+  // 无液体 = 干堆：没有浆料，没有悬浮，没有凝胶（表面皿上的晶体就属于这一档）
+  const vLiquid = Math.max(0, item.volume_mL);
+  const dry = vLiquid <= 1e-6;
+  // 搅拌时间常数：强搅 0.35 s 就把杯底搅浑；**不搅就没有这一项**——
+  // 静止时本该按 Stokes 沉下去，若把「搅起」留一个非零底数，粗晶永远沉不到底。
+  const tauStir = 1 / (0.8 + 2 * rate);
+  const stirF = rate > 0 && dtS > 0 ? 1 - Math.exp(-dtS / tauStir) : 0;
+
+  const prev = item.solidForm;
+  const settle: SolidFormSettleEntry[] = [];
+  let vCrystal = 0;
+  let heaviest: { mass: number; habit: string } | null = null;
+
+  for (const [id, agg] of byId) {
+    const spec = specs[id];
+    const rhoC = spec?.crystal_density_g_ml ?? 2.0;
+    const habit = spec?.habit ?? "powder";
+    const d50 = agg.mass > 1e-12 ? agg.d50w / agg.mass : (spec?.d32_mm ?? 0.5);
+    const v = stokesSettlingMmS(d50, rhoC, rhoL);
+    const prevEntry = prev?.settle.find((s) => s.compound_id === id);
+    const prevSup = prevEntry?.suspended_g ?? 0;
+    // 上一拍的晶体总量：只有**这一拍新长出来的**才算「刚析出、先悬着」。
+    // 用 prevSup 反推会把「已经沉底的」误当成新晶体，每拍重新悬起，永远不会沉降。
+    const prevMass = prevEntry ? prevEntry.suspended_g + prevEntry.settled_g : 0;
+    let sup: number;
+    if (dry) {
+      // 没有液体就没有「悬浮」这回事：全部落底。表面皿上那一堆晶体就是这种状态，
+      // 若沿用液柱积分，会按 τ=H/v 慢慢往下「沉」，读起来像杯子在渗水。
+      sup = 0;
+    } else {
+      // 静置：指数沉降，到 τ=H/v 时间尺度沉掉约 63 %
+      const settleF = dtS > 0 && v > 0 ? Math.exp(-(v * dtS) / levelMm) : 1;
+      sup = Math.min(agg.mass, Math.max(0, prevSup)) * settleF;
+      // 新析出的晶体先悬着（刚成核的晶粒最细），搅拌把它彻底搅匀
+      const fresh = Math.max(0, agg.mass - prevMass);
+      if (fresh > 0) sup += fresh;
+      sup += (agg.mass - sup) * stirF;
+      sup = Math.min(agg.mass, Math.max(0, sup));
+    }
+    settle.push({
+      compound_id: id, habit, d50_mm: d50, v_mm_s: v,
+      suspended_g: sup, settled_g: Math.max(0, agg.mass - sup),
+    });
+    vCrystal += agg.mass / rhoC;
+    if (!heaviest || agg.mass > heaviest.mass) heaviest = { mass: agg.mass, habit };
+  }
+
+  // φ 是**浆料**的固相体积分数，分母必须是浆料体积（晶体 + 液体）。
+  // 没有液体就不存在浆料——表面皿上那一堆干晶体若按 φ=1 计，会被判成凝胶：
+  // 渲染成「整杯连片凝固」，倾倒也被误锁。干堆的正确描述是「全部落底」，不是「凝胶」。
+  const phi = dry ? 0 : vCrystal / (vCrystal + vLiquid);
+  const habit = heaviest?.habit ?? null;
+  const phiGel = habit ? (PHI_GEL_BY_HABIT[habit] ?? 0.30) : 0;
+  return {
+    settle,
+    slurry: { phi, phi_gel: phiGel, gelled: habit !== null && phi >= phiGel, habit },
+  };
+}

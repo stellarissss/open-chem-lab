@@ -54,7 +54,8 @@
         "tripod",
         "wire_gauze",
         "evaporating_dish",
-        "crystallizing_dish", "ice_bath",
+        "crystallizing_dish",
+        "ice_bath",
         "funnel",
         "filter_paper",
         "stopper",
@@ -66,7 +67,9 @@
         "soap_bottle",
         "cleaning_cloth",
         "splint",
-        "other"
+        "other",
+        "watch_glass",
+        "magnifier"
       ],
       "description": "器材类别（010 扩：天平/药匙/温度计/pH 计/广口瓶/细颈瓶；011 扩：铁架台/十字夹/铁圈/三脚架/石棉网/漏斗/滤纸/胶塞/玻璃导管/橡胶管/集气瓶/水槽/毛玻璃片/肥皂水瓶/抹布）"
     },
@@ -310,6 +313,21 @@
         "tube_outlet_dy_mm": {
           "type": "number",
           "description": "导气管出口相对管座的 y 偏移 mm（负值为向下垂入水中，011）"
+        },
+        "lens_diameter_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "放大镜通光口径 mm（016 补章·晶面观察）"
+        },
+        "focal_length_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "放大镜焦距 mm；明视距离 250 mm → 倍率 250/f（016 补章）"
+        },
+        "magnification": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "放大镜倍率（=250/f，几何光学，非 UI 缩放）"
         }
       }
     },

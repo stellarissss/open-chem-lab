@@ -280,6 +280,33 @@ def ice_bath(w: float, h: float) -> str:
     )
     return svg(w, h, body)
 
+
+def watch_glass(w: float, h: float) -> str:
+    """表面皿：上凸的浅碟（90×16），口沿外翻。
+
+    与 3D 同形：凸面朝上、碟口朝下。它是「盖」也是「观察台」——缩略图必须
+    与蒸发皿（碗口朝上）区分开，否则玩家会把两种皿混用。
+    """
+    body = (
+        f'<path d="M{w*0.02} {h*0.86}c{w*0.04} -{h*0.62} {w*0.24} -{h*0.80} {w*0.48} -{h*0.80}'
+        f's{w*0.44} {h*0.18} {w*0.48} {h*0.80}"/>'
+        f'<path d="M{w*0.06} {h*0.86}c{w*0.03} -{h*0.44} {w*0.20} -{h*0.60} {w*0.44} -{h*0.60}'
+        f's{w*0.41} {h*0.16} {w*0.44} {h*0.60}"/>'
+    )
+    return svg(w, h, body)
+
+
+def magnifier(w: float, h: float) -> str:
+    """手持放大镜（φ50 镜、f=50）：圆环 + 镜柄，水平放置。"""
+    cx, cy, r = w * 0.38, h * 0.46, h * 0.36
+    body = (
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}"/>'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r*0.78:.1f}"/>'
+        f'<path d="M{cx + r*0.72:.1f} {cy + r*0.72:.1f}l{w*0.30:.1f} {h*0.30:.1f}"/>'
+        f'<path d="M{cx + r*0.86:.1f} {cy + r*0.86:.1f}l{w*0.26:.1f} {h*0.22:.1f}"/>'
+    )
+    return svg(w, h, body)
+
 def soap(w: float, h: float) -> str:
     body = (
         f'<path d="M{w*0.2} {h*0.32}h{w*0.6}v{h*0.62}H{w*0.2}Z"/>'
@@ -341,6 +368,8 @@ RENDER = {
     "evaporating_dish_90mm": dish,
     "crystallizing_dish_90mm": dish,
     "ice_bath": ice_bath,
+    "watch_glass_90mm": watch_glass,
+    "magnifier_50mm": magnifier,
 }
 
 

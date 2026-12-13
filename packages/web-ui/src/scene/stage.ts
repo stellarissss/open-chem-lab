@@ -5,10 +5,10 @@
  * 帧循环与性能降级。**不产生任何化学数值**——液体颜色与气泡来自求解指令。
  */
 import {
-  ACESFilmicToneMapping, AmbientLight, Box3, Color, DirectionalLight, DoubleSide, Group,
+  ACESFilmicToneMapping, AmbientLight, Box3, CircleGeometry, Color, DirectionalLight, DoubleSide, Group,
   HemisphereLight, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
   OrthographicCamera, PCFShadowMap, Plane, PlaneGeometry, PMREMGenerator, Raycaster, RingGeometry,
-  Scene, Vector2, Vector3, WebGLRenderer, SRGBColorSpace,
+  Scene, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, SRGBColorSpace,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { backgroundTexture, glassMaterial, labelTexture, metalMaterial } from "./materials";
@@ -27,7 +27,7 @@ import {
 } from "../lab";
 import { ApparatusObject, isApparatusType } from "./apparatus";
 import {
-  BalanceObject, DropperObject, JarObject, PhMeterObject, RodObject, SpatulaObject,
+  BalanceObject, DropperObject, JarObject, MagnifierObject, PhMeterObject, RodObject, SpatulaObject,
   SplintObject, ThermometerObject, type ToolCard, type ToolObjectLike,
 } from "./tools";
 import { solidHeap } from "../benchPhysics";
@@ -77,9 +77,19 @@ export interface StageHooks {
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
+/**
+ * 放大镜观察窗：圆形，直径占视口高的 30%（NDC 半径 0.15）。
+ *
+ * 用 NDC 高度定尺寸而不是像素：换分辨率窗口大小比例不变，5× 的像素口径
+ * 由 `renderMagnifier` 按当前主相机缩放反算视场，两者一起才能守住「250/f」。
+ */
+const MAG_R = 0.15;
+const MAG_DIAM_FRAC = MAG_R * 2;
+
 /** 仪器垫上可用取的器具（其余 spot 由各自的专用构造函数建）。 */
 const TOOL_IDS = new Set([
   "electronic_balance", "spatula", "stirring_rod", "digital_thermometer", "ph_meter_pen",
+  "magnifier_50mm",
 ]);
 
 interface VesselRuntime {
@@ -135,6 +145,15 @@ export class LabStage {
   private readonly raycaster = new Raycaster();
   private readonly pointer = new Vector2();
   private readonly benchPlane = new Plane(new Vector3(0, 1, 0), 0);
+  // ── 放大镜像（016 补章）：同场景同材质的第二次渲染，不是 UI 缩放 ──────────
+  private readonly magRT: WebGLRenderTarget;
+  private readonly magCam: OrthographicCamera;
+  private readonly magOverlay = new Scene();
+  private readonly magOverlayCam: OrthographicCamera;
+  /** 圆形视场 = 镜片口径；外圈一道金属环，读作「从镜片里看出去」。 */
+  private readonly magGizmo = new Group();
+  private readonly magPlane: Mesh;
+  private magOn = false;
 
   private readonly bench: BenchBuild;
   private readonly vessels = new Map<string, VesselRuntime>();
@@ -302,6 +321,37 @@ export class LabStage {
 
     this.setupLights();
     this.post = new OutlineComposite(0.5);
+    // 放大镜像：320×320 的离屏渲染 + 屏幕空间一块**圆形**观察窗。只在放大镜对准
+    // 表面皿时渲染，不进常驻队列（`renderMagnifier` 每帧末按需触发）。
+    // 正方形的理由：镜片是圆的，正方形的渲染目标贴到圆形视场上不会把画面拉扁。
+    this.magRT = new WebGLRenderTarget(320, 320);
+    // 视场由 zoom 在每帧按「倍率 = 250/f」反算（见 renderMagnifier），这里只给单位方框
+    this.magCam = new OrthographicCamera(-1600, 1600, 1600, -1600, VIEW.near, VIEW.far);
+    this.magOverlayCam = new OrthographicCamera(-1, 1, 1, -1, -1, 1);
+    this.magPlane = new Mesh(
+      new CircleGeometry(MAG_R, 64),
+      new MeshBasicMaterial({ map: this.magRT.texture, depthTest: false, transparent: true }),
+    );
+    // 镜框：圆视场的边缘那道细环。没有它，一块圆形贴图读起来像「透视叠了个圆」，
+    // 有它才是「透过镜片看」——视场边界正是镜片口径（真实光学里也就该是这样）。
+    const magEdge = new Mesh(
+      new RingGeometry(MAG_R * 0.985, MAG_R * 1.03, 64),
+      new MeshBasicMaterial({ color: "#c9cfd4", depthTest: false, transparent: true, opacity: 0.92 }),
+    );
+    // 渐晕：镜片边缘的光衰减（真实透镜的渐晕），同时把观众的视线收到画面中心——
+    // 窗里是白皿白晶体，没有这一层边缘压暗，整块读起来会像「墙上贴了张白纸」。
+    const vignette1 = new Mesh(
+      new RingGeometry(MAG_R * 0.52, MAG_R, 64),
+      new MeshBasicMaterial({ color: "#1d1f22", transparent: true, opacity: 0.07, depthTest: false }),
+    );
+    const vignette2 = new Mesh(
+      new RingGeometry(MAG_R * 0.84, MAG_R, 64),
+      new MeshBasicMaterial({ color: "#1d1f22", transparent: true, opacity: 0.10, depthTest: false }),
+    );
+    this.magGizmo.add(this.magPlane, vignette1, vignette2, magEdge);
+    this.magGizmo.position.set(0.75, 0.60, 0);
+    this.magGizmo.visible = false;
+    this.magOverlay.add(this.magGizmo);
     this.attachEvents();
     this.resize();
     // DEV 钩子：检漏气泡的可观测性（测试读「此刻可见气泡数」与它们的屏幕位置）
@@ -380,6 +430,7 @@ export class LabStage {
     };
     addVessel("beaker_250ml");
     addVessel("graduated_cylinder_100ml");
+    addVessel("watch_glass_90mm");
 
     // 台面仪器垫上的五件工具：直接放实体模型，拾取后落台（不改状态）
     for (const [toolId, spot] of spots) {
@@ -500,6 +551,7 @@ export class LabStage {
       case "ph_meter_pen": return new PhMeterObject(id, card);
       case "dropper": return new DropperObject(id, card);
       case "wooden_splint": return new SplintObject(id, card);
+      case "magnifier_50mm": return new MagnifierObject(id, card);
       case "reagent_jar": return new JarObject(id, card, shapeFor("reagent_jar", 250));
       default: return null;
     }
@@ -524,7 +576,21 @@ export class LabStage {
     // 有源才可画（验收 7）：判定在纯函数里，测试能直接断言「没有 origin=crystal 就没有晶体」
     const cv = crystalVisualOf(grown, cats);
     if (cv) {
-      vessel.setCrystals(cv.mass_g, cv.d50_mm, cv.color, cv.habit);
+      // 悬浮/沉降与凝胶全部读物理层的 `solidForm`，渲染不改写比例：
+      // 细晶悬着、粗晶沉底是 d50 的后果；`gelled` 时整杯连片，前沿由 φ 推。
+      const sf = item.solidForm;
+      const gelled = sf?.slurry.gelled === true;
+      const phi = sf?.slurry.phi ?? 0;
+      const phiGel = sf?.slurry.phi_gel ?? 0.3;
+      const fillFrontFrac = gelled
+        ? Math.max(0.45, Math.min(1, 0.45 + 0.55 * (phi - phiGel) / Math.max(0.08, 1 - phiGel)))
+        : 1;
+      vessel.setCrystals(cv.mass_g, cv.d50_mm, cv.color, cv.habit, {
+        suspendedG: sf?.settle.reduce((n, s) => n + s.suspended_g, 0) ?? 0,
+        settledG: sf?.settle.reduce((n, s) => n + s.settled_g, 0) ?? 0,
+        gelled,
+        fillFrontFrac,
+      });
     } else {
       vessel.setCrystals(0, 0, "#ffffff", "powder");
     }
@@ -1324,8 +1390,11 @@ export class LabStage {
       const item = state.items.find((i) => i.instance_id === hit.instanceId);
       if (!item) return;
       this.hooks.onSelect(hit.instanceId);
-      // 广口瓶：先按「舀取」处理，位移超阈值才升级为拖拽（同一手势不打架）
-      if (item.kind === "solid_jar") {
+      // 广口瓶，或杯底有晶体的容器：先按「舀取」处理，位移超阈值才升级为拖拽（同一手势不打架）。
+      // 杯底晶体要能被刮出来放到表面皿上，否则「晶体长出来了」只停在原地——看得见、取不出。
+      const scoopable = item.kind === "solid_jar"
+        || item.solids.some((s) => s.origin === "crystal" && s.mass_g > 1e-9);
+      if (scoopable) {
         this.scoop = { id: hit.instanceId, t0: performance.now(), x: e.clientX, y: e.clientY };
         (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
         return;
@@ -1545,6 +1614,7 @@ export class LabStage {
     for (const [, b] of this.burners) b.update(this.timeS);
 
     this.post.render(this.renderer, this.scene, this.camera);
+    this.renderMagnifier();
 
     if (ts - this.lastStatsAt > 500) {
       this.lastStatsAt = ts;
@@ -1729,6 +1799,93 @@ export class LabStage {
     this.post.setDepthRange(VIEW.distance, 3200);
   }
 
+  /**
+   * 放大镜像：把放大镜拖到表面皿上方，视口里出现同一场景的 5× 近距视图。
+   *
+   * 真实光学（D-017-05）：不是换模型、不是贴图放大像素——同一 `scene`、同一材质、
+   * 同一光源，只把正交相机推到透镜处并收紧视场。视场 32 mm 对应 φ50/f50 透镜
+   * 贴近观察的等效视角，1 mm 晶面在 320 px 视口里约 10 px，够数出八面体的 6 个可见面。
+   */
+  private renderMagnifier(): void {
+    const target = this.magnifierTarget();
+    if (!target) {
+      this.magOn = false;
+      this.magGizmo.visible = false;
+      if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__stMagnifier = { on: false };
+      return;
+    }
+    this.magOn = true;
+    this.magGizmo.visible = true;
+    const cam = this.magCam;
+    // ── 观察窗的像素口径：每毫米 40 像素（可读性下限，04 §五）──────────────
+    // 卡上的 `magnification = 250/f = 5×` 是**镜片的光学参数**，但它不能直接当屏幕倍率用：
+    // 主视口 2.5× 时只有 ~2.1 px/mm，再乘 5 也才 12 px/mm——1 mm 晶体的一个面不到 4 px，
+    // 「数可见面」这件事在物理上就没发生，图会拍成一块噪点。屏幕不是眼睛：人眼在 250 mm
+    // 处分辨 1 mm 晶体的六个面靠的是 ~0.02° 的角分辨，等效像素密度远高于这个视口。
+    // 因此观察窗按可读性下限定像素密度（26.7 px/mm ≈ 320 px 看 12 mm 视场），
+    // 镜片的真实倍率仍按卡上参数生成为文案与判据（`__stMagnifier.mag`），两者不互相冒充。
+    const MAG_FOV_MM = 12;
+    cam.zoom = 3200 / MAG_FOV_MM;
+    // 45° 俯视：正对皿底晶面，才有「数得出几个面」这回事。
+    // 对准的是**晶体质心**而不是皿心：12 mm 视场里皿心往往是空皿底，
+    // 对着空地看等于拍了一块白瓷（真实操作里人也会把镜片移到有晶体的位置）。
+    const rt = this.vessels.get(target.dishId);
+    const c = rt?.vessel.crystalCentroid;
+    const fx = target.x + (c?.x ?? 0);
+    const fz = target.z + (c?.z ?? 0);
+    const fy = c?.y ?? 0;
+    cam.position.set(fx, fy + 300, fz + 300);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(fx, fy, fz);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    // 透过镜片看时，镜片与镜框本身不该出现在视场里（真实光学里它们就是视场边界）
+    const magTool = this.tools.get(target.magId);
+    if (magTool) magTool.root.visible = false;
+    this.renderer.setRenderTarget(this.magRT);
+    this.renderer.clear();
+    this.renderer.render(this.scene, cam);
+    this.renderer.setRenderTarget(null);
+    if (magTool) magTool.root.visible = true;
+    const prevAuto = this.renderer.autoClear;
+    this.renderer.autoClear = false;
+    this.renderer.clearDepth();
+    this.renderer.render(this.magOverlay, this.magOverlayCam);
+    this.renderer.autoClear = prevAuto;
+    if (import.meta.env.DEV) {
+      const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === target.magApparatus);
+      const focalMm = ap?.physics?.focal_length_mm ?? 50;
+      (window as unknown as Record<string, unknown>).__stMagnifier = {
+        on: true, x: target.x, z: target.z,
+        fov_mm: MAG_FOV_MM, px_per_mm: 320 / MAG_FOV_MM,
+        // 镜片的光学倍率（卡上参数），与窗内像素密度是两件事
+        mag: 250 / Math.max(1, focalMm),
+      };
+    }
+  }
+
+  /** 放大镜对准的表面皿/结晶皿中心；没有对准就返回 null（移开即消失）。 */
+  private magnifierTarget(): { x: number; z: number; dishId: string; magId: string; magApparatus: string } | null {
+    const items = useLab.getState().items;
+    const mags = items.filter((i) => i.apparatus_id === "magnifier_50mm");
+    if (mags.length === 0) return null;
+    const dishes = items.filter((i) =>
+      i.apparatus_id === "watch_glass_90mm" || i.apparatus_id === "crystallizing_dish_90mm");
+    for (const m of mags) {
+      for (const d of dishes) {
+        // 对准 = 镜片口径与皿口有交叠：皿 R45 + 镜 R25 = 70 mm 是「边缘相切」，
+        // 再留 8 mm 让「镜片压在皿沿上」也成像。再远就是举到别处去了，窗该消失。
+        if (Math.hypot(m.x_mm - d.x_mm, m.z_mm - d.z_mm) < 78) {
+          return {
+            x: d.x_mm, z: d.z_mm, dishId: d.instance_id,
+            magId: m.instance_id, magApparatus: m.apparatus_id,
+          };
+        }
+      }
+    }
+    return null;
+  }
+
   private updateDragFeedback(): void {
     const state = useLab.getState();
     const drag = state.drag;
@@ -1826,6 +1983,8 @@ export class LabStage {
     this.camera.top = halfH;
     this.camera.bottom = -halfH;
     this.camera.updateProjectionMatrix();
+    // 观察窗是圆的：NDC 的 x/y 比例随窗口变，不按 aspect 校正会被拉成椭圆
+    this.magGizmo.scale.set(1 / Math.max(0.2, aspect), 1, 1);
     const lim = this.panLimits();
     this.panX = clamp(this.panX, -lim.x, lim.x);
     this.panY = clamp(this.panY, -lim.down, lim.up);
