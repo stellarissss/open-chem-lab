@@ -12,14 +12,24 @@
 - **证据自证**：凡验收声称用某工具独立对拍，须在代码中真实调用、运行时打印版本与调用指纹、CI 校验一致；黄金用例期望标注来源（独立对拍/权威源快照/解析式）并锚定权威源哈希；关键量纲不变量（体积无关性、浓度十倍 pH 降一）固化为断言（流程见 `03-DocDD-Process.md` 第四节）。
 - **视觉与物理返修的五道门禁**：
   - `rigid-bench`（**刚体世界**）：无头推进 `rapier2d`，断言随机 500 次摆放零重叠、y=200 松手 1 s 落地、撤支撑 0.5 s 下落、拖动碰撞位移 ≥ 20 mm、3 层堆叠静置 5 s 位移 < 2 mm、重心外移倾倒角 > 60° 且洒液量误差 ≤ 2 %、洒液前后物料守恒 ≤ 0.5 %、100 动态 + 60 静态 p95 ≤ 16.7 ms。**与既有 `bench-physics` 分工**：后者测"操作映射"（倾角临界角 / 托里拆利 / 液面水平 / 体积守恒），前者测"世界行为"（支撑 / 碰撞 / 倾覆 / 休眠）；两者互不替代。
-  - `ui-states`（**交互态可辨**）：无头截图 + 像素采样；25 % 缩放下选中 / 悬停 / 非法落点三态两两像素差 ≥ 0.5 %，阈值写入 `tests/ui/states.config.json`。只改透明度或自发光的实现在此失败。
+  - `ui-states`（**交互态可辨**）：无头截图 + 像素采样；**默认视口（1600×1000、zoom=1、不放大）**下未选中 / 悬停 / 选中 / 非法落点四态两两像素差 ≥ 0.5 %，并保留最小视野（zoomMin=0.6，旧稿称 25 %）第二道；阈值写入 `tests/ui/states.config.json`。只改透明度或自发光的实现在此失败。
   - `ui-cabinet`（**取用层几何**）：收起态拉手 `x + w = innerWidth`（≤ 1 px）、展开面板宽 320 ± 1 且 `x ≥ innerWidth/2 + 100`、卡片 140 × 120 ± 1、缩略图区 72 ± 1、常用架 ≤ 6 瓶且格心 ≥ 120 mm、拉手中心与柜体中心误差 ≤ 2 px。
   - `thumb-coverage`（**缩略图覆盖**）：每个试剂与器材都有缩略图条目、渲染尺寸 ≥ 72 px、颜色来自事实层（无色试剂 B − R ≤ 5）；出现"每个瓶子都有颜色"即判定兜底染色。
   - `no-dev-info`（**开发信息不上屏**）：扫描 DOM 可见文本与 HUD 常量，不得出现 `HTTP \d{3}`、`vessel-\d`、`reagent-\d`、`ruleset `、WS 原始状态；主视图无版权行，`#about` 内可见 LGPL-3.0 与逐项资产署名。
   - **落点与运行方式**（`docs/arch/gates.md` 与 `package.json` 同源）：
     - `pnpm validate:rigid` → `tests/bench-rigid/rigid.test.mjs`：**已接入 CI**（build job）。纯 `tsx`，无浏览器。
     - `pnpm validate:ui-catalog` → `tests/ui/cabinet.test.mjs`：**已接入 CI**（build job）。从 `content/rules/**` 装配真实目录，断言六字段检索、拼音首字母、`H2SO4`/`H₂SO₄` 等价、分组排序、收藏置顶。
-    - `pnpm validate:ui` → `tests/ui/{coverage.mjs,states.mjs,pixels.mjs}` + `tests/bench-rigid/overlap.mjs`（`pixels.mjs` 在 25% 缩放下比对四态，阈值 `states.config.json`）：**浏览器门禁，已接入 CI `ui-validate` job**：安装 Playwright 1.58.1 + Chromium + Xvfb，起 gateway 与 vite 后跑全套；本地同样可跑（需 `xvfb-run`）。
-    - 截图基线由 `tests/visual-baseline/capture-return.mjs`（39–46）与 `capture.mjs`（01–38）产出，`repro-check.mjs` 守可复现性。
+    - `pnpm validate:ui` → `tests/ui/{coverage.mjs,states.mjs,pixels.mjs,material.mjs,default-view.mjs,hud.mjs,detail-no-clip.mjs,shelf-variety.mjs,thumb-recognizable.mjs}` + `tests/bench-rigid/overlap.mjs`（`pixels.mjs` 默认视口比对四态，阈值 `states.config.json`）：**浏览器门禁，已接入 CI `ui-validate` job**：安装 Playwright 1.58.1 + Chromium + Xvfb，**起 solver-worker（8765）+ gateway + vite**，以 `ST_REQUIRE_NO_DEGRADED=1` 跑全套并 `tee /tmp/validate-ui.log`，随后 `node tests/ui/no-red.mjs --log` 审计日志；本地同样可跑（需 `xvfb-run`，无 solver 时 `states.mjs` 逐条打印 `[degraded]` 并允许退出码 0，但严格模式/CI 要求 `degraded=0`）。
+    - `pnpm validate:ui-no-red` → `tests/ui/no-red.mjs`：分类器自检（降级/致命/忽略、聚合计数）+ `--log` 日志审计（503 行必须带 `[degraded]`、不得有 `[fatal]`、summary 计数与逐条记录一致）。
+    - 截图基线由 `tests/visual-baseline/capture-return.mjs`（39–52）与 `capture.mjs` 等（01–38）产出；`repro-check.mjs` 守纯函数逐位可复现（含扰动自检）与**黄金截图 39–52 的 sha256 指纹锁**（`golden-sha256.json` 记录 sha256 + 字节数，逐张校验存在/字节数/哈希并内置篡改自检；刷新命令 `capture-return.mjs && lock-golden.mjs --write`，重拍须经人工审批后重新锁定）。01–38 为 2026-12-13 历史帧，其采集编排与现几何/口径脱节，待独立后续任务重排刷新（见续跑规格 §状态偏差 #2 与 `tests/visual-baseline/REPORT.md` 第十二章）。
+- **质量续跑返修的门禁（V25–V31，2026-12-14）**：
+  - `ci/ui-no-red`（V25）：`ui-validate` 全流程退出码 0；`tests/ui/console-classify.mjs` 把 console error 分为 `ignore`(404) / `degraded`(solver 不可用 503 等外部降级) / `fatal`（其余页面错误），降级项**逐条打印** `[degraded] ×N …`，`states.mjs` 输出结构化 summary；严格模式 `ST_REQUIRE_NO_DEGRADED=1` 要求 `degraded=0`。禁止静默吞错。
+  - `ui/material-baseline`（V26）：`tests/ui/material.mjs` —— 玻璃为 `MeshPhysicalMaterial` 且 `clearcoat > 0`、低粗糙（滴管细管 opacity 0.35、depthWrite true）；台面/柜体/隔板/背景上屏像素与 `04` §4.3 令牌 CIE76 ΔE ≤ 12；令牌三处同源（`04` §4.3 ↔ `materials.ts` TOKEN ↔ `style.css`）。
+  - `ui/default-view`（V27）：`tests/ui/default-view.mjs` —— 默认视口不缩放下从真实像素取证：选中描边相对背景对比度 ≥ 4.5:1、四角句柄可见、接地光环可辨（阈值 `states.config.json#defaultView`）。
+  - `ui/no-hud-noise`（V28）：`tests/ui/hud.mjs` —— 空闲态 `.hud-bottom` 子节点与 `.hud-tip` 均为 0；选中态无常驻底部操作条，操作浮标距选中件 ≤ 220 px 且不落底部中央；读数收起图标 `x + w = 视口宽 ± 1 px`（隐藏面板不占布局宽度）。
+  - `ui/thumb-recognizable`（V29）：`tests/ui/thumb-recognizable.mjs` —— 22 件回落线稿缩略图在 72 px 渲染下描边 ≥ 1.0 px、墨迹 span、覆盖率、路径长度、图元数达标；表面皿 / 结晶皿 / 毛玻璃片另须 ≥ 2 连通墨迹分量（禁止单线/单弧）。
+  - `ui/detail-no-clip`（V30）：`tests/ui/detail-no-clip.mjs` —— 试剂详情卡 `scrollWidth ≤ clientWidth`、底部动作按钮完整落在卡片与视口内。
+  - `ui/shelf-variety`（V31）：`tests/ui/shelf-variety.mjs` —— 6 瓶收藏至少 3 种视觉签名（瓶型/类别色/色环），标签贴图可读（宽 ≥ 128 px、墨迹占比 ≥ 2%）。
+  - **像素工具**：`tests/ui/{png.mjs,pixel-diff.py}` 为纯标准库 PNG 解码（zlib + 5 种行滤波），不引入 Pillow/新 npm 依赖。阈值集中在 `tests/ui/states.config.json`。
 - **起 gateway 的作业必须先构建协议包**：`@st/protocol` 的 `main` 指向 `dist/index.js`，而 `dist` 不入库；任何 `pnpm install` 后直接起 gateway/tsx 的作业（CI 或本地）都要先跑 `pnpm --filter @st/protocol build`，否则表现为 `ERR_MODULE_NOT_FOUND`、再被误读成「服务起不来」。全链路 e2e 另要求子进程日志落盘（`/tmp/st-e2e-logs/`），失败时打印尾部，不把 stdout/stderr 丢进 `DEVNULL`。
 - **doc-hygiene 门禁能力边界**：该门禁只做**字面/结构级**检查（过程痕迹词、spec 状态单一、「状态：X」四态词、§5.1 现行实体 ↔ `schemas/` 对应、`AGENTS.md` 焦点不得指向已封存切片、`04` §10.1 引用的黄金截图必须存在）；**语义级矛盾**（目标冒充现状、跨文档状态语气不一致、承诺与实现脱节）不在其能力内，门禁绿 ≠ 文档语义自洽——后者靠 `03-DocDD-Process.md` 2.3 回写前查漏与人工审查守门。
