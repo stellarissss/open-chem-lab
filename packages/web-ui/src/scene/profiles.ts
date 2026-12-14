@@ -114,6 +114,34 @@ export function wallBand(
   return g;
 }
 
+/**
+ * 玻璃高光条（04 §4.1「玻璃高光条 / 边缘亮边」）：器壁右前侧的一条窄弧带。
+ *
+ * 主光在右前上（DirectionalLight 240,1700,640），真实玻璃的反射亮条就该落在
+ * 器壁的右前侧（a≈1.0 rad：x=cos>0 偏右、z=sin>0 朝玩家）——放到正中会读成
+ * 「白纸条贴在瓶子中间」，放到左侧则与主光方向打架。
+ *
+ * 只做几何，淡入淡出交给 `glassHighlightTexture()`：横向高斯 + 纵向两段收边，
+ * 亮条才不会在器口/瓶底被切出一条硬边。**不写深度**（depthWrite false），
+ * 也不进轮廓 pass（调用方设 layer 1）——否则这条亮带会被描成两道竖线。
+ */
+export function glassHighlightBand(
+  shape: VesselShape,
+  opts: { topMm?: number; widthRad?: number } = {},
+): BufferGeometry {
+  const top = Math.min(shape.height_mm, opts.topMm ?? shape.height_mm * 0.94);
+  const width = opts.widthRad ?? 0.34;
+  const center = 1.02; // 右前侧（主光方向）
+  return wallBand(shape, {
+    offsetMm: 0.55,
+    phiStart: center - width / 2,
+    phiLength: width,
+    radialSegs: 8,
+    rows: 24,
+    topMm: top,
+  });
+}
+
 /** 内腔半径（mm）随液面高度变化——液体体积↔高度积分的被积函数。 */
 export function innerRadiusAt(shape: VesselShape, y: number): number {
   if (shape.kind === "box") {
@@ -469,6 +497,97 @@ export function cylinder100(): LatheShape {
     [R - wall + 1.4, 250],
   ];
   return { kind: "lathe", shell, cavity, height_mm: H, width_mm: R * 2, mouthRadius_mm: R - wall, capacity_mL: 100, baseThickness_mm: base + 1.4 };
+}
+
+/**
+ * 常用架收藏瓶：**按试剂类别取的瓶型**（04 §六 类别色 + §3.2「6 瓶按类别区分」）。
+ *
+ * 按实验室的**真实惯例**分：
+ *   酸  → 细口瓶 + 磨口玻璃塞（酸不会咬玻璃塞，而碱会把手在磨口的玻璃塞黏死）
+ *   碱  → 细口瓶 + 橡胶塞（真实实验室就是这么装的）
+ *   指示剂 → 滴瓶（酚酞/甲基橙本来就是滴瓶，细颈 + 胶头滴管帽）
+ *   盐 / 溶剂 → 标准细口瓶
+ *
+ * **尺寸回到真实 250 mL 试剂瓶**：φ60 × 总高 ≤ 101.2（含瓶塞）——04 §3.2「瓶外径 60」。
+ * 上一轮为迁就默认视口（上排 y=600、相机中心 y=96）把瓶压到 φ46×66：高宽比 1.25 的
+ * 「小样瓶」，标签只剩 38 mm 高，1600×1000 下字掉到 7 px。那是取景的问题，不是瓶的问题。
+ * 本轮把上排降到 540、相机中心抬到 140（见 world.ts），φ60 锥形细口瓶的瓶顶在屏幕上
+ * 落在 y≈59 px（HUD 顶条 46 px 之下、留 13 px 余量），瓶身因此能按真实比例来：
+ *   酸 94 + 磨口塞 7.2 = 101.2 ／ 碱 92 + 橡胶塞 9.1 = 101.1
+ *   指示剂 84 + 胶头 14.6 = 98.6 ／ 盐·溶剂 94 + 磨口塞 7.2 = 101.2
+ *   （瓶顶 y=641.2 → 屏幕 y≈61 px，离 HUD 顶条下沿 15 px）
+ * 四只瓶仍是同一套差别：肩高 / 颈粗 / 瓶塞 / 瓶颈色环——器型差异是真的，不是换色。
+ * 瓶塞与色环由 bench.ts 按同一份轮廓装上去。
+ */
+export interface ReagentBottleShape extends LatheShape {
+  /** 瓶塞/瓶帽类型：玻璃磨口塞 / 橡胶塞 / 滴管胶头 */
+  closure: "ground-glass" | "rubber" | "dropper";
+  /** 瓶塞从哪个高度起（mm），也是瓶身轮廓的顶 */
+  closureY: number;
+  /** 瓶颈外半径（色环与瓶塞按它定位） */
+  neckOuterR: number;
+  /** 曲面标签的上沿（mm）：压在肩下 2 mm，随各瓶肩高走 */
+  labelTopMm: number;
+  /** 曲面标签的下沿（mm） */
+  labelBottomMm: number;
+}
+
+function bottleBase(R: number, H: number, neckR: number, shoulderY: number, wall: number, base: number): LatheShape {
+  const shell: Array<[number, number]> = [
+    [0, base],
+    [R - wall - 4, base],
+    [R - wall, base + 3],
+    [R - wall, shoulderY - 2],
+    [R - wall - (R - wall - neckR) * 0.72, shoulderY + (H - shoulderY) * 0.55],
+    [neckR, H - 4],
+    [neckR + 0.6, H - 1.2],
+    [neckR + 1.4, H],
+    [neckR + 2.0, H],
+    [neckR + 1.2, H - 3],
+    [neckR + 0.2, H - 6],
+    [neckR + 0.2, shoulderY + (H - shoulderY) * 0.55],
+    [R, shoulderY],
+    [R, 4],
+    [R - 3, 0.8],
+    [0, 0],
+  ];
+  const cavity: Array<[number, number]> = [
+    [0, base],
+    [R - wall - 4, base],
+    [R - wall, base + 3],
+    [R - wall, shoulderY - 2],
+    [R - wall - (R - wall - neckR) * 0.72, shoulderY + (H - shoulderY) * 0.55],
+    [neckR - 1.4, H - 4],
+    [neckR - 1.4, H],
+  ];
+  return {
+    kind: "lathe", shell, cavity, height_mm: H, width_mm: R * 2,
+    mouthRadius_mm: neckR - 1.4, capacity_mL: 250, baseThickness_mm: base,
+  };
+}
+
+export function reagentBottleAcid(): ReagentBottleShape {
+  // 细口平肩瓶：φ60 × 94、肩高 80、颈 φ22；瓶塞另画（磨口玻璃塞，总高 101.2）
+  const s = bottleBase(30, 94, 11, 80, 2.0, 2.6);
+  return { ...s, closure: "ground-glass", closureY: 94, neckOuterR: 12.9, labelTopMm: 66, labelBottomMm: 10 };
+}
+
+export function reagentBottleBase(): ReagentBottleShape {
+  // 细口圆肩瓶：φ60 × 92、肩高 76、颈略粗 φ24（橡胶塞要压得住），总高 101.1
+  const s = bottleBase(30, 92, 12, 76, 2.0, 2.6);
+  return { ...s, closure: "rubber", closureY: 92, neckOuterR: 13.8, labelTopMm: 62, labelBottomMm: 10 };
+}
+
+export function reagentBottleDropper(): ReagentBottleShape {
+  // 滴瓶：φ60 × 84、矮肩 68 + φ18 细颈 + 胶头滴管帽（酚酞/甲基橙这类指示剂就是滴瓶），总高 98.6
+  const s = bottleBase(30, 84, 9, 68, 2.0, 2.6);
+  return { ...s, closure: "dropper", closureY: 84, neckOuterR: 10.7, labelTopMm: 54, labelBottomMm: 10 };
+}
+
+export function reagentBottleSalt(): ReagentBottleShape {
+  // 盐/溶剂：标准细口瓶（与 §三 的 reagentBottle250 同族：φ60 × 94，总高 101.2）
+  const s = bottleBase(30, 94, 11, 78, 2.0, 2.6);
+  return { ...s, closure: "ground-glass", closureY: 94, neckOuterR: 12.7, labelTopMm: 64, labelBottomMm: 10 };
 }
 
 /** 试剂瓶 250 mL：φ60 × 110，圆肩 + 细颈 + 磨口塞（真实试剂瓶是旋转体，不是方柱）。 */

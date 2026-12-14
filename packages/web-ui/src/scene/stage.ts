@@ -12,7 +12,7 @@ import {
   Scene, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, SRGBColorSpace,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { TOKEN, backgroundTexture, glassMaterial, labelTexture, metalMaterial } from "./materials";
+import { DERIVED, TOKEN, backgroundTexture, glassMaterial, labelTexture, metalMaterial } from "./materials";
 import { BENCH, SCENE_EXTENT, SHELF_LOWER_Y, VIEW } from "./world";
 import { buildBench, buildFavoritesGroup, nearestBottle, type BenchBuild, type ShelfReagent } from "./bench";
 import { VesselObject } from "./vessel";
@@ -209,6 +209,12 @@ export class LabStage {
   private badgeTex: CanvasTexture | null = null;
   private badgeText = "";
   private badgeAspect = 1;
+  /**
+   * DOM 贴标（`.scene-label`）此刻是否可见。两处都是「名称 + 读数」的同一块信息，
+   * 同时出现就是同一行字在一帧里印两遍（P2-5）。面板可见 → 3D 徽章让位；
+   * 面板因模式隐藏（dragging / pouring）→ 徽章补位，选中件头顶始终有名字。
+   */
+  private labelVisible = false;
   /** 悬停填充面（04 §七：轮廓 2 px + 青色 15% 填充） */
   private hoverFill!: Mesh;
   /** 台面实体与玻璃碎片的二维刚体世界（rapier2d）；台面 + 两侧挡边在构造时建好 */
@@ -280,6 +286,8 @@ export class LabStage {
   private selFrame = new Group();
   private selBars: Mesh[] = [];
   private selHandles: Mesh[] = [];
+  /** 句柄的浅色衬底（与 selHandles 一一对应，只服务可辨性） */
+  private selHalos: Mesh[] = [];
   private hoverFrame = new Group();
   private hoverBars: Mesh[] = [];
   /** 舀取手势：按住广口瓶蓄积，指针位移超阈值则转为拖拽。 */
@@ -317,6 +325,7 @@ export class LabStage {
     this.camera.lookAt(0, 0, 0);
 
     this.scene.background = backgroundTexture();
+    this.setupLights();
     this.bench = buildBench(reagents);
     this.scene.add(this.bench.group);
     this.scene.add(this.overlays);
@@ -345,12 +354,17 @@ export class LabStage {
     this.overlays.add(this.dragBadge);
     this.overlays.add(this.dragGhost);
 
-    // 选中框：四条 2 px 边 + 四角 8×8 句柄。用薄矩形而不是 Line（WebGL 的 linewidth
+    // 选中框：四条 2 px 边 + 四角句柄。用薄矩形而不是 Line（WebGL 的 linewidth
     // 在多数驱动上恒为 1 px，写 2 也没用）；depthTest false 保证不被液体/玻璃盖住。
-    // accent 的墨绿在米色台面 + ACES 色调映射下接近黑，看起来像容器自带的描边；
-    // 提亮到 #3aa87a 才读得出「这是选中框」（DOM 层仍用 --accent 保持同一色相）
+    //
+    // 颜色（P1-1「测试可见、玩家不可见」的根因）：上一版取 --accent 提亮 20% 的 #3aa87a，
+    // 压在浅台面 #d9d2c4 上只有 1.98:1 —— 肉眼等于没有。现在用 DERIVED.accentStrong
+    // (#1b5238)：同色相、相对亮度 0.087，对 #d9d2c4 = 6.04:1、对墙 #eef0ea = 7.91:1，
+    // 过 B2/V27 的 4.5:1。并关掉 tone mapping（toneMapped:false）——
+    // 否则同一支墨绿经 ACES 压缩后亮度会漂，对比度算不准也画不稳。
     const frameMat = () => new MeshBasicMaterial({
-      color: new Color("#3aa87a"), transparent: true, depthTest: false, depthWrite: false,
+      color: new Color(DERIVED.accentStrong), transparent: true, depthTest: false, depthWrite: false,
+      toneMapped: false,
     });
     for (let i = 0; i < 4; i++) {
       const bar = new Mesh(new PlaneGeometry(1, 1), frameMat());
@@ -359,12 +373,24 @@ export class LabStage {
       this.selFrame.add(bar);
       this.selBars.push(bar);
       const hb = new Mesh(new PlaneGeometry(1, 1), frameMat());
-      hb.renderOrder = 21;
+      hb.renderOrder = 23;
       hb.visible = false;
       this.selFrame.add(hb);
       this.selHandles.push(hb);
-      const hbar = new Mesh(new PlaneGeometry(1, 1), frameMat());
-      (hbar.material as MeshBasicMaterial).opacity = 0.55;
+      // 句柄的浅色衬底：深色方块压在深色瓶身上会消失（「句柄可见」是命中优先级的可见依据）。
+      // 双色（衬底 + 实心）在明暗两种底上都读得出来，且句柄尺寸可辨。
+      const halo = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({
+        color: new Color(DERIVED.accentPaper), transparent: true, opacity: 0.95,
+        depthTest: false, depthWrite: false, toneMapped: false,
+      }));
+      halo.renderOrder = 22;
+      halo.visible = false;
+      this.selFrame.add(halo);
+      this.selHalos.push(halo);
+      const hbar = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({
+        color: new Color(TOKEN.accent), toneMapped: false, depthTest: false, depthWrite: false,
+        transparent: true, opacity: 1,
+      }));
       hbar.renderOrder = 19;
       hbar.visible = false;
       this.hoverFrame.add(hbar);
@@ -432,8 +458,7 @@ export class LabStage {
       this.bubbleState.push({ life: 0, vy: 0, life0: 1.6, size: 1 });
     }
 
-    this.setupLights();
-    this.post = new OutlineComposite(0.5);
+    this.post = new OutlineComposite(1);
     // 放大镜像：320×320 的离屏渲染 + 屏幕空间一块**圆形**观察窗。只在放大镜对准
     // 表面皿时渲染，不进常驻队列（`renderMagnifier` 每帧末按需触发）。
     // 正方形的理由：镜片是圆的，正方形的渲染目标贴到圆形视场上不会把画面拉扁。
@@ -486,39 +511,45 @@ export class LabStage {
     const pmrem = new PMREMGenerator(this.renderer);
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = env.texture;
-    this.scene.environmentIntensity = 0.32;
+    // 04 §4.2：RoomEnvironment 做 PMREM、envMapIntensity 1.0。上一版压到 0.32——
+    // 环境光只剩 1/3，玻璃的 clearcoat 高光与金属的反射全被抹平（P0-2「没有材质层次」）。
+    this.scene.environmentIntensity = 0.08;
     pmrem.dispose();
 
-    this.scene.add(new AmbientLight(new Color("#f4f6f0"), 0.22));
-    this.scene.add(new HemisphereLight(new Color("#f8faf4"), new Color("#c9c0ae"), 1.0));
+    // 灯全用**中性白**：上一版主光 #fff7ea ×2.05 把台面推到 (241,228,198)，
+    // 离令牌 #d9d2c4 差一条街（整幅画面发米黄，P0-2）。颜色由材质给，灯只给亮度。
+    this.scene.add(new AmbientLight(new Color("#f4f4f4"), 0.13));
+    this.scene.add(new HemisphereLight(new Color("#f8f8f8"), new Color("#b8b8b8"), 0.58));
 
-    const key = new DirectionalLight(new Color("#fff7ea"), 2.05);
-    key.position.set(480, 1900, 1100);
+    const key = new DirectionalLight(new Color("#ffffff"), 1.42);
+    key.position.set(240, 1700, 640);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
-    key.shadow.camera.left = -1000;
-    key.shadow.camera.right = 1000;
-    key.shadow.camera.top = 900;
-    key.shadow.camera.bottom = -900;
+    // 阴影相机要盖住整面背板（x±800、y 0…780）与台面：上一版 ±1000/±900 在
+    // 斜光下会在背板上切出一条明暗分界线（「墙上有一块亮斑」）。留足余量。
+    key.shadow.camera.left = -1500;
+    key.shadow.camera.right = 1500;
+    key.shadow.camera.top = 1300;
+    key.shadow.camera.bottom = -1100;
     key.shadow.camera.near = 200;
     key.shadow.camera.far = 3600;
     key.shadow.bias = -0.0006;
     key.shadow.normalBias = 1.6;
-    key.shadow.radius = 3;
-    // 阴影不压死：架板在台面上留一层柔和暗部即可（04 §4.2）
-    key.shadow.intensity = 0.55;
+    key.shadow.radius = 4;
+    // 阴影是「接触感」的主要来源（04 §4.2：阴影透明度 0.18–0.25）：太淡等于没接地
+    key.shadow.intensity = 0.62;
     this.scene.add(key);
 
-    const fill = new DirectionalLight(new Color("#eaf2ff"), 0.5);
+    const fill = new DirectionalLight(new Color("#ffffff"), 0.45);
     fill.position.set(-900, 600, 700);
     this.scene.add(fill);
 
-    const rim = new DirectionalLight(new Color("#ffffff"), 0.38);
+    const rim = new DirectionalLight(new Color("#ffffff"), 0.85);
     rim.position.set(-200, 900, -1000);
     this.scene.add(rim);
 
-    // 正面补光：抬亮台面与器皿正立面，避免玻璃在低照度下退化为灰板
-    const front = new DirectionalLight(new Color("#fffdf6"), 0.26);
+    // 正面补光：抬亮柜体正立面（竖直面拿不到主光的 N·L）与器皿正立面
+    const front = new DirectionalLight(new Color("#ffffff"), 1.32);
     front.position.set(120, 260, 1600);
     this.scene.add(front);
   }
@@ -883,27 +914,29 @@ export class LabStage {
     const canvasH = this.renderer.domElement.clientHeight || 1;
     const pxPerMm = canvasH / (VIEW.height / this.camera.zoom);
     const t = 2 / pxPerMm;
-    const hs = 8 / pxPerMm;
+    // 04 §七 写的是 8×8 px 句柄；8 px 在 1600×1000 默认视口下只是一个 8 px 色点，
+    // 且压在深色瓶身上会消失（P1-1：「句柄几乎看不出」）。抬到 11 px 实心 + 15 px 浅色衬底，
+    // 尺寸与命中优先级的可见依据一起成立。见回报「文档改动建议」。
+    const hs = 11 / pxPerMm;
+    const halo = 15 / pxPerMm;
     const inset = 2 / pxPerMm;
 
     const badDrop = st.mode === "dragging" && !!st.drag && !st.drag.valid;
 
     const draw = (id: string | null, bars: Mesh[], handles: Mesh[], withHandles: boolean, group: Group): void => {
-      if (!id) {
+      const hideAll = (): void => {
         bars.forEach((b) => { b.visible = false; });
         handles.forEach((h) => { h.visible = false; });
-        if (withHandles) this.badgeMesh.visible = false;
-        else this.hoverFill.visible = false;
-        return;
-      }
+        if (withHandles) {
+          this.badgeMesh.visible = false;
+          this.selHalos.forEach((h) => { h.visible = false; });
+        } else {
+          this.hoverFill.visible = false;
+        }
+      };
+      if (!id) { hideAll(); return; }
       const item = st.items.find((i) => i.instance_id === id);
-      if (!item) {
-        bars.forEach((b) => { b.visible = false; });
-        handles.forEach((h) => { h.visible = false; });
-        if (withHandles) this.badgeMesh.visible = false;
-        else this.hoverFill.visible = false;
-        return;
-      }
+      if (!item) { hideAll(); return; }
       const shape = shapeOf(item);
       const w = item.kind === "heater" ? 95 : shape.width_mm;
       const h = item.kind === "heater" ? 130 : shape.height_mm;
@@ -922,10 +955,12 @@ export class LabStage {
       bottom.position.set(0, 0, 0); bottom.scale.set(w, t, 1);
       left.position.set(-w / 2, h / 2, 0); left.scale.set(t, h, 1);
       right.position.set(w / 2, h / 2, 0); right.scale.set(t, h, 1);
+      // 选中用深一档的 accentStrong（对浅底 6.04:1）；悬停用令牌原色 accent
+      const stroke = withHandles ? (badDrop ? TOKEN.danger : DERIVED.accentStrong) : TOKEN.accent;
       bars.forEach((b) => {
         b.visible = true;
         // 非法落点时外框转红：地面红区会被器材本体盖住大半，框不变色就看不出「放不下」
-        (b.material as MeshBasicMaterial).color.set(withHandles && badDrop ? "#c0392b" : "#3aa87a");
+        (b.material as MeshBasicMaterial).color.set(stroke);
       });
 
       if (!withHandles) {
@@ -934,7 +969,8 @@ export class LabStage {
         this.hoverFill.visible = true;
       }
 
-      // 名称徽章：只在选中态出现，贴在包围盒上沿内侧
+      // 名称徽章：只在选中态出现，贴在包围盒上沿内侧。
+      // DOM 贴标可见时让位（同一标签只显示一处，04 §七/§八），贴标隐藏的模式下补位。
       if (withHandles) {
         this.setBadgeText(item.label);
         const bh = 18 / pxPerMm;
@@ -943,18 +979,31 @@ export class LabStage {
         const gap = 4 / pxPerMm;
         this.badgeMesh.position.set(0, h + gap + bh / 2, 1);
         this.badgeMesh.scale.set(bw, bh, 1);
-        this.badgeMesh.visible = true;
+        this.badgeMesh.visible = !this.labelVisible;
       } else {
         this.badgeMesh.visible = false;
       }
 
       handles.forEach((hd, i) => {
-        if (!withHandles) { hd.visible = false; return; }
+        const hb = this.selHalos[i];
+        if (!withHandles) {
+          hd.visible = false;
+          if (hb) hb.visible = false;
+          return;
+        }
         const sx = i % 2 === 0 ? -1 : 1;
         const sy = i < 2 ? -1 : 1;
-        hd.position.set(sx * (w / 2 - inset), h / 2 + sy * (h / 2 - inset), 0);
+        const px = sx * (w / 2 - inset);
+        const py = h / 2 + sy * (h / 2 - inset);
+        hd.position.set(px, py, 0);
         hd.scale.set(hs, hs, 1);
         hd.visible = true;
+        (hd.material as MeshBasicMaterial).color.set(badDrop ? TOKEN.danger : DERIVED.accentStrong);
+        if (hb) {
+          hb.position.set(px, py, -0.5);
+          hb.scale.set(halo, halo, 1);
+          hb.visible = true;
+        }
       });
     };
 
@@ -2449,6 +2498,16 @@ export class LabStage {
   }
 
   getZoom(): number { return this.zoom; }
+
+  /**
+   * DOM 贴标（`.scene-label`）可见性同步：贴标可见 → 3D 名称徽章隐藏，反之补位。
+   * 同一件选中容器在屏幕上只印一次名字（P2-5「烧杯 250 mL」双显）。
+   */
+  setLabelVisible(on: boolean): void {
+    if (this.labelVisible === on) return;
+    this.labelVisible = on;
+    this.updateSelectionFrame();
+  }
 
   /**
    * 调试/黄金截图用：直接把视图设到确定的位置。

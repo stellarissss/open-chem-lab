@@ -92,6 +92,36 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
 .nearby-action--heat:hover { background: #a3521c; }
 @keyframes nearby-in { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; } }
 
+/* ---------- 选中件就近浮标（04 §八：操作按钮只在手指附近出现） ----------
+   取代旧版底部常驻「已选中 · … / 移除（Delete）」操作条：
+   空闲（无选中）时它根本不存在，选中后也只贴在选中件旁边，不占底部中央。 */
+.select-float {
+  position: absolute; left: 0; top: 0; z-index: 8;
+  display: flex; align-items: center; gap: 4px;
+  padding: 4px; border-radius: 12px;
+  background: var(--hud-bg); color: var(--hud-ink);
+  border: 1px solid rgba(47,107,79,0.9);
+  box-shadow: 0 6px 18px rgba(20,30,24,0.28);
+  pointer-events: auto;
+  animation: nearby-in 0.14s ease-out;
+}
+.select-float button {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 6px 10px; border-radius: 9px; cursor: pointer;
+  font: inherit; font-size: 12px; letter-spacing: 0.02em;
+  color: var(--hud-ink); background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.18);
+  white-space: nowrap;
+}
+.select-float button:hover { background: rgba(47,107,79,0.9); border-color: rgba(47,107,79,0.95); }
+.select-float .select-float__remove { background: rgba(47,107,79,0.55); border-color: rgba(47,107,79,0.85); }
+.select-float .select-float__remove:hover { background: #2f6b4f; }
+.select-float kbd {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px;
+  padding: 1px 4px; border-radius: 4px; background: rgba(255,255,255,0.14);
+  color: rgba(244,241,234,0.86);
+}
+
 /* ---------- 底部提示 ---------- */
 .hud-bottom {
   /* 底部给器材柜的抽屉拉手让位（44 px），否则拉手会盖住提示胶囊 */
@@ -130,9 +160,13 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
 }
 
 /* ---------- 右侧抽屉 ---------- */
+/* 收起态：面板是绝对定位（不在文档流），所以图标条的后缘就是视口右缘
+   `x + w = 视口宽`（04 §八、V28）。旧实现把面板留在 flex 流里再 translateX(100%)，
+   面板仍占 320 px，把图标顶到 x+w = 视口宽 − 320。 */
 .drawer {
   position: absolute; top: 58px; right: 0; bottom: 56px; z-index: 7;
-  display: flex; align-items: stretch; pointer-events: none;
+  display: flex; align-items: flex-start; justify-content: flex-end;
+  pointer-events: none;
 }
 .drawer__tab {
   pointer-events: auto; align-self: flex-start; margin-top: 8px;
@@ -142,14 +176,37 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
   transition: transform 0.18s ease;
 }
 .drawer__tab:hover { color: var(--accent); }
+/* 面板高度随内容（max-height 100%，内部滚动）：没数据时是一张紧凑引导卡，
+   不是一张撑满整屏的空白面板（续跑规格 P2-3 / 04 §八「内容不得横向裁切」）。 */
 .drawer__panel {
-  pointer-events: auto; width: 320px; overflow-y: auto; overflow-x: hidden;
+  pointer-events: auto; position: absolute; top: 0; right: 0;
+  width: 320px; max-height: 100%; height: auto;
+  overflow-y: auto; overflow-x: hidden;
   padding: 12px; background: rgba(250,248,241,0.97); border-left: 1px solid #d8d0c0;
-  transform: translateX(100%); transition: transform 0.2s ease; box-shadow: -6px 0 24px rgba(40,36,28,0.08);
+  border-radius: 10px 0 0 10px;
+  transform: translateX(100%); transition: transform 0.2s ease, visibility 0s linear 0.2s;
+  visibility: hidden;
+  box-shadow: -6px 0 24px rgba(40,36,28,0.08);
 }
-.drawer--open .drawer__panel { transform: translateX(0); }
+.drawer--open .drawer__panel { transform: translateX(0); visibility: visible; transition: transform 0.2s ease, visibility 0s linear 0s; }
+.drawer__panel { scrollbar-width: thin; scrollbar-color: #d3cab7 transparent; }
+.drawer__panel::-webkit-scrollbar { width: 6px; }
+.drawer__panel::-webkit-scrollbar-thumb { background: #d3cab7; border-radius: 3px; }
 .drawer--open .drawer__tab { transform: translateX(-320px); }
 .drawer--open { pointer-events: auto; }
+
+/* 读数抽屉空态：给明确引导，不留大片空白（续跑规格 P2-3） */
+.panel--empty h2 { margin: 0 0 6px; font-size: 14px; }
+.panel--empty p { margin: 0 0 8px; font-size: 13px; color: #4c5348; line-height: 1.5; }
+.drawer__tips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.drawer__tips li {
+  font-size: 12px; line-height: 1.45; color: #6f6a5c;
+  padding-left: 12px; position: relative;
+}
+.drawer__tips li::before {
+  content: ""; position: absolute; left: 0; top: 7px;
+  width: 4px; height: 4px; border-radius: 50%; background: var(--accent);
+}
 
 /* ---------- 面板（物种/温度） ---------- */
 .panel { background: transparent; padding: 0; }
@@ -379,28 +436,56 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
 .cab__star:hover { background: #f3efe4; color: #8a5a12; }
 .cab__star.is-on { color: #c98a12; }
 
-/* 详情卡：右侧，不遮挡网格（04 §3.8） */
+/* 详情卡：右侧，不遮挡网格（04 §3.8）
+   布局 = 固定底部动作区 + 可滚动信息区（V30 / P2-2）：
+   旧版整卡 overflow-y:auto，卡片高只有 250 px 而内容（缩略图 76 + 标题 + dl + 两个按钮）
+   ~300 px，底部的两个按钮被裁在卡外。现在动作区 flex:none 永远可见，信息区内部滚动，
+   并压缩了常规试剂的排版：不滚动也能看见两个按钮。 */
 .cab__detail {
-  width: 264px; flex: none; overflow-y: auto;
-  padding: 14px 14px 12px; border-left: 1px solid #e8e1d2; background: #fbf8f0;
-  position: relative;
+  width: 264px; flex: none; min-height: 0;
+  display: flex; flex-direction: column;
+  padding: 10px 14px 10px; border-left: 1px solid #e8e1d2; background: #fbf8f0;
+  position: relative; overflow: hidden;
 }
 .cab__detail-close {
-  position: absolute; top: 8px; right: 10px; width: 22px; height: 22px; padding: 0;
+  position: absolute; top: 6px; right: 8px; width: 22px; height: 22px; padding: 0;
   font-size: 16px; line-height: 1; border: none; background: transparent; color: #6f6a5c;
-  border-radius: 6px; cursor: pointer;
+  border-radius: 6px; cursor: pointer; z-index: 1;
 }
 .cab__detail-close:hover { background: #eae6da; }
-.cab__detail-thumb { height: 76px; display: flex; align-items: center; justify-content: center; }
-.cab__detail h3 { margin: 4px 0 2px; font-size: 14px; }
-.cab__detail-formula { margin: 0 0 8px; font-size: 12px; color: #6f6a5c; }
-.cab__detail dl { display: grid; grid-template-columns: 44px 1fr; gap: 4px 8px; margin: 0 0 10px; font-size: 12px; }
+.cab__detail-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: thin; scrollbar-color: #d3cab7 transparent;
+}
+.cab__detail-body::-webkit-scrollbar { width: 6px; }
+.cab__detail-body::-webkit-scrollbar-thumb { background: #d3cab7; border-radius: 3px; }
+.cab__detail-thumb { height: 56px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+/* 详情卡里的缩略图按 56 px 渲染（卡片缩略图区是 72）：给标题/字段/两个动作按钮腾出高度 */
+.cab__detail-thumb .lab-thumb,
+.cab__detail-thumb .cab__fallback { height: 56px; max-height: 56px; }
+.cab__detail h3 {
+  margin: 2px 0 1px; font-size: 13.5px; line-height: 1.3; padding-right: 22px;
+  overflow-wrap: anywhere;
+}
+.cab__detail-formula { margin: 0 0 6px; font-size: 12px; color: #6f6a5c; overflow-wrap: anywhere; }
+.cab__detail dl {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 2px 8px;
+  margin: 0; font-size: 12px; line-height: 1.4;
+}
 .cab__detail dt { color: #8a8272; }
-.cab__detail dd { margin: 0; }
+.cab__detail dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cab__detail dd.cab__clamp {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.cab__detail dd.cab__clamp--3 { -webkit-line-clamp: 3; }
 .cab__danger { color: #a3521c; }
-.cab__detail-actions { display: flex; flex-direction: column; gap: 6px; }
+.cab__detail-actions {
+  flex: none; display: flex; gap: 6px; margin-top: 8px; padding-top: 8px;
+  border-top: 1px solid #ece5d7;
+}
 .cab__detail-actions button {
-  padding: 7px 10px; font: inherit; font-size: 12px; border-radius: 8px; cursor: pointer;
+  flex: 1 1 0; min-width: 0; padding: 6px 8px; font: inherit; font-size: 12px; line-height: 1.25;
+  border-radius: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   border: 1px solid #d8d0c0; background: #f3efe4; color: #3b4a40;
 }
 .cab__detail-actions button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }

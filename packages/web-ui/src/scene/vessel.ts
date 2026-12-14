@@ -12,13 +12,13 @@ import {
   Points, PointsMaterial, RingGeometry, SRGBColorSpace, TorusGeometry, Vector3,
 } from "three";
 import type { VisualState } from "../phenomenaVisual";
-import { porcelainMaterial } from "./materials";
+import { DERIVED, porcelainMaterial } from "./materials";
 import {
-  buildGlass, cavityGeometry, cylinderBase, innerRadiusAt, levelForVolume,
+  buildGlass, cavityGeometry, cylinderBase, glassHighlightBand, innerRadiusAt, levelForVolume,
   levelForVolumeFromMouth, surfaceDisc, wallBand, type VesselShape,
 } from "./profiles";
 import {
-  contactShadowTexture, glassMaterial, labelTexture, solutionMaterial, TOKEN,
+  contactShadowTexture, glassHighlightTexture, glassMaterial, labelTexture, solutionMaterial, TOKEN,
 } from "./materials";
 import { makeTickTexture } from "./ticks";
 
@@ -99,6 +99,8 @@ export class VesselObject {
   readonly surfaceRing: Mesh | null;
   readonly capGroup = new Group();
   readonly selectionRing: Mesh;
+  /** 光环的实心细环边（与 selectionRing 同心、在外沿；0.25 的软环要有边才读得出） */
+  readonly selectionRingCore: Mesh;
   /** 未溶固体堆（休止角锥）：在杯底按真实堆积形态显示，不是平铺一层。 */
   private readonly heap: Mesh;
   /** 沉降层（014）：沉淀沉到杯底的饼状薄层，厚度由「固相体积 / 截面积」给。 */
@@ -251,15 +253,26 @@ export class VesselObject {
 
     // 选中光环（04 §七：半径 = 底宽 × 0.6 = 1.2 × 半宽，环带宽 0.12 × 半宽，透明度 0.25）
     const ringR = this.halfWidth * 1.2;
-    // 环带要有实体宽度：0.06 × R 在 0.4× 缩放下只剩 1 px，等于没画
-    const ringGeo = new RingGeometry(ringR * 0.86, ringR * 1.06, 64);
+    // 环带要有实体宽度：0.06 × R 在默认视口下只剩 1 px，等于没画
+    const ringGeo = new RingGeometry(ringR * 0.84, ringR * 1.10, 72);
     this.selectionRing = new Mesh(ringGeo, new MeshBasicMaterial({
-      // accent 的墨绿在米色台面上 25% 混合后与阴影同色（实测看不出环）；
-      // 提亮一档 + 0.28，既守住「不抢戏」也过得了 25% 缩放的可辨下限（04 §七 V16）
-      color: new Color("#2f8f66"), transparent: true, opacity: 0, depthWrite: false,
+      // 0.25 的透明度按 04 §七 保持不变（states.mjs 逐值断言），可辨性靠**颜色与宽度**：
+      // 墨绿 accentStrong 压 25% 后对浅台面仍有可见暗度（≈1.55:1 的柔和暗环），
+      // 再叠一圈 0.55 的实心细环做出「环的边」，玩家才读得出「这是接地光环」。
+      color: new Color(DERIVED.accentStrong), transparent: true, opacity: 0, depthWrite: false,
+      toneMapped: false,
     }));
     this.selectionRing.rotation.x = -Math.PI / 2;
     this.selectionRing.renderOrder = 4;
+    this.selectionRingCore = new Mesh(
+      new RingGeometry(ringR * 1.0, ringR * 1.07, 72),
+      new MeshBasicMaterial({
+        color: new Color(DERIVED.accentStrong), transparent: true, opacity: 0, depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    this.selectionRingCore.rotation.x = -Math.PI / 2;
+    this.selectionRingCore.renderOrder = 5;
 
     this.heap = new Mesh(
       new ConeGeometry(1, 1, 40, 1, false),
@@ -688,8 +701,12 @@ export class VesselObject {
       // 刻度高度来自体积-高度积分：读数与真实液面必须一致（04 §三）
       const fracs = marks.map((m) => levelForVolume(shape, m) / shape.height_mm);
       const tex = makeTickTexture(this.apparatusId, shape.capacity_mL, marks, fracs);
+      // 刻度要朝玩家（wallBand 的 a=0 朝 +x，正视图里只剩一条边——和贴标同一个毛病）：
+      // 旋到 a=π/2 并水平翻转 uv，读数才是正的。
+      tex.repeat.set(-1, 1);
+      tex.offset.set(1, 0);
       // 贴在器壁上的曲面带（锥形瓶的壁是斜的，用等半径圆柱会套出一个方框）
-      const geo = wallBand(shape, { offsetMm: 0.45, phiStart: -1.3, phiLength: 2.6 });
+      const geo = wallBand(shape, { offsetMm: 0.45, phiStart: Math.PI / 2 - 1.3, phiLength: 2.6 });
       const mat = new MeshBasicMaterial({
         map: tex, transparent: true, depthWrite: false, side: DoubleSide, opacity: 0.92,
       });
@@ -702,10 +719,30 @@ export class VesselObject {
       mesh.layers.set(1);
       g.add(mesh);
 
+      // 玻璃高光条（04 §4.1）：主光在右前上，器壁右前侧的一条柔光带。
+      // 玻璃本体不透明度仍是 §4.1 的 0.17（口径不动），这层只补「反射」——
+      // 没有它时 7° 俯视下器壁只有一层灰纱 + 一圈线稿，整件读起来像矢量插画。
+      // 同样不进轮廓 pass（layer 1）：亮带进轮廓会被描成两道竖线，反而更假。
+      // 瓷皿（蒸发皿/结晶皿）不上亮条：釉面高光由 clearcoat 给，亮条会把它画成玻璃。
+      if (!isPorcelain(this.opts.material)) {
+        const hl = new Mesh(glassHighlightBand(shape), new MeshBasicMaterial({
+          map: glassHighlightTexture(), transparent: true, depthWrite: false, side: DoubleSide,
+          opacity: 0.9,
+        }));
+        hl.renderOrder = 3;
+        hl.layers.set(1);
+        g.add(hl);
+      }
+
       // 圆瓶的贴标：贴在柱面上的一段弧带（不是悬空的平面），随瓶身一起转
       if (this.opts.showLabel && this.apparatusId === "reagent_bottle") {
         const label = labelTexture(this.opts.label, this.opts.formula ?? "", this.opts.hazard ?? false);
-        const band = wallBand(shape, { offsetMm: 0.55, phiStart: -0.58, phiLength: 1.16, topMm: 44 });
+        // 贴标旋到正对相机的一侧（a=π/2 朝 +z），并水平翻转 uv 免得字是镜像
+        label.repeat.set(-1, 1);
+        label.offset.set(1, 0);
+        const band = wallBand(shape, {
+          offsetMm: 0.55, phiStart: Math.PI / 2 - 0.58, phiLength: 1.16, topMm: 44,
+        });
         band.translate(0, 22, 0);
         const tag = new Mesh(band, new MeshBasicMaterial({
           map: label, transparent: true, side: DoubleSide,
@@ -797,6 +834,7 @@ export class VesselObject {
     (this.shadow.material as MeshBasicMaterial).opacity = baseY > 8 ? 0.13 : 0.24;
     // 抬到 3 mm：0.9 mm 与台面顶面在正交深度缓冲里几乎同值，会被台面 z-fighting 吃掉
     this.selectionRing.position.set(x, 3, z);
+    this.selectionRingCore.position.set(x, 3, z);
     // 倾角变化时液面盘与裁剪面必须重算：否则液面随容器一起倾斜，
     // 违反 04 §5.1「液面保持世界水平」。
     if (tiltChanged) {
@@ -808,17 +846,21 @@ export class VesselObject {
   attachHelpers(sceneRoot: Group): void {
     sceneRoot.add(this.shadow);
     sceneRoot.add(this.selectionRing);
+    sceneRoot.add(this.selectionRingCore);
   }
 
   detachHelpers(): void {
     this.shadow.removeFromParent();
     this.selectionRing.removeFromParent();
+    this.selectionRingCore.removeFromParent();
   }
 
   setSelected(on: boolean, hover = false): void {
     // 悬停的「15% 填充 + 2 px 描边」由舞台的屏幕空间框表达；3D 光环只服务选中态，
     // 悬停时给 0.08 的一点点预热，避免两个环同时亮起来抢注意力。
     (this.selectionRing.material as MeshBasicMaterial).opacity = on ? 0.25 : hover ? 0.08 : 0;
+    // 细环边跟着选中态走（悬停不给环：悬停由屏幕空间框表达，两个环同时亮会抢注意力）
+    (this.selectionRingCore.material as MeshBasicMaterial).opacity = on ? 0.72 : 0;
   }
 
   /** 瓶口世界坐标（水流起点）。 */

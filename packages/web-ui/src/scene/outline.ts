@@ -48,6 +48,23 @@ const compositeFragment = /* glsl */ `
   uniform float uVignette;
   uniform float uSaturation;
 
+  /**
+   * 线性 → sRGB（OETF）。
+   *
+   * 这一整块后处理链（主场景 → HalfFloat RT → 本合成 pass → 屏幕）**中间没有
+   * 任何一处做输出色彩空间转换**：three 只在渲染到屏幕（currentRenderTarget === null）
+   * 时给材质加 colorspace_fragment，而我们的场景是画进 RT 的；本 pass 又是自写
+   * ShaderMaterial，不会自动带 linearToOutputTexel。
+   * 于是整幅画面一直在「把线性值当 sRGB 直接显示」——中间调被抬亮、饱和被压平，
+   * 台面 #d9d2c4 上线后成了 #b1a58e 的淡奶油色，墙与玻璃糊成一片（返修规格 P0-2
+   * 「平涂卡通感」的机制性根因，比贴图配色更深一层）。
+   * 这里补上标准 OETF：材质色 = 令牌色时，光照中和后成图就是令牌色。
+   */
+  vec3 lin2srgb(vec3 c) {
+    c = clamp(c, 0.0, 1.0);
+    return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+  }
+
   float edgeAt(vec2 uv) {
     vec2 e = uEdgeTexel;
     vec4 sTl = texture2D(tEdge, uv + vec2(-e.x, -e.y));
@@ -67,22 +84,27 @@ const compositeFragment = /* glsl */ `
     // 法线用 Sobel：只关心朝向突变（棱线、轮廓）
     vec3 gx = (tr + mr * 2.0 + br) - (tl + ml * 2.0 + bl);
     vec3 gy = (bl + bc * 2.0 + br) - (tl + tc * 2.0 + tr);
-    float nEdge = smoothstep(0.85, 1.5, length(gx) + length(gy));
+    float nEdge = smoothstep(0.5, 1.1, length(gx) + length(gy));
 
     // 深度用拉普拉斯：线性斜面（台面、柜门）二阶导为 0，不会被误判成墨线；
     // 只有真正的深度断裂（轮廓、前后遮挡）才留下 1 px 墨边。
     float lap = abs(4.0 * sCc.a - (sTc.a + sBc.a + sMl.a + sMr.a));
-    float dEdge = smoothstep(0.04, 0.12, lap);
+    float dEdge = smoothstep(0.025, 0.085, lap);
 
-    return max(nEdge, dEdge);
+    // 轮廓（深度断裂）与内部棱线分开给权重：轮廓是「器型」的载体，按 04 §4.2 的
+    // 线宽 1 px、墨色 #2a2a28 给足；内部的折面/接缝轻一档，否则整块柜体被画成
+    // 一堆等粗黑线——那正是「卡通描边」而不是「工程线稿」。
+    return max(dEdge * 1.0, nEdge * 0.5);
   }
 
   void main() {
     vec3 col = texture2D(tScene, vUv).rgb;
-    // 轻微提高饱和与对比，抵消线性空间合成的灰化
+    // 轻微提高饱和，抵消 ACES/多光源叠色后的灰化（线性空间里做，幅度很小）
     float l = dot(col, vec3(0.299, 0.587, 0.114));
     col = mix(vec3(l), col, uSaturation);
 
+    // 线稿：墨色在**线性空间**混合（ink 是 sRGB#2a2a28 → 线性 0.023），
+    // 再整体做 OETF，出来就是 04 §4.2 要求的 1 px #2a2a28。
     float edge = clamp(edgeAt(vUv), 0.0, 1.0);
     col = mix(col, uInk, edge * uEdgeOpacity);
 
@@ -90,7 +112,7 @@ const compositeFragment = /* glsl */ `
     float vig = 1.0 - uVignette * smoothstep(0.35, 0.85, dot(p, p) * 1.6);
     col *= vig;
 
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(lin2srgb(col), 1.0);
   }
 `;
 
@@ -109,7 +131,7 @@ export class OutlineComposite {
   /** 主场景 pass 的渲染统计（合成 pass 会重置 renderer.info，故在此留存）。 */
   readonly stats = { calls: 0, triangles: 0 };
 
-  constructor(private readonly edgeScale = 0.5) {
+  constructor(private readonly edgeScale = 1) {
     this.sceneRT = new WebGLRenderTarget(1, 1, {
       type: HalfFloatType, samples: 4, depthBuffer: true,
       minFilter: LinearFilter, magFilter: LinearFilter,
@@ -132,7 +154,7 @@ export class OutlineComposite {
         tEdge: { value: this.edgeRT.texture },
         uEdgeTexel: { value: new Vector2(1 / 512, 1 / 512) },
         uInk: { value: new Color("#2a2a28") },
-        uEdgeOpacity: { value: 0.68 },
+        uEdgeOpacity: { value: 0.85 },
         uVignette: { value: 0.08 },
         uSaturation: { value: 1.06 },
       },
@@ -146,7 +168,7 @@ export class OutlineComposite {
 
   setEnabled(on: boolean): void {
     this.enabled = on;
-    this.material.uniforms.uEdgeOpacity!.value = on ? 0.68 : 0;
+    this.material.uniforms.uEdgeOpacity!.value = on ? 0.85 : 0;
   }
 
   get isEnabled(): boolean { return this.enabled; }

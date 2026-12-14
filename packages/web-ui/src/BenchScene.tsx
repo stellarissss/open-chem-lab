@@ -115,6 +115,14 @@ export default function BenchScene() {
   const snapshot = useLab((s) => s.snapshot);
   const snapshotBusy = useLab((s) => s.snapshotBusy);
   const notice = useLab((s) => s.notice);
+  // 选中件的上下文动作（接口抹肥皂水 / 装配拔下 / 天平去皮）：只在选中时出现，
+  // 并与「移开」一起放进选中件旁边的浮标——不再常驻底部中央（04 §八、续跑规格 P1-3）。
+  const selJointId = useLab((s) => (selectedId
+    ? s.joints.find((x) => x.host_id === selectedId)?.joint_id ?? null : null));
+  const selGuestJointId = useLab((s) => (selectedId
+    ? s.joints.find((j) => j.guest_id === selectedId)?.joint_id ?? null : null));
+  const selIsBalance = useLab((s) => (selectedId
+    ? s.items.find((i) => i.instance_id === selectedId)?.apparatus_id === "electronic_balance" : false));
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<LabStage | null>(null);
@@ -352,6 +360,7 @@ export default function BenchScene() {
   // 贴标/浮标：rAF 直接写 DOM 变换；文案变化时才 setState。
   const nearbyRef = useRef<HTMLButtonElement | null>(null);
   const labelRef = useRef<HTMLDivElement | null>(null);
+  const selFloatRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     let raf = 0;
     let lastKey = "";
@@ -366,11 +375,26 @@ export default function BenchScene() {
         const sel = st.items.find((i) => i.instance_id === st.selectedId);
         if (sel && labelRef.current) {
           // 贴标挂在容器顶部之上：固定 150 mm 会压在量筒（250 mm）瓶身上（04 §八）。
-          // 与名称徽章分层：件顶 → 4 px → 徽章 18 px → 24 mm → 贴标底边（04 §七）。
+          // 3D 名称徽章与 DOM 贴标不再双显（P2-5）：贴标可见时徽章让位，所以贴标
+          // 不必再为徽章留那一格，直接挂到「件顶 + 引线 18 px + 16 mm」。
           const hmm = sel.kind === "heater" ? 200 : shapeOf(sel).height_mm;
-          const top = hmm + 4 + stage.pxToMm(18) + 24;
+          const top = hmm + stage.pxToMm(18) + 16;
           const p = stage.screenOf(sel.x_mm, top, sel.z_mm);
           labelRef.current.style.transform = `translate3d(${p.x}px, ${p.y}px, 0) translate(-50%, -100%)`;
+        }
+        // 选中件浮标：贴在选中件右侧中部（靠右缘时翻到左侧），随选中件/相机随动。
+        // 位置由世界坐标投影而来，不是写死的底部常驻条（V28）。
+        if (sel && selFloatRef.current) {
+          const wmm = sel.kind === "heater" ? 90 : shapeOf(sel).width_mm;
+          const hmm = sel.kind === "heater" ? 200 : shapeOf(sel).height_mm;
+          const p = stage.screenOf(sel.x_mm + wmm / 2, hmm * 0.45, sel.z_mm);
+          const el = selFloatRef.current;
+          const w = el.offsetWidth || 150;
+          const gap = 14;
+          let x = p.x + gap;
+          if (x + w > window.innerWidth - 8) x = Math.max(8, p.x - gap - w);
+          const y = Math.max(64, Math.min(window.innerHeight - 64, p.y));
+          el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translate(0, -50%)`;
         }
         const panel = st.selectedPanel;
         const isBalance = sel?.apparatus_id === "electronic_balance";
@@ -433,6 +457,15 @@ export default function BenchScene() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, []);
+
+  /**
+   * 贴标 ↔ 3D 名称徽章互斥（P2-5）：同一行「烧杯 250 mL」不许在一帧里印两遍。
+   * 贴标可见（选中且不在拖拽/倾倒）→ 徽章隐藏；贴标因模式隐藏 → 徽章补位。
+   */
+  const labelVisible = Boolean(label && selectedId === label.id && mode !== "dragging" && mode !== "pouring");
+  useEffect(() => {
+    stageRef.current?.setLabelVisible(labelVisible);
+  }, [labelVisible]);
 
   const onNearby = useCallback(() => {
     const st = useLab.getState();
@@ -574,7 +607,10 @@ export default function BenchScene() {
         </div>
       </header>
 
-      {label && selectedId === label.id && mode !== "dragging" && mode !== "pouring" && (
+      {/* 场景内贴标（04 §八：显示名称 / 体积 / pH / 温度）。
+          与 stage.ts 的 3D `badgeMesh` 互斥（P2-5）：本贴标可见时徽章隐藏，
+          贴标因 dragging / pouring 隐藏时徽章补位——同一标签只显示一处。 */}
+      {label && labelVisible && (
         <div className="scene-label" ref={labelRef}>
           <span className="scene-label__line" aria-hidden="true" />
           <strong>{label.title}</strong>
@@ -593,6 +629,44 @@ export default function BenchScene() {
             {spec.icon}
             <span>{spec.label}</span>
           </button>
+        );
+      })()}
+
+      {/* 选中件就近浮标（04 §八：操作按钮只在手指/选中件附近出现）：
+          取代旧版底部常驻「已选中 · … / 移除（Delete）」条；接口抹肥皂水 / 装配拔下 /
+          天平去皮这些上下文动作也收进来，空闲时底部零占位。 */}
+      {mode === "idle" && selectedId && (() => {
+        const sel = useLab.getState().items.find((i) => i.instance_id === selectedId);
+        if (!sel) return null;
+        const seen = selJointId && soap?.jointId === selJointId ? soap : null;
+        return (
+          <div className="select-float" ref={selFloatRef} role="group" aria-label={`${sel.label} 的操作`}>
+            {selJointId && (
+              <button type="button"
+                title="抹点肥皂水：接口在冒泡=在漏；肥皂膜鼓起没破=不漏"
+                onClick={() => {
+                  const r = useLab.getState().soapJoint(selJointId);
+                  setSoap({ jointId: selJointId, bubbles: r.bubbles });
+                  window.setTimeout(() => setSoap(null), 3200);
+                }}>
+                {seen ? (seen.bubbles ? "接口在冒泡" : "肥皂膜没破") : "抹肥皂水"}
+              </button>
+            )}
+            {selGuestJointId && (
+              <button type="button"
+                title="位置松动就拔出来重塞（每次接合都是新的抽样）"
+                onClick={() => useLab.getState().disconnectJoint(selGuestJointId)}>拔下</button>
+            )}
+            {selIsBalance && (
+              <button type="button" title="天平去皮：把托盘上容器的质量归零"
+                onClick={() => useLab.getState().tareBalance(selectedId)}>去皮</button>
+            )}
+            <button type="button" className="select-float__remove"
+              title="移开：把这件从台面拿走（也可按 Delete）"
+              onClick={() => useLab.getState().closeItem(selectedId)}>
+              移开<kbd>Del</kbd>
+            </button>
+          </div>
         );
       })()}
 
@@ -640,55 +714,6 @@ export default function BenchScene() {
             <span>勺里 {heldSolid.mass_g.toFixed(3)} g · 靠近容器点「加入」</span>
           </div>
         )}
-        {mode === "idle" && selectedId && (() => {
-          const j = useLab.getState().joints.find((x) => x.host_id === selectedId);
-          if (!j) return null;
-          const seen = soap?.jointId === j.joint_id ? soap : null;
-          return (
-            <div className="hud-hint">
-              <span>
-                {seen
-                  ? (seen.bubbles ? "接口在冒泡（越冒越大，成串往上顶）" : "肥皂膜鼓了一下，没破")
-                  : `接口已接上 · 抹点肥皂水看看漏不漏`}
-              </span>
-              <button type="button" onClick={() => {
-                const r = useLab.getState().soapJoint(j.joint_id);
-                setSoap({ jointId: j.joint_id, bubbles: r.bubbles });
-                window.setTimeout(() => setSoap(null), 3200);
-              }}>抹肥皂水</button>
-            </div>
-          );
-        })()}
-        {mode === "idle" && selectedId && (() => {
-          const sel = useLab.getState().items.find((i) => i.instance_id === selectedId);
-          if (!sel?.mounted_on) return null;
-          const jt = useLab.getState().joints.find((j) => j.guest_id === sel.instance_id);
-          if (!jt) return null;
-          return (
-            <div className="hud-hint">
-              <span>已装配 · 位置松动就拔出来重塞（每次接合都是新的抽样）</span>
-              <button type="button" onClick={() => useLab.getState().disconnectJoint(jt.joint_id)}>拔下</button>
-            </div>
-          );
-        })()}
-        {mode === "idle" && selectedId && useLab.getState().items.find((i) => i.instance_id === selectedId)?.apparatus_id === "electronic_balance" && (
-          <div className="hud-hint">
-            <span>天平 · 容器落在托盘上才读数</span>
-            <button type="button" onClick={() => useLab.getState().tareBalance(selectedId)}>去皮</button>
-          </div>
-        )}
-        {mode === "idle" && selectedId && (() => {
-          const sel = useLab.getState().items.find((i) => i.instance_id === selectedId);
-          if (!sel) return null;
-          return (
-            <div className="hud-hint">
-              <span>已选中 · {sel.label}</span>
-              <button type="button" onClick={() => useLab.getState().closeItem(selectedId)}>
-                移除（Delete）
-              </button>
-            </div>
-          );
-        })()}
         {error && <div className="hud-error">{humanError(error)}</div>}
       </div>
 
@@ -701,14 +726,30 @@ export default function BenchScene() {
           <span>读数</span>
         </button>
         <div className="drawer__panel">
-          <TemperatureAxis containerId={selectedId} />
-          <SpeciesPanel
-            data={selectedPanel}
-            systemLabel={label ? `${label.title} · 实时求解` : "点选容器查看"}
-            loading={loading}
-            error={error}
-            timestamp={selectedPanel?.timestampMs ?? null}
-          />
+          {selectedId ? (
+            <>
+              <TemperatureAxis containerId={selectedId} />
+              <SpeciesPanel
+                data={selectedPanel}
+                systemLabel={label ? `${label.title} · 实时求解` : "点选容器查看"}
+                loading={loading}
+                error={error}
+                timestamp={selectedPanel?.timestampMs ?? null}
+              />
+            </>
+          ) : (
+            /* 未选容器时的空态：抽屉面板高度随内容收缩，给一句明确的下一步，
+               不留一张撑满整屏的空白面板（续跑规格 P2-3 / 04 §八）。 */
+            <section className="panel panel--empty" aria-label="读数面板空态">
+              <h2>读数</h2>
+              <p>点选台面上的容器，这里显示温度演化与物种分布。</p>
+              <ul className="drawer__tips">
+                <li>温度曲线 · 本生灯加热时每个实时求解点都会落到曲线上</li>
+                <li>物种分布 · pH、离子强度、各物种浓度与活度</li>
+                <li>现象溯源 · 每条可见现象都回到触发它的物理量</li>
+              </ul>
+            </section>
+          )}
         </div>
       </aside>
 

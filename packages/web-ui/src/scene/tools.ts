@@ -14,7 +14,7 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { buildGlass } from "./profiles";
-import { metalMaterial, TOKEN } from "./materials";
+import { glassMaterial, metalMaterial, TOKEN } from "./materials";
 import type { VesselShape } from "./profiles";
 
 /** 器材卡里工具类需要的字段（缺省值集中在 DEFAULT_TOOL 里，不散落在几何代码里）。 */
@@ -657,11 +657,24 @@ export class JarObject extends ToolBase {
   readShape(): VesselShape { return this.shape; }
 }
 
-function glassMaterialJar(): MeshStandardMaterial {
-  return new MeshStandardMaterial({
-    color: new Color("#e9f2f2"), roughness: 0.08, metalness: 0,
-    transparent: true, opacity: 0.34, envMapIntensity: 1.2,
-  });
+/**
+ * 滴管细管 / 试剂罐玻璃：04 §4.1「滴管细管：玻璃默认档的参数，但 opacity 0.35、
+ * depthWrite true；空管不得隐藏」。
+ *
+ * 为什么不用 `glassMaterial()` 的默认档直接上：那一档 opacity 0.17 + depthWrite false
+ * 是给烧杯/锥形瓶这类「双面内腔叠出有效不透明度」的大器皿用的。滴管只有一根 ~2 mm
+ * 的细管，0.17 在浅色台面上等于隐形，空管时更是整根消失（续跑规格 P1-2 / V26）。
+ * 0.35 + depthWrite true 让管壁自己成形、空管也一定可辨；试剂罐/广口瓶同用此档，
+ * 玻璃瓶身在米色台面上同样有轮廓（04 §五）。
+ *
+ * 其余参数（clearcoat 1 / roughness 0.06 / ior 1.5 / metalness 0 / DoubleSide）
+ * 一律继承 `glassMaterial()`，不在两处各写一遍。
+ */
+function glassMaterialJar(): MeshPhysicalMaterial {
+  const m = glassMaterial();
+  m.opacity = 0.35;
+  m.depthWrite = true;
+  return m;
 }
 
 /* ------------------------------------------------------------------ 放大镜（016 补章） */

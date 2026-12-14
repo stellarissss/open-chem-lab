@@ -23,7 +23,15 @@ export default function SpeciesPanel({ data, systemLabel, loading, error, timest
     return <section className="panel panel--species"><p className="error-text">读取失败：{error}</p></section>;
   }
   if (!data) {
-    return <section className="panel panel--species"><p className="muted">尚无物种数据。</p></section>;
+    // 空态给下一步，而不是一句「尚无物种数据。」悬在空白面板里（续跑规格 P2-3）
+    return (
+      <section className="panel panel--species">
+        <p className="muted">
+          还没有求解结果：先往这只容器里加入试剂（或选中台面上已装液的容器），
+          这里会显示 pH、离子强度与物种分布。
+        </p>
+      </section>
+    );
   }
 
   const degraded = data.outcome === "degraded";

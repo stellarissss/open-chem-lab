@@ -22,38 +22,38 @@ tkz_beaker_250ml,aihua/tikz-chemlab + pst-labo,https://ctan.org/pkg/tikz-chemlab
 tkz_dropper,aihua/tikz-chemlab + pst-labo,https://ctan.org/pkg/tikz-chemlab,Aihua Wang; D.Girou; C.Jorssen; M.Luque; H.Voss,LPPL-1.3c (generated output only),yes,Composed from tikz-chemlab v1.0.0 macros \tkzPipetteBody + \tkzDrop + TikZ ellipse bulb; compiled output only; no macro source modified or redistributed; original pst-labo by D.Girou; C.Jorssen; M.Luque; H.Voss,apparatus/dropper
 tkz_bunsen_burner,aihua/tikz-chemlab + pst-labo,https://ctan.org/pkg/tikz-chemlab,Aihua Wang; D.Girou; C.Jorssen; M.Luque; H.Voss,LPPL-1.3c (generated output only),no,Generated from tikz-chemlab v1.0.0 macro \tkzBunsenBurnerGrill (Bunsen burner with heating grid and graduated flame); pdflatex to pdftocairo -svg to svgo compiled output only; no macro source modified or redistributed; original pst-labo by D.Girou; C.Jorssen; M.Luque; H.Voss,apparatus/bunsen_burner
 stc_lab_bench_scene,ST Crucible 自绘,https://github.com/stellarissss/open-chem-lab,ST Crucible contributors,LGPL-3.0-only,no,自绘正立面实验台主视图写实线稿（纯 path/rect）；下部柜体+中部台面+上部两层试剂架；参照实验室常规实验台构造与图二工程线稿风格绘制,scene/lab_bench
-ocl_electronic_balance,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/electronic_balance
-ocl_spatula,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/spatula
-ocl_stirring_rod,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/stirring_rod
-ocl_digital_thermometer,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/digital_thermometer
-ocl_ph_meter_pen,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/ph_meter_pen
-ocl_reagent_jar,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/reagent_jar
-ocl_reagent_bottle,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/reagent_bottle
-ocl_retort_stand,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/retort_stand
-ocl_cross_clamp,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/cross_clamp
-ocl_iron_ring,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/iron_ring
-ocl_tripod_stand,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/tripod_stand
-ocl_wire_gauze,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/wire_gauze
-ocl_funnel_60mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/funnel_60mm
-ocl_filter_paper_90mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/filter_paper_90mm
-ocl_rubber_stopper_24_29,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/rubber_stopper_24_29
-ocl_rubber_stopper_19_26,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/rubber_stopper_19_26
-ocl_glass_tube_straight,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/glass_tube_straight
-ocl_glass_tube_bent,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/glass_tube_bent
-ocl_rubber_tubing,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/rubber_tubing
-ocl_gas_jar_250ml,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/gas_jar_250ml
-ocl_pneumatic_trough,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/pneumatic_trough
-ocl_glass_plate_80mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/glass_plate_80mm
-ocl_soap_bottle,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/soap_bottle
-ocl_cleaning_cloth,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/cleaning_cloth
-ocl_glass_tube_delivery,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/glass_tube_delivery
-ocl_wooden_splint,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/wooden_splint
-ocl_flask_250ml,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/flask_250ml
-ocl_crystallizing_dish_90mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/crystallizing_dish_90mm
-ocl_evaporating_dish_90mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/evaporating_dish_90mm
-ocl_ice_bath,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/ice_bath
-ocl_watch_glass_90mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/watch_glass_90mm
-ocl_magnifier_50mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 从 apparatus 卡 render 尺寸导出轮廓；无第三方素材）,apparatus/magnifier_50mm
+ocl_electronic_balance,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/electronic_balance
+ocl_spatula,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/spatula
+ocl_stirring_rod,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/stirring_rod
+ocl_digital_thermometer,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/digital_thermometer
+ocl_ph_meter_pen,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/ph_meter_pen
+ocl_reagent_jar,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/reagent_jar
+ocl_reagent_bottle,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/reagent_bottle
+ocl_retort_stand,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/retort_stand
+ocl_cross_clamp,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/cross_clamp
+ocl_iron_ring,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/iron_ring
+ocl_tripod_stand,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/tripod_stand
+ocl_wire_gauze,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/wire_gauze
+ocl_funnel_60mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/funnel_60mm
+ocl_filter_paper_90mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/filter_paper_90mm
+ocl_rubber_stopper_24_29,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/rubber_stopper_24_29
+ocl_rubber_stopper_19_26,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/rubber_stopper_19_26
+ocl_glass_tube_straight,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/glass_tube_straight
+ocl_glass_tube_bent,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/glass_tube_bent
+ocl_rubber_tubing,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/rubber_tubing
+ocl_gas_jar_250ml,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/gas_jar_250ml
+ocl_pneumatic_trough,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/pneumatic_trough
+ocl_glass_plate_80mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/glass_plate_80mm
+ocl_soap_bottle,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/soap_bottle
+ocl_cleaning_cloth,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/cleaning_cloth
+ocl_glass_tube_delivery,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/glass_tube_delivery
+ocl_wooden_splint,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/wooden_splint
+ocl_flask_250ml,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/flask_250ml
+ocl_crystallizing_dish_90mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/crystallizing_dish_90mm
+ocl_evaporating_dish_90mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/evaporating_dish_90mm
+ocl_ice_bath,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/ice_bath
+ocl_watch_glass_90mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/watch_glass_90mm
+ocl_magnifier_50mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；2026-12 续跑返修 P1-4；无第三方素材）,apparatus/magnifier_50mm
 olc_narrow_mouth_bottle,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.narrow-mouth-bottle.basic rendered via CSS variable parameterization (liquidLevel/liquidColor/capColor),ui/thumbnail
 olc_wide_mouth_bottle,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.wide-mouth-bottle.basic rendered via CSS variable parameterization (solidLevel/solidColor),ui/thumbnail
 olc_beaker_graduated,itkdm/open-lab-components,https://github.com/itkdm/open-lab-components,itkdm,MIT,no,(c) itkdm - MIT; chem.labware.beaker.graduated.basic,ui/thumbnail

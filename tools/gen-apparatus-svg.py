@@ -1,375 +1,498 @@
 #!/usr/bin/env python3
-"""从 apparatus 卡的 render 尺寸生成缩略图 SVG（纯 path/基本图元，无 <text>）。
+"""生成器材缩略图 SVG（图标化线稿，纯 <path>，零 <text>）。
 
-为什么需要：010 的 6 件新器材是程序化几何（LatheGeometry / 组合体），没有 tikz 源。
-它们的缩略图不需要另画一套——卡里的 `render.height_mm/width_mm` 就是真实外形，
-按它生成轮廓即可，比例天然与 3D 模型一致（04 §六「缩略图比例与实体一致」）。
+为什么不再是 1:1 mm 线稿：旧版把 apparatus 卡 `render.width_mm/height_mm` 直接当
+viewBox（表面皿 90×16、毛玻璃片 80×3、玻璃棒 200×6），缩到柜卡片 72 px 后
+描边只剩 0.3–0.8 px、墨迹只剩一条线/一段弧——玩家认不出器型（返修规格 P1-4 /
+04 §六「禁止把 1:1 mm 线稿缩到 40 px 以下充当缩略图」）。
+
+现在的口径：
+- 统一 **64×64 图标画布**（`viewBox="0 0 64 64"`，正方形），描边固定 `1.9`，
+  72 px 渲染时约 2.1 px —— 满足 04 §六「渲染后可见线宽 ≥ 1.5 px」。
+- **器型可辨优先于毫米比例**：细长件（玻璃管/玻璃棒/木条/橡皮管）用斜放 3/4 视角
+  或弯折/卷曲构图，让「厚度」在 72 px 下也读得出来；器皿保留卡上的高宽特征
+  （表面皿=凸面浅碟 + 口沿椭圆，结晶皿=矮宽皿 + 皿底晶体，毛玻璃片=有厚度的
+  斜视板 + 磨砂纹），三件重点件各有 ≥2 个不相连的墨迹分量（不是单线/单弧）。
+- 全部图元 `<path>`，无 `<text>`、无外部字体。
+- 卡片缩略图区 72 px 高、`object-fit: contain`，正方形画布不会拉伸。
 
 产物许可：CC0-1.0（本项目自产、放弃权利），在 assets/attribution/ASSETS.csv 逐行署名。
+判据与阈值：tests/ui/thumb-recognizable.mjs + tests/ui/states.config.json（节 `thumb`）。
 
 用法：python3 tools/gen-apparatus-svg.py [repo_root]
 """
 from __future__ import annotations
 
-import json
-import re
 import sys
 from pathlib import Path
 
-STROKE = "#000"
-SW = 0.9
+# 图标画布边长（正方形）与描边（72/64 缩放后 ≈ 2.1 px ≥ 04 §六 的 1.5 px）
+VIEW = 64.0
+SW = 1.9
+STROKE = "#23201b"
 
 
-def _trim(m: re.Match[str]) -> str:
-    """把 20.400000000000002 之类的浮点尾巴压到 2 位，减小文件体积、便于 diff。"""
-    return f"{float(m.group(0)):.2f}"
+def n(v: float) -> str:
+    """浮点压缩到 2 位并去掉多余的 0，减小体积、便于 diff。"""
+    s = f"{float(v):.2f}"
+    return s.rstrip("0").rstrip(".") if "." in s else s
 
 
-def svg(w: float, h: float, body: str) -> str:
-    body = re.sub(r"\d+\.\d{3,}", _trim, body)
+def d_rect(x0: float, y0: float, x1: float, y1: float, r: float = 0.0) -> str:
+    """矩形（可选圆角）路径。"""
+    if r <= 0:
+        return f"M{n(x0)} {n(y0)}H{n(x1)}V{n(y1)}H{n(x0)}Z"
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:g}" height="{h:g}" '
-        f'viewBox="0 0 {w:g} {h:g}" fill="none" stroke="{STROKE}" '
-        f'stroke-width="{SW}" stroke-linejoin="round" stroke-linecap="round">'
-        f"{body}</svg>\n"
+        f"M{n(x0 + r)} {n(y0)}H{n(x1 - r)}A{n(r)} {n(r)} 0 0 1 {n(x1)} {n(y0 + r)}"
+        f"V{n(y1 - r)}A{n(r)} {n(r)} 0 0 1 {n(x1 - r)} {n(y1)}H{n(x0 + r)}"
+        f"A{n(r)} {n(r)} 0 0 1 {n(x0)} {n(y1 - r)}V{n(y0 + r)}"
+        f"A{n(r)} {n(r)} 0 0 1 {n(x0 + r)} {n(y0)}Z"
     )
 
 
-def balance(w: float, h: float) -> str:
-    # 机身（下 2/3）+ 称量盘（上）+ 数显窗 + 去皮键
-    body = (
-        f'<path d="M6 {h * 0.34}h{w - 12}a5 5 0 0 1 5 5v{h * 0.6 - 5}a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5'
-        f'V{h * 0.34 + 5}a5 5 0 0 1 5-5Z"/>'
-        f'<path d="M{w * 0.06} {h * 0.34}V{h * 0.22}h{w * 0.88}V{h * 0.34}"/>'
-        f'<path d="M{w * 0.34} {h * 0.5}h{w * 0.3}v{h * 0.2}h-{w * 0.3}Z"/>'
-        f'<path d="M{w * 0.72} {h * 0.52}h{w * 0.14}v{h * 0.16}h-{w * 0.14}Z"/>'
+def d_ellipse(cx: float, cy: float, rx: float, ry: float) -> str:
+    """闭合椭圆（两段 180° 弧）。"""
+    return (
+        f"M{n(cx - rx)} {n(cy)}A{n(rx)} {n(ry)} 0 1 0 {n(cx + rx)} {n(cy)}"
+        f"A{n(rx)} {n(ry)} 0 1 0 {n(cx - rx)} {n(cy)}Z"
     )
-    return svg(w, h, body)
 
 
-def spatula(w: float, h: float) -> str:
-    # 左端勺头、中间柄、右端扁铲（真实双头药匙）
-    body = (
-        f'<path d="M{w * 0.02} {h * 0.5}c0-{h * 0.36} {w * 0.1}-{h * 0.36} {w * 0.1} 0'
-        f'c0 {h * 0.36}-{w * 0.1} {h * 0.36}-{w * 0.1} 0Z"/>'
-        f'<path d="M{w * 0.12} {h * 0.44}h{w * 0.72}v{h * 0.12}h-{w * 0.72}Z"/>'
-        f'<path d="M{w * 0.84} {h * 0.34}l{w * 0.14} {h * 0.08}v{h * 0.16}l-{w * 0.14} {h * 0.08}Z"/>'
+def d_circle(cx: float, cy: float, r: float) -> str:
+    return d_ellipse(cx, cy, r, r)
+
+
+def d_line(x0: float, y0: float, x1: float, y1: float) -> str:
+    return f"M{n(x0)} {n(y0)}L{n(x1)} {n(y1)}"
+
+
+def svg(paths: list[str]) -> str:
+    body = "".join(f'<path d="{d}"/>' for d in paths)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{n(VIEW)}" height="{n(VIEW)}" '
+        f'viewBox="0 0 {n(VIEW)} {n(VIEW)}" fill="none" stroke="{STROKE}" '
+        f'stroke-width="{n(SW)}" stroke-linejoin="round" stroke-linecap="round">{body}</svg>\n'
     )
-    return svg(w, h, body)
 
 
-def rod(w: float, h: float) -> str:
-    body = f'<path d="M{h / 2} 0h{w - h}a{h / 2} {h / 2} 0 0 1 0 {h}h-{w - h}a{h / 2} {h / 2} 0 0 1 0-{h}Z"/>'
-    return svg(w, h, body)
+# ------------------------------------------------------------------ 三个重点件
 
+def watch_glass() -> list[str]:
+    """表面皿 90 mm：凸面朝上的浅碟 + 口沿椭圆（3/4 视角）+ 玻璃高光。
 
-def thermometer(w: float, h: float) -> str:
-    bodyTop = h * 0.33
-    body = (
-        f'<path d="M2 4a4 4 0 0 1 4-4h{w * 0.5}a4 4 0 0 1 4 4v{bodyTop - 8}a4 4 0 0 1-4 4'
-        f'H6a4 4 0 0 1-4-4Z"/>'
-        f'<path d="M{w * 0.14} {h * 0.06}h{w * 0.3}v{h * 0.14}h-{w * 0.3}Z"/>'
-        f'<path d="M{w * 0.28} {h * 0.33}v{h * 0.55}"/>'
-        f'<path d="M{w * 0.19} {h * 0.33}v{h * 0.53}l{w * 0.09} {h * 0.14} {w * 0.09}-{h * 0.14}'
-        f'V{h * 0.33}"/>'
-        f'<path d="M2 {bodyTop}c-3 {h * 0.1}-1 {h * 0.2} 3 {h * 0.16}"/>'
-    )
-    return svg(w, h, body)
-
-
-def ph_meter(w: float, h: float) -> str:
-    body = (
-        f'<path d="M4 4a4 4 0 0 1 4-4h{w - 16}a4 4 0 0 1 4 4v{h * 0.66}a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4Z"/>'
-        f'<path d="M{w * 0.24} {h * 0.08}h{w * 0.52}v{h * 0.14}h-{w * 0.52}Z"/>'
-        f'<path d="M{w * 0.18} {h * 0.72}h{w * 0.64}v{h * 0.22}l-{w * 0.32} {h * 0.06}-{w * 0.32}-{h * 0.06}Z"/>'
-    )
-    return svg(w, h, body)
-
-
-def jar(w: float, h: float) -> str:
-    shoulder = h * 0.2
-    body = (
-        f'<path d="M{w * 0.2} 0h{w * 0.6}v{h * 0.07}H{w * 0.2}Z"/>'
-        f'<path d="M{w * 0.26} {h * 0.07}v{h * 0.05}h{w * 0.48}V{h * 0.07}"/>'
-        f'<path d="M{w * 0.06} {shoulder}h{w * 0.88}v{h * 0.74}a4 4 0 0 1-4 4H{w * 0.1}'
-        f'a4 4 0 0 1-4-4Z"/>'
-        f'<path d="M{w * 0.16} {h * 0.42}h{w * 0.68}v{h * 0.42}h-{w * 0.68}Z" stroke-dasharray="2 2"/>'
-    )
-    return svg(w, h, body)
-
-
-def bottle(w: float, h: float) -> str:
-    # 细颈试剂瓶：螺旋盖 + 短颈 + 斜肩 + 直筒身 + 标签区（与 profiles.reagentBottle250 同源）
-    neckTop = h * 0.05
-    shoulder = h * 0.26
-    body = (
-        f'<path d="M{w * 0.36} 0h{w * 0.28}v{h * 0.04}H{w * 0.36}Z"/>'
-        f'<path d="M{w * 0.39} {h * 0.04}v{h * 0.03}h{w * 0.22}V{h * 0.04}"/>'
-        f'<path d="M{w * 0.40} {neckTop}V{shoulder}L{w * 0.06} {shoulder + h * 0.06}V{h * 0.92}'
-        f'a4 4 0 0 0 4 4h{w * 0.8}a4 4 0 0 0 4-4V{shoulder + h * 0.06}L{w * 0.60} {shoulder}'
-        f'V{neckTop}"/>'
-        f'<path d="M{w * 0.16} {h * 0.46}h{w * 0.68}v{h * 0.36}h-{w * 0.68}Z" stroke-dasharray="2 2"/>'
-    )
-    return svg(w, h, body)
-
-
-def stand(w: float, h: float) -> str:
-    body = (
-        f'<path d="M{w*0.04} {h*0.94}h{w*0.42}v{h*0.04}H{w*0.04}Z"/>'
-        f'<path d="M{w*0.25} {h*0.94}V{h*0.03}"/>'
-        f'<path d="M{w*0.25} {h*0.18}h{w*0.34}v{h*0.05}H{w*0.25}Z"/>'
-        f'<path d="M{w*0.62} {h*0.2}l{w*0.24} {h*0.03}"/>'
-    )
-    return svg(w, h, body)
-
-def clamp(w: float, h: float) -> str:
-    body = (
-        f'<path d="M{w*0.08} {h*0.2}h{w*0.44}v{h*0.6}H{w*0.08}Z"/>'
-        f'<path d="M{w*0.52} {h*0.32}h{w*0.32}v{h*0.1}H{w*0.52}"/>'
-        f'<path d="M{w*0.52} {h*0.58}h{w*0.32}v{h*0.1}H{w*0.52}"/>'
-        f'<path d="M{w*0.28} {h*0.2}v-{h*0.12}h{w*0.1}v{h*0.12}"/>'
-        f'<path d="M{w*0.86} {h*0.44}h{w*0.1}"/>'
-    )
-    return svg(w, h, body)
-
-def ring(w: float, h: float) -> str:
-    cy = h * 0.45
-    body = (
-        f'<ellipse cx="{w*0.38}" cy="{cy}" rx="{w*0.3}" ry="{h*0.3}"/>'
-        f'<ellipse cx="{w*0.38}" cy="{cy}" rx="{w*0.24}" ry="{h*0.2}"/>'
-        f'<path d="M{w*0.68} {cy}h{w*0.26}"/>'
-        f'<path d="M{w*0.94} {cy-h*0.12}v{h*0.24}"/>'
-    )
-    return svg(w, h, body)
-
-def tripod(w: float, h: float) -> str:
-    body = (
-        f'<ellipse cx="{w/2}" cy="{h*0.12}" rx="{w*0.28}" ry="{h*0.06}"/>'
-        f'<path d="M{w*0.26} {h*0.16}L{w*0.12} {h*0.95}"/>'
-        f'<path d="M{w*0.74} {h*0.16}L{w*0.88} {h*0.95}"/>'
-        f'<path d="M{w*0.5} {h*0.18}V{h*0.95}"/>'
-        f'<path d="M{w*0.12} {h*0.95}h{w*0.76}"/>'
-    )
-    return svg(w, h, body)
-
-def gauze(w: float, h: float) -> str:
-    lines = "".join(f'<path d="M{x} {h*0.1}v{h*0.8}"/>' for x in [w*0.1*i for i in range(1, 10)])
-    rows = "".join(f'<path d="M{w*0.04} {h*0.1*i}H{w*0.96}"/>' for i in range(1, 5))
-    body = (
-        f'<path d="M{w*0.04} {h*0.1}h{w*0.92}v{h*0.8}H{w*0.04}Z"/>'
-        f'<circle cx="{w/2}" cy="{h/2}" r="{min(w,h)*0.3}"/>'
-        + lines + rows
-    )
-    return svg(w, h, body)
-
-def funnel(w: float, h: float) -> str:
-    body = (
-        f'<path d="M{w*0.06} {h*0.04}h{w*0.88}L{w*0.56} {h*0.56}H{w*0.44}Z"/>'
-        f'<path d="M{w*0.44} {h*0.56}h{w*0.12}v{h*0.4}h-{w*0.12}Z"/>'
-        f'<path d="M{w*0.44} {h*0.96}h{w*0.12}"/>'
-    )
-    return svg(w, h, body)
-
-def paper(w: float, h: float) -> str:
-    body = (
-        f'<circle cx="{w/2}" cy="{h/2}" r="{w*0.46}"/>'
-        f'<path d="M{w/2} {h*0.06}v{h*0.88}"/>'
-        f'<path d="M{w*0.08} {h/2}h{w*0.84}"/>'
-    )
-    return svg(w, h, body)
-
-def stopper(w: float, h: float) -> str:
-    body = (
-        f'<path d="M{w*0.36} {h*0.94}h{w*0.28}l{w*0.1} -{h*0.8}h-{w*0.48}Z"/>'
-        f'<path d="M{w*0.44} {h*0.94}h{w*0.12}v-{h*0.8}h-{w*0.12}Z"/>'
-        f'<path d="M{w*0.2} {h*0.14}h{w*0.6}"/>'
-    )
-    return svg(w, h, body)
-
-def tube_straight(w: float, h: float) -> str:
-    body = (
-        f'<path d="M{w*0.3} {h*0.02}h{w*0.4}v{h*0.96}h-{w*0.4}Z"/>'
-        f'<path d="M{w*0.42} {h*0.02}v{h*0.96}"/>'
-    )
-    return svg(w, h, body)
-
-def tube_bent(w: float, h: float) -> str:
-    body = (
-        f'<path d="M{w*0.12} {h*0.12}h{w*0.18}v{h*0.66}h{w*0.58}v{h*0.14}H{w*0.12}Z"/>'
-        f'<path d="M{w*0.3} {h*0.24}v{h*0.54}h{w*0.58}"/>'
-    )
-    return svg(w, h, body)
-
-def tube_delivery(w: float, h: float) -> str:
-    # ∩ 形下弯导气管：左腿插塞孔、拱顶跨过、右腿垂入水面以下
-    body = (
-        f'<path d="M{w*0.22} {h*0.96}V{h*0.36}a{w*0.20} {w*0.20} 0 0 1 {w*0.40} 0V{h*0.96}"/>'
-        f'<path d="M{w*0.30} {h*0.96}V{h*0.38}a{w*0.12} {w*0.12} 0 0 1 {w*0.24} 0V{h*0.96}"/>'
-    )
-    return svg(w, h, body)
-
-def splint(w: float, h: float) -> str:
-    # 横放的木条：双线为杆身，右端斜切为烧焦的尖端（6 mm 薄的画幅里也能读出来）
-    y0 = h * 0.32
-    y1 = h * 0.68
-    body = (
-        f'<path d="M{w*0.04} {y0:.2f}h{w*0.78}l{w*0.10} {h*0.06}l-{w*0.10} {h*0.26}H{w*0.04}Z"/>'
-        f'<path d="M{w*0.08} {y1:.2f}h{w*0.80}"/>'
-        f'<path d="M{w*0.82} {y0:.2f}l{w*0.10} {h*0.22}" fill="{STROKE}"/>'
-    )
-    return svg(w, h, body)
-
-def tubing(w: float, h: float) -> str:
-    body = (
-        f'<path d="M{w*0.06} {h*0.3}c{w*0.18} -{h*0.4} {w*0.3} {h*0.5} {w*0.44} {h*0.2}'
-        f's{w*0.22} -{h*0.34} {w*0.44} {h*0.14}"/>'
-        f'<path d="M{w*0.06} {h*0.42}c{w*0.18} -{h*0.4} {w*0.3} {h*0.5} {w*0.44} {h*0.2}'
-        f's{w*0.22} -{h*0.34} {w*0.44} {h*0.14}"/>'
-    )
-    return svg(w, h, body)
-
-def gasjar(w: float, h: float) -> str:
-    body = (
-        f'<path d="M{w*0.14} {h*0.06}h{w*0.72}v{h*0.9}H{w*0.14}Z"/>'
-        f'<path d="M{w*0.08} {h*0.06}h{w*0.84}"/>'
-        f'<path d="M{w*0.08} {h*0.02}h{w*0.84}"/>'
-        f'<path d="M{w*0.16} {h*0.9}v{h*0.04}h{w*0.68}"/>'
-    )
-    return svg(w, h, body)
-
-def trough(w: float, h: float) -> str:
-    body = (
-        f'<path d="M{w*0.04} {h*0.1}h{w*0.92}v{h*0.84}H{w*0.04}Z"/>'
-        f'<path d="M{w*0.1} {h*0.1}v{h*0.7}h{w*0.8}v-{h*0.7}"/>'
-        f'<path d="M{w*0.1} {h*0.28}h{w*0.8}"/>'
-    )
-    return svg(w, h, body)
-
-def plate(w: float, h: float) -> str:
-    body = f'<path d="M{w*0.04} {h*0.2}h{w*0.92}v{max(2,h*0.6)}H{w*0.04}Z"/>'
-    return svg(w, h, body)
-
-def dish(w: float, h: float) -> str:
-    """浅皿（蒸发皿/结晶皿）：宽而矮的碗，口沿外翻。
-
-    比例直接取卡里的真实口径与高度（90×40 / 90×30），所以缩略图与 3D 模型同形；
-    不要按「容量」猜一个高瘦的杯子——那会让玩家在货架上认错器材。
+    与蒸发皿（碗口朝上、有碗壁）区分：这里拱顶在口沿之上、下方只是外翻的口沿椭圆；
+    与结晶皿（矮宽直壁 + 皿底晶体）区分：没有侧壁、没有晶体。
+    墨迹分量：碟体（拱顶与口沿连成一体）＋ 独立高光短弧 ≥ 2。
     """
-    body = (
-        f'<path d="M{w*0.04} {h*0.14}c{w*0.02} {h*0.72} {w*0.2} {h*0.82} {w*0.46} {h*0.82}'
-        f's{w*0.44} -{h*0.1} {w*0.46} -{h*0.68}"/>'
-        f'<path d="M{w*0.12} {h*0.2}c{w*0.02} {h*0.56} {w*0.16} {h*0.64} {w*0.38} {h*0.64}'
-        f's{w*0.36} -{h*0.08} {w*0.38} -{h*0.44}"/>'
-        f'<path d="M{w*0.04} {h*0.14}h{w*0.92}"/>'
-    )
-    return svg(w, h, body)
+    return [
+        # 口沿椭圆（口朝下，前弧落在 y=37）
+        d_ellipse(32, 30, 26, 7),
+        # 凸面拱顶：从左口沿拱到右口沿（顶点约 y=11）
+        "M6 30Q32 -8 58 30",
+        # 玻璃高光（独立短弧，与拱顶/口沿都留 ≥4 单位净距）
+        "M22 19.5Q27 17 33 17",
+    ]
 
 
-def ice_bath(w: float, h: float) -> str:
-    """冰浴盆：宽口浅盆 + 浮冰。
+def crystallizing_dish() -> list[str]:
+    """结晶皿 90 mm：矮宽直壁皿 + 口沿椭圆 + 内壁底线 + 皿底晶体。
 
-    与 3D 同形（140×75 的塑料盆），水里画两块斜置方冰——
-    「盆」和「水槽」在缩略图上必须一眼分得开，否则玩家会拿错器材。
+    卡上 90 mm 口径 × 30 mm 高（高宽比 1:3）——缩略图保留这个「矮而宽」的比例，
+    再加三颗菱形晶体，一眼与烧杯 / 表面皿 / 蒸发皿分开。
+    墨迹分量：皿体 ＋ 内壁底线 ＋ 3 颗晶体 ≥ 2。
     """
-    body = (
-        f'<path d="M{w*0.03} {h*0.18}h{w*0.94}v{h*0.70}H{w*0.03}Z"/>'
-        f'<path d="M{w*0.10} {h*0.18}v{h*0.60}h{w*0.80}v-{h*0.60}"/>'
-        f'<path d="M{w*0.10} {h*0.40}h{w*0.80}"/>'
-        f'<path d="M{w*0.22} {h*0.34}l{w*0.10} -{h*0.08}l{w*0.10} {h*0.08}l-{w*0.10} {h*0.08}Z"/>'
-        f'<path d="M{w*0.54} {h*0.38}l{w*0.11} -{h*0.09}l{w*0.11} {h*0.09}l-{w*0.11} {h*0.09}Z"/>'
-    )
-    return svg(w, h, body)
+    return [
+        # 皿体：口沿椭圆（上口）+ 左壁 → 皿底 → 右壁
+        d_ellipse(32, 16, 25, 6.5),
+        "M7 16L10 44Q32 52 54 44L57 16",
+        # 内壁底线（壁厚 / 液面层，与皿底留 ≥4 单位净距）
+        "M14 40Q32 47 50 40",
+        # 皿底晶体（三颗菱形，彼此及与内底/口沿都留 ≥3 单位净距）
+        "M18 32L22 28L26 32L22 36Z",
+        "M38 33L42 29L46 33L42 37Z",
+        "M30 35L32 33L34 35L32 37Z",
+    ]
 
 
-def watch_glass(w: float, h: float) -> str:
-    """表面皿：上凸的浅碟（90×16），口沿外翻。
+def glass_plate() -> list[str]:
+    """毛玻璃片 80 mm：有厚度的斜视板（顶面 + 前面 + 右侧面）+ 磨砂纹理线。
 
-    与 3D 同形：凸面朝上、碟口朝下。它是「盖」也是「观察台」——缩略图必须
-    与蒸发皿（碗口朝上）区分开，否则玩家会把两种皿混用。
+    旧版是一条 80×3 的黑线（玩家认不出是玻璃片）。现在画成 3/4 斜视的厚板：
+    外轮廓一条闭合路径，前上棱与右棱勾出顶面/前面/侧面，顶面三道磨砂斜纹。
+    墨迹分量：板体 ＋ 3 道磨砂纹 ≥ 2。
     """
-    body = (
-        f'<path d="M{w*0.02} {h*0.86}c{w*0.04} -{h*0.62} {w*0.24} -{h*0.80} {w*0.48} -{h*0.80}'
-        f's{w*0.44} {h*0.18} {w*0.48} {h*0.80}"/>'
-        f'<path d="M{w*0.06} {h*0.86}c{w*0.03} -{h*0.44} {w*0.20} -{h*0.60} {w*0.44} -{h*0.60}'
-        f's{w*0.41} {h*0.16} {w*0.44} {h*0.60}"/>'
-    )
-    return svg(w, h, body)
+    return [
+        # 外轮廓：前左（6,26）→ 后左（14,14）→ 后右（60,14）→ 右下（60,32）→ 前右底（52,44）→ 前左底（6,44）
+        "M6 26L14 14H60V32L52 44H6Z",
+        # 前上棱 + 前右棱（顶面 / 前面 / 侧面分界）
+        "M6 26H52L60 14M52 26V44",
+        # 顶面磨砂斜纹（3 道，与各轮廓留净距）
+        d_line(23, 20.5, 30, 17.5),
+        d_line(33, 22.5, 40, 19.5),
+        d_line(44, 24.5, 51, 21.5),
+    ]
 
 
-def magnifier(w: float, h: float) -> str:
-    """手持放大镜（φ50 镜、f=50）：圆环 + 镜柄，水平放置。"""
-    cx, cy, r = w * 0.38, h * 0.46, h * 0.36
-    body = (
-        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}"/>'
-        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r*0.78:.1f}"/>'
-        f'<path d="M{cx + r*0.72:.1f} {cy + r*0.72:.1f}l{w*0.30:.1f} {h*0.30:.1f}"/>'
-        f'<path d="M{cx + r*0.86:.1f} {cy + r*0.86:.1f}l{w*0.26:.1f} {h*0.22:.1f}"/>'
-    )
-    return svg(w, h, body)
+# ------------------------------------------------------------------ 玻璃管 / 棒 / 软管
 
-def soap(w: float, h: float) -> str:
-    body = (
-        f'<path d="M{w*0.2} {h*0.32}h{w*0.6}v{h*0.62}H{w*0.2}Z"/>'
-        f'<path d="M{w*0.44} {h*0.32}v-{h*0.14}h{w*0.12}v{h*0.14}"/>'
-        f'<path d="M{w*0.56} {h*0.18}l{w*0.1} -{h*0.06}"/>'
-        f'<path d="M{w*0.22} {h*0.46}h{w*0.56}"/>'
-    )
-    return svg(w, h, body)
-
-def cloth(w: float, h: float) -> str:
-    body = (
-        f'<path d="M{w*0.06} {h*0.1}c{w*0.2} {h*0.06} {w*0.3} -{h*0.04} {w*0.44} {h*0.02}'
-        f's{w*0.28} {h*0.06} {w*0.44} -{h*0.02}v{h*0.82}'
-        f'c-{w*0.16} {h*0.06} -{w*0.3} -{h*0.04} -{w*0.44} {h*0.02}'
-        f's-{w*0.28} -{h*0.06} -{w*0.44} {h*0.02}Z"/>'
-        f'<path d="M{w*0.1} {h*0.5}c{w*0.26} {h*0.1} {w*0.52} -{h*0.1} {w*0.8} {h*0.04}"/>'
-    )
-    return svg(w, h, body)
-
-def flask(w: float, h: float) -> str:
-    body = (
-        f'<path d="M{w*0.38} {h*0.04}h{w*0.24}v{h*0.24}l{w*0.3} {h*0.6}'
-        f'a{w*0.05} {h*0.05} 0 0 1 -{w*0.02} {h*0.08}H{w*0.1}'
-        f'a{w*0.05} {h*0.05} 0 0 1 -{w*0.02} -{h*0.08}l{w*0.3} -{h*0.6}V{h*0.04}Z"/>'
-        f'<path d="M{w*0.38} {h*0.06}h{w*0.24}"/>'
-        f'<path d="M{w*0.14} {h*0.68}h{w*0.72}"/>'
-    )
-    return svg(w, h, body)
+def glass_tube_straight() -> list[str]:
+    """直玻璃管：斜放 3/4 视角（左下 → 右上），管壁双线之间留管腔中线。"""
+    return [
+        # 管身（厚 9 的斜放矩形，端角靠 linejoin 收圆）
+        "M7.5 49.5L51.5 9.5L56.5 14.5L12.5 54.5Z",
+        # 管腔中线（两端缩进，不与端面相连）
+        "M15 44L48 14.5",
+    ]
 
 
-RENDER = {
-    "reagent_bottle": bottle,
-    "electronic_balance": balance,
-    "spatula": spatula,
-    "stirring_rod": rod,
-    "digital_thermometer": thermometer,
-    "ph_meter_pen": ph_meter,
-    "reagent_jar": jar,
-    "retort_stand": stand,
-    "cross_clamp": clamp,
-    "iron_ring": ring,
-    "tripod_stand": tripod,
-    "wire_gauze": gauze,
-    "funnel_60mm": funnel,
-    "filter_paper_90mm": paper,
-    "rubber_stopper_24_29": stopper,
-    "rubber_stopper_19_26": stopper,
-    "glass_tube_straight": tube_straight,
-    "glass_tube_bent": tube_bent,
-    "glass_tube_delivery": tube_delivery,
-    "rubber_tubing": tubing,
-    "gas_jar_250ml": gasjar,
-    "pneumatic_trough": trough,
-    "glass_plate_80mm": plate,
-    "soap_bottle": soap,
-    "cleaning_cloth": cloth,
-    "wooden_splint": splint,
-    "flask_250ml": flask,
-    "evaporating_dish_90mm": dish,
-    "crystallizing_dish_90mm": dish,
-    "ice_bath": ice_bath,
+def glass_tube_bent() -> list[str]:
+    """弯玻璃管 90°：竖腿 + 圆弧弯 + 横腿，双线表示管壁、中线段表示管腔。"""
+    return [
+        # 外形：左竖腿外壁 → 外弯 → 横腿外壁 → 横腿内壁 → 内弯 → 左竖腿内壁
+        "M14 10V36A16 16 0 0 0 30 52H56V44H30A8 8 0 0 1 22 36V10Z",
+        # 管腔中线（沿弯心走，两端缩进）
+        "M18 15V36A12 12 0 0 0 30 48H51",
+    ]
+
+
+def glass_tube_delivery() -> list[str]:
+    """导气管（∩ 形下弯）：两腿 + 半圆拱，双线管壁。"""
+    return [
+        "M14 54V24A18 18 0 0 1 50 24V54H42V24A10 10 0 0 0 22 24V54Z",
+        # 管腔中线
+        "M18 49V24A14 14 0 0 1 46 24V49",
+    ]
+
+
+def stirring_rod() -> list[str]:
+    """玻璃棒：斜放 3/4 视角 + 端部收圆 + 棒身高光线。"""
+    return [
+        "M8.5 48.5L50.5 10.5A4.2 4.2 0 0 1 56.5 16.5L14.5 54.5A4.2 4.2 0 0 1 8.5 48.5Z",
+        "M16 43L46 15.5",
+    ]
+
+
+def rubber_tubing() -> list[str]:
+    """橡皮管：卷成一圈、右侧留两个切口（内孔可见的 C 形软管）。
+
+    旧版是两条平行波浪线（72 px 下像两条划痕）；卷管 + 切口厚度才是「软管」的识别特征。
+    """
+    return [
+        # 外弧（半径 23，绕左侧 310°）→ 下切口 → 内弧（半径 14，绕回）→ 上切口
+        "M52.8 22.3A23 23 0 1 0 52.8 41.7L44.7 37.9A14 14 0 1 1 44.7 26.1Z",
+        # 上切口端面的管孔（小椭圆）
+        d_ellipse(48.4, 24.1, 3.0, 1.5),
+    ]
+
+
+# ------------------------------------------------------------ 支撑 / 夹持 / 加热
+
+def iron_ring() -> list[str]:
+    """铁圈：双椭圆（圈体厚度）+ 右侧柄 + 夹紧端板。"""
+    return [
+        d_ellipse(26, 32, 19, 9.5),
+        d_ellipse(26, 32, 12.5, 5.5),
+        "M45 32H56V26M56 38V32",
+    ]
+
+
+def tripod_stand() -> list[str]:
+    """三脚架：顶圈 + 三条腿（左右外撇、中腿在后）+ 底环。"""
+    return [
+        d_ellipse(32, 16, 22, 6.5),
+        d_line(15, 21, 8, 55),
+        d_line(49, 21, 56, 55),
+        d_line(32, 22.5, 32, 55),
+        "M7 55H57",
+    ]
+
+
+def wire_gauze() -> list[str]:
+    """石棉网：方形铁丝网 + 中央陶心圆 + 网纹。"""
+    return [
+        d_rect(7, 18, 57, 46, 2),
+        d_circle(32, 32, 8.5),
+        d_line(17, 19.5, 17, 44.5),
+        d_line(27, 19.5, 27, 26),
+        d_line(37, 38, 37, 44.5),
+        d_line(47, 19.5, 47, 44.5),
+        d_line(8.5, 36, 22, 36),
+        d_line(42, 36, 55.5, 36),
+    ]
+
+
+def cross_clamp() -> list[str]:
+    """十字夹：夹头方块 + 上下两对夹爪（开口朝右）+ 左侧 T 形紧固螺钉。"""
+    return [
+        d_rect(24, 21, 44, 43, 2),
+        "M44 23H59V29H44",
+        "M44 35H59V41H44",
+        "M24 32H8",
+        d_line(13, 25, 13, 39),
+    ]
+
+
+def retort_stand() -> list[str]:
+    """铁架台：底座 + 立杆 + 横臂 + 夹口。"""
+    return [
+        d_rect(6, 52, 36, 58, 1.5),
+        d_rect(17, 8, 23, 52, 1.5),
+        "M23 22H45V26H23",
+        "M45 17V31",
+    ]
+
+
+# --------------------------------------------------------------- 测量 / 工具 / 耗材
+
+def electronic_balance() -> list[str]:
+    """电子天平：机身 + 称量盘（浅盆）+ 数显窗 + 两个按键。"""
+    return [
+        d_rect(6, 32, 58, 50, 3),
+        # 称量盘：口沿直线 + 下方浅弧
+        "M12 22H52A20 7 0 0 1 12 22Z",
+        d_rect(12, 37, 30, 45, 1),
+        d_line(40, 39, 50, 39),
+        d_line(40, 43, 50, 43),
+    ]
+
+
+def digital_thermometer() -> list[str]:
+    """数字温度计：机身 + 数显窗 + 细探头（机身与探头一体，探头带圆头）。"""
+    return [
+        "M22 6H42A4 4 0 0 1 46 10V30A4 4 0 0 1 42 34H34V54A2 2 0 0 1 30 54V34H22"
+        "A4 4 0 0 1 18 30V10A4 4 0 0 1 22 6Z",
+        d_rect(23, 12, 41, 22, 1),
+        d_line(27, 17, 37, 17),
+    ]
+
+
+def ph_meter_pen() -> list[str]:
+    """pH 计笔：笔身 + 数显窗 + 收尖电极头 + 笔夹。"""
+    return [
+        "M23 8H41A3 3 0 0 1 44 11V38L36 56H28L20 38V11A3 3 0 0 1 23 8Z",
+        d_rect(25, 14, 39, 24, 1),
+        d_line(28, 19, 36, 19),
+        "M44 13V27",
+    ]
+
+
+def magnifier() -> list[str]:
+    """手持放大镜：镜框 + 镜片内圈 + 手柄 + 镜面高光。"""
+    return [
+        d_circle(25, 25, 16),
+        d_circle(25, 25, 11),
+        # 手柄（斜向右下，厚约 5.4）
+        "M34.2 37.9L50.1 53.8L53.8 50.1L37.9 34.2Z",
+        # 镜面高光
+        "M17.5 21A8.5 8.5 0 0 1 24 16.6",
+    ]
+
+
+def wooden_splint() -> list[str]:
+    """木条：斜放 3/4 视角 + 木纹线 + 烧焦端（横跨杆身的焦带）。"""
+    return [
+        "M4.7 51L40.7 11L47.3 17L11.3 57Z",
+        # 木纹（沿杆身中线，两端缩进）
+        "M13 47.5L36 22",
+        # 烧焦端：横跨杆身的短带
+        "M39.4 15.6L44.6 20.4",
+    ]
+
+
+def cleaning_cloth() -> list[str]:
+    """抹布：带波浪上下摆的布片 + 两道折痕。"""
+    return [
+        "M8 22C16 16 22 26 32 20C42 14 48 24 56 18V44C48 50 42 40 32 46C22 52 16 42 8 48Z",
+        "M13 31C24 27 42 35 52 29",
+        "M13 40C24 36 42 44 52 38",
+    ]
+
+
+def filter_paper() -> list[str]:
+    """滤纸：圆形纸片 + 内圈折痕 + 外缘褶裥（四周放射短线）。
+
+    折痕做在纸缘（不画成「轮辐」）：轮辐状会被读成轮子，褶裥才像折过的圆滤纸。
+    """
+    import math
+    pts: list[str] = [d_circle(32, 32, 25), d_circle(32, 32, 14)]
+    for k in range(8):
+        a = math.radians(22.5 + 45 * k)
+        r0, r1 = 17.0, 23.0
+        pts.append(d_line(32 + r0 * math.cos(a), 32 + r0 * math.sin(a),
+                          32 + r1 * math.cos(a), 32 + r1 * math.sin(a)))
+    return pts
+
+
+def spatula() -> list[str]:
+    """药匙：斜放双头药匙（左端勺头 + 细柄 + 右端扁铲）。"""
+    return [
+        d_ellipse(12.5, 50.5, 6, 4.2),
+        "M16 46.5L46 19.5L49 23L19 50Z",
+        "M46 19.5L54 12L58 16L49 23Z",
+    ]
+
+
+# ---------------------------------------------------------------- 瓶 / 皿 / 槽
+
+def reagent_bottle() -> list[str]:
+    """细口试剂瓶：螺旋盖 + 细颈 + 斜肩 + 直筒身 + 标签。"""
+    return [
+        "M27 11H37V16L48 24V56H16V24L27 16Z",
+        d_rect(26, 5, 38, 11, 1),
+        # 标签框 + 两道标签行
+        "M22 32H42V46H22Z",
+        d_line(26, 37, 38, 37),
+        d_line(26, 41, 34, 41),
+    ]
+
+
+def reagent_jar() -> list[str]:
+    """广口瓶：宽盖 + 宽瓶身 + 标签。"""
+    return [
+        d_rect(13, 5, 51, 12, 1.5),
+        "M16 16H48V48A5 5 0 0 1 43 53H21A5 5 0 0 1 16 48Z",
+        "M22 28H42V42H22Z",
+    ]
+
+
+def rubber_stopper(small: bool) -> list[str]:
+    """橡胶塞：上宽下窄的梯形 + 顶部唇边 + 中心塞孔（孔径区分两种规格）。"""
+    if small:
+        # φ19/26：上口 34 宽、下口 18 宽、塞孔 4 宽
+        outline = "M17 18Q17 14 21 14H43Q47 14 47 18L41 50Q40 54 36 54H28Q24 54 23 50Z"
+        bore_l, bore_r, lip = 30.0, 34.0, "M18 24H46"
+    else:
+        # φ24/29：上口 40 宽、下口 22 宽、塞孔 7 宽
+        outline = "M14 18Q14 14 18 14H46Q50 14 50 18L44 50Q43 54 39 54H25Q21 54 20 50Z"
+        bore_l, bore_r, lip = 28.0, 36.0, "M16 24H48"
+    return [
+        outline,
+        # 顶部唇边（塞子翻边）
+        lip,
+        # 塞孔（两条竖线从顶面往下，表示打孔塞）
+        d_line(bore_l, 14.5, bore_l, 24),
+        d_line(bore_r, 14.5, bore_r, 24),
+    ]
+
+
+def rubber_stopper_19_26() -> list[str]:
+    return rubber_stopper(True)
+
+
+def rubber_stopper_24_29() -> list[str]:
+    return rubber_stopper(False)
+
+
+def flask() -> list[str]:
+    """锥形瓶：细颈 + 锥体 + 锥底宽边。"""
+    return [
+        "M26 8H38V22L52 53H12L26 22Z",
+        "M24 12H40",
+        "M13 48H51",
+    ]
+
+
+def gas_jar() -> list[str]:
+    """集气瓶：直筒 + 磨砂口沿 + 瓶底。"""
+    return [
+        d_rect(14, 10, 50, 14, 1),
+        "M16 14H48V54H16Z",
+        "M18 50H46",
+    ]
+
+
+def funnel() -> list[str]:
+    """漏斗：锥斗 + 管脚 + 口沿。"""
+    return ["M8 12H56L34 38H30Z", "M30 38H34V55H30Z", "M6 12H58"]
+
+
+def evaporating_dish() -> list[str]:
+    """蒸发皿：碗口朝上的浅碗 + 口沿椭圆 + 外壁 / 内壁双线。"""
+    return [
+        d_ellipse(32, 18, 25, 6),
+        "M7 18Q9 46 32 47Q55 46 57 18",
+        "M12 20Q14 41 32 42Q50 41 52 20",
+    ]
+
+
+def pneumatic_trough() -> list[str]:
+    """水槽：矩形槽体 + 上口卷边 + 水面波浪 + 两个气泡。"""
+    return [
+        "M6 24V50H58V24",
+        "M3 24H61",
+        "M11 35Q17 33 23 35T35 35T47 35T55 35",
+        d_circle(24, 27, 2.6),
+        d_circle(40, 28.5, 1.8),
+    ]
+
+
+def ice_bath() -> list[str]:
+    """冰浴盆：宽口浅盆 + 水面 + 两块浮冰（菱形）。
+
+    冰块与水面/盆沿各自留 ≥4 单位净距：72 px 下才不会糊成一团（旧版冰块跨在水线上，
+    读起来只是一个「有拉链的盒子」）。
+    """
+    return [
+        # 上口卷边 + 盆体（斜壁 + 圆底）
+        "M5 16H59",
+        "M8 16L11 44Q32 50 53 44L56 16",
+        # 水面
+        "M14 38H50",
+        # 两块浮冰（菱形，浮在水面之上）
+        "M16 26L22 20L28 26L22 32Z",
+        "M34 28L40 22L46 28L40 34Z",
+    ]
+
+
+def soap_bottle() -> list[str]:
+    """洗瓶：瓶身 + 瓶盖 + 弯嘴出水管。"""
+    return [
+        "M18 56H46V30Q46 22 38 22H26Q18 22 18 30Z",
+        d_rect(26, 16, 38, 22, 1.5),
+        "M30 16V10Q30 6 36 6H46Q50 6 50 10V18",
+    ]
+
+
+# ------------------------------------------------------------ icon 目录（id → 画法）
+
+ICONS = {
+    # 三件重点件（V29 / 续跑规格 P1-4）
     "watch_glass_90mm": watch_glass,
+    "crystallizing_dish_90mm": crystallizing_dish,
+    "glass_plate_80mm": glass_plate,
+    # 玻璃 / 连接
+    "glass_tube_straight": glass_tube_straight,
+    "glass_tube_bent": glass_tube_bent,
+    "glass_tube_delivery": glass_tube_delivery,
+    "stirring_rod": stirring_rod,
+    "rubber_tubing": rubber_tubing,
+    "rubber_stopper_19_26": rubber_stopper_19_26,
+    "rubber_stopper_24_29": rubber_stopper_24_29,
+    # 支撑 / 夹持 / 加热
+    "iron_ring": iron_ring,
+    "tripod_stand": tripod_stand,
+    "wire_gauze": wire_gauze,
+    "cross_clamp": cross_clamp,
+    "retort_stand": retort_stand,
+    # 测量 / 工具 / 耗材
+    "electronic_balance": electronic_balance,
+    "digital_thermometer": digital_thermometer,
+    "ph_meter_pen": ph_meter_pen,
     "magnifier_50mm": magnifier,
+    "wooden_splint": wooden_splint,
+    "cleaning_cloth": cleaning_cloth,
+    "filter_paper_90mm": filter_paper,
+    "spatula": spatula,
+    # 瓶 / 皿 / 槽
+    "reagent_bottle": reagent_bottle,
+    "reagent_jar": reagent_jar,
+    "flask_250ml": flask,
+    "gas_jar_250ml": gas_jar,
+    "funnel_60mm": funnel,
+    "evaporating_dish_90mm": evaporating_dish,
+    "pneumatic_trough": pneumatic_trough,
+    "ice_bath": ice_bath,
+    "soap_bottle": soap_bottle,
 }
 
 
@@ -377,16 +500,15 @@ def main() -> int:
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
     out = root / "assets" / "apparatus"
     out.mkdir(parents=True, exist_ok=True)
-    cards = {p.stem: p for p in (root / "content" / "rules").rglob("apparatus/*.json")}
     written = 0
-    for aid, fn in RENDER.items():
-        card = json.loads(cards[aid].read_text(encoding="utf-8"))
-        r = card["render"]
-        target = out / f"{aid}.svg"
-        target.write_text(fn(float(r["width_mm"]), float(r["height_mm"])), encoding="utf-8")
+    for aid, fn in sorted(ICONS.items()):
+        (out / f"{aid}.svg").write_text(svg(fn()), encoding="utf-8")
         written += 1
-        print(f"[gen-svg] {target.relative_to(root)}  {r['width_mm']}×{r['height_mm']} mm")
-    print(f"[gen-svg] 共 {written} 个缩略图（轮廓取自 apparatus 卡 render 尺寸）")
+        print(f"[gen-svg] assets/apparatus/{aid}.svg  64×64 icon")
+    print(
+        f"[gen-svg] 共 {written} 个缩略图（图标化 64×64 画布，描边 {SW}，"
+        f"72 px 渲染 ≈ {SW * 72 / VIEW:.2f} px）"
+    )
     return 0
 
 

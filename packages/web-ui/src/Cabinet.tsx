@@ -283,42 +283,57 @@ export default function Cabinet({ open, onOpenChange }: { open: boolean; onOpenC
           {pickedEntry && (
             <aside className="cab__detail" aria-label="详情">
               <button type="button" className="cab__detail-close" onClick={() => setPicked(null)} aria-label="关闭详情">×</button>
-              <div className="cab__detail-thumb"><Thumb entry={pickedEntry} /></div>
-              <h3>{pickedEntry.name}</h3>
-              <p className="cab__detail-formula mono">{pickedEntry.formula ?? "—"}</p>
-              <dl>
-                <dt>类别</dt><dd>{pickedEntry.categoryLabel}</dd>
-                {pickedEntry.kind === "reagent" && (
-                  <>
-                    <dt>浓度</dt><dd>{pickedEntry.concentration} mol/L</dd>
-                    <dt>装量</dt><dd>{pickedEntry.capacityMl} mL / 瓶</dd>
-                    <dt>用途</dt><dd>{(pickedEntry.reagent?.applicability ?? "常规试剂").slice(0, 40)}</dd>
-                  </>
-                )}
-                {pickedEntry.kind === "solid" && (
-                  <><dt>形态</dt><dd>固体粉末 · 瓶装</dd></>
-                )}
-                {pickedEntry.kind === "apparatus" && (
-                  <><dt>规格</dt><dd>{pickedEntry.spec}</dd></>
-                )}
-                {pickedEntry.hazard && (
-                  <><dt>危险</dt><dd className="cab__danger">{pickedEntry.hazardNotes ?? "按 GHS 标识操作"}</dd></>
-                )}
-              </dl>
+              {/* 信息区可滚动、动作区固定在卡底：底部按钮永远完整可见（V30 / P2-2） */}
+              <div className="cab__detail-body">
+                <div className="cab__detail-thumb"><Thumb entry={pickedEntry} /></div>
+                <h3>{pickedEntry.name}</h3>
+                <p className="cab__detail-formula mono">{pickedEntry.formula ?? "—"}</p>
+                <dl>
+                  <dt>类别</dt><dd>{pickedEntry.categoryLabel}</dd>
+                  {/* 危险提示排在浓度/装量之前：它是操作前必须先看到的一条，
+                      长文案在自己那格里截断（3 行 + title 全量），不把下面的动作按钮顶出卡外 */}
+                  {pickedEntry.hazard && (
+                    <>
+                      <dt>危险</dt>
+                      <dd className="cab__danger cab__clamp cab__clamp--3"
+                        title={pickedEntry.hazardNotes ?? "按 GHS 标识操作"}>
+                        {pickedEntry.hazardNotes ?? "按 GHS 标识操作"}
+                      </dd>
+                    </>
+                  )}
+                  {pickedEntry.kind === "reagent" && (
+                    <>
+                      <dt>浓度</dt><dd>{pickedEntry.concentration} mol/L</dd>
+                      <dt>装量</dt><dd>{pickedEntry.capacityMl} mL / 瓶</dd>
+                      <dt>用途</dt>
+                      <dd className="cab__clamp" title={pickedEntry.reagent?.applicability ?? "常规试剂"}>
+                        {pickedEntry.reagent?.applicability ?? "常规试剂"}
+                      </dd>
+                    </>
+                  )}
+                  {pickedEntry.kind === "solid" && (
+                    <><dt>形态</dt><dd>固体粉末 · 瓶装</dd></>
+                  )}
+                  {pickedEntry.kind === "apparatus" && (
+                    <><dt>规格</dt><dd>{pickedEntry.spec}</dd></>
+                  )}
+                </dl>
+              </div>
               <div className="cab__detail-actions">
                 <button type="button" className="cab__take" onClick={() => take(pickedEntry, () => onOpenChange(false))}>
                   取出到台面
                 </button>
                 {pickedEntry.kind === "reagent" && (
                   <button type="button" className="cab__fav"
+                    title={favorites.includes(pickedEntry.key) ? "已在常用架（点一下取消）" : "加入常用架（最多 6 瓶）"}
                     aria-pressed={favorites.includes(pickedEntry.key)}
                     onClick={() => toggleFav(pickedEntry.key)}>
-                    {favorites.includes(pickedEntry.key) ? "★ 已在常用架" : "☆ 加入常用架"}
+                    {favorites.includes(pickedEntry.key) ? "已在常用架" : "加入常用架"}
                   </button>
                 )}
                 {pickedEntry.kind !== "reagent" && (
                   <button type="button" className="cab__fav" disabled title="常用架只放试剂瓶（04 §3.2）">
-                    ☆ 常用架只放试剂
+                    常用架只放试剂
                   </button>
                 )}
               </div>
