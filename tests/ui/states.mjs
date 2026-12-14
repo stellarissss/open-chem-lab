@@ -3,7 +3,7 @@
  *
  * 这里断言的是**状态是否真的落到渲染对象上**，不是「看起来差不多」：
  * 选中要有徽章 + 光环 + 四角句柄，悬停要有填充面，非法落点要红且抖。
- * 像素级复核另见 `tests/ui/pixels.py`（本机真机采样，产出证据表）。
+ * 像素级复核见 `tests/ui/pixels.mjs`（25% 缩放四态两两差 ≥ 0.5%，阈值在 states.config.json）。
  *
  * 用法：先启动 gateway/solver 与 web dev，然后
  *   xvfb-run -a node tests/ui/states.mjs

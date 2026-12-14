@@ -19,7 +19,7 @@
   - **落点与运行方式**（`docs/arch/gates.md` 与 `package.json` 同源）：
     - `pnpm validate:rigid` → `tests/bench-rigid/rigid.test.mjs`：**已接入 CI**（build job）。纯 `tsx`，无浏览器。
     - `pnpm validate:ui-catalog` → `tests/ui/cabinet.test.mjs`：**已接入 CI**（build job）。从 `content/rules/**` 装配真实目录，断言六字段检索、拼音首字母、`H2SO4`/`H₂SO₄` 等价、分组排序、收藏置顶。
-    - `pnpm validate:ui` → `tests/ui/{coverage.mjs,states.mjs}` + `tests/bench-rigid/overlap.mjs`：**浏览器门禁，本机/发布前跑**（需 gateway + vite + `xvfb-run`）。CI 镜像不预装 Chromium，接入与否见「待决」。
+    - `pnpm validate:ui` → `tests/ui/{coverage.mjs,states.mjs,pixels.mjs}` + `tests/bench-rigid/overlap.mjs`（`pixels.mjs` 在 25% 缩放下比对四态，阈值 `states.config.json`）：**浏览器门禁，本机/发布前跑**（需 gateway + vite + `xvfb-run`）。CI 镜像不预装 Chromium，接入与否见「待决」。
     - 截图基线由 `tests/visual-baseline/capture-return.mjs`（39–46）与 `capture.mjs`（01–38）产出，`repro-check.mjs` 守可复现性。
 - **起 gateway 的作业必须先构建协议包**：`@st/protocol` 的 `main` 指向 `dist/index.js`，而 `dist` 不入库；任何 `pnpm install` 后直接起 gateway/tsx 的作业（CI 或本地）都要先跑 `pnpm --filter @st/protocol build`，否则表现为 `ERR_MODULE_NOT_FOUND`、再被误读成「服务起不来」。全链路 e2e 另要求子进程日志落盘（`/tmp/st-e2e-logs/`），失败时打印尾部，不把 stdout/stderr 丢进 `DEVNULL`。
 - **doc-hygiene 门禁能力边界**：该门禁只做**字面/结构级**检查（过程痕迹词、spec 状态单一、「状态：X」四态词、§5.1 现行实体 ↔ `schemas/` 对应、`AGENTS.md` 焦点不得指向已封存切片、`04` §10.1 引用的黄金截图必须存在）；**语义级矛盾**（目标冒充现状、跨文档状态语气不一致、承诺与实现脱节）不在其能力内，门禁绿 ≠ 文档语义自洽——后者靠 `03-DocDD-Process.md` 2.3 回写前查漏与人工审查守门。

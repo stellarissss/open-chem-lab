@@ -1,0 +1,6 @@
+{
+  "fourStateDiffMin": 0.005,
+  "channelTolerance": 8,
+  "zoom": 0.25,
+  "note": "四态两两像素差下限（返修规格 T6/V16）。比较区域 = 器件包围盒 1.8 倍方框，25% 缩放下取；单通道差 > channelTolerance 计为可辨像素。"
+}

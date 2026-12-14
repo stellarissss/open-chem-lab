@@ -44,7 +44,7 @@
     "validate:web-ui": "packages/gateway/node_modules/.bin/tsx tests/web-ui/test.mjs",
     "validate:rigid": "packages/gateway/node_modules/.bin/tsx tests/bench-rigid/rigid.test.mjs",
     "validate:ui-catalog": "packages/gateway/node_modules/.bin/tsx tests/ui/cabinet.test.mjs",
-    "validate:ui": "packages/gateway/node_modules/.bin/tsx tests/ui/cabinet.test.mjs && node tests/ui/coverage.mjs && node tests/ui/states.mjs && node tests/bench-rigid/overlap.mjs"
+    "validate:ui": "packages/gateway/node_modules/.bin/tsx tests/ui/cabinet.test.mjs && node tests/ui/coverage.mjs && node tests/ui/states.mjs && node tests/ui/pixels.mjs && node tests/bench-rigid/overlap.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3"
