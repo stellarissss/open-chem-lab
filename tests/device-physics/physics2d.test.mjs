@@ -8,11 +8,14 @@
  */
 import assert from "node:assert/strict";
 import {
-  MAX_SUBSTEPS, PHYS_DT_S, Physics2D, polygonCentroid, prismFromPolygon,
+  MAX_SUBSTEPS, PHYS_DT_S, Physics2D, initPhysics, polygonCentroid, prismFromPolygon,
 } from "../../packages/web-ui/src/scene/physics2d.ts";
 import {
   hash32, seededRandom, shardImpulse, shardLayout,
 } from "../../packages/web-ui/src/devicePhysics.ts";
+
+// rapier 的 WASM 必须先初始化一次（浏览器与 Node 同一入口）
+await initPhysics();
 
 let pass = 0;
 const check = (name, fn) => {
@@ -57,7 +60,7 @@ const burst = (seed, opts = {}) => {
   return { w, cells };
 };
 
-console.log("physics2d — 二维刚体世界（cannon-es）");
+console.log("physics2d — 二维刚体世界（rapier2d）");
 
 check("台面与挡边是静态体，不计入动态刚体", () => {
   const w = new Physics2D();
@@ -120,20 +123,15 @@ check("碎片留在台面范围内（挡边生效，不飞出画外）", () => {
   w.dispose();
 });
 
-check("二维约束：z 位移与绕 x/y 角速度恒为零", () => {
+check("二维约束：世界只有 XY 三个自由度（位置 2 + 绕 z 转角 1）", () => {
   const { w, cells } = burst("planar");
-  const bodies = w.world.bodies.filter((b) => b.mass > 0);
-  const z0 = bodies.map((b) => b.position.z);
   for (let i = 0; i < 240; i++) w.step(PHYS_DT_S);
-  assert.equal(bodies.length, 12);
-  bodies.forEach((b, k) => {
-    assert.ok(Math.abs(b.position.z - z0[k]) < 1e-9,
-      `z 必须锁在初始深度层（第 ${k} 片从 ${z0[k]} 漂到 ${b.position.z}）`);
-    assert.ok(Math.abs(b.velocity.z) < 1e-9, "z 速度必须为 0");
-    assert.ok(Math.abs(b.angularVelocity.x) < 1e-9, "绕 x 轴角速度必须为 0");
-    assert.ok(Math.abs(b.angularVelocity.y) < 1e-9, "绕 y 轴角速度必须为 0");
+  assert.equal(cells.length, 12);
+  cells.forEach((_, k) => {
+    const p = w.pose(`s${k}`);
+    assert.ok(Number.isFinite(p.x_mm) && Number.isFinite(p.y_mm), "位置必须是二维有限数");
+    assert.ok(Number.isFinite(p.rot_rad), "姿态只有绕 z 的标量转角");
   });
-  void cells;
   w.dispose();
 });
 
@@ -194,11 +192,8 @@ check("凸包构造：Voronoi 单元每个都能建出合法三棱柱", () => {
     const cells = shardLayout({ widthMm: 85, heightMm: 145, seed: `prism-${count}`, count });
     for (const c of cells) {
       const poly = prismFromPolygon(c.points, 2.2);
-      assert.ok(poly.vertices.length >= 6, "三棱柱至少 6 个顶点");
-      assert.equal(poly.faces.length, c.points.length + 2);
-      for (const n of poly.faceNormals) {
-        assert.ok(Math.abs(n.length() - 1) < 1e-6, "面法线必须归一");
-      }
+      assert.equal(poly.length, c.points.length * 2, "凸包顶点数应为多边形点数 × 2");
+      for (const v of poly) assert.ok(Number.isFinite(v), "凸包坐标必须是有限数");
     }
   }
 });
@@ -209,8 +204,9 @@ check("质心归零：刚体原点落在外形质心上（碎片不会绕角落�
     const ctr = polygonCentroid(c.points);
     const poly = prismFromPolygon(c.points, 2.2);
     // 顶点相对质心的均值必须为 0（原点 = 质心才能让转动惯量对得上观感）
-    const mx = poly.vertices.reduce((s, v) => s + v.x, 0) / poly.vertices.length;
-    const my = poly.vertices.reduce((s, v) => s + v.y, 0) / poly.vertices.length;
+    let mx = 0; let my = 0;
+    for (let i = 0; i < poly.length; i += 2) { mx += poly[i]; my += poly[i + 1]; }
+    mx /= poly.length / 2; my /= poly.length / 2;
     assert.ok(Math.abs(mx) < 1e-9 && Math.abs(my) < 1e-9, "顶点均值应为 0");
     void ctr;
   }

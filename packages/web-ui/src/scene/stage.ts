@@ -5,15 +5,16 @@
  * 帧循环与性能降级。**不产生任何化学数值**——液体颜色与气泡来自求解指令。
  */
 import {
-  ACESFilmicToneMapping, AmbientLight, Box3, CircleGeometry, Color, DirectionalLight, DoubleSide, Group,
+  ACESFilmicToneMapping, AmbientLight, Box3, CanvasTexture, CircleGeometry, Color, DirectionalLight,
+  DoubleSide, Group,
   HemisphereLight, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
   OrthographicCamera, PCFShadowMap, Plane, PlaneGeometry, PMREMGenerator, Raycaster, RingGeometry,
   Scene, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, SRGBColorSpace,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { backgroundTexture, glassMaterial, labelTexture, metalMaterial } from "./materials";
+import { TOKEN, backgroundTexture, glassMaterial, labelTexture, metalMaterial } from "./materials";
 import { BENCH, SCENE_EXTENT, SHELF_LOWER_Y, VIEW } from "./world";
-import { buildBench, nearestBottle, type BenchBuild, type ShelfReagent } from "./bench";
+import { buildBench, buildFavoritesGroup, nearestBottle, type BenchBuild, type ShelfReagent } from "./bench";
 import { VesselObject } from "./vessel";
 import { BurnerObject } from "./burner";
 import { OutlineComposite } from "./outline";
@@ -46,6 +47,26 @@ import {
   ExtrudeGeometry, ShapeGeometry, Shape, Line, LineBasicMaterial, BufferGeometry, Float32BufferAttribute,
   SphereGeometry, MeshStandardMaterial,
 } from "three";
+
+/** 一摊台面液渍：不建流体，30 s 后消失（04 §二.5）。 */
+interface Puddle {
+  mesh: Mesh;
+  mat: MeshBasicMaterial;
+  /** 高光片：没有它，一摊深色椭圆会被读成「影子」而不是「水」 */
+  sheen: Mesh;
+  sheenMat: MeshBasicMaterial;
+  born: number;
+  /** 首次落点的绘制不透明度（有色溶液更深，无色只留水痕） */
+  base: number;
+  /** 几何半径（mm）：后续按累计体积用缩放表达 */
+  r0: number;
+  /** 目标缩放：洒得越多摊得越大 */
+  target: number;
+  /** 累计洒出体积（mL） */
+  vol: number;
+  /** 最后一次扣账时刻：1.5 s 内视为同一次倾倒 */
+  lastAt: number;
+}
 
 export interface StageStats {
   fps: number;
@@ -137,6 +158,14 @@ interface VesselRuntime {
   settleCov: number;
 }
 
+/** 器材卡材质 → 台面摩擦（玻璃 0.42 / 橡胶 0.85 / 金属 0.50）。 */
+function apFrictionOf(st: ReturnType<typeof useLab.getState>, apparatusId: string): number {
+  const mat = st.apparatus.find((a) => a.apparatus_id === apparatusId)?.physics?.material;
+  if (mat === "rubber") return 0.85;
+  if (mat === "metal" || mat === "iron") return 0.50;
+  return 0.42;
+}
+
 export class LabStage {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -163,14 +192,38 @@ export class LabStage {
   private readonly shelfObjects = new Group();
   private readonly overlays = new Group();
   private readonly splash = new SplashPool(160);
+  /** 台面液渍贴花（30 s 生命周期）：不建流体，见 addSpill */
+  private readonly spills: Puddle[] = [];
+  /** 同一只容器的液渍按事件合并：逐帧新建会沿瓶身拖出一条圆点虚线 */
+  private readonly spillBy = new Map<string, Puddle>();
   /** 每条暴沸事件只播一次溅落（按时刻去重，不按帧）。 */
   private readonly splashSeen = new Map<string, number>();
   private readonly tmpSplashPoint = new Vector3();
   private readonly stream = new PourStream();
   private readonly dragGhost: Mesh;
   private readonly dragBadge: Mesh;
-  /** 玻璃碎片的二维刚体世界（cannon-es）；台面 + 两侧挡边在构造时建好 */
-  private readonly physics = new Physics2D();
+  /** 进入非法落点的时刻：抖 3 次（3 × 90 ms）就停，不持续晃 */
+  private invalidDropAt = 0;
+  /** 选中徽章的画布纹理与当前文字（文字不变就不重绘） */
+  private badgeMesh: Mesh;
+  private badgeTex: CanvasTexture | null = null;
+  private badgeText = "";
+  private badgeAspect = 1;
+  /** 悬停填充面（04 §七：轮廓 2 px + 青色 15% 填充） */
+  private hoverFill!: Mesh;
+  /** 台面实体与玻璃碎片的二维刚体世界（rapier2d）；台面 + 两侧挡边在构造时建好 */
+  private readonly physics = new Physics2D({
+    onSpill: (id, ml) => {
+      // 状态层扣账（体积/溶质/提示），渲染层留 30 s 液渍贴花
+      useLab.getState().spillFrom(id, ml, "tip");
+      this.addSpill(id, ml);
+    },
+    onBreak: (id, cause) => useLab.getState().breakVessel(id, cause),
+  });
+  /** 上一帧被拖的件：松手那一帧要交还重力（运动学 → 动态） */
+  private prevDragId: string | null = null;
+  private resizeObserver: ResizeObserver | null = null;
+  private lastPoseAt = 0;
   private readonly debrisMeshes = new Map<string, Mesh>();
   /**
    * 检漏气泡（011 §6）：接口抹过肥皂水且当下有压差时才冒。
@@ -221,6 +274,14 @@ export class LabStage {
   private panning = false;
   private panStart = { x: 0, y: 0, panX: 0, panY: 0 };
   private hoverId: string | null = null;
+  /** 常用架签名：收藏集合变了才重建瓶树（家具不重建） */
+  private favoriteSig = "";
+  /** 选中/悬停框：2 px 描边 + 四角句柄（04 §七）。屏幕像素尺寸，随 zoom 反算 mm。 */
+  private selFrame = new Group();
+  private selBars: Mesh[] = [];
+  private selHandles: Mesh[] = [];
+  private hoverFrame = new Group();
+  private hoverBars: Mesh[] = [];
   /** 舀取手势：按住广口瓶蓄积，指针位移超阈值则转为拖拽。 */
   private scoop: { id: string; t0: number; x: number; y: number } | null = null;
   /** 滴管按压态：按住不动=吸/滴，位移超阈值升级为拖拽（同一手势不打架） */
@@ -258,9 +319,8 @@ export class LabStage {
     this.scene.background = backgroundTexture();
     this.bench = buildBench(reagents);
     this.scene.add(this.bench.group);
-    this.scene.add(this.shelfObjects);
     this.scene.add(this.overlays);
-    this.buildShelfProps();
+    this.favoriteSig = reagents.map((r) => r.compound_id).join(",");
 
     this.dragGhost = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({
       color: new Color("#2f6b4f"), transparent: true, opacity: 0.16, depthWrite: false,
@@ -272,13 +332,66 @@ export class LabStage {
     this.dragGhost.renderOrder = 9;
     // 7° 俯视下水平落点框会被压成一条线：非法落点再加一个正对相机的红环，
     // 语义（落点范围）与可读性（一眼看到「不行」）兼顾。
-    this.dragBadge = new Mesh(new RingGeometry(0.82, 1, 44), new MeshBasicMaterial({
-      color: new Color("#c0392b"), transparent: true, opacity: 0.92, depthTest: false, side: DoubleSide,
+    // 细环 + 中等透明度：粗环会像「禁止」图标一样糊住整件器材，
+    // 反而看不清落点覆盖（04 §七只要求 20% 覆盖，环是可读性辅助）
+    this.dragBadge = new Mesh(new RingGeometry(0.9, 1, 48), new MeshBasicMaterial({
+      color: new Color("#c0392b"), transparent: true, opacity: 0.6, depthTest: false, side: DoubleSide,
     }));
+    // 环躺在地面上（与落点矩形同心）：正对相机的大环会像「禁止」图标糊住器材，
+    // 而 7° 俯视下地面矩形又被压成细条——两者叠加才既读得出范围、又不遮物。
+    this.dragBadge.rotation.x = -Math.PI / 2;
     this.dragBadge.renderOrder = 10;
     this.dragBadge.visible = false;
     this.overlays.add(this.dragBadge);
     this.overlays.add(this.dragGhost);
+
+    // 选中框：四条 2 px 边 + 四角 8×8 句柄。用薄矩形而不是 Line（WebGL 的 linewidth
+    // 在多数驱动上恒为 1 px，写 2 也没用）；depthTest false 保证不被液体/玻璃盖住。
+    // accent 的墨绿在米色台面 + ACES 色调映射下接近黑，看起来像容器自带的描边；
+    // 提亮到 #3aa87a 才读得出「这是选中框」（DOM 层仍用 --accent 保持同一色相）
+    const frameMat = () => new MeshBasicMaterial({
+      color: new Color("#3aa87a"), transparent: true, depthTest: false, depthWrite: false,
+    });
+    for (let i = 0; i < 4; i++) {
+      const bar = new Mesh(new PlaneGeometry(1, 1), frameMat());
+      bar.renderOrder = 20;
+      bar.visible = false;
+      this.selFrame.add(bar);
+      this.selBars.push(bar);
+      const hb = new Mesh(new PlaneGeometry(1, 1), frameMat());
+      hb.renderOrder = 21;
+      hb.visible = false;
+      this.selFrame.add(hb);
+      this.selHandles.push(hb);
+      const hbar = new Mesh(new PlaneGeometry(1, 1), frameMat());
+      (hbar.material as MeshBasicMaterial).opacity = 0.55;
+      hbar.renderOrder = 19;
+      hbar.visible = false;
+      this.hoverFrame.add(hbar);
+      this.hoverBars.push(hbar);
+    }
+    // 悬停还要一块 15% 的青色面：只有细边的话，0.4× 缩放下和「没选中」几乎一样
+    this.hoverFill = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({
+      color: new Color(TOKEN.accent), transparent: true, opacity: 0.15,
+      depthTest: false, depthWrite: false, side: DoubleSide,
+    }));
+    this.hoverFill.renderOrder = 18;
+    this.hoverFill.visible = false;
+    this.hoverFrame.add(this.hoverFill);
+    // 名称徽章（04 §七：12 px、贴标同款）：贴在包围盒上沿内侧，选中即读得到名字，
+    // 不必等 60 mm 引线贴标飘到视口外。文字用 canvas 纹理，按屏幕像素反算毫米，
+    // 缩放时字高恒定 12 px——否则 zoom 2.5× 会变成 30 px 的广告牌。
+    this.badgeMesh = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({
+      transparent: true, depthTest: false, depthWrite: false,
+    }));
+    this.badgeMesh.renderOrder = 22;
+    this.badgeMesh.visible = false;
+    this.selFrame.add(this.badgeMesh);
+
+    this.selFrame.visible = false;
+    this.hoverFrame.visible = false;
+    this.overlays.add(this.selFrame);
+    this.overlays.add(this.hoverFrame);
 
     this.scene.add(this.stream.mesh);
     this.overlays.add(this.splash.mesh);
@@ -408,96 +521,6 @@ export class LabStage {
     const front = new DirectionalLight(new Color("#fffdf6"), 0.26);
     front.position.set(120, 260, 1600);
     this.scene.add(front);
-  }
-
-  /** 器材取用区：烧杯/量筒/滴管/本生灯陈列（拖出即取用，架上不减少）。 */
-  private buildShelfProps(): void {
-    const spots = this.bench.apparatusSources;
-    const addVessel = (apparatusId: string): void => {
-      const p = spots.get(apparatusId);
-      if (!p) return;
-      const shape = shapeFor(apparatusId);
-      const shelfAp = useLab.getState().apparatus.find((a) => a.apparatus_id === apparatusId);
-      const v = new VesselObject({
-        id: `shelf:${apparatusId}`, apparatusId, shape, label: apparatusId,
-        capacityMl: shape.capacity_mL,
-        material: shelfAp?.physics?.material,
-      });
-      v.root.position.set(p.x, p.y, p.z);
-      v.root.userData.shelfApparatus = apparatusId;
-      v.root.traverse((o) => { o.userData.shelfApparatus = apparatusId; });
-      this.shelfObjects.add(v.root);
-    };
-    addVessel("beaker_250ml");
-    addVessel("graduated_cylinder_100ml");
-    addVessel("watch_glass_90mm");
-
-    // 台面仪器垫上的五件工具：直接放实体模型，拾取后落台（不改状态）
-    for (const [toolId, spot] of spots) {
-      if (!TOOL_IDS.has(toolId)) continue;
-      const t = this.createTool(toolId, `shelf:${toolId}`);
-      if (!t) continue;
-      if (t instanceof BalanceObject) t.setIdle();
-      t.root.position.set(spot.x, spot.y, spot.z);
-      t.root.userData.shelfApparatus = toolId;
-      t.root.traverse((o) => { o.userData.shelfApparatus = toolId; });
-      this.shelfObjects.add(t.root);
-    }
-
-    // 装置不再上架（011）：改由器材柜抽屉按需取出，台面只留器皿与仪器两带。
-
-    const burnerSpot = spots.get("bunsen_burner");
-    if (burnerSpot) {
-      const b = new BurnerObject("shelf:burner", { showGrid: false });
-      b.setTransform(burnerSpot.x, burnerSpot.z);
-      b.root.userData.shelfApparatus = "bunsen_burner";
-      b.root.traverse((o) => { o.userData.shelfApparatus = "bunsen_burner"; });
-      this.shelfObjects.add(b.root);
-    }
-
-    // 固体试剂：广口瓶按「盐」格摆放（NaCl/Na2CO3/CuSO4/CaSO4 都是盐，该格原本空着）
-    const catalogSolids = useLab.getState().solids;
-    const saltFromX = -60;
-    catalogSolids.forEach((spec, i) => {
-      const card = this.toolCard("reagent_jar");
-      const jar = new JarObject(`shelf:solid:${spec.compound_id}`, card, shapeFor("reagent_jar", 250));
-      const x = saltFromX + 20 + i * 58;
-      jar.root.position.set(x, SHELF_LOWER_Y, BENCH.upright.z + 8);
-      // 瓶里那堆粉：与落台后的初始装量同一口径（瓶腔 × 堆密度）
-      const mass = jarFillMassG(spec, useLab.getState().apparatus);
-      const heap = solidHeap(mass, spec.bulk_density_g_ml, spec.angle_of_repose_deg,
-        Math.max(4, shapeFor("reagent_jar", 250).mouthRadius_mm - 2.2));
-      jar.setHeap(heap.radius_mm, heap.height_mm, spec.color);
-      jar.root.userData.shelfSolid = spec.compound_id;
-      jar.root.traverse((o) => { o.userData.shelfSolid = spec.compound_id; });
-      const label = new Mesh(new PlaneGeometry(34, 16), new MeshBasicMaterial({
-        map: labelTexture(spec.label, spec.formula, spec.hazard), transparent: true, side: DoubleSide,
-      }));
-      label.position.set(x, SHELF_LOWER_Y + 46, BENCH.upright.z + 8 + 30.2);
-      jar.root.add(label);
-      this.shelfObjects.add(jar.root);
-    });
-
-    const dropperSpot = spots.get("dropper");
-    if (dropperSpot) {
-      const g = new Group();
-      const tube = new Mesh(new LatheGeometry([
-        new Vector2(0, 0), new Vector2(0.6, 0), new Vector2(0.6, 26),
-        new Vector2(3.6, 34), new Vector2(4.6, 44), new Vector2(4.6, 58),
-        new Vector2(3.4, 64), new Vector2(3.4, 70), new Vector2(0, 70),
-      ], 24), glassMaterial({ thickness: 1 }));
-      tube.castShadow = true;
-      const bulb = new Mesh(new LatheGeometry([
-        new Vector2(0, 70), new Vector2(4, 72), new Vector2(5, 78), new Vector2(4.4, 86),
-        new Vector2(2, 89), new Vector2(0, 89),
-      ], 20), metalMaterial("#3c3c3c", 0.9));
-      bulb.castShadow = true;
-      g.add(tube, bulb);
-      g.position.set(dropperSpot.x, dropperSpot.y, dropperSpot.z);
-      g.userData.shelfApparatus = "dropper";
-      g.traverse((o) => { o.userData.shelfApparatus = "dropper"; });
-      this.shelfObjects.add(g);
-    }
   }
 
   /** 器材卡里工具类需要的物理字段（尺寸/分辨率/勺容/时间常数）。 */
@@ -793,6 +816,285 @@ export class LabStage {
 
   /* ----------------------------- 同步状态 ----------------------------- */
 
+  /**
+   * 名称徽章的画面：与 `.scene-label` 同款字体/底色，只是更紧凑（12 px 文字、6 px 侧距）。
+   * 画布按 3× 采样再缩到 12 px，缩略与高分屏都不糊。
+   */
+  private setBadgeText(text: string): void {
+    if (text === this.badgeText && this.badgeTex) return;
+    this.badgeText = text;
+    const dpr = 3;
+    const fontPx = 12;
+    const padX = 7;
+    const padY = 3;
+    const family = getComputedStyle(document.body).fontFamily || "sans-serif";
+    const font = `650 ${fontPx}px ${family}`;
+    const probe = document.createElement("canvas").getContext("2d")!;
+    probe.font = font;
+    const w = Math.ceil(probe.measureText(text).width) + padX * 2;
+    const h = fontPx + padY * 2 + 2;
+
+    const c = document.createElement("canvas");
+    c.width = Math.ceil(w * dpr);
+    c.height = Math.ceil(h * dpr);
+    const g = c.getContext("2d")!;
+    g.scale(dpr, dpr);
+    g.font = font;
+    g.textBaseline = "middle";
+    // 圆角底 + 1 px 青边：与贴标同款，但描边用 accent，避免和未选中件混淆
+    const r = 7;
+    g.beginPath();
+    g.moveTo(r, 0.5);
+    g.lineTo(w - r, 0.5);
+    g.quadraticCurveTo(w - 0.5, 0.5, w - 0.5, r);
+    g.lineTo(w - 0.5, h - r);
+    g.quadraticCurveTo(w - 0.5, h - 0.5, w - r, h - 0.5);
+    g.lineTo(r, h - 0.5);
+    g.quadraticCurveTo(0.5, h - 0.5, 0.5, h - r);
+    g.lineTo(0.5, r);
+    g.quadraticCurveTo(0.5, 0.5, r, 0.5);
+    g.closePath();
+    g.fillStyle = "rgba(255,253,248,0.96)";
+    g.fill();
+    g.strokeStyle = TOKEN.accent;
+    g.lineWidth = 1;
+    g.stroke();
+    g.fillStyle = "#25392e";
+    g.fillText(text, padX, h / 2 + 0.5);
+
+    this.badgeTex?.dispose();
+    const tex = new CanvasTexture(c);
+    tex.colorSpace = SRGBColorSpace;
+    tex.anisotropy = 4;
+    this.badgeTex = tex;
+    const mat = this.badgeMesh.material as MeshBasicMaterial;
+    mat.map = tex;
+    mat.needsUpdate = true;
+    this.badgeAspect = w / h;
+  }
+
+  /**
+   * 选中 / 悬停框（04 §七）：2 px 青色描边 + 四角 8 px 句柄 + 接地光环。
+   * 尺寸按**屏幕像素**反算毫米——zoom 2.5× 时框不能跟着变成 5 px 粗。
+   * 悬停只给描边、不给句柄（句柄只在选中态出现）。
+   */
+  private updateSelectionFrame(): void {
+    const st = useLab.getState();
+    const canvasH = this.renderer.domElement.clientHeight || 1;
+    const pxPerMm = canvasH / (VIEW.height / this.camera.zoom);
+    const t = 2 / pxPerMm;
+    const hs = 8 / pxPerMm;
+    const inset = 2 / pxPerMm;
+
+    const badDrop = st.mode === "dragging" && !!st.drag && !st.drag.valid;
+
+    const draw = (id: string | null, bars: Mesh[], handles: Mesh[], withHandles: boolean, group: Group): void => {
+      if (!id) {
+        bars.forEach((b) => { b.visible = false; });
+        handles.forEach((h) => { h.visible = false; });
+        if (withHandles) this.badgeMesh.visible = false;
+        else this.hoverFill.visible = false;
+        return;
+      }
+      const item = st.items.find((i) => i.instance_id === id);
+      if (!item) {
+        bars.forEach((b) => { b.visible = false; });
+        handles.forEach((h) => { h.visible = false; });
+        if (withHandles) this.badgeMesh.visible = false;
+        else this.hoverFill.visible = false;
+        return;
+      }
+      const shape = shapeOf(item);
+      const w = item.kind === "heater" ? 95 : shape.width_mm;
+      const h = item.kind === "heater" ? 130 : shape.height_mm;
+      const baseY = supportYOf(item, st.items) + (item.fall_y_mm ?? 0);
+      const cx = item.x_mm;
+      const z = item.z_mm + 2;
+      // 倒伏件绕着底面转：框也跟着转，否则躺倒的瓶会被一个直立的框套住
+      // （子节点全部用「以底面中心为原点」的局部坐标）
+      group.position.set(cx, baseY, z);
+      group.rotation.set(0, 0, -((item.fall_rot_deg ?? 0) * Math.PI) / 180);
+
+      const [top, bottom, left, right] = bars;
+      if (!top || !bottom || !left || !right) return;
+      // 组原点在「底面中心」（与容器 root 同一约定），所以框是 0…h，不是 ±h/2
+      top.position.set(0, h, 0); top.scale.set(w, t, 1);
+      bottom.position.set(0, 0, 0); bottom.scale.set(w, t, 1);
+      left.position.set(-w / 2, h / 2, 0); left.scale.set(t, h, 1);
+      right.position.set(w / 2, h / 2, 0); right.scale.set(t, h, 1);
+      bars.forEach((b) => {
+        b.visible = true;
+        // 非法落点时外框转红：地面红区会被器材本体盖住大半，框不变色就看不出「放不下」
+        (b.material as MeshBasicMaterial).color.set(withHandles && badDrop ? "#c0392b" : "#3aa87a");
+      });
+
+      if (!withHandles) {
+        this.hoverFill.position.set(0, h / 2, -1);
+        this.hoverFill.scale.set(w, h, 1);
+        this.hoverFill.visible = true;
+      }
+
+      // 名称徽章：只在选中态出现，贴在包围盒上沿内侧
+      if (withHandles) {
+        this.setBadgeText(item.label);
+        const bh = 18 / pxPerMm;
+        const bw = bh * this.badgeAspect;
+        // 贴在外沿上方 4 px：压在杯口上会挡住器型（烧杯的口沿正是它的辨识特征）
+        const gap = 4 / pxPerMm;
+        this.badgeMesh.position.set(0, h + gap + bh / 2, 1);
+        this.badgeMesh.scale.set(bw, bh, 1);
+        this.badgeMesh.visible = true;
+      } else {
+        this.badgeMesh.visible = false;
+      }
+
+      handles.forEach((hd, i) => {
+        if (!withHandles) { hd.visible = false; return; }
+        const sx = i % 2 === 0 ? -1 : 1;
+        const sy = i < 2 ? -1 : 1;
+        hd.position.set(sx * (w / 2 - inset), h / 2 + sy * (h / 2 - inset), 0);
+        hd.scale.set(hs, hs, 1);
+        hd.visible = true;
+      });
+    };
+
+    const hoverId = st.hoverId && st.hoverId !== st.selectedId ? st.hoverId : null;
+    draw(st.selectedId, this.selBars, this.selHandles, true, this.selFrame);
+    draw(hoverId, this.hoverBars, [], false, this.hoverFrame);
+    this.selFrame.visible = Boolean(st.selectedId);
+    this.hoverFrame.visible = Boolean(hoverId);
+  }
+
+  /** 器材空载质量基线（规格 §3.2）：卡上没给时按件型兜底，不搞「所有件同一个质量」。 */
+  private static readonly EMPTY_MASS_G: Record<string, number> = {
+    beaker: 90, reagent_bottle: 120, graduated_cylinder: 80, test_tube: 20,
+    gas_jar: 150, flask: 100, round_bottom_flask: 110, evaporating_dish: 120,
+    crystallizing_dish: 90, burner: 600, balance: 1200, retort_stand: 2500,
+    tripod: 300, wire_gauze: 50, funnel: 50, stopper: 8, stirrer: 20, spatula: 15,
+    dropper: 6, thermometer: 20, ph_meter: 40, watch_glass: 30, magnifier: 80,
+    wash_bottle: 100, soap_bottle: 100, cleaning_cloth: 30, pneumatic_trough: 400,
+    ice_bath: 500, glass_tube: 25, glass_plate: 40,
+  };
+
+  private massOf(item: BenchItem, st: ReturnType<typeof useLab.getState>): number {
+    const ap = st.apparatus.find((a) => a.apparatus_id === item.apparatus_id);
+    const empty = (ap?.physics?.empty_mass_g ?? LabStage.EMPTY_MASS_G[ap?.type ?? ""] ?? 80) / 1000;
+    const liquid = (item.volume_mL ?? 0) * 1e-3;
+    const solids = (item.solids ?? []).reduce((n, x) => n + x.mass_g, 0) * 1e-3;
+    const precip = (item.precipitates ?? []).reduce((n, x) => n + ((x as { mass_g?: number }).mass_g ?? 0), 0) * 1e-3;
+    return Math.max(0.005, empty + liquid + solids + precip);
+  }
+
+  /**
+   * 台面实体 ↔ 刚体同步（04 §2.1）。
+   * store 是「玩家意图」的权威，物理是「后果」的权威：
+   * 拖动期间 store 定位、刚体作运动学体跟手；松手后交还重力，
+   * 物理把落点/倒伏写回 `fall_y_mm` / `fall_rot_deg`，渲染层只读。
+   */
+  private syncRigidItems(): void {
+    const st = useLab.getState();
+    const seen = new Set<string>();
+    for (const item of st.items) {
+      if ((item.status ?? "intact") === "broken") { this.physics.removeItem(item.instance_id); continue; }
+      seen.add(item.instance_id);
+      const shape = shapeOf(item);
+      const w = item.kind === "heater" ? 95 : Math.max(8, shape.width_mm);
+      const h = item.kind === "heater" ? 130 : Math.max(8, shape.height_mm);
+      const baseY = supportYOf(item, st.items);
+      const dragging = st.mode === "dragging" && st.drag?.instanceId === item.instance_id;
+      const thin = item.kind === "tool" && ["stirrer", "thermometer", "dropper", "ph_meter", "glass_tube", "splint"].includes(
+        st.apparatus.find((a) => a.apparatus_id === item.apparatus_id)?.type ?? "");
+      this.physics.upsertItem({
+        id: item.instance_id, x_mm: item.x_mm, y_mm: baseY, width_mm: w, height_mm: h,
+        mass_kg: this.massOf(item, st), shape: thin ? "capsule" : "box",
+        friction: apFrictionOf(st, item.apparatus_id),
+        restitution: 0.15,
+        dragging,
+        liquid: (item.kind === "vessel" || item.kind === "reagent_bottle") && item.volume_mL > 0
+          ? { volume_mL: item.volume_mL, inner_radius_mm: w * 0.40, rim_height_mm: h * 0.95 }
+          : undefined,
+      });
+      if (dragging) this.physics.dragItem(item.instance_id, item.x_mm, baseY);
+    }
+    // 已经不在台面上的件（移除/破碎/清台）→ 刚体一并删除
+    for (const id of [...this.physics.itemIds()]) {
+      if (!seen.has(id)) this.physics.removeItem(id);
+    }
+    // 松手：交还重力。落点无支撑就自己掉，不瞬移回台面。
+    if (this.prevDragId && (!st.drag || st.drag.instanceId !== this.prevDragId)) {
+      const item = st.items.find((i) => i.instance_id === this.prevDragId);
+      if (item) this.physics.releaseItem(this.prevDragId, item.x_mm, supportYOf(item, st.items));
+      this.prevDragId = null;
+    }
+    if (st.drag) this.prevDragId = st.drag.instanceId;
+
+    // 扶正请求（倒伏后可点）
+    if (st.standUpRequest) {
+      this.physics.standUp(st.standUpRequest);
+      const id = st.standUpRequest;
+      useLab.setState((s0) => ({
+        standUpRequest: null,
+        items: s0.items.map((it) => it.instance_id === id
+          ? { ...it, fall_y_mm: 0, fall_rot_deg: 0, rigid: { ...it.rigid, tipped: false } } : it),
+      }));
+    }
+  }
+
+  /** 物理位姿写回 store（80 ms 一次；拖动中的件跳过，store 才是权威）。 */
+  private writeBackRigid(): void {
+    const now = performance.now();
+    if (now - this.lastPoseAt < 80) return;
+    this.lastPoseAt = now;
+    const st = useLab.getState();
+    if (st.clockPaused) return;
+    const patches = new Map<string, { x: number; y: number; rot: number; tipped: boolean }>();
+    this.physics.eachItemPose((id, p) => {
+      if (st.drag?.instanceId === id) return;
+      const item = st.items.find((i) => i.instance_id === id);
+      if (!item) return;
+      const y = Math.max(0, Math.min(600, p.y_mm));
+      const rot = (p.rot_rad * 180) / Math.PI;
+      const dy = Math.abs((item.fall_y_mm ?? 0) - y);
+      const dr = Math.abs((item.fall_rot_deg ?? 0) - rot);
+      const dx = Math.abs(item.x_mm - p.x_mm);
+      if (dy < 0.6 && dr < 0.6 && dx < 0.6) return;
+      patches.set(id, { x: p.x_mm, y, rot, tipped: Math.abs(p.rot_rad) > 1.0 });
+    });
+    if (patches.size === 0) return;
+    useLab.setState((s0) => ({
+      items: s0.items.map((it) => {
+        const p = patches.get(it.instance_id);
+        return p ? { ...it, x_mm: p.x, fall_y_mm: p.y, fall_rot_deg: p.rot, rigid: { ...it.rigid, tipped: p.tipped } } : it;
+      }),
+    }));
+  }
+
+  /**
+   * 常用架同步：收藏是唯一会改变「架上有什么」的来源。
+   * 只换瓶树（`favoriteGroup`），家具/格位不动——重建整张台面会让阴影与
+   * 相机过渡闪一下，且完全没必要。
+   */
+  private syncFavorites(): void {
+    const st = useLab.getState();
+    const sig = st.favorites.join(",");
+    if (sig === this.favoriteSig) return;
+    this.favoriteSig = sig;
+    const list: ShelfReagent[] = st.favorites
+      .map((id) => st.reagents.find((r) => r.compound_id === id))
+      .filter((r): r is NonNullable<typeof r> => Boolean(r))
+      .map((r) => ({
+        compound_id: r.compound_id, label: r.label, formula: r.formula,
+        hazard: r.hazard, solutionColor: r.solution_color,
+      }));
+    this.bench.group.remove(this.bench.favoriteGroup);
+    const next = buildFavoritesGroup(list);
+    this.bench.group.add(next.group);
+    this.bench.favoriteGroup = next.group;
+    this.bench.reagentMesh = next.mesh;
+    this.bench.reagentList = list;
+    this.bench.bottles = next.bottles;
+  }
+
   /** 每帧把 store 的台面实例同步到场景图（增删/位置/液体/现象）。 */
   private syncItems(): void {
     const state = useLab.getState();
@@ -832,7 +1134,7 @@ export class LabStage {
         // 装配件（011）：轴偏变成横向微移，倾角由轴偏派生（歪得越明显，看起来越斜）
         const coax = item.mounted_on ? (item.mount_coax_mm ?? 0) : 0;
         let tx = item.x_mm + coax;
-        let ty = toolBaseYOf(item, state.items);
+        let ty = toolBaseYOf(item, state.items) + (item.fall_y_mm ?? 0);
         let tz = item.z_mm;
         // 毛玻璃片贴在瓶口：瓶子在倒扣/出水动画里，玻片得跟着**当前绘制位姿**走，
         // 按 store 的最终位置算会出现「瓶子翻了、盖子留在原地」。
@@ -897,7 +1199,7 @@ export class LabStage {
         this.vessels.set(item.instance_id, rt);
       }
 
-      let baseY = supportYOf(item, state.items);
+      let baseY = supportYOf(item, state.items) + (item.fall_y_mm ?? 0);
       let placeX = item.x_mm;
       let placeZ = item.z_mm;
       // 倾倒时把**瓶口**送到目标杯口上方：只绕瓶口旋转会让瓶身整体悬在半空
@@ -959,8 +1261,11 @@ export class LabStage {
       rt.lastZ = drawZ;
       rt.flipAngle = flip;
       rt.vessel.setFlipAngle(flip);
+      // 倒伏角单独传给 vessel：物理倒地绕瓶身中心，玩家倾倒绕瓶口——
+      // 两个枢轴混在一起会把躺倒的瓶子甩到半空（setTransform 里做枢轴换算）
+      const fallDeg = item.fall_rot_deg ?? 0;
       // 压在碎玻璃上就歪着——倾角来自碎片实际高度，不是预设值
-      rt.vessel.setTransform(drawX, drawY, drawZ, item.tilt_deg + rt.supportTilt);
+      rt.vessel.setTransform(drawX, drawY, drawZ, item.tilt_deg + rt.supportTilt, fallDeg);
 
       const panel = state.panelByContainer[item.instance_id];
       const panelStamp = panel?.timestampMs ?? 0;
@@ -1318,6 +1623,10 @@ export class LabStage {
     el.addEventListener("wheel", this.onWheel, { passive: false });
     el.addEventListener("pointerleave", this.onPointerLeave);
     window.addEventListener("resize", this.resize);
+    // 容器尺寸变化不一定伴随 window resize（侧栏开合、柜体伸缩、首帧布局）：
+    // 只监听 window 会让画布停在小尺寸，表现为「场景只在屏幕上半截」。
+    this.resizeObserver = new ResizeObserver(this.resize);
+    this.resizeObserver.observe(this.container);
   }
 
   private updatePointer(e: PointerEvent): void {
@@ -1592,10 +1901,14 @@ export class LabStage {
     const dt = this.fixedTime !== null ? 0 : Math.min(0.05, Math.max(0, rawDt));
     this.timeS = this.fixedTime ?? this.timeS + dt;
 
+    this.syncFavorites();
     this.syncItems();
+    this.updateSelectionFrame();
+    this.syncRigidItems();
     this.syncDebris();
     // 碎片物理：固定步长 1/120 s，单帧最多 4 步（physics2d 内部累加器）
     this.physics.step(dt);
+    this.writeBackRigid();
     this.physics.eachPose((id, p) => {
       const mesh = this.debrisMeshes.get(id);
       if (!mesh) return;
@@ -1605,6 +1918,7 @@ export class LabStage {
     this.updatePour(dt);
     this.updateSupportTilt();
     this.updateParticles(dt);
+    this.updateSpills(performance.now());
     this.updateOutletBubbles(dt);
     this.updateLeakBubbles(dt);
     this.updateCamera();
@@ -1900,14 +2214,136 @@ export class LabStage {
     const w = item.kind === "heater" ? 96 : shape.width_mm;
     const d = item.kind === "heater" ? 96 : (shape.kind === "box" ? shape.depth_mm : shape.width_mm);
     this.dragGhost.visible = true;
-    this.dragGhost.scale.set(w * 1.08, d * 1.08, 1);
-    this.dragGhost.position.set(drag.x_mm, 2.4, drag.z_mm);
+    // 覆盖框比占地大 24%：正好等大时会被器材本体完全遮住，玩家看不到「红区」
+    this.dragGhost.scale.set(w * (drag.valid ? 1.08 : 1.24), d * (drag.valid ? 1.08 : 1.24), 1);
+
+    // 非法落点（04 §七）：红色 `--danger` 20% 覆盖 + 物体抖动 2 px（3 次，90 ms）。
+    // 抖动只在刚变非法的那 270 ms 内发生——持续晃会让人以为界面卡了。
+    const now = performance.now();
+    if (drag.valid) {
+      this.invalidDropAt = 0;
+    } else if (this.invalidDropAt === 0) {
+      this.invalidDropAt = now;
+    }
+    const shakeMs = drag.valid ? Infinity : now - this.invalidDropAt;
+    const canvasH = this.renderer.domElement.clientHeight || 1;
+    const pxPerMm = canvasH / (VIEW.height / this.camera.zoom);
+    const dir = Math.floor(shakeMs / 90) % 2 === 0 ? 1 : -1;
+    const shakeMm = shakeMs < 270 ? (2 / pxPerMm) * dir : 0;
+
+    this.dragGhost.position.set(drag.x_mm + shakeMm, 2.4, drag.z_mm);
     const mat = this.dragGhost.material as MeshBasicMaterial;
     mat.color.set(drag.valid ? "#2f6b4f" : "#c0392b");
-    mat.opacity = drag.valid ? 0.22 : 0.46;
+    mat.opacity = drag.valid ? 0.18 : 0.20;
     this.dragBadge.visible = !drag.valid;
-    this.dragBadge.position.set(drag.x_mm, 26, drag.z_mm);
-    this.dragBadge.scale.setScalar(Math.max(w, d) * 0.62);
+    this.dragBadge.position.set(drag.x_mm + shakeMm, 3.2, drag.z_mm);
+    this.dragBadge.scale.setScalar(Math.max(w, d) * (drag.valid ? 0.52 : 0.74));
+  }
+
+  /**
+   * 台面液渍（04 §二.5）：洒出的液体**不建流体**，按体积结算后留 30 s 贴花。
+   * 贴花半径随洒出量走（12 mL ≈ 37 mm），边缘带确定性抖动——正圆读起来像贴纸。
+   * 颜色取杯里溶液的实际体色；无色溶液留一圈中性水痕（不能凭空染色）。
+   */
+  private addSpill(id: string, ml: number): void {
+    const item = useLab.getState().items.find((i) => i.instance_id === id);
+    if (!item || !(ml > 1e-6)) return;
+    const now = performance.now();
+    // 同一次倾倒：物理层逐帧报「这一帧漏了多少」，贴花按事件累计长大，
+    // 而不是每帧丢一个新圆片（那会沿瓶身拖出一串圆点，读作「虚线」）。
+    const cur = this.spillBy.get(id);
+    if (cur && now - cur.lastAt < 1500) {
+      cur.vol += ml;
+      cur.lastAt = now;
+      const grown = 30 + 3.4 * Math.sqrt(cur.vol);
+      cur.target = Math.max(1, Math.min(2.6, grown / cur.r0));
+      return;
+    }
+    const r = Math.min(110, 30 + 3.4 * Math.sqrt(ml));
+    // 液渍落在**瓶口**下方，不是瓶底：倒在 60° 时瓶口已经甩出半个瓶身，
+    // 把贴花画在重心投影处会离瓶口半米远，看起来像别人洒的。
+    const th = (-((item.fall_rot_deg ?? 0) * Math.PI)) / 180;
+    const mouthDx = -Math.sin(th) * (shapeOf(item).height_mm / 2);
+    const spillX = item.x_mm + mouthDx;
+    const geo = new CircleGeometry(r, 30);
+    const pos = geo.getAttribute("position") as Float32BufferAttribute;
+    const rnd = seededRandom(hash32(`spill|${id}|${Math.round(r * 10)}`));
+    for (let i = 1; i < pos.count; i++) {
+      const k = 0.92 + rnd() * 0.14;
+      pos.setXY(i, pos.getX(i) * k, pos.getY(i) * k);
+    }
+    pos.needsUpdate = true;
+    const vis = visualOf(item);
+    // 无色溶液也留下看得见的水痕：液渍是「物理产生后果」的证据，不能淡到读不出。
+    // 有色溶液用真实体色，透明度和深度都略高（染色的水比清水显眼，符合直觉）。
+    const base = vis?.liquid ? 0.42 : 0.32;
+    const color = vis?.liquid
+      ? new Color(vis.liquid[0], vis.liquid[1], vis.liquid[2])
+      : new Color(0x6b6154);
+    const mat = new MeshBasicMaterial({
+      color, transparent: true, opacity: 0, depthWrite: false,
+    });
+    const mesh = new Mesh(geo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(spillX, 0.45, item.z_mm);
+    // 贴花画在台面之后、器物之前：它属于台面，不该盖住瓶底
+    mesh.renderOrder = -1;
+    this.scene.add(mesh);
+    // 顶光在液面上的反光：一小片偏白的高光，位置压在靠观者一侧
+    const sheenGeo = new CircleGeometry(r * 0.46, 24);
+    const sheenMat = new MeshBasicMaterial({
+      color: 0xf4f8f4, transparent: true, opacity: 0, depthWrite: false,
+    });
+    const sheen = new Mesh(sheenGeo, sheenMat);
+    sheen.rotation.x = -Math.PI / 2;
+    sheen.position.set(spillX - r * 0.16, 0.55, item.z_mm + r * 0.22);
+    sheen.renderOrder = -1;
+    this.scene.add(sheen);
+    const entry: Puddle = {
+      mesh, mat, sheen, sheenMat, born: now, base, r0: r, target: 1, vol: ml, lastAt: now,
+    };
+    this.spills.push(entry);
+    this.spillBy.set(id, entry);
+  }
+
+  private clearSpills(): void {
+    for (const s of this.spills) {
+      this.scene.remove(s.mesh);
+      this.scene.remove(s.sheen);
+      s.mesh.geometry.dispose();
+      s.mat.dispose();
+      s.sheen.geometry.dispose();
+      s.sheenMat.dispose();
+    }
+    this.spills.length = 0;
+    this.spillBy.clear();
+  }
+
+  private updateSpills(now: number): void {
+    // 清台就把液渍一起擦掉：留着会让「空台面」这张图带着上一轮的残渍
+    if (this.spills.length > 0 && useLab.getState().items.length === 0) this.clearSpills();
+    for (let i = this.spills.length - 1; i >= 0; i--) {
+      const s = this.spills[i]!;
+      const age = (now - s.born) / 1000;
+      if (age > 30) {
+        this.scene.remove(s.mesh);
+        this.scene.remove(s.sheen);
+        s.mesh.geometry.dispose();
+        s.mat.dispose();
+        s.sheen.geometry.dispose();
+        s.sheenMat.dispose();
+        this.spills.splice(i, 1);
+        continue;
+      }
+      // 0.55 s 摊开（三次缓出）；26 s 起渐隐，30 s 消失
+      const growth = Math.min(1, age / 0.55);
+      const ease = 1 - Math.pow(1 - growth, 3);
+      s.mesh.scale.setScalar((0.35 + 0.65 * ease) * s.target);
+      s.sheen.scale.setScalar((0.35 + 0.65 * ease) * s.target);
+      const fade = age < 26 ? 1 : Math.max(0, 1 - (age - 26) / 4);
+      s.mat.opacity = s.base * Math.min(1, ease * 1.6) * fade;
+      s.sheenMat.opacity = 0.30 * Math.min(1, ease * 1.6) * fade;
+    }
   }
 
   private updateDegrade(rawDt: number): void {
@@ -2004,6 +2440,12 @@ export class LabStage {
   /** 供测试固定动画时间（黄金截图可复现）。 */
   setFixedTime(t: number | null): void {
     this.fixedTime = t;
+  }
+
+  /** 屏幕像素 → 世界毫米（贴标/徽章这类 DOM 叠层要与 3D 尺寸对齐时用）。 */
+  pxToMm(px: number): number {
+    const h = this.renderer.domElement.clientHeight || 1;
+    return px / (h / (VIEW.height / this.camera.zoom));
   }
 
   getZoom(): number { return this.zoom; }
@@ -2147,6 +2589,8 @@ export class LabStage {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
     window.removeEventListener("resize", this.resize);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     window.removeEventListener("pointerup", this.onPointerUp);
     const el = this.renderer.domElement;
     el.removeEventListener("pointerdown", this.onPointerDown);
@@ -2167,6 +2611,7 @@ export class LabStage {
       (m.material as MeshBasicMaterial).dispose();
     }
     this.debrisMeshes.clear();
+    this.clearSpills();
     this.physics.dispose();
     this.splash.dispose();
     this.stream.dispose();

@@ -39,6 +39,10 @@ jobs:
         run: packages/gateway/node_modules/.bin/tsx tests/device-physics/device-state.test.mjs
       - name: 结晶与提纯单测（水合物计量/收率/介稳/诱导期形式/引晶/刮壁/生长/相图）
         run: packages/gateway/node_modules/.bin/tsx tests/crystallization/test.mjs
+      - name: 台面刚体门禁（有支撑/撤撑下落/推动位移/倾覆 >60°/静置零漂）
+        run: pnpm validate:rigid
+      - name: 柜目录门禁（六字段检索/拼音首字母/化学式等价/分组排序）
+        run: pnpm validate:ui-catalog
       - name: 台面状态机回归（干烧炸裂即断热 / 痕量试剂提示来自事实层）
         run: packages/gateway/node_modules/.bin/tsx tests/web-ui/test.mjs
       - name: 黄金截图可复现门禁（同输入逐位相同 + 扰动可证伪）

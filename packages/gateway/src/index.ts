@@ -90,12 +90,19 @@ function loadBenchCatalog(): BenchCatalog {
     .filter((c) => c.reagent_solution && typeof c.reagent_solution === "object")
     .map((c) => {
       const rs = c.reagent_solution as Record<string, unknown>;
+      const names = c.names as { zh?: string; en?: string } | undefined;
+      const safety = (c.safety ?? {}) as { hazard_notes?: string };
       return {
         compound_id: c.compound_id,
-        label: (c.names as { zh?: string } | undefined)?.zh ?? String(c.compound_id),
+        label: names?.zh ?? String(c.compound_id),
+        // 英文名 / CAS 用于「柜」的六字段检索（04 §3.7）：事实层有就下发，没有就 null，
+        // 前端不另存一份检索表（避免同一物质两套名字）。
+        label_en: names?.en ?? null,
+        cas: (c.cas_number as string | undefined) ?? null,
         formula: c.formula,
         concentration_mol_L: rs.concentration_mol_L,
         hazard: rs.hazard ?? false,
+        hazard_notes: safety.hazard_notes ?? null,
         solvent: rs.solvent ?? false,
         applicability: rs.applicability ?? null,
         solution_color: (c.presentation as { solution_color?: string } | undefined)?.solution_color ?? null,
@@ -116,6 +123,8 @@ function loadBenchCatalog(): BenchCatalog {
       return {
         compound_id: c.compound_id,
         label: (c.names as { zh?: string } | undefined)?.zh ?? String(c.compound_id),
+        label_en: (c.names as { en?: string } | undefined)?.en ?? null,
+        cas: (c.cas_number as string | undefined) ?? null,
         formula: c.formula,
         color: presentation.solid_color ?? "#f2f2f2",
         molar_mass_g_mol: p.molar_mass_g_mol,

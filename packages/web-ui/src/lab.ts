@@ -97,9 +97,15 @@ export function fromSpeciation(spec: SolutionSpeciation): PanelData {
 export interface ReagentOption {
   compound_id: string;
   label: string;
+  /** 英文名（事实层 names.en；用于柜检索，不在卡片上屏） */
+  label_en?: string | null;
+  /** CAS 号（事实层有则给；检索字段之一） */
+  cas?: string | null;
   formula: string;
   concentration_mol_L: number;
   hazard: boolean;
+  /** 一句危险性说明（GHS notes，详情卡用） */
+  hazard_notes?: string | null;
   solvent: boolean;
   applicability: string | null;
   solution_color: string | null;
@@ -168,8 +174,18 @@ export interface BenchItem {
   x_mm: number;
   /** 底座中心 z（mm，台面纵深，+ 朝向观察者）。 */
   z_mm: number;
-  /** 倾角（度，正为向右倾倒）。 */
+  /** 倾角（度，正为向右倾倒；玩家持瓶倾倒用）。 */
   tilt_deg: number;
+  /**
+   * 刚体位姿（物理层写回，渲染层只读）：
+   * - `fall_y_mm`：底面离支撑面的高度（自由落体/堆叠时 > 0；落地为 0）
+   * - `fall_rot_deg`：倒伏角（重心出界后绕支撑边转过的角度；与玩家倾角相加）
+   * 二者都不参与化学账，只决定「这东西现在在哪、歪成什么样」。
+   */
+  fall_y_mm?: number;
+  fall_rot_deg?: number;
+  /** 刚体状态：拖动中锁为运动学体；已躺倒可扶正。 */
+  rigid?: { tipping?: boolean; asleep?: boolean; tipped?: boolean };
   /** 溶液体积 mL（已溶部分；未溶固体不占溶液体积，堆积见 solids） */
   volume_mL: number;
   temperature_K: number;
@@ -235,7 +251,7 @@ export interface BenchItem {
   /** 接合轴偏 mm（歪向哪一侧，视觉用） */
   mount_coax_mm?: number;
   /**
-   * 被顶飞的塞子（011）：这里只存**初速与起点**，轨迹由场景层的 cannon-es 刚体算。
+   * 被顶飞的塞子（011）：这里只存**初速与起点**，轨迹由场景层的 rapier2d 刚体算。
    * 落地静止后由场景层回调 `landEjected` 把最终位置写回 x_mm / z_mm 并清掉本字段。
    * 不在这里逐帧存坐标——否则 60 Hz 的状态快照会把整棵树重渲染一遍。
    */
@@ -411,6 +427,20 @@ export interface LabState {
   flameColors: Record<string, number[]>;
   catalogLoaded: boolean;
   loadCatalog: () => Promise<void>;
+  /**
+   * 常用架（收藏）的试剂 id，最多 6 个。收藏是**取用偏好**，不是台面布局——
+   * 所以只持久化这一串 id（`st.favorites.v1`），台面本身每次清空（04 §3.2）。
+   */
+  favorites: string[];
+  /** 收藏/取消收藏；满 6 位时拒绝并返回 false（卡片据此提示）。 */
+  toggleFavorite: (compoundId: string) => boolean;
+  /** 刚体洒液出口（arch/physics.md §1.4）：扣体积 → 按浓度扣溶质 → 记事件 → 提示。 */
+  spillFrom: (instanceId: string, volumeMl: number, reason: "tip") => void;
+  /** 刚体跌碎出口：清内容 + 置 broken（碎片由场景层按同一份记录生成）。 */
+  breakVessel: (instanceId: string, cause: "fall") => void;
+  /** 「扶正」请求：刚体在场景层，UI 只发请求、由 stage 执行并清空。 */
+  standUpRequest: string | null;
+  requestStandUp: (instanceId: string) => void;
 
   items: BenchItem[];
   selectedId: string | null;
@@ -528,6 +558,12 @@ export interface LabState {
 
   /** 一次性提示（塞飞、炸裂等后果的即时反馈）；3 秒后自动清掉 */
   notice: { text: string; at: number } | null;
+  /**
+   * 洒液事件累计（同一只容器 1.2 s 内的连续扣账算一次事件）。
+   * 物理层每步报「这一步洒了多少」（~0.1 mL），直接把单步量写成提示，
+   * 玩家会看到「洒出 0.2 mL」——而实际洒了 15 mL。提示必须读**事件累计**。
+   */
+  spillNotice: { instanceId: string; total: number; mol: number; at: number } | null;
   /** 台面上的接合关系（011）：谁插在谁身上、封得怎么样 */
   joints: JointRecord[];
   /**
@@ -1644,6 +1680,26 @@ let pourStartVolumeMl = 0;
 /** 倒进漏斗时，真正接液的是漏斗下面的瓶子（漏斗自己不存液体）。 */
 let pourFunnelBottleId: string | null = null;
 
+/** 常用架持久化：只存 id 串，不存台面布局（04 §3.2）。坏数据/无 localStorage 时静默回空。 */
+const FAVORITES_KEY = "st.favorites.v1";
+const FAVORITES_MAX = 6;
+
+function loadFavorites(): string[] {
+  try {
+    const raw = globalThis.localStorage?.getItem(FAVORITES_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((x): x is string => typeof x === "string").slice(0, FAVORITES_MAX);
+  } catch {
+    return [];
+  }
+}
+
+function saveFavorites(ids: string[]): void {
+  try { globalThis.localStorage?.setItem(FAVORITES_KEY, JSON.stringify(ids)); } catch { /* 隐私模式：本次会话内仍生效 */ }
+}
+
 export const useLab = create<LabState>((set, get) => ({
   reagents: [], solids: [], precipitateSpecs: [], apparatus: [], rulesetVersion: "—",
   flameColors: {}, catalogLoaded: false,
@@ -1681,6 +1737,8 @@ export const useLab = create<LabState>((set, get) => ({
   },
 
   items: [], selectedId: null, hoverId: null, mode: "idle", nearby: null,
+  favorites: loadFavorites(),
+  standUpRequest: null,
   clockPaused: false,
   endpoints: [],
   compoundPhysics: {},
@@ -1691,8 +1749,126 @@ export const useLab = create<LabState>((set, get) => ({
   loading: false, error: null, opCount: 0,
   debris: [],
   notice: null,
+  spillNotice: null,
   joints: [],
   wsStatus: "off",
+
+  toggleFavorite: (compoundId) => {
+    const cur = get().favorites;
+    const at = cur.indexOf(compoundId);
+    if (at >= 0) {
+      const next = cur.filter((x) => x !== compoundId);
+      saveFavorites(next);
+      set({ favorites: next });
+      return true;
+    }
+    if (cur.length >= FAVORITES_MAX) return false;
+    const next = [...cur, compoundId];
+    saveFavorites(next);
+    set({ favorites: next });
+    return true;
+  },
+
+  spillFrom: (instanceId, volumeMl, reason) => {
+    const item = get().items.find((i) => i.instance_id === instanceId);
+    if (!item || !(volumeMl > 1e-6)) return;
+    const amount = Math.min(item.volume_mL, volumeMl);
+    if (!(amount > 1e-6)) return;
+    const f = amount / item.volume_mL;
+    const solutes = item.contents.map((c) => ({
+      compound_id: c.compound_id,
+      mol: c.concentration_mol_L * c.volume_L * f,
+    })).filter((x) => x.mol > 1e-9).sort((a, b) => b.mol - a.mol);
+    // 提示读**化学式**而不是内部 id：`洒出 12.4 mL（含 naoh 0.031 mol）` 是把实现细节
+    // 漏给玩家；NaOH 才是台面上那瓶东西的名字（04 §3.5 结算提示口径）。
+    const main = solutes[0];
+    const mainFormula = main
+      ? (get().reagents.find((r) => r.compound_id === main.compound_id)?.formula
+        ?? get().solids.find((sd) => sd.compound_id === main.compound_id)?.formula
+        ?? main.compound_id)
+      : null;
+    const now = Date.now();
+    const prev = get().spillNotice;
+    // 同一只容器 1.2 s 内的连续扣账属于同一次倾倒：累计后再报，
+    // 否则提示读到的是「最后一步洒了 0.2 mL」而不是「这一倒洒了 15 mL」
+    const same = prev && prev.instanceId === instanceId && now - prev.at < 1200;
+    const total = (same ? prev!.total : 0) + amount;
+    const molTotal = (same ? prev!.mol : 0) + (main?.mol ?? 0);
+    const molText = molTotal > 0 && molTotal < 0.01 ? molTotal.toFixed(4) : molTotal.toFixed(3);
+    set((s0) => ({
+      items: s0.items.map((it) => it.instance_id === instanceId ? {
+        ...it,
+        volume_mL: Math.max(0, it.volume_mL - amount),
+        contents: it.contents.map((c) => ({ ...c, volume_L: c.volume_L * (1 - f) })),
+        // 悬浮的沉淀随液流走；未溶粗颗粒留在原地（与倾倒同一口径，D-016-05）
+        precipitates: (it.precipitates ?? []).map((pp) => (
+          "mass_g" in pp ? { ...pp, mass_g: (pp as { mass_g?: number }).mass_g! * (1 - f) } : pp
+        )),
+      } : it),
+      spillNotice: { instanceId, total, mol: molTotal, at: now },
+      notice: {
+        text: `洒出 ${total.toFixed(1)} mL`
+          + (main && mainFormula ? `（含 ${mainFormula} ${molText} mol）` : ""),
+        at: now,
+      },
+    }));
+    void get().reportOp("spill", {
+      target_instance_id: instanceId,
+      payload: { volume_mL: Math.round(amount * 100) / 100, reason },
+    });
+  },
+
+  breakVessel: (instanceId, cause) => {
+    const item = get().items.find((i) => i.instance_id === instanceId);
+    if (!item || (item.status ?? "intact") === "broken") return;
+    const shape = shapeOf(item);
+    const w = Math.max(24, shape.width_mm);
+    const h = Math.max(30, shape.height_mm);
+    const ap = get().apparatus.find((a) => a.apparatus_id === item.apparatus_id);
+    const massG = ap?.physics?.empty_mass_g ?? 95;
+    const seed = `${instanceId}|fall|${Math.round((item.fall_y_mm ?? 0))}`;
+    const cells = shardLayout({ widthMm: w, heightMm: h, seed, count: denomShardCount(w, h) });
+    const rnd = seededRandom(hash32(seed));
+    let seq = 0;
+    const born: DebrisPiece[] = [];
+    for (const c of cells) {
+      const ctr = centroidOf(c.points);
+      const imp = shardImpulse({
+        shard: c, centerMm: { x: w / 2, y: h * 0.4 }, severity: 0.35,
+        originMm: { x: w / 2, y: 0 }, rnd,
+      });
+      born.push({
+        debris_id: `debris-${instanceId}-fall-${seq++}`,
+        vessel_id: instanceId,
+        points: c.points.map((pt) => ({ x: pt.x - w / 2, y: pt.y })),
+        area_fraction: c.areaFraction,
+        mass_g: massG * c.areaFraction,
+        x_mm: item.x_mm + ctr.x - w / 2,
+        y_mm: Math.max(0, item.fall_y_mm ?? 0) + ctr.y,
+        z_mm: (seq % 10) * 1.2 - 6,
+        vx_mm_s: imp.vxMmS * 0.4, vy_mm_s: imp.vyMmS * 0.4, omega_rad_s: imp.omegaRadS * 0.4,
+        material: ap?.physics?.material === "soda_lime" ? "soda_lime" : "borosilicate_3_3",
+      });
+    }
+    set((s0) => ({
+      items: s0.items.map((it) => it.instance_id === instanceId ? {
+        ...it, status: "broken" as const, damage: 1, volume_mL: 0, contents: [], solids: [],
+        precipitates: [], fall_y_mm: 0, fall_rot_deg: 0,
+        temperature_K: ENV_TEMPERATURE_K, dry_wall_c: 25,
+      } : it),
+      debris: [...s0.debris, ...born],
+      selectedId: s0.selectedId === instanceId ? null : s0.selectedId,
+      notice: { text: `${item.label}摔碎了——碎片留在台面上`, at: Date.now() },
+      heatings: s0.heatings.filter((p) => p.vesselId !== instanceId && p.heaterId !== instanceId),
+      stirring: s0.stirring?.vesselId === instanceId ? null : s0.stirring,
+    }));
+    void get().reportOp("break", {
+      target_instance_id: instanceId,
+      payload: { cause, shard_count: born.length },
+    });
+  },
+
+  requestStandUp: (instanceId) => set({ standUpRequest: instanceId }),
 
   placeFromShelf: (kind, id, xMm, zMm) => {
     const items = get().items;
@@ -4179,6 +4355,8 @@ if (import.meta.env?.DEV && typeof window !== "undefined") {
   (window as unknown as Record<string, unknown>).__stDev = () => deviceStore;
   (window as unknown as Record<string, unknown>).__stLib = {
     balanceReadingOf, itemLoadMassG, emptyMassOf, onPanOf, shapeOf, toolBaseYOf, solveContainer,
+    // 门禁用：占地投影与自动落位是同一份实现，测试不另写一套矩形相交
+    footprint,
     // 016 提纯读数：纯函数、只读台面数据。脚本用它复算收率/纯度/已析出分数，
     // 与玩家看到的 HUD 是**同一份实现**——不是另写一套公式来「验证」自己。
     chargeYieldOf, cakePurityOf, crystallizedFractionOf, molarMassAnhydrous,

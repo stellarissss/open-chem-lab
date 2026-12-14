@@ -142,6 +142,8 @@ export class VesselObject {
   private readonly clipPlane = new Plane(new Vector3(0, -1, 0), 0);
   private level_mm: number;
   private tilt_deg = 0;
+  /** 物理倒伏角（与玩家倾角分开：一个绕瓶口，一个绕瓶身中心） */
+  private fall_deg = 0;
   private inverted = false;
   private visual: VisualState | null = null;
   private readonly halfWidth: number;
@@ -247,10 +249,14 @@ export class VesselObject {
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.renderOrder = 1;
 
-    // 选中光环（半径 = 底宽 × 0.6，透明度 0.25）
-    const ringGeo = new RingGeometry(this.halfWidth * 1.05, this.halfWidth * 1.32, 56);
+    // 选中光环（04 §七：半径 = 底宽 × 0.6 = 1.2 × 半宽，环带宽 0.12 × 半宽，透明度 0.25）
+    const ringR = this.halfWidth * 1.2;
+    // 环带要有实体宽度：0.06 × R 在 0.4× 缩放下只剩 1 px，等于没画
+    const ringGeo = new RingGeometry(ringR * 0.86, ringR * 1.06, 64);
     this.selectionRing = new Mesh(ringGeo, new MeshBasicMaterial({
-      color: new Color(TOKEN.accent), transparent: true, opacity: 0, depthWrite: false,
+      // accent 的墨绿在米色台面上 25% 混合后与阴影同色（实测看不出环）；
+      // 提亮一档 + 0.28，既守住「不抢戏」也过得了 25% 缩放的可辨下限（04 §七 V16）
+      color: new Color("#2f8f66"), transparent: true, opacity: 0, depthWrite: false,
     }));
     this.selectionRing.rotation.x = -Math.PI / 2;
     this.selectionRing.renderOrder = 4;
@@ -749,17 +755,48 @@ export class VesselObject {
 
   isInverted(): boolean { return this.inverted; }
 
-  /** 位置：底座中心在 (x, baseY, z)，倾角绕瓶口。 */
-  setTransform(x: number, baseY: number, z: number, tiltDeg: number): void {
-    const tiltChanged = Math.abs(this.tilt_deg - tiltDeg) > 1e-3;
-    this.root.position.set(x, baseY, z);
+  /**
+   * 位置：底座中心在 (x, baseY, z)，倾角绕瓶口。
+   *
+   * `fallDeg` 是**物理倒伏角**（与玩家倾倒分开）：它绕的是瓶身中心，不是瓶口。
+   * 旋转枢轴在瓶口是倾倒（把嘴凑到杯口）需要的手感；但物理倒地若也绕瓶口转，
+   * 60° 时瓶身会被整个甩到空中（底边离台面 50 mm），看起来像瓶子浮着。
+   * 这里把 root 反向平移，使「绕瓶口转」在几何上等价于「绕瓶身中心转、底面贴地」：
+   *   模型在 root 空间占 y∈[0,h]、x∈[−w/2,w/2]，枢轴 p=(mouthRadius, h)，
+   *   重心 c=(0,h/2) 绕 p 转到 c'，则 root = C − c'，
+   *   其中 C=(x, baseY + a|sinθ| + b|cosθ|) 是旋转后包围盒的中心。
+   */
+  setTransform(x: number, baseY: number, z: number, tiltDeg: number, fallDeg = 0): void {
+    const tiltChanged = Math.abs(this.tilt_deg - tiltDeg) > 1e-3
+      || Math.abs(this.fall_deg - fallDeg) > 1e-3;
+    let rx = x;
+    let ry = baseY;
+    if (Math.abs(fallDeg) > 0.5) {
+      const th = (-fallDeg * Math.PI) / 180;
+      const a = this.halfWidth;
+      const b = this.heightMm / 2;
+      const px = this.lipRadius;
+      const vx = -px;
+      const vy = -b;
+      const cos = Math.cos(th);
+      const sin = Math.sin(th);
+      const cxp = px + vx * cos - vy * sin;
+      const cyp = this.heightMm + vx * sin + vy * cos;
+      const cyBody = baseY + a * Math.abs(sin) + b * Math.abs(cos);
+      rx = x - cxp;
+      ry = cyBody - cyp;
+    }
+    this.root.position.set(rx, ry, z);
     this.tilt_deg = tiltDeg;
-    this.tiltGroup.rotation.z = (-tiltDeg * Math.PI) / 180;
+    this.fall_deg = fallDeg;
+    // 视觉总角 = 玩家倾角 + 物理倒伏角；枢轴仍在瓶口，倒伏那部分的平移已由 root 抵消
+    this.tiltGroup.rotation.z = (-(tiltDeg + fallDeg) * Math.PI) / 180;
     this.shadow.position.set(x, 0.4, z);
     const size = this.halfWidth * 2.8;
     this.shadow.scale.set(size, size * 0.86, 1);
     (this.shadow.material as MeshBasicMaterial).opacity = baseY > 8 ? 0.13 : 0.24;
-    this.selectionRing.position.set(x, 0.9, z);
+    // 抬到 3 mm：0.9 mm 与台面顶面在正交深度缓冲里几乎同值，会被台面 z-fighting 吃掉
+    this.selectionRing.position.set(x, 3, z);
     // 倾角变化时液面盘与裁剪面必须重算：否则液面随容器一起倾斜，
     // 违反 04 §5.1「液面保持世界水平」。
     if (tiltChanged) {
@@ -779,7 +816,9 @@ export class VesselObject {
   }
 
   setSelected(on: boolean, hover = false): void {
-    (this.selectionRing.material as MeshBasicMaterial).opacity = on ? 0.3 : hover ? 0.15 : 0;
+    // 悬停的「15% 填充 + 2 px 描边」由舞台的屏幕空间框表达；3D 光环只服务选中态，
+    // 悬停时给 0.08 的一点点预热，避免两个环同时亮起来抢注意力。
+    (this.selectionRing.material as MeshBasicMaterial).opacity = on ? 0.25 : hover ? 0.08 : 0;
   }
 
   /** 瓶口世界坐标（水流起点）。 */

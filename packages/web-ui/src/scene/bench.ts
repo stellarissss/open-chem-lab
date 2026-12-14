@@ -1,8 +1,9 @@
 /**
- * bench.ts — 正立面实验台场景（04 §二）：台面 / 柜体 / 两层试剂架 / 分格实物柜。
+ * bench.ts — 正立面实验台场景（04 §二）
  *
- * 静态家具按材质合并成少量网格（一次 draw call）；货架瓶按位置合并为单一几何，
- * 保证 04 §九 的 draw call ≤ 150 预算。
+ * 台面 / 柜体 / 常用架。**场景不陈列目录**：试剂满架（30 瓶必然重叠）与器材
+ * 常驻（细杆件在 1 px/mm 下不可辨）都已收进柜的抽屉；架上只有玩家收藏的
+ * 最多 6 瓶常用试剂，格位由几何保证不重叠（04 §3.2）。
  */
 import {
   BoxGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh,
@@ -15,7 +16,7 @@ import {
   labelTexture, metalMaterial, plaqueTexture, shelfWoodMaterial, solutionMaterial, TOKEN,
 } from "./materials";
 import { buildGlass, reagentBottle250 } from "./profiles";
-import { BENCH, REAGENT_CATEGORIES, SHELF_LOWER_Y, categoryOfReagent } from "./world";
+import { BENCH, FAVORITE_SLOTS } from "./world";
 
 export interface ShelfReagent {
   compound_id: string;
@@ -25,7 +26,7 @@ export interface ShelfReagent {
   solutionColor: string | null;
 }
 
-/** 货架上的一瓶试剂（世界坐标，供拾取与取用）。 */
+/** 常用架上的一个瓶位（世界坐标，供拾取与取用）。 */
 export interface ShelfBottle {
   id: string;
   x: number;
@@ -35,11 +36,13 @@ export interface ShelfBottle {
 
 export interface BenchBuild {
   group: Group;
-  /** 货架试剂瓶（合并网格）：射线命中后按最近瓶位换算试剂。 */
+  /** 收藏瓶子树（收藏变化时只换这一棵，家具不重建） */
+  favoriteGroup: Group;
+  /** 常驻瓶网格（射线命中后按最近格位换算试剂）；没有收藏时为 null */
   reagentMesh: Mesh | null;
   reagentList: ShelfReagent[];
   bottles: ShelfBottle[];
-  /** 器材取用位（可拖出）：apparatus_id → 世界位置。 */
+  /** 器材取用位：柜已经接管取用，这里保留为空 Map（接口不删，避免调用方分支） */
   apparatusSources: Map<string, Vector3>;
 }
 
@@ -47,16 +50,14 @@ function boxAt(w: number, h: number, d: number, x: number, y: number, z: number)
   return new BoxGeometry(w, h, d).translate(x, y, z);
 }
 
-/** 台面 + 柜体 + 背板 + 试剂架。 */
+/** 台面 + 柜体 + 背板 + 常用架骨架。 */
 function buildFurniture(): Group {
   const group = new Group();
   const { top, cabinet, back, upright, shelf } = BENCH;
 
-  // 台面板：2 mm 倒角（04 §二）
   const benchGeo = new RoundedBoxGeometry(top.width, top.thickness, top.depth, 3, 2);
   benchGeo.translate(0, -top.thickness / 2, 0);
   const benchMat = benchMaterial();
-  // 贴图与 color 相乘：底色由贴图提供，材质基色置白，避免二次压暗（否则台面发黑）
   benchMat.color.set("#ffffff");
   benchMat.map = benchSpeckleTexture();
   const bench = new Mesh(benchGeo, benchMat);
@@ -64,7 +65,7 @@ function buildFurniture(): Group {
   bench.castShadow = true;
   group.add(bench);
 
-  // 柜体：4 组，上抽屉 + 柜门 + 踢脚；同材质合并
+  // 柜体：4 组门作视觉分格；抽屉是整宽面板，不按组分格（04 §二）
   const cabinetParts: BoxGeometry[] = [];
   const metalParts: BoxGeometry[] = [];
   const totalW = cabinet.groups * cabinet.groupWidth + (cabinet.groups - 1) * cabinet.gap;
@@ -79,7 +80,6 @@ function buildFurniture(): Group {
     cabinetParts.push(boxAt(w, cabinet.drawer - 10, 18, cx, bodyTop - 8 - (cabinet.drawer - 10) / 2, frontZ - 9));
     const doorTop = bodyTop - cabinet.drawer - 12;
     cabinetParts.push(boxAt(w, cabinet.door - 12, 18, cx, doorTop - (cabinet.door - 12) / 2, frontZ - 9));
-    metalParts.push(boxAt(120, 7, 7, cx, bodyTop - cabinet.drawer / 2 - 4, frontZ + 4));
     metalParts.push(boxAt(7, 130, 7, cx + w / 2 - 40, doorTop - 90, frontZ + 4));
   }
   cabinetParts.push(boxAt(totalW - 40, cabinet.toe, cabinet.depth - 90, 0, bodyTop - cabinet.height + cabinet.toe / 2, bodyZ - 30));
@@ -95,7 +95,6 @@ function buildFurniture(): Group {
   group.add(metalMesh);
   metalParts.forEach((g) => g.dispose());
 
-  // 背板：釉面方砖护墙板（承接接触阴影、给玻璃提供背景对比、避免大面积空白）
   const tile = backsplashTexture();
   tile.repeat.set(back.width / 150, back.height / 75);
   const backMesh = new Mesh(
@@ -107,7 +106,6 @@ function buildFurniture(): Group {
   backMesh.receiveShadow = true;
   group.add(backMesh);
 
-  // 试剂架：两根立柱 + 隔板 + 顶板 + 顶檐（木/金属）
   const woodParts: BoxGeometry[] = [];
   const uprightParts: BoxGeometry[] = [];
   for (const sx of [-1, 1]) {
@@ -116,8 +114,7 @@ function buildFurniture(): Group {
   for (const y of [shelf.lowerY, shelf.upperY, shelf.topY]) {
     woodParts.push(boxAt(shelf.width, shelf.thickness, shelf.depth, 0, y - shelf.thickness / 2, upright.z));
   }
-  // 顶檐：封住上层隔板与顶板之间的 80 mm 空档，形成完整的柜体顶线
-  woodParts.push(boxAt(shelf.width, 62, 12, 0, shelf.topY - 48, upright.z + shelf.depth / 2 - 6));
+  woodParts.push(boxAt(shelf.width, 54, 12, 0, shelf.topY - 44, upright.z + shelf.depth / 2 - 6));
 
   const wood = new Mesh(mergeGeometries(woodParts)!, shelfWoodMaterial());
   wood.castShadow = true;
@@ -129,104 +126,36 @@ function buildFurniture(): Group {
   group.add(uprights);
   uprightParts.forEach((g) => g.dispose());
 
-  // 分格隔板：下层试剂区（400→640）按分类宽度切分
-  const dividers: BoxGeometry[] = [];
-  const divH = shelf.upperY - shelf.lowerY - shelf.thickness;
-  const divY = (SHELF_LOWER_Y + shelf.upperY) / 2 - shelf.thickness / 2;
-  let cursor = -shelf.width / 2 + 10;
-  for (const cat of REAGENT_CATEGORIES) {
-    dividers.push(boxAt(10, divH, shelf.depth - 20, cursor, divY, upright.z));
-    cursor += cat.width;
-  }
-  dividers.push(boxAt(10, divH, shelf.depth - 20, cursor, divY, upright.z));
-  const dividerMesh = new Mesh(mergeGeometries(dividers)!, shelfWoodMaterial());
-  dividerMesh.castShadow = true;
-  group.add(dividerMesh);
-  dividers.forEach((g) => g.dispose());
-
-  // 分类标牌：贴在上层隔板前沿、面向观察者（字号 40 px 贴图 ≈ 14 mm 实高 ≈ 12–13 px）
-  let plaqueX = -shelf.width / 2 + 10;
-  for (const cat of REAGENT_CATEGORIES) {
-    const tex = plaqueTexture(cat.label, { width: 256, height: 64, size: 40 });
-    const plaque = new Mesh(new PlaneGeometry(64, 16), new MeshBasicMaterial({
-      map: tex, transparent: true, side: DoubleSide, opacity: 0.92,
-    }));
-    plaque.position.set(plaqueX + cat.width / 2, shelf.upperY - 20, upright.z + shelf.depth / 2 + 0.5);
-    group.add(plaque);
-    plaqueX += cat.width;
-  }
-
   return group;
 }
 
-/** 器材取用区：台面后方的木托盘 + 陈列位（器材本体由 Stage 生成）。 */
-function buildApparatusSources(): { group: Group; sources: Map<string, Vector3> } {
+/** 常用架的 6 个格位：淡色圆底座 + 浅刻编号（空位也要能看出「这里可以放一瓶」）。 */
+function buildFavoriteSlots(): Group {
   const group = new Group();
-  const sources = new Map<string, Vector3>();
-
-  const tray = new Mesh(new RoundedBoxGeometry(600, 3, 190, 2, 2), new MeshStandardMaterial({
-    color: new Color("#b9a887"), roughness: 0.7, metalness: 0.02,
-  }));
-  tray.position.set(-430, 0.9, -190);
-  tray.receiveShadow = true;
-  group.add(tray);
-
-  // 右侧第二块垫子：仪器区（天平/药匙/玻璃棒/温度计/pH 计）。
-  // 仪器要站着，而试剂架上层的净空只有 80 mm——摆上去必然穿板，所以放台面垫上。
-  const instrumentTray = new Mesh(new RoundedBoxGeometry(680, 3, 190, 2, 2), new MeshStandardMaterial({
-    color: new Color("#8f9a8b"), roughness: 0.78, metalness: 0.02,
-  }));
-  instrumentTray.position.set(420, 0.9, -190);
-  instrumentTray.receiveShadow = true;
-  group.add(instrumentTray);
-
-  // 装置（011）不再在台面上设第三带：装置件数会持续增长（当前 29 件，还会更多），
-  // 台面前沿再宽也放不下，且会把真正的操作区挤掉。
-  // 改为台面下方的「器材柜」抽屉（ApparatusDrawer：分类 / 检索 / 分页），
-  // 从柜里取件在物理上也是同构的——玩家以为它是收起来的，不是一直摆在那儿。
-
-  const spots: Array<{ id: string; x: number }> = [
-    { id: "beaker_250ml", x: -660 },
-    { id: "graduated_cylinder_100ml", x: -560 },
-    { id: "dropper", x: -490 },
-    { id: "watch_glass_90mm", x: -405 },
-    { id: "magnifier_50mm", x: -295 },
-    { id: "bunsen_burner", x: -175 },
-    { id: "electronic_balance", x: 190 },
-    { id: "spatula", x: 340 },
-    { id: "stirring_rod", x: 480 },
-    { id: "digital_thermometer", x: 640 },
-    { id: "ph_meter_pen", x: 726 },
-  ];
-  for (const spot of spots) {
-    sources.set(spot.id, new Vector3(spot.x, 2.2, -190));
-    const marker = new Mesh(new CircleGeometry(38, 32), new MeshBasicMaterial({
-      color: new Color("#8a7a5c"), transparent: true, opacity: 0.12, depthWrite: false,
+  for (const slot of FAVORITE_SLOTS) {
+    // 0.11 在 1600×1000 主视图里等于不存在（V18 要求空位可辨）：加深到 0.18 并收一点半径，
+    // 仍是「淡色底座」而不是贴纸
+    const pad = new Mesh(new CircleGeometry(48, 40), new MeshBasicMaterial({
+      color: new Color("#6f5f42"), transparent: true, opacity: 0.18, depthWrite: false,
     }));
-    marker.rotation.x = -Math.PI / 2;
-    marker.position.set(spot.x, 2.6, -190);
-    group.add(marker);
+    pad.rotation.x = -Math.PI / 2;
+    pad.position.set(slot.x, slot.y + 0.4, BENCH.upright.z);
+    group.add(pad);
+
+    const tex = plaqueTexture(slot.label, { width: 128, height: 64, size: 44 });
+    // 编号贴在**层板前立面**上，不躺平：7° 俯视下平放的 38×17 mm 铭牌只剩 2 px 线，
+    // 空位等于看不见（V18「空位可辨」直接不成立）。立起来的 11 mm 小牌才读得出 01…06。
+    const num = new Mesh(new PlaneGeometry(30, 11), new MeshBasicMaterial({
+      map: tex, transparent: true, opacity: 0.72, side: DoubleSide, depthWrite: false,
+    }));
+    num.position.set(slot.x, slot.y - 8.5, BENCH.upright.z + BENCH.shelf.depth / 2 + 0.6);
+    group.add(num);
   }
-
-  const tex = plaqueTexture("器 材", { width: 256, height: 64, size: 38 });
-  const plaque = new Mesh(new PlaneGeometry(54, 13), new MeshBasicMaterial({
-    map: tex, transparent: true, side: DoubleSide, opacity: 0.66,
-  }));
-  plaque.position.set(-735, 6, -150);
-  const tex2 = plaqueTexture("仪 器", { width: 256, height: 64, size: 38 });
-  const plaque2 = new Mesh(new PlaneGeometry(54, 13), new MeshBasicMaterial({
-    map: tex2, transparent: true, side: DoubleSide, opacity: 0.66,
-  }));
-  plaque2.position.set(120, 6, -150);
-  plaque.rotation.x = -Math.PI / 2.2;
-  group.add(plaque);
-  group.add(plaque2);
-
-  return { group, sources };
+  return group;
 }
 
-/** 下层试剂架：按分类摆放实物瓶（合并几何 + 各自标签），面向观察者。 */
-function buildReagents(reagents: ShelfReagent[]): {
+/** 常用架上的实物瓶：最多 6 瓶，按格心摆放（间距由格位保证，永不重叠）。 */
+export function buildFavoritesGroup(reagents: ShelfReagent[]): {
   group: Group;
   mesh: Mesh | null;
   bottles: ShelfBottle[];
@@ -237,83 +166,74 @@ function buildReagents(reagents: ShelfReagent[]): {
 
   const shape = reagentBottle250();
   const glassBase = buildGlass(shape);
-  const liquidBase = new CylinderGeometry(26, 26, 62, 24);
-
-  const slots = new Map<string, ShelfReagent[]>();
-  for (const r of reagents) {
-    const cat = categoryOfReagent(r.compound_id);
-    const list = slots.get(cat) ?? [];
-    list.push(r);
-    slots.set(cat, list);
-  }
-
   const glassParts: ReturnType<typeof glassBase.clone>[] = [];
-  const liquidParts: ReturnType<typeof liquidBase.clone>[] = [];
-  let cursor = -BENCH.shelf.width / 2 + 16;
-  for (const cat of REAGENT_CATEGORIES) {
-    const list = slots.get(cat.key) ?? [];
-    const usable = cat.width - 24;
-    list.forEach((r, i) => {
-      const step = list.length > 1 ? Math.min(96, usable / (list.length - 1)) : 0;
-      const x = cursor + 14 + (list.length > 1 ? i * step : usable / 2);
-      const z = BENCH.upright.z + (i % 2 === 0 ? -8 : 8);
-      const y = SHELF_LOWER_Y;
-      bottles.push({ id: r.compound_id, x, y, z });
-      glassParts.push(glassBase.clone().translate(x, y, z));
-      liquidParts.push(liquidBase.clone().translate(x, y + 34, z));
+  const liquidParts: ReturnType<typeof glassBase.clone>[] = [];
 
-      const tex = labelTexture(r.label, r.formula, r.hazard);
-      const label = new Mesh(new PlaneGeometry(34, 38), new MeshBasicMaterial({
-        map: tex, transparent: true, side: DoubleSide,
-      }));
-      label.position.set(x, y + 46, z + 30.2);
-      group.add(label);
-    });
-    cursor += cat.width;
+  const n = Math.min(reagents.length, FAVORITE_SLOTS.length);
+  for (let i = 0; i < n; i++) {
+    const r = reagents[i];
+    const slot = FAVORITE_SLOTS[i];
+    if (!r || !slot) continue;
+    const z = BENCH.upright.z;
+    bottles.push({ id: r.compound_id, x: slot.x, y: slot.y, z });
+    glassParts.push(glassBase.clone().translate(slot.x, slot.y, z));
+
+    // 真实试剂瓶里的无色溶液几乎看不见：**不伪造颜色**，只给液面盘一点点高光几何
+    if (r.solutionColor) {
+      const liquid = new CylinderGeometry(26, 26, 86, 24).translate(slot.x, slot.y + 46, z);
+      liquidParts.push(liquid as unknown as ReturnType<typeof glassBase.clone>);
+    }
+
+    const tex = labelTexture(r.label, r.formula, r.hazard);
+    const label = new Mesh(new PlaneGeometry(34, 38), new MeshBasicMaterial({
+      map: tex, transparent: true, side: DoubleSide,
+    }));
+    label.position.set(slot.x, slot.y + 46, z + 30.2);
+    group.add(label);
   }
 
-  const glassMat = glassMaterial({ thickness: 3 });
-  const glassMesh = new Mesh(mergeGeometries(glassParts)!, glassMat);
+  const glassMesh = new Mesh(mergeGeometries(glassParts)!, glassMaterial({ thickness: 3 }));
   glassMesh.castShadow = true;
   glassMesh.receiveShadow = true;
   glassMesh.userData.shelfReagents = true;
   group.add(glassMesh);
   glassParts.forEach((g) => g.dispose());
 
-  // 瓶内存液：无色试剂（真实试剂瓶多为无色溶液），颜色不臆造
-  const liquidMat = solutionMaterial(new Color("#dfeae7"), { attenuationDistance: 60 });
-  liquidMat.transmission = 0.7;
-  const liquidMesh = new Mesh(mergeGeometries(liquidParts)!, liquidMat);
-  group.add(liquidMesh);
-  liquidParts.forEach((g) => g.dispose());
+  if (liquidParts.length) {
+    const liquidMat = solutionMaterial(new Color("#dfeae7"), { attenuationDistance: 60 });
+    liquidMat.transmission = 0.7;
+    const liquidMesh = new Mesh(mergeGeometries(liquidParts)!, liquidMat);
+    group.add(liquidMesh);
+    liquidParts.forEach((g) => g.dispose());
+  }
 
   return { group, mesh: glassMesh, bottles };
 }
 
-export function buildBench(reagents: ShelfReagent[]): BenchBuild {
+export function buildBench(favorites: ShelfReagent[]): BenchBuild {
   const group = new Group();
   group.add(buildFurniture());
-  const apparatus = buildApparatusSources();
-  group.add(apparatus.group);
-  const shelf = buildReagents(reagents);
+  group.add(buildFavoriteSlots());
+  const shelf = buildFavoritesGroup(favorites);
   group.add(shelf.group);
 
   return {
     group,
+    favoriteGroup: shelf.group,
     reagentMesh: shelf.mesh,
-    reagentList: reagents,
+    reagentList: favorites,
     bottles: shelf.bottles,
-    apparatusSources: apparatus.sources,
+    apparatusSources: new Map<string, Vector3>(),
   };
 }
 
-/** 由射线命中点找到最近的货架瓶（合并网格没有实例 id，按位置换算）。 */
-export function nearestBottle(bottles: ShelfBottle[], point: Vector3, maxDist = 46): ShelfBottle | null {
+/** 由射线命中点找到最近的常用架瓶（合并网格没有实例 id，按格位换算）。 */
+export function nearestBottle(bottles: ShelfBottle[], point: Vector3, maxDist = 52): ShelfBottle | null {
   let best: ShelfBottle | null = null;
   let bestD = maxDist;
   for (const b of bottles) {
     const d = Math.hypot(b.x - point.x, b.z - point.z);
-    if (d < bestD && point.y >= b.y - 4 && point.y <= b.y + 118) {
+    if (d < bestD && point.y >= b.y - 4 && point.y <= b.y + 120) {
       bestD = d;
       best = b;
     }

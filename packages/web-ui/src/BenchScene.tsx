@@ -5,13 +5,14 @@
  * 场景内贴标仅选中容器显示，不遮挡器材主体（04 §八）；位置在 rAF 中直接改 DOM，避免逐帧重渲染。
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import ApparatusDrawer from "./ApparatusDrawer";
+import Cabinet from "./Cabinet";
 import SpeciesPanel from "./SpeciesPanel";
 import SnapshotPanel from "./SnapshotPanel";
 import TemperatureAxis from "./TemperatureAxis";
 import { balanceReadingOf, shapeOf, solveContainer, usageHintOf, useLab, type NearbyAction } from "./lab";
 import { cakePurityOf, chargeYieldOf, crystallizedFractionOf } from "./benchSolids";
 import { LabStage, type StageStats } from "./scene/stage";
+import { initPhysics } from "./scene/physics2d";
 import type { ShelfReagent } from "./scene/bench";
 
 const ICON_POUR = (
@@ -77,6 +78,23 @@ interface LabelInfo {
   hint?: string | null;
 }
 
+/** 连接状态的人话（不把 WS 原始状态码甩给玩家）。 */
+function wsLabel(s: string): string {
+  if (s === "on") return "实时求解已连接";
+  if (s === "connecting") return "正在连接求解服务";
+  if (s === "error") return "求解服务未连接";
+  return "求解服务离线";
+}
+
+/** 错误文案人话化：页面任何位置不出现 HTTP 5xx / WS / 实例 ID / ruleset 前缀（04 §八）。 */
+function humanError(raw: string): string {
+  if (/HTTP\s*5\d\d/i.test(raw)) return "求解服务暂时不可用，已保留上次读数";
+  if (/HTTP\s*4\d\d/i.test(raw)) return "请求被拒绝，请重试";
+  if (/WS|websocket/i.test(raw)) return "求解服务未连接";
+  if (/timeout|超时/i.test(raw)) return "求解超时，已保留上次读数";
+  return "求解服务未连接";
+}
+
 export default function BenchScene() {
   const catalogLoaded = useLab((s) => s.catalogLoaded);
   const error = useLab((s) => s.error);
@@ -90,6 +108,7 @@ export default function BenchScene() {
   const loading = useLab((s) => s.loading);
   const wsStatus = useLab((s) => s.wsStatus);
   const rulesetVersion = useLab((s) => s.rulesetVersion);
+  const favorites = useLab((s) => s.favorites);
   const scoopHold = useLab((s) => s.scoopHold);
   const dropperHold = useLab((s) => s.dropperHold);
   const heldSolid = useLab((s) => s.heldSolid);
@@ -105,6 +124,7 @@ export default function BenchScene() {
   // 器材柜（011）：装置不再陈列在台面前沿，改为从柜体抽屉取用
   const [cabOpen, setCabOpen] = useState(false);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [label, setLabel] = useState<LabelInfo | null>(null);
   /** 抹肥皂水后的观察结果（只是现象：冒泡 / 不动，不给「漏/不漏」的结论） */
   const [soap, setSoap] = useState<{ jointId: string; bubbles: boolean } | null>(null);
@@ -141,13 +161,23 @@ export default function BenchScene() {
   // 舞台创建：货架试剂来自 ruleset（前端零硬编码）；失败时仍渲染空场景。
   useEffect(() => {
     if (!booted || !rootRef.current || stageRef.current) return;
-    const shelf: ShelfReagent[] = reagents.map((r) => ({
-      compound_id: r.compound_id,
-      label: r.label,
-      formula: r.formula,
-      hazard: r.hazard,
-      solutionColor: r.solution_color,
-    }));
+    let cancelled = false;
+    let created: LabStage | null = null;
+    const start = async (): Promise<void> => {
+      // rapier 的 WASM 必须先 init 一次；这之前建世界会抛「rapier 未初始化」。
+      await initPhysics();
+      if (cancelled || !rootRef.current || stageRef.current) return;
+    // 架上只放收藏（最多 6 瓶）；目录其余内容在柜里（04 §3.2）。
+    const shelf: ShelfReagent[] = useLab.getState().favorites
+      .map((id) => reagents.find((r) => r.compound_id === id))
+      .filter((r): r is NonNullable<typeof r> => Boolean(r))
+      .map((r) => ({
+        compound_id: r.compound_id,
+        label: r.label,
+        formula: r.formula,
+        hazard: r.hazard,
+        solutionColor: r.solution_color,
+      }));
     const stage = new LabStage(rootRef.current, {
       onDragStart: (id) => useLab.getState().startDrag(id),
       onDragTo: (x, z) => useLab.getState().dragTo(x, z),
@@ -168,6 +198,7 @@ export default function BenchScene() {
       onZoom: (z) => setZoom(z),
     }, shelf);
     stageRef.current = stage;
+    created = stage;
     if (import.meta.env.DEV) {
       (window as unknown as { __stStage?: unknown }).__stStage = {
         measure: (id: string) => stage.measure(id),
@@ -187,7 +218,13 @@ export default function BenchScene() {
         _raw: () => stage,
       };
     }
-    return () => { stage.dispose(); stageRef.current = null; };
+    };
+    void start();
+    return () => {
+      cancelled = true;
+      created?.dispose();
+      if (stageRef.current === created) stageRef.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [booted]);
 
@@ -328,8 +365,10 @@ export default function BenchScene() {
         }
         const sel = st.items.find((i) => i.instance_id === st.selectedId);
         if (sel && labelRef.current) {
-          // 贴标挂在容器顶部之上：固定 150 mm 会压在量筒（250 mm）瓶身上（04 §八）
-          const top = sel.kind === "heater" ? 200 : shapeOf(sel).height_mm + 32;
+          // 贴标挂在容器顶部之上：固定 150 mm 会压在量筒（250 mm）瓶身上（04 §八）。
+          // 与名称徽章分层：件顶 → 4 px → 徽章 18 px → 24 mm → 贴标底边（04 §七）。
+          const hmm = sel.kind === "heater" ? 200 : shapeOf(sel).height_mm;
+          const top = hmm + 4 + stage.pxToMm(18) + 24;
           const p = stage.screenOf(sel.x_mm, top, sel.z_mm);
           labelRef.current.style.transform = `translate3d(${p.x}px, ${p.y}px, 0) translate(-50%, -100%)`;
         }
@@ -470,15 +509,28 @@ export default function BenchScene() {
       onDrop={(e) => {
         // 从器材柜拖到台面（与「点一下取出」并存）：落点就是指针下的台面点，
         // 不是固定中央——玩家拖到哪儿就放在哪儿（011 复审 P1-15）。
-        const id = e.dataTransfer.getData("application/x-st-apparatus");
-        const solidId = e.dataTransfer.getData("application/x-st-solid");
-        if (!id && !solidId) return;
+        const item = e.dataTransfer.getData("application/x-st-item");
+        let kind: "reagent" | "apparatus" | "solid" | null = null;
+        let id = "";
+        if (item) {
+          try {
+            const parsed = JSON.parse(item) as { kind?: string; id?: string };
+            if (parsed.id && (parsed.kind === "reagent" || parsed.kind === "apparatus" || parsed.kind === "solid")) {
+              kind = parsed.kind;
+              id = parsed.id;
+            }
+          } catch { /* 旧格式继续走下面的分支 */ }
+        }
+        if (!kind) {
+          id = e.dataTransfer.getData("application/x-st-apparatus");
+          if (id) kind = "apparatus";
+          else { id = e.dataTransfer.getData("application/x-st-solid"); if (id) kind = "solid"; }
+        }
+        if (!kind || !id) return;
         e.preventDefault();
         const p = stageRef.current?.benchPointFromClient(e.clientX, e.clientY);
         const st = useLab.getState();
-        const made = solidId
-          ? st.placeFromShelf("solid", solidId, p?.x_mm, p?.z_mm)
-          : st.placeFromShelf("apparatus", id, p?.x_mm, p?.z_mm);
+        const made = st.placeFromShelf(kind, id, p?.x_mm, p?.z_mm);
         if (!made) return;
         st.endDrag();
       }}>
@@ -488,8 +540,7 @@ export default function BenchScene() {
           <span className="hud-brand__name">Crucible · ST实验室</span>
         </div>
         <div className="hud-meta">
-          <span className="hud-chip" title="当前规则集版本">ruleset {rulesetVersion}</span>
-          <span className={`hud-dot hud-dot--${wsStatus}`} title={`实时连接：${wsStatus}`} />
+          <span className={`hud-dot hud-dot--${wsStatus}`} title={wsLabel(wsStatus)} aria-label={wsLabel(wsStatus)} />
           <button type="button" className="hud-icon" title="台面快照：汇编当前状态并导出 JSON"
             aria-label="台面快照"
             onClick={() => {
@@ -512,10 +563,12 @@ export default function BenchScene() {
               <path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6" />
             </svg>
           </button>
-          <button type="button" className="hud-icon" onClick={() => setDrawerOpen((v) => !v)}
-            aria-label={drawerOpen ? "收起面板" : "展开面板"} title={drawerOpen ? "收起面板" : "展开面板"}>
+          <button type="button" className="hud-icon" onClick={() => setAboutOpen(true)}
+            aria-label="关于" title="关于与许可">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <path d="M4 6h16M4 12h16M4 18h16" />
+              <circle cx="12" cy="12" r="8.2" />
+              <path d="M9.7 9.2a2.4 2.4 0 114 1.8c-.8.6-1.7 1-1.7 2.2" />
+              <path d="M12 16.6v.2" strokeLinecap="round" />
             </svg>
           </button>
         </div>
@@ -636,13 +689,7 @@ export default function BenchScene() {
             </div>
           );
         })()}
-        {mode === "idle" && (
-          <div className="hud-tip">
-            点器材柜卡片取件（也可直接拖到台面）· 容器靠近后点「倾倒」·
-            广口瓶按住舀粉 · 滴管拖到杯口后按住＝吸（空管）/滴（有液）· 选中器材可按 Delete 移除 · 滚轮缩放 / 拖动空白平移
-          </div>
-        )}
-        {error && <div className="hud-error">{error}</div>}
+        {error && <div className="hud-error">{humanError(error)}</div>}
       </div>
 
       <aside className={`drawer ${drawerOpen ? "drawer--open" : ""}`} aria-label="物种与读数">
@@ -665,7 +712,32 @@ export default function BenchScene() {
         </div>
       </aside>
 
-      <ApparatusDrawer open={cabOpen} onOpenChange={setCabOpen} />
+      <Cabinet open={cabOpen} onOpenChange={setCabOpen} />
+
+      {aboutOpen && (
+        <div className="about" role="dialog" aria-modal="true" aria-label="关于">
+          <div className="about__card">
+            <button type="button" className="about__close" onClick={() => setAboutOpen(false)} aria-label="关闭">×</button>
+            <h2>ST Crucible · ST实验室</h2>
+            <p className="about__lead">自由的、真实的、涌现的、对标真实实验室的化学实验室。</p>
+            <dl>
+              <dt>规则集</dt><dd className="mono">{rulesetVersion || "未连接"}</dd>
+              <dt>许可</dt><dd>主工程 LGPL-3.0-only；素材许可见下</dd>
+              <dt>技术栈</dt><dd>React · Three.js · rapier2d · TypeScript</dd>
+            </dl>
+            <details>
+              <summary>资产与许可</summary>
+              <ul>
+                <li>程序化线稿：本项目生成（CC0-1.0）</li>
+                <li>器皿缩略图：@itkdm/open-lab-components（MIT）</li>
+                <li>刚体：@dimforge/rapier2d（Apache-2.0）</li>
+                <li>逐项署名：assets/attribution/ASSETS.csv</li>
+              </ul>
+            </details>
+            <p className="about__warn">现实操作勿模仿。本作只演示可计算的化学，不提供实验指导。</p>
+          </div>
+        </div>
+      )}
 
       {snapshotOpen && (
         <SnapshotPanel

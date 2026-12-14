@@ -41,7 +41,10 @@
     "validate:fixture": "packages/solver-worker/.venv/bin/python tools/gen-colour-fixture.py --check",
     "validate:capabilities": "python3 tools/capability-check.py",
     "validate:paths": "python3 tests/solver-paths/test_paths.py",
-    "validate:web-ui": "packages/gateway/node_modules/.bin/tsx tests/web-ui/test.mjs"
+    "validate:web-ui": "packages/gateway/node_modules/.bin/tsx tests/web-ui/test.mjs",
+    "validate:rigid": "packages/gateway/node_modules/.bin/tsx tests/bench-rigid/rigid.test.mjs",
+    "validate:ui-catalog": "packages/gateway/node_modules/.bin/tsx tests/ui/cabinet.test.mjs",
+    "validate:ui": "packages/gateway/node_modules/.bin/tsx tests/ui/cabinet.test.mjs && node tests/ui/coverage.mjs && node tests/ui/states.mjs && node tests/bench-rigid/overlap.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3"

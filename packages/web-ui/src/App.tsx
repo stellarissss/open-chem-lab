@@ -9,7 +9,6 @@ export default function App() {
   return (
     <div className="app">
       <BenchScene />
-      <p className="app-footer">现实操作勿模仿 · 自由探索 · 诚实计算 · LGPL-3.0</p>
     </div>
   );
 }

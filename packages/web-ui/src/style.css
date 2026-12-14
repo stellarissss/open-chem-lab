@@ -18,7 +18,10 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
 
 .app { position: fixed; inset: 0; display: flex; }
 .scene-root {
-  position: relative; flex: 1; min-width: 0; overflow: hidden;
+  position: relative; flex: 1; min-width: 0;
+  /* overflow:hidden 仍允许程序滚动（聚焦柜体/贴标时 scrollTop 被改成 360），
+     绝对定位的画布会整体上移 —— 用 clip 彻底断掉滚动容器语义 */
+  overflow: clip;
   background: #eef0ea; touch-action: none; user-select: none;
 }
 .scene-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: default; }
@@ -224,25 +227,20 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
 }
 .snapshot__actions button:hover { border-color: var(--accent); color: var(--accent); }
 
-.app-footer {
-  position: absolute; left: 14px; bottom: 10px; margin: 0; z-index: 6;
-  font-size: 12px; color: rgba(70,78,70,0.72); pointer-events: none;
-}
-
-/* ---------- 器材柜抽屉（011：装置取用从台面陈列改为柜内抽屉） ---------- */
+/* ---------- 柜与抽屉（04 §3.2：一个柜、两个页签） ---------- */
 .cab {
   position: absolute; left: 0; bottom: 0; z-index: 9;
-  /* 右缘与物种面板的拉手对齐：抽屉打开时那个 tab 仍然点得到 */
+  /* 右缘给读数条让位：抽屉宽度 = 视口宽 − 52（04 §3.6） */
   right: 52px;
   display: flex; flex-direction: column; align-items: stretch;
   pointer-events: none;
 }
 .cab::before {
-  /* 抽屉的「槽」：拉手底下的阴影，让拉手像是从柜体里长出来的 */
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22px;
   background: linear-gradient(180deg, rgba(60,48,32,0) 0%, rgba(60,48,32,0.16) 100%);
   pointer-events: none;
 }
+/* 拉手：44 px，中心与柜体中心误差 ≤ 2 px（V24）——align-self:center 即柜体中心 */
 .cab__handle {
   pointer-events: auto; align-self: center;
   display: flex; align-items: center; gap: 9px;
@@ -269,14 +267,7 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
 
 .cab__body {
   pointer-events: auto;
-  /**
-   * 抽屉用**绝对定位 + translateY**滑出，而不是 height 0→312 的布局过渡。
-   * 原因有两条：
-   *  1) 父级是 column 方向、高度由内容撑开的 flex 容器时，item 的 height 会被
-   *     flex-shrink 压回 0（只剩 border-top 的 2 px），表现为「点了没反应」；
-   *  2) 布局属性的过渡每帧都要重排，在某些环境（合成器时间不推进）会永远停在起点。
-   * 绝对定位把它移出布局流：拉手位置恒定，抽屉从柜体里滑出来，只动 transform/opacity。
-   */
+  /* 从柜体上沿向上滑出：绝对定位 + translateY，不占文档流（04 §3.6） */
   position: absolute; left: 0; right: 0; bottom: 44px; height: 360px;
   display: flex; flex-direction: column;
   background: rgba(250,247,239,0.985);
@@ -289,23 +280,36 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
 }
 .cab--open .cab__body { transform: translateY(0); opacity: 1; }
 
-.cab__bar {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: 9px 14px 8px; border-bottom: 1px solid #e8e1d2;
+/* 页签：器材｜试剂 */
+.cab__tabs {
+  display: flex; align-items: center; gap: 2px; padding: 3px 14px 0;
+  border-bottom: 1px solid #e8e1d2;
 }
-.cab__tabs { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; flex: 1; min-width: 0; }
 .cab__tab {
+  appearance: none; border: none; background: transparent; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600; color: #7a7464;
+  padding: 5px 14px 5px; border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.cab__tab:hover { color: var(--accent); }
+.cab__tab.is-on { color: #25392e; border-bottom-color: var(--accent); }
+.cab__favmsg { margin-left: auto; font-size: 12px; color: #a3521c; }
+
+.cab__bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 5px 14px;
+}
+.cab__chips { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; flex: 1; min-width: 0; }
+.cab__chip {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer;
   color: #4c5348; background: #f3efe4; border: 1px solid #ddd4c2; border-radius: 999px;
-  transition: all 0.12s ease;
 }
-.cab__tab:hover { border-color: #b8a37f; color: #2f3a32; }
-.cab__tab.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.cab__tab-n { font-size: 10px; opacity: 0.68; }
+.cab__chip:hover { border-color: #b8a37f; }
+.cab__chip.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cab__chip-n { font-size: 10px; opacity: 0.68; }
 .cab__search {
   position: relative; display: flex; align-items: center; gap: 6px;
-  padding: 0 8px; height: 28px; min-width: 220px;
+  padding: 0 8px; height: 30px; min-width: 260px;
   background: #fffdf8; border: 1px solid #d8d0c0; border-radius: 8px; color: #8a8272;
 }
 .cab__search:focus-within { border-color: var(--accent); color: var(--accent); }
@@ -318,65 +322,104 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
   border: none; background: #e8e2d4; color: #6f6a5c; border-radius: 50%; cursor: pointer;
 }
 
+.cab__main { flex: 1; min-height: 0; display: flex; }
 .cab__grid {
-  flex: 1; min-height: 0; overflow-y: auto; align-content: start;
-  padding: 10px 14px; display: grid; gap: 8px;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  flex: 1; min-width: 0; overflow-y: auto; align-content: start;
+  /* 上内边距 4 + 两行 120 + 行距 6 = 250，与可视高一致：两行完整、无滚动条 */
+  padding: 4px 14px 0; display: grid; gap: 6px;
+  grid-template-columns: repeat(auto-fill, 140px);
+  justify-content: center;
 }
+/* 卡片 140 × 120，缩略图区 72（04 §3.2） */
 .cab__item {
-  display: flex; flex-direction: column; align-items: center; gap: 1px;
-  height: 96px; padding: 6px 6px 5px; overflow: hidden;
-  font: inherit; color: var(--ink); text-align: center; cursor: pointer;
+  position: relative;
+  width: 140px; height: 120px;
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  padding: 4px 6px 5px; overflow: hidden;
+  color: var(--ink); text-align: center; cursor: pointer;
   background: #fffdf8; border: 1px solid #ddd4c2; border-radius: 9px;
   transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
-.cab__item:hover {
-  transform: translateY(-2px); border-color: var(--accent);
-  box-shadow: 0 6px 16px rgba(40,36,28,0.13);
+.cab__item:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 6px 16px rgba(40,36,28,0.13); }
+.cab__item.is-picked { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(47,107,79,0.18); }
+.cab__thumb { width: 100%; height: 72px; display: flex; align-items: center; justify-content: center; }
+.lab-thumb {
+  width: 100%; height: 72px; border: none; background: transparent; pointer-events: none;
 }
-.cab__item:active { transform: translateY(0); }
-.cab__thumb { width: 100%; height: 44px; display: block; padding: 0 7px; }
-/**
- * object-fit: contain —— 让每个件都填满格子，而不是按毫米比例缩。
- * 原始线稿是 1:1 mm（铁架台 200×600、胶塞 24×28），按比例放进 44 px 的格子里，
- * 铁架台只剩 15 px 宽、0.9 mm 的描边被压成 0.07 px，几乎看不见。
- * 尺寸差异交给卡片下方的规格行去说（"200×600 mm"），图只负责「认得出是什么」。
- *
- * height 必须写死 px：写成 100% 时百分比在 grid 容器里解析成内容高度，
- * img 会退回 SVG 的固有尺寸（集气瓶 75×135 直接撑破卡片、盖住下面的名称）。
- */
-.cab__thumb img {
-  display: block; width: 100%; height: 44px;
-  object-fit: contain; opacity: 0.84;
-}
+.cab__fallback { max-width: 100%; height: 72px; object-fit: contain; opacity: 0.84; }
 .cab__glyph {
   width: 34px; height: 34px; display: grid; place-items: center; border-radius: 7px;
   background: #eee8da; color: #7a6f58; font-size: 15px; font-weight: 600;
 }
+/* 名称一行 12 px；规格一行 10 px（04 §六） */
 .cab__name {
-  /* 单行省略：名称长度差异大（"水槽" / "胶塞 19/26（单孔）"），
-     允许折行会让卡片高低不齐、第二排被翻页条切。完整名称在 title 提示里。 */
-  width: 100%; font-size: 12px; font-weight: 600; line-height: 1.3;
+  width: 100%; font-size: 12px; font-weight: 600; line-height: 1.35;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.cab__name mark { background: #ffe9a8; color: inherit; border-radius: 2px; }
 .cab__spec {
-  font-size: 10px; color: #8a8272; letter-spacing: -0.01em;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  width: 100%; font-size: 10px; color: #8a8272; letter-spacing: -0.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.cab__item.is-fragile { border-color: #e0c9b4; }
-.cab__item.is-fragile .cab__spec { color: #a8683c; }
+.cab__hazard {
+  position: absolute; top: 6px; right: 6px; width: 12px; height: 12px;
+  background: var(--danger); transform: rotate(45deg); border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.8);
+}
+.cab__star {
+  position: absolute; top: 2px; left: 2px; width: 24px; height: 24px;
+  display: grid; place-items: center; padding: 0;
+  font-size: 15px; line-height: 1; color: #9a8c6d;
+  background: transparent; border: none; border-radius: 6px; cursor: pointer;
+  /* 30 张卡全亮着星会像脏点：默认淡入，悬停卡片或已收藏才醒目 */
+  opacity: 0.32; transition: opacity 0.12s ease, background 0.12s ease;
+}
+.cab__item:hover .cab__star, .cab__item.is-picked .cab__star { opacity: 0.85; }
+.cab__star.is-on { opacity: 1; }
+.cab__star:hover { background: #f3efe4; color: #8a5a12; }
+.cab__star.is-on { color: #c98a12; }
+
+/* 详情卡：右侧，不遮挡网格（04 §3.8） */
+.cab__detail {
+  width: 264px; flex: none; overflow-y: auto;
+  padding: 14px 14px 12px; border-left: 1px solid #e8e1d2; background: #fbf8f0;
+  position: relative;
+}
+.cab__detail-close {
+  position: absolute; top: 8px; right: 10px; width: 22px; height: 22px; padding: 0;
+  font-size: 16px; line-height: 1; border: none; background: transparent; color: #6f6a5c;
+  border-radius: 6px; cursor: pointer;
+}
+.cab__detail-close:hover { background: #eae6da; }
+.cab__detail-thumb { height: 76px; display: flex; align-items: center; justify-content: center; }
+.cab__detail h3 { margin: 4px 0 2px; font-size: 14px; }
+.cab__detail-formula { margin: 0 0 8px; font-size: 12px; color: #6f6a5c; }
+.cab__detail dl { display: grid; grid-template-columns: 44px 1fr; gap: 4px 8px; margin: 0 0 10px; font-size: 12px; }
+.cab__detail dt { color: #8a8272; }
+.cab__detail dd { margin: 0; }
+.cab__danger { color: #a3521c; }
+.cab__detail-actions { display: flex; flex-direction: column; gap: 6px; }
+.cab__detail-actions button {
+  padding: 7px 10px; font: inherit; font-size: 12px; border-radius: 8px; cursor: pointer;
+  border: 1px solid #d8d0c0; background: #f3efe4; color: #3b4a40;
+}
+.cab__detail-actions button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.cab__detail-actions button:disabled { opacity: 0.5; cursor: default; }
+.cab__detail-actions .cab__take { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cab__detail-actions .cab__take:hover { background: #275a42; color: #fff; }
 
 .cab__empty {
   grid-column: 1 / -1; margin: 18px 0; text-align: center; font-size: 13px; color: #8a8272;
 }
 .cab__empty button {
-  margin-left: 8px; padding: 3px 9px; font: inherit; font-size: 12px; cursor: pointer;
+  margin: 4px; padding: 3px 9px; font: inherit; font-size: 12px; cursor: pointer;
   background: #f3efe4; border: 1px solid #d8d0c0; border-radius: 7px; color: #3b4a40;
 }
+.cab__recos { margin-top: 8px; }
 
 .cab__foot {
   display: flex; align-items: center; gap: 7px;
-  padding: 6px 14px 8px; border-top: 1px solid #e8e1d2; background: rgba(243,239,228,0.7);
+  padding: 4px 14px 5px; border-top: 1px solid #e8e1d2; background: rgba(243,239,228,0.7);
 }
 .cab__pg {
   width: 26px; height: 24px; padding: 0; font-size: 15px; line-height: 1; cursor: pointer;
@@ -385,13 +428,42 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
 .cab__pg:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .cab__pg:disabled { opacity: 0.36; cursor: default; }
 .cab__pgnum { font-size: 12px; color: #4c5348; min-width: 46px; text-align: center; }
-.cab__foot-hint { margin-left: auto; font-size: 11px; color: #8a8272; }
+.cab__foot-hint {
+  margin-left: auto; min-width: 0; font-size: 11px; color: #8a8272;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---------- 关于弹层（04 §八：版本/规则集/许可/署名） ---------- */
+.about {
+  position: absolute; inset: 0; z-index: 30; display: grid; place-items: center;
+  background: rgba(20,26,22,0.38); backdrop-filter: blur(2px);
+}
+.about__card {
+  position: relative; width: min(420px, 86vw); max-height: 80vh; overflow-y: auto;
+  background: #fffdf8; border: 1px solid #d8d0c0; border-radius: 14px;
+  padding: 20px 22px; box-shadow: 0 20px 60px rgba(20,26,22,0.3);
+}
+.about__card h2 { margin: 0 0 4px; font-size: 17px; }
+.about__lead { margin: 0 0 12px; font-size: 13px; color: #4c5348; }
+.about__card dl { display: grid; grid-template-columns: 60px 1fr; gap: 5px 10px; font-size: 12px; }
+.about__card dt { color: #8a8272; }
+.about__card dd { margin: 0; }
+.about__card details { margin-top: 10px; font-size: 12px; }
+.about__card summary { cursor: pointer; color: #3b4a40; }
+.about__card ul { margin: 6px 0 0; padding-left: 18px; color: #4c5348; }
+.about__warn { margin: 12px 0 0; font-size: 12px; color: #a3521c; }
+.about__close {
+  position: absolute; top: 10px; right: 12px; width: 24px; height: 24px; padding: 0;
+  border: none; background: transparent; font-size: 17px; line-height: 1; color: #6f6a5c;
+  border-radius: 6px; cursor: pointer;
+}
+.about__close:hover { background: #eae6da; }
 
 @media (max-width: 860px) {
   .cab { right: 0; }
-  .cab__body { height: 268px; }
+  .cab__body { height: 300px; }
   .cab__search { min-width: 150px; }
+  .cab__detail { display: none; }
   .drawer__panel { width: 280px; }
   .hud-brand__name { display: none; }
-  .hud-tip { display: none; }
 }
