@@ -9,6 +9,7 @@
  *   xvfb-run -a node tests/ui/states.mjs
  */
 import { chromium } from "../visual-baseline/_playwright.mjs";
+import { report as reportErrors } from "./console-classify.mjs";
 
 const TARGET = process.env.ST_URL ?? "http://localhost:5173/";
 
@@ -25,8 +26,15 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
 const errors = [];
-page.on("pageerror", (e) => errors.push(e.message));
-page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("404")) errors.push(m.text().slice(0, 160)); });
+// P0-1 / V25：错误分类而不是一律计数（分类规则与日志纪律见 console-classify.mjs）。
+// 页面异常与未归类错误致命；外部服务降级（503 / 求解未连接）逐条打印但不致命，
+// 除非 CI 设了 ST_REQUIRE_NO_DEGRADED=1（solver 被真正启动时，降级=门禁失败）。
+page.on("pageerror", (e) => errors.push({ type: "pageerror", text: e.message ?? String(e), url: "" }));
+page.on("console", (m) => {
+  if (m.type() !== "error") return;
+  const loc = typeof m.location === "function" ? m.location() : null;
+  errors.push({ type: "console", text: m.text().slice(0, 240), url: loc?.url ?? "" });
+});
 
 await page.goto(TARGET, { waitUntil: "networkidle" });
 await page.waitForSelector("canvas", { timeout: 20000 });
@@ -138,9 +146,54 @@ const sel = await page.evaluate(() => {
 });
 ok(sel.selBars.every((b) => b.vis), "选中：四条 2 px 描边全部可见");
 ok(sel.handles.every(Boolean), "选中：四角句柄全部可见");
-ok(sel.badge, "选中：名称徽章可见（12 px 贴标同款）");
+// P2-5（续跑返修）「同一名称只显示一处」：DOM 贴标（.scene-label）可见时 3D 名称徽章让位。
+// 旧口径「选中时徽章必须可见」是双显时代的断言，已与现实现相反：
+//   BenchScene.tsx: labelVisible = 选中 && mode ∉ {dragging, pouring} → stage.setLabelVisible()
+//   stage.ts:      badgeMesh.visible = !this.labelVisible
+// 所以选中静止态的精确口径是 label=true && badge=false（不是「至少一处可见」那种模糊话）。
+ok(sel.label === true && sel.badge === false,
+  "选中：DOM 贴标可见 → 3D 名称徽章隐藏（P2-5 同一名称只显示一处：label=true && badge=false）");
 ok(Math.abs(sel.ring - 0.25) < 1e-6, `选中：接地光环不透明度 = 0.25（${sel.ring}）`);
 ok(sel.label, "选中：贴标展开");
+
+/* --------------- P2-5 的反向一面：拖拽态贴标让位、徽章补位 --------------- */
+
+const dragId = await page.evaluate(() => {
+  const id = window.__stLab.getState().items[0]?.instance_id ?? null;
+  const it = window.__stLab.getState().items.find((i) => i.instance_id === id);
+  if (!it) return null;
+  window.__stLab.setState({
+    selectedId: id, mode: "dragging",
+    drag: { instanceId: id, x_mm: it.x_mm, z_mm: it.z_mm, valid: true },
+  });
+  return id;
+});
+ok(dragId !== null, "拖拽反向取证：台面上有可选中件");
+await page.waitForTimeout(450);
+const dragging = await page.evaluate(() => {
+  const raw = window.__stStage._raw();
+  return {
+    mode: window.__stLab.getState().mode,
+    label: Boolean(document.querySelector(".scene-label")),
+    badge: raw.badgeMesh.visible,
+  };
+});
+ok(dragging.mode === "dragging", `拖拽态已进入（mode=${dragging.mode}）`);
+ok(dragging.label === false && dragging.badge === true,
+  "拖拽态：DOM 贴标隐藏 → 3D 名称徽章补位（label=false && badge=true，名字仍在屏上）");
+
+// 回到选中静止态：互斥必须由状态驱动（不是一次性 hide），贴标回来、徽章再次让位
+await page.evaluate(() => window.__stLab.setState({ mode: "idle", drag: null }));
+await page.waitForTimeout(450);
+const backIdle = await page.evaluate(() => {
+  const raw = window.__stStage._raw();
+  return {
+    label: Boolean(document.querySelector(".scene-label")),
+    badge: raw.badgeMesh.visible,
+  };
+});
+ok(backIdle.label === true && backIdle.badge === false,
+  "回到选中静止态：贴标复现、徽章再让位（label=true && badge=false，状态驱动而非一次性）");
 
 const ringGeo = await page.evaluate(() => {
   const raw = window.__stStage._raw();
@@ -235,8 +288,27 @@ ok(fav.bottles === 0 || fav.bottles === 6, "常用架实物瓶数 = 收藏数（
 /* ------------------------------ 收尾 ------------------------------ */
 
 await browser.close();
-if (errors.length) {
-  console.error("\n页面错误：\n" + errors.slice(0, 5).join("\n"));
+
+/* --------------------------- 错误分类与门禁 --------------------------- */
+// V25：不允许静默吞错——每条降级/致命项都逐条落日志（来源 + 次数），并给出机器可读摘要。
+const counts = reportErrors(errors);
+const consoleErrors = errors.filter((e) => e.type === "console").length;
+const strict = process.env.ST_REQUIRE_NO_DEGRADED === "1";
+const failed = counts.fatal > 0 || counts.pageErrors > 0 || (strict && counts.degraded > 0);
+console.log(
+  `\nstates.mjs summary: assertions=${passed} consoleErrors=${consoleErrors} `
+  + `ignored=${counts.ignore} degraded=${counts.degraded} fatal=${counts.fatal} `
+  + `pageErrors=${counts.pageErrors} strictNoDegraded=${strict}`,
+);
+if (failed) {
+  console.error(
+    strict && counts.degraded > 0
+      ? `\nFAIL: ST_REQUIRE_NO_DEGRADED=1 但出现 ${counts.degraded} 条外部服务降级（求解应已启动）`
+      : "\n页面错误（致命）：见上方 [fatal] / [degraded] 条目",
+  );
   process.exit(1);
 }
-console.log(`\nstates.mjs: ${passed} 项通过`);
+if (counts.degraded > 0) {
+  console.log(`注：${counts.degraded} 条外部服务降级已逐条记录（本地未启 solver 时属预期；CI 会启 solver 并要求为 0）`);
+}
+console.log(`states.mjs: ${passed} 项通过`);

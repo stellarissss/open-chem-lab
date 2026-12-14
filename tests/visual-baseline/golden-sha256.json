@@ -1,0 +1,93 @@
+{
+  "schema": "st.golden-sha256.v1",
+  "scope": "39–52（取用层与交互态 39–46 + 续跑规格新增 47–52）",
+  "compare": "逐文件 sha256(bytes) + 字节数；文件缺失、少 1 字节、改 1 字节都判红",
+  "refresh": "xvfb-run -a node tests/visual-baseline/capture-return.mjs && node tests/visual-baseline/lock-golden.mjs --write",
+  "locked_at": "2026-12-14",
+  "artifacts": {
+    "39-empty-bench.png": {
+      "sha256": "7cf6d08d41e746cef624b2a777c274ca9e1436a736adcc4279528d400de15c9d",
+      "bytes": 536679,
+      "bitStable": true,
+      "note": "连跑（xvfb + swiftshader）逐位相同"
+    },
+    "40-cab-apparatus.png": {
+      "sha256": "43d208ba973e32941124a061c93479d772825761dd39ad051b9cb32835417f4d",
+      "bytes": 413858,
+      "bitStable": true,
+      "note": "连跑（xvfb + swiftshader）逐位相同"
+    },
+    "41-cab-reagents.png": {
+      "sha256": "33ef9448dc122803c31a568c05e1926d4b7d99a2423f6720ed3066834b52a513",
+      "bytes": 406962,
+      "bitStable": true,
+      "note": "连跑（xvfb + swiftshader）逐位相同"
+    },
+    "42-favorite-shelf.png": {
+      "sha256": "1465fadccc6b2d232b515c1049707cff4c7d275c910394fd87dd152a70b1c39d",
+      "bytes": 476478,
+      "bitStable": true,
+      "note": "连跑（xvfb + swiftshader）逐位相同"
+    },
+    "43-selected.png": {
+      "sha256": "49d62845e33815afa99af0aff851ed1ad957cc9e360d68fdca7d3a93e54b8c94",
+      "bytes": 501444,
+      "bitStable": true,
+      "note": "连跑（xvfb + swiftshader）逐位相同"
+    },
+    "44-tipped.png": {
+      "sha256": "23a6a501ca4cebc7c89fdafafe353f99630e76ad1512e1aaad4e30b0b43b16ba",
+      "bytes": 569554,
+      "bitStable": false,
+      "note": "连跑不稳定：倾覆后液渍仍在摊开，8 张采样（≈2 s）内不收敛；刚体静止位姿亚毫米级抖动（physics2d 积分随帧序）"
+    },
+    "45-collision.png": {
+      "sha256": "019106a3d059c6de7ed1f70b1e5c77609dc29e9bed896f655d1b09a0ec8eedef",
+      "bytes": 594917,
+      "bitStable": false,
+      "note": "连跑不稳定：烧杯 300 mm/s 撞瓶后缓慢滑停，落位亚毫米级微差（同上）"
+    },
+    "46-readings.png": {
+      "sha256": "10e5093b49af195e37f6a547f8d1381bd69922ede92601bc7b35e8365d0b11af",
+      "bytes": 515302,
+      "bitStable": true,
+      "note": "连跑（xvfb + swiftshader）逐位相同"
+    },
+    "47-material-baseline.png": {
+      "sha256": "7cf6d08d41e746cef624b2a777c274ca9e1436a736adcc4279528d400de15c9d",
+      "bytes": 536679,
+      "bitStable": true,
+      "note": "连跑（xvfb + swiftshader）逐位相同"
+    },
+    "48-selected-default-zoom.png": {
+      "sha256": "83cd1d0b9c5f24b7d3ecc93b4c6928b11b1612e481c3d83fa7090a1069142c8a",
+      "bytes": 553645,
+      "bitStable": true,
+      "note": "连跑（xvfb + swiftshader）逐位相同"
+    },
+    "49-glass-contrast.png": {
+      "sha256": "df05ccae5173b66f9cda137d0de0a1087400f530076414c184d0634ce4fb6107",
+      "bytes": 533739,
+      "bitStable": true,
+      "note": "连跑（xvfb + swiftshader）逐位相同"
+    },
+    "50-hud-clean.png": {
+      "sha256": "7cf6d08d41e746cef624b2a777c274ca9e1436a736adcc4279528d400de15c9d",
+      "bytes": 536679,
+      "bitStable": true,
+      "note": "连跑（xvfb + swiftshader）逐位相同"
+    },
+    "51-thumb-recognizable.png": {
+      "sha256": "472b5e48b35d18fe72b6fbdbce43bbde2fa547264d68074322fb0edc8f3a0f8f",
+      "bytes": 395194,
+      "bitStable": true,
+      "note": "连跑逐位相同；10 张缩略图全部落墨（像素判据 10/10），为此把采集次序提前到 40 之后（见 capture-return.mjs 注释）"
+    },
+    "52-shelf-variety.png": {
+      "sha256": "8d120ce34a4121ad1940355acf64e3e5f1a0cb9fe0b60e79377fb4da03cc8a0e",
+      "bytes": 478096,
+      "bitStable": true,
+      "note": "连跑（xvfb + swiftshader）逐位相同"
+    }
+  }
+}

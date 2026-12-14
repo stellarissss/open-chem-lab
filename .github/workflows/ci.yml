@@ -45,7 +45,7 @@ jobs:
         run: pnpm validate:ui-catalog
       - name: 台面状态机回归（干烧炸裂即断热 / 痕量试剂提示来自事实层）
         run: packages/gateway/node_modules/.bin/tsx tests/web-ui/test.mjs
-      - name: 黄金截图可复现门禁（同输入逐位相同 + 扰动可证伪）
+      - name: 黄金截图可复现门禁（同输入逐位相同 + 扰动可证伪 + 39–52 指纹台账 sha256）
         run: packages/gateway/node_modules/.bin/tsx tests/visual-baseline/repro-check.mjs
 
   ui-validate:
@@ -59,6 +59,9 @@ jobs:
         with:
           node-version: '22'
           cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - name: 安装依赖
         run: pnpm install --frozen-lockfile
       - name: 构建协议包（gateway 经 tsx 从 dist 解析）
@@ -73,18 +76,42 @@ jobs:
           npm i -g playwright@1.58.1
           playwright install --with-deps chromium
           sudo apt-get update && sudo apt-get install -y xvfb
-      - name: 启动 gateway 与 web dev
+      # P0-1 取舍 (a)：ui-validate 必须一并起 solver-worker。
+      # 理由：前端启动即请求 /api/v1/optics/flame-colors，gateway 在 solver 不可达时按契约返回 503；
+      # 不起 solver 的「全绿」只能靠把 503 从门禁计数里删掉，那会让门禁失去意义（V25 明确禁止静默吞错）。
+      # 与 solver-validate job 同款 venv/uv 安装，保证本地与 CI 同构。
+      - name: 安装 uv
+        run: pip install uv==0.10.0
+      - name: 按 lock 安装求解链（离线可复现版本）
+        working-directory: packages/solver-worker
+        run: uv sync --frozen
+      - name: 启动 solver-worker、gateway 与 web dev
         run: |
+          PYTHONPATH=packages/solver-worker/src \
+            packages/solver-worker/.venv/bin/python -m st_solver_worker --http > /tmp/solver.log 2>&1 &
           pnpm --filter @st/gateway dev > /tmp/gateway.log 2>&1 &
           pnpm --filter @st/web-ui dev > /tmp/vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8765/health > /dev/null && break; sleep 1; done
           for i in $(seq 1 60); do curl -sf http://localhost:3001/api/v1/health > /dev/null && break; sleep 1; done
           for i in $(seq 1 60); do curl -sf http://localhost:5173/ > /dev/null && break; sleep 1; done
+          echo "--- solver ---"; tail -n 5 /tmp/solver.log
           echo "--- gateway ---"; tail -n 5 /tmp/gateway.log
           echo "--- vite ---"; tail -n 5 /tmp/vite.log
+          curl -sf http://127.0.0.1:8765/health
           curl -sf http://localhost:3001/api/v1/health > /dev/null
           curl -sf http://localhost:5173/ > /dev/null
-      - name: 浏览器门禁（交互态 / 像素四态 / 缩略图覆盖 / 零穿模）
-        run: xvfb-run -a pnpm validate:ui
+          # 焰色代理必须 200：solver 没起来时这里会 503，宁可这一行先红，也不要浏览器门禁把 503 当正常
+          curl -sf http://localhost:3001/api/v1/optics/flame-colors > /dev/null
+      - name: 浏览器门禁（交互态 / 像素四态 / 缩略图覆盖 / 材质与默认视口 / HUD / 详情 / 收藏架 / 零穿模）
+        env:
+          ST_REQUIRE_NO_DEGRADED: '1'
+        run: |
+          set -o pipefail
+          xvfb-run -a pnpm validate:ui 2>&1 | tee /tmp/validate-ui.log
+      - name: 门禁日志审计（V25：503/降级项必须有记录，禁止静默吞错）
+        env:
+          ST_REQUIRE_NO_DEGRADED: '1'
+        run: node tests/ui/no-red.mjs --log /tmp/validate-ui.log
 
   content-validate:
     runs-on: ubuntu-latest
