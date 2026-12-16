@@ -1,6 +1,6 @@
 # ST Crucible · 《ST实验室》
 
-> **一个专业、好玩的开源仿真化学实验室。** 只做实验台，一切按实验室规格来；对标并超越闭源产品「NB实验室」。
+> **一个专业、好玩的开源仿真化学实验室。** 只做实验台，一切按实验室规格来；对标闭源产品「NB实验室」，以超越为长期目标（当前维度与状态见 [docs/arch/positioning.md](docs/arch/positioning.md)）。
 > 仓库名 `open-chem-lab` ≠ 产品名。
 
 [![License](https://img.shields.io/badge/License-LGPL%203.0-blue.svg)](LICENSE)

@@ -3,7 +3,7 @@
 
 # 验证原则与门禁清单
 
-### 7.2 验证原则（敏捷轻量）
+## 一、验证原则（敏捷轻量）
 
 - **任务内按需验证、产品级门禁由 CI 统一守门**：单个任务收尾只跑与该任务相关的最小充分证据，不要求每个任务跑全套；质量由「诚实计算红线 + CI 强制门禁 + 用户随时可打断」保障，验证结果由测试产物与 git log 承载。
 - **已接入 CI 的强制门禁**：构建（`build`/`typecheck`）、内容 schema 与护栏（`schema-validate`）、美术资产署名与存在性（`asset-attribution`：逐 SVG 署名、许可白名单、纯 path、器材卡 asset 路径闭合）、试剂架-事实层一致性（`content-consistency`：瓶装试剂有浓度>0、来源锚定、全部可玩）、**范式红线**（`paradigm-redline`：禁预设配比/按钮/时间轴/报告/硬编码药品架复活、禁写死升温/预计算温度轴）、**操作物理单测**（`bench-physics`：倾角倾倒临界角/托里拆利/液面水平/体积守恒 + 热演化牛顿冷却收敛/沸点-气压/蒸发守恒/温度入求解）、**调度单测**（`scheduler`：关注度单调/帧预算/稳态缓存命中与失效/事件唤醒）、物化幂等、`golden-cases`（**工程质量对拍**：黄金用例继续承担数值正确性回归，数值错误按常规 bug 修复，不再作为阻塞玩法的绝对红线）、证据自证（`evidence-check`）、台面快照（`bench-snapshot`：schema 合规、数值零加工、逐条来源回指、内容寻址幂等、三态如实）、**数据库扩展层**（`db-overlay`：条目不与基线冲突、合并库可加载、基线体系解逐位不变、每条带来源）、文档纯净（`doc-hygiene-check`）、依赖许可证（`license-scan`）、文档结构与合规红线、部署可达（`e2e`：008 新范式全链路 + WS 定向不串扰）、**视觉基线**（`visual-baseline`：黄金截图 + `04-Visual-Spec.md` §10.2 检查清单 + 帧时间预算；视觉切片无截图不得合并）。随切片继续接入：`lgpl-link-check`、`rule-lint`、`dual-platform`。**016 新接入**：`crystallization`（水合物计量、冷却收率 ±3%、σ<σ* 零成核、诱导期函数形式、引晶/刮壁旁路、生长质量-粒径同账、不一致熔化残盐量）、`nucleation`（`tools/derive-nucleation.py --check`：γ 与 σ* 由既有溶解度+密度复算，存档值不得漂移）。
@@ -32,4 +32,5 @@
   - `ui/shelf-variety`（V31）：`tests/ui/shelf-variety.mjs` —— 6 瓶收藏至少 3 种视觉签名（瓶型/类别色/色环），标签贴图可读（宽 ≥ 128 px、墨迹占比 ≥ 2%）。
   - **像素工具**：`tests/ui/{png.mjs,pixel-diff.py}` 为纯标准库 PNG 解码（zlib + 5 种行滤波），不引入 Pillow/新 npm 依赖。阈值集中在 `tests/ui/states.config.json`。
 - **起 gateway 的作业必须先构建协议包**：`@st/protocol` 的 `main` 指向 `dist/index.js`，而 `dist` 不入库；任何 `pnpm install` 后直接起 gateway/tsx 的作业（CI 或本地）都要先跑 `pnpm --filter @st/protocol build`，否则表现为 `ERR_MODULE_NOT_FOUND`、再被误读成「服务起不来」。全链路 e2e 另要求子进程日志落盘（`/tmp/st-e2e-logs/`），失败时打印尾部，不把 stdout/stderr 丢进 `DEVNULL`。
+- **docs:check 幽灵引用检查**：登记文档（现行文档 + 活跃 spec）中任何指向 `01` 的 `§<阿拉伯数字>` 引用一律报错——`01` 章节用中文数字（〇~八），阿拉伯子节号是重构前残留。封存 spec 内的历史编号不在此列（按 `03`「封存 spec 不必读」）。此检查可机器核验，拦住了锚点检查（只覆盖 Markdown 文件路径加 #锚点 形式的链接）漏过的纯文本幽灵引用。
 - **doc-hygiene 门禁能力边界**：该门禁只做**字面/结构级**检查（过程痕迹词、spec 状态单一、「状态：X」四态词、§5.1 现行实体 ↔ `schemas/` 对应、`AGENTS.md` 焦点不得指向已封存切片、`04` §10.1 引用的黄金截图必须存在）；**语义级矛盾**（目标冒充现状、跨文档状态语气不一致、承诺与实现脱节）不在其能力内，门禁绿 ≠ 文档语义自洽——后者靠 `03-DocDD-Process.md` 2.3 回写前查漏与人工审查守门。

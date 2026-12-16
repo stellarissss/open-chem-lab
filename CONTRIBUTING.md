@@ -4,8 +4,7 @@
 
 ## 先读这些
 
-0. [AGENTS.md](AGENTS.md) — AI/开发者第一站（现场指针、当前焦点、硬约束）
-1. [AGENTS.md](AGENTS.md) — 开工五步 + 当前焦点
+1. [AGENTS.md](AGENTS.md) — AI/开发者第一站：开工五步、当前焦点、硬约束
 2. [docs/01-Architecture.md](docs/01-Architecture.md) — 真理源索引（含路由表，**不可绕过**）；正文在 `docs/arch/`、裁决在 `docs/decisions/`，用 `pnpm docs:find` 定点取
 3. [docs/03-DocDD-Process.md](docs/03-DocDD-Process.md) — 开发流程与 spec 写法（含强制「档案」节）
 4. [docs/specs/](docs/specs/) — 当前切片规格
@@ -31,7 +30,7 @@
 ### 验证与门禁（敏捷轻量，见 03）
 
 - 不在每个任务收尾强制跑全套 CI；以「诚实计算红线 + 最小充分证据 + 用户随时可打断」保障质量，验证结果由测试产物与 git log 承载。
-- 产品级强制门禁已接入 CI：构建（`build`/`typecheck`）、`schema-validate`、`asset-attribution`、`content-consistency`（可取药品全部可玩）、物化幂等、`golden-cases`（工程质量对拍）、`evidence-check`、`report`（过渡期，随台面快照改造替换）、`doc-hygiene-check`、`license-scan`、部署可达 `e2e`（完整清单见 `docs/arch/gates.md`）；`lgpl-link-check`、`rule-lint`、`dual-platform` 随相关切片接入。
+- 产品级强制门禁由 CI 统一守门，**完整清单、判据与能力边界以 [`docs/arch/gates.md`](docs/arch/gates.md) 为唯一真理源**（此处不复述，避免清单漂移）。任务内只跑与改动相关的最小充分证据，不要求每个任务跑全套。
 
 ### 内容（真实反应）贡献要求
 

@@ -3,7 +3,7 @@
 
 四条命令：
   find <词…>      按词检索文档与裁决，输出 `文件:行 [D-xxx] 标题` + 命中片段
-  check           完整性门禁：孤儿文件 / 体积预算 / 相对链接与锚点 / 决策 ID / 索引新鲜度
+  check           完整性门禁：孤儿文件 / 体积预算 / 相对链接与锚点 / 决策 ID / 幽灵章节引用 / 索引新鲜度
   coverage        覆盖门禁：改动路径 → 必读文档，核对活跃 spec 的「档案」节是否读到
   index           重新生成 docs/decisions/README.md（由各决策文件的 ### D-xxx 派生）
 
@@ -31,6 +31,9 @@ DID = re.compile(r"D-\d{3}-\d{2}")
 ANCHOR = re.compile(r'<a id="(D-\d{3}-\d{2})"></a>')
 HEADING_DID = re.compile(r"^### (D-\d{3}-\d{2})\s+(.+)$", re.MULTILINE)
 MD_LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
+# 幽灵章节引用：01 的章节用中文数字（〇~八），从无阿拉伯子节；任何指向 01 的 §<数字> 都是重构前残留。
+# 允许文件名与 § 之间有可选反引号/空格（如 `01-Architecture.md` §7.1 或 `01` §5.3）。
+GHOST_REF_01 = re.compile(r"(?:01-Architecture(?:\.md)?|`01`|\b01)`?\s*§\s*[0-9]")
 CODE_PATH = re.compile(r"^(packages/|schemas/|content/|tools/|tests/|scripts/)")
 TAIL = 150
 
@@ -296,6 +299,18 @@ def cmd_check(root: Path, argv: list[str]) -> int:
         expect = render_index(root, decisions)
         if idx.read_text(encoding="utf-8").strip() != expect.strip():
             errors.append("docs/decisions/README.md 与决策文件不一致（运行 docs-query.py index 重新生成）")
+
+    # 8) 幽灵章节引用：现行文档不得指向 01 不存在的阿拉伯子节（01 只有〇~八）
+    #    只扫登记文档（封存 spec 内的历史编号不在此列，按 03「封存 spec 不必读」处理）。
+    ghost = 0
+    for p in registered:
+        f = root / p
+        if not f.is_file():
+            continue
+        for n, line in enumerate(read(f).splitlines(), 1):
+            if GHOST_REF_01.search(line):
+                errors.append(f"{p}:{n}: 幽灵章节引用（01 无阿拉伯子节，应为中文数字节或改指现行文件）：{line.strip()[:100]}")
+                ghost += 1
 
     for w in warns:
         print(f"[docs:check] WARN {w}", file=sys.stderr)

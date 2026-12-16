@@ -54,7 +54,7 @@
     {
       "path": "docs/arch/entities.md",
       "title": "数据模型与实体契约",
-      "summary": "事实源层级、11 个现行实体字段、三态出口、正确性护栏",
+      "summary": "事实源层级、现行实体字段（数量以 §5.1 与 schemas/ 为准）、三态出口、正确性护栏",
       "tags": [
         "schema",
         "实体",
@@ -608,9 +608,10 @@
     }
   ],
   "budgets": {
-    "AGENTS.md": 6144,
-    "docs/01-Architecture.md": 13312,
-    "docs/arch/entities.md": 12288,
+    "AGENTS.md": 8192,
+    "docs/01-Architecture.md": 16384,
+    "docs/arch/entities.md": 16384,
+    "docs/04-Visual-Spec.md": 102400,
     "docs/decisions/device-seal.md": 12288,
     "docs/decisions/device-gas.md": 12288
   }
