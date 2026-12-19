@@ -1,0 +1,20 @@
+# ST overlay · 基线 minteq.dat.snapshot
+# baseline: minteq.dat.snapshot
+# overlay_version: 2026-12-19.1
+# 目的：补入碘的 I(-1)/I(0) 价态与溶解 I₂ 物种（017 电对世界模型）。
+#       主库 SOLUTION_MASTER_SPECIES 只有 `I I- ...` 单主物种，不区分 I(-1) 与 I(0)，
+#       既不支持 `I(-1)` 显式价态输入（多价态门禁），也无法表达 I⁻ 被氧化成 I₂ 的价态转移。
+# entry: SOLUTION_MASTER_SPECIES I(-1) I-
+# entry: SOLUTION_MASTER_SPECIES I(0) I2
+# entry: SOLUTION_SPECIES 2 I- = I2 + 2 e-
+# source: CRC Handbook of Chemistry and Physics（97th ed., W. M. Haynes 编, CRC Press）：
+#         I₂ + 2e⁻ ⇌ 2I⁻，E° = +0.535 V（25 °C，vs SHE）。氧化方向 2I⁻ = I₂ + 2e⁻ 的
+#         log_k = −nE°/0.05916 = −2×0.535/0.05916 = −18.086（25 °C，PHREEQC log_k 口径）。
+# signed_off: 017 事实层，2026-12-19（用户签核：I₂/I⁻ E°=+0.535 V；只增不改，基线体系逐位不变）
+# assumption: ΔH 未签核，省略 delta_h（PHREEQC 缺省按 0 处理，温度无关）；工作温度 25 °C，温度外推须另签 ΔH。
+SOLUTION_MASTER_SPECIES
+I(-1)     I-        0         126.904
+I(0)      I2        0         126.904
+SOLUTION_SPECIES
+2 I- = I2 + 2 e-
+        log_k -18.086

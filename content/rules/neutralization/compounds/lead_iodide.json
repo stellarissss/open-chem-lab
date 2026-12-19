@@ -14,13 +14,13 @@
     "phase": "solid",
     "element_composition": {
       "Pb": 1,
-      "I": 2
+      "I(-1)": 2
     },
     "precipitate": true,
     "phase_name": "PbI2",
     "phase_composition": {
       "Pb": 1,
-      "I": 2
+      "I(-1)": 2
     },
     "log_k": -8.07,
     "d50_mm": 0.02,
@@ -68,6 +68,6 @@
     "date": "2026-12-11",
     "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/lead_iodide.json"
   },
-  "rule_revision": 1,
+  "rule_revision": 2,
   "playable": true
 }

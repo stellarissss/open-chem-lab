@@ -1,0 +1,32 @@
+{
+  "schema_version": "st.redox_couple.v1",
+  "couple_id": "Fe3+/Fe2+",
+  "oxidized_species": "Fe+3",
+  "reduced_species": "Fe+2",
+  "path": "aqueous_network",
+  "element": "Fe",
+  "oxidized_element": "Fe(3)",
+  "reduced_element": "Fe(2)",
+  "oxidized_species_coeff": 1,
+  "reduced_species_coeff": 1,
+  "extent_element_mol": 1,
+  "n_electrons": 1,
+  "n_protons": 0,
+  "E0_V": 0.771,
+  "E0_ph_basis": 0,
+  "note": "半反应：Fe³⁺ + e⁻ ⇌ Fe²⁺（n=1，m=0）。E° 取酸性标准态（pH 0 基准）；半反应不含质子，故条件电势无显式 pH 项（Fe(III) 水解属平衡网络自身的物种分配，不写进该半反应）。",
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook of Chemistry and Physics（97th ed., W. M. Haynes 编, CRC Press）· Standard Reduction Potentials in Aqueous Solution at 25 °C：Fe³⁺ + e⁻ ⇌ Fe²⁺，E° = +0.771 V（vs SHE，I→0 外推）；酸性标准态（pH 0 基准）",
+    "endpoint": null,
+    "license": "reference values (facts, not copyrightable)",
+    "snapshot_date": "2026-12-19",
+    "sha256": "8db5f4f67c71e2c360fec8696dd0f9ef7f1d453aefa3cd51e19cb2372a17009d"
+  },
+  "review": {
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-19"
+  },
+  "signoff": "signed",
+  "rule_revision": 1
+}

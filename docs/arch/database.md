@@ -16,3 +16,4 @@
 - **不换库**：缺定义解决的是「这张卡没有条目」，不是「这个模型不适用」。换 `pitzer.dat`/整库会牵动全部既有黄金用例与活度模型口径，属 L1 变更；活度域越界仍走 `degraded` 出口，不用 overlay 假装解决。
 - **合并必须在 `END` 之前、按段边界插入**：PHREEQC 数据库文件以 `END` 终止解析，实测把新段追加到文件末尾会被**静默忽略**（输入里报 `Phase not found in database`）。故构建器按段关键字（`SOLUTION_MASTER_SPECIES` / `SOLUTION_SPECIES` / `PHASES` / `END` / …白名单）定位段尾插入，不按「顶格大写」猜边界——库里 `NH4VO3`、`V2O5` 这类相名同样顶格大写。
 - **版本进缓存键与出口**：求解出口的 `solver_version` 之外增 `database {baseline, overlay_version, sha256}`；内容寻址键改为 `sha256(canonical(system) + canonical(conditions) + solver_ver + ruleset_ver + db_ver)`。缺这一项，改了 overlay 仍会命中旧缓存，表现为「卡改了、结果不变」。
+- **`overlay_version` 取全部 overlay 声明的最大值**（不是第一个非空值）：每个 overlay 必须以 `# overlay_version:` 声明版本，构建器按 max 定合并产物文件名，新 overlay 不升版就会撞旧文件名。当前两组实例：`010-silver-ammine.dat`（银氨络合物，AgCl 溶解）+ `020-iodine-redox.dat`（`I(-1) I-` / `I(0) I2` 与 `2 I- = I2 + 2 e-`，log K −18.086，017 碘电对缺口补齐）→ `minteq.dat.snapshot.st-2026-12-19.1.dat`、`db_ver=96ca057e74e0d94d`；`tests/db-overlay` 断言条目不相交、基线 7 组体系逐位不变。

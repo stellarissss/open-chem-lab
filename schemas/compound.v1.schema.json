@@ -486,11 +486,6 @@
             "type": "number"
           }
         },
-        "reducing_equivalents_per_mol": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "description": "还原当量（mol e⁻ / mol 物质，015 阶段 C）：有机还原剂不进 PHREEQC 平衡（主库无其解离条目），只作为「能还原多少氧化剂」的计量载体。给此字段的物质必须不给 element_composition——否则会把有机碳当成碳酸盐送进平衡求解。"
-        },
         "precipitate": {
           "type": "boolean",
           "description": "是否为「沉淀产物」相卡（014）：true 时该卡只作为求解产物/物种面板条目存在，不进器材柜固体试剂栏；必须同时给 phase_name 与 phase_composition。"

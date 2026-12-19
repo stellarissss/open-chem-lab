@@ -1,0 +1,30 @@
+{
+  "schema_version": "st.redox_couple.v1",
+  "couple_id": "dehydroascorbate/ascorbate",
+  "oxidized_species": "dehydroascorbic_acid",
+  "reduced_species": "ascorbic_acid",
+  "path": "independent_organic",
+  "oxidized_species_coeff": 1,
+  "reduced_species_coeff": 1,
+  "extent_element_mol": 1,
+  "n_electrons": 2,
+  "n_protons": 2,
+  "E0_V": 0.08,
+  "E0_ph_basis": 7,
+  "note": "半反应（还原写法）：脱氢抗坏血酸 + 2H⁺ + 2e⁻ ⇌ 抗坏血酸（n=2，m=2）。E°′ = +0.080 V 是 pH 7.0 下的形式电势（vs SHE，25 °C 两态等浓度）；不得与 pH 0 基准的 E° 直接比数值，求解器以 pH 7 为锚经能斯特质子项归一化到溶液实际 pH。",
+  "basis": "独立有机电势路径（D-017-11）：ascorbic_acid 卡不给 element_composition，脱氢抗坏血酸不建 PHREEQC 物种条目；本电对只供电子（2 e⁻/mol）与质子（2 H⁺/mol），不把有机碳/氧送进元素总量（否则会被当碳酸盐造出不存在的酸碱体系）。代价：抗坏血酸 pKa 4.17 的酸碱解离、脱氢抗坏血酸的水解/内酯化与络合均不建模；pH 7 基准之外的条件电势是形式外推（D-017-13）。",
+  "source": {
+    "kind": "literature",
+    "ref": "Merck Index 15th（抗坏血酸 / 脱氢抗坏血酸，2 e⁻ 氧化）；抗坏血酸/脱氢抗坏血酸形式电势 E°′ = +0.080 V（vs SHE，pH 7.0，25 °C，2 e⁻/2 H⁺）",
+    "endpoint": null,
+    "license": "reference values (facts, not copyrightable)",
+    "snapshot_date": "2026-12-19",
+    "sha256": "a0f777bd70917ec052ac2bf01b697fd5c1f710009a3af68270b611cb4a750341"
+  },
+  "review": {
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-19"
+  },
+  "signoff": "signed",
+  "rule_revision": 1
+}

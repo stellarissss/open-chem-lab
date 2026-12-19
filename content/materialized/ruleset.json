@@ -3,8 +3,7 @@
   "ruleset_version": "neutralization-r1",
   "systems": [
     "active_metal",
-    "neutralization",
-    "redox"
+    "neutralization"
   ],
   "compounds": [
     {
@@ -440,8 +439,7 @@
       "properties": {
         "molar_mass_g_mol": 176.12,
         "reference_temp_K": 298.15,
-        "phase": "liquid",
-        "reducing_equivalents_per_mol": 2
+        "phase": "liquid"
       },
       "safety": {
         "ghs_codes": [
@@ -453,7 +451,7 @@
       "presentation": {
         "appearance": "抗坏血酸水溶液（0.1 mol/L，无色透明）",
         "color_source": "colorless",
-        "notes": "有机还原剂：主库 minteq.dat 不含其解离与络合条目，故整卡不进 PHREEQC 平衡（不给 element_composition，避免把有机碳当作碳酸盐）。它只以 reducing_equivalents_per_mol 提供「能转移多少电子」的计量，电子转移写在 reaction_rule 的 redox 块里。"
+        "notes": "有机还原剂：主库 minteq.dat 不含其解离与络合条目，故整卡不进 PHREEQC 平衡（不给 element_composition，避免把有机碳当作碳酸盐）。017 起它的电子数与质子数由电对数据 content/electrochemistry/couples/dehydroascorbate_ascorbate.json 给出（脱氢抗坏血酸/抗坏血酸，2 e⁻/2 H⁺，独立有机电势路径 D-017-11），不再挂在规则卡或本卡的当量字段上。"
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
@@ -470,15 +468,15 @@
       },
       "confidence": {
         "level": "verified",
-        "note": "分子式、摩尔质量、CAS 为权威值；还原当量 2 e⁻/mol 由抗坏血酸→脱氢抗坏血酸的两电子氧化给出。不建模其 pKa 4.17 的酸碱解离与质子收支，属教学近似，已在 redox 规则的 basis 中声明。"
+        "note": "分子式、摩尔质量、CAS 为权威值；2 e⁻/mol 与 2 H⁺/mol 由抗坏血酸→脱氢抗坏血酸的两电子两质子氧化给出（电对数据 dehydroascorbate/ascorbate，E°′ = +0.080 V @ pH 7，已签核 2026-12-19）。仍不建模其 pKa 4.17 的酸碱解离与脱氢抗坏血酸的后续反应，代价以电对记录的 basis 明示（D-017-11）。"
       },
       "review": {
         "status": "signed_off",
         "reviewer": "stellarisssa (user)",
-        "date": "2026-12-11",
+        "date": "2026-12-19",
         "ai_crosscheck": null
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
       "playable": true
     },
     {
@@ -1926,13 +1924,13 @@
         "phase": "solid",
         "element_composition": {
           "Pb": 1,
-          "I": 2
+          "I(-1)": 2
         },
         "precipitate": true,
         "phase_name": "PbI2",
         "phase_composition": {
           "Pb": 1,
-          "I": 2
+          "I(-1)": 2
         },
         "log_k": -8.07,
         "d50_mm": 0.02,
@@ -1980,7 +1978,7 @@
         "date": "2026-12-11",
         "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/lead_iodide.json"
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
       "playable": true
     },
     {
@@ -2717,7 +2715,7 @@
         "phase": "liquid",
         "element_composition": {
           "K": 1,
-          "I": 1
+          "I(-1)": 1
         },
         "strong_electrolyte": true
       },
@@ -2756,7 +2754,7 @@
       },
       "confidence": {
         "level": "verified",
-        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 2 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+        "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 2 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 017 起碘为多价态元素（overlay 补入 I(-1)/I(0)，D-015-12），碘写显式 I(-1)（碘离子）；碘在氧化还原电对 I2/I- 中可被氧化成 I₂。"
       },
       "review": {
         "status": "signed_off",
@@ -2764,7 +2762,7 @@
         "date": "2026-12-11",
         "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/potassium_iodide.json"
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
       "playable": true,
       "reagent_solution": {
         "concentration_mol_L": 0.1,
@@ -6683,6 +6681,134 @@
       "rule_revision": 1
     }
   ],
+  "redox_couples": [
+    {
+      "schema_version": "st.redox_couple.v1",
+      "couple_id": "Fe3+/Fe2+",
+      "oxidized_species": "Fe+3",
+      "reduced_species": "Fe+2",
+      "path": "aqueous_network",
+      "element": "Fe",
+      "oxidized_element": "Fe(3)",
+      "reduced_element": "Fe(2)",
+      "oxidized_species_coeff": 1,
+      "reduced_species_coeff": 1,
+      "extent_element_mol": 1,
+      "n_electrons": 1,
+      "n_protons": 0,
+      "E0_V": 0.771,
+      "E0_ph_basis": 0,
+      "note": "半反应：Fe³⁺ + e⁻ ⇌ Fe²⁺（n=1，m=0）。E° 取酸性标准态（pH 0 基准）；半反应不含质子，故条件电势无显式 pH 项（Fe(III) 水解属平衡网络自身的物种分配，不写进该半反应）。",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook of Chemistry and Physics（97th ed., W. M. Haynes 编, CRC Press）· Standard Reduction Potentials in Aqueous Solution at 25 °C：Fe³⁺ + e⁻ ⇌ Fe²⁺，E° = +0.771 V（vs SHE，I→0 外推）；酸性标准态（pH 0 基准）",
+        "endpoint": null,
+        "license": "reference values (facts, not copyrightable)",
+        "snapshot_date": "2026-12-19",
+        "sha256": "8db5f4f67c71e2c360fec8696dd0f9ef7f1d453aefa3cd51e19cb2372a17009d"
+      },
+      "review": {
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-19"
+      },
+      "signoff": "signed",
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.redox_couple.v1",
+      "couple_id": "I2/I-",
+      "oxidized_species": "I2",
+      "reduced_species": "I-",
+      "path": "aqueous_network",
+      "element": "I",
+      "oxidized_element": "I(0)",
+      "reduced_element": "I(-1)",
+      "oxidized_species_coeff": 1,
+      "reduced_species_coeff": 2,
+      "extent_element_mol": 2,
+      "n_electrons": 2,
+      "n_protons": 0,
+      "E0_V": 0.535,
+      "E0_ph_basis": 0,
+      "note": "半反应：I₂ + 2e⁻ ⇌ 2I⁻（n=2，m=0）。I₂ 为溶解分子碘（氧化态 I(0)，每分子含 2 个 I，故 extent_element_mol=2），I⁻ 为 I(-1)。I(0)/I₂ 物种由 overlay（content/db/overlay/minteq/020-iodine-redox.dat）补入基线库。",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook of Chemistry and Physics（97th ed., W. M. Haynes 编, CRC Press）· Standard Reduction Potentials in Aqueous Solution at 25 °C：I₂ + 2e⁻ ⇌ 2I⁻，E° = +0.535 V（vs SHE）；酸性标准态（pH 0 基准）",
+        "endpoint": null,
+        "license": "reference values (facts, not copyrightable)",
+        "snapshot_date": "2026-12-19",
+        "sha256": "89fd6d87eb6d3f4dcd5360885a5bf491e6a7a8d4ce2d50b21d21a77fac14afe3"
+      },
+      "review": {
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-19"
+      },
+      "signoff": "signed",
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.redox_couple.v1",
+      "couple_id": "MnO4-/Mn2+",
+      "oxidized_species": "MnO4-",
+      "reduced_species": "Mn+2",
+      "path": "aqueous_network",
+      "element": "Mn",
+      "oxidized_element": "Mn(7)",
+      "reduced_element": "Mn(2)",
+      "oxidized_species_coeff": 1,
+      "reduced_species_coeff": 1,
+      "extent_element_mol": 1,
+      "n_electrons": 5,
+      "n_protons": 8,
+      "E0_V": 1.507,
+      "E0_ph_basis": 0,
+      "note": "半反应：MnO₄⁻ + 8H⁺ + 5e⁻ ⇌ Mn²⁺ + 4H₂O（n=5，m=8）。+1.507 V 是酸性基准（pH 0）的 E°；实际 pH 下必须经能斯特质子项换算，不可拿 E° 直接与中性基准的其它电对比较。",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook of Chemistry and Physics（97th ed., W. M. Haynes 编, CRC Press）· Standard Reduction Potentials in Aqueous Solution at 25 °C：MnO₄⁻ + 8H⁺ + 5e⁻ ⇌ Mn²⁺ + 4H₂O，E° = +1.507 V（vs SHE，酸性基准 pH 0）",
+        "endpoint": null,
+        "license": "reference values (facts, not copyrightable)",
+        "snapshot_date": "2026-12-19",
+        "sha256": "0f87f0f01f8722b47c13f40799aeb50babf8c5976e6b24e79e8f0c5b761e2d91"
+      },
+      "review": {
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-19"
+      },
+      "signoff": "signed",
+      "rule_revision": 1
+    },
+    {
+      "schema_version": "st.redox_couple.v1",
+      "couple_id": "dehydroascorbate/ascorbate",
+      "oxidized_species": "dehydroascorbic_acid",
+      "reduced_species": "ascorbic_acid",
+      "path": "independent_organic",
+      "oxidized_species_coeff": 1,
+      "reduced_species_coeff": 1,
+      "extent_element_mol": 1,
+      "n_electrons": 2,
+      "n_protons": 2,
+      "E0_V": 0.08,
+      "E0_ph_basis": 7,
+      "note": "半反应（还原写法）：脱氢抗坏血酸 + 2H⁺ + 2e⁻ ⇌ 抗坏血酸（n=2，m=2）。E°′ = +0.080 V 是 pH 7.0 下的形式电势（vs SHE，25 °C 两态等浓度）；不得与 pH 0 基准的 E° 直接比数值，求解器以 pH 7 为锚经能斯特质子项归一化到溶液实际 pH。",
+      "basis": "独立有机电势路径（D-017-11）：ascorbic_acid 卡不给 element_composition，脱氢抗坏血酸不建 PHREEQC 物种条目；本电对只供电子（2 e⁻/mol）与质子（2 H⁺/mol），不把有机碳/氧送进元素总量（否则会被当碳酸盐造出不存在的酸碱体系）。代价：抗坏血酸 pKa 4.17 的酸碱解离、脱氢抗坏血酸的水解/内酯化与络合均不建模；pH 7 基准之外的条件电势是形式外推（D-017-13）。",
+      "source": {
+        "kind": "literature",
+        "ref": "Merck Index 15th（抗坏血酸 / 脱氢抗坏血酸，2 e⁻ 氧化）；抗坏血酸/脱氢抗坏血酸形式电势 E°′ = +0.080 V（vs SHE，pH 7.0，25 °C，2 e⁻/2 H⁺）",
+        "endpoint": null,
+        "license": "reference values (facts, not copyrightable)",
+        "snapshot_date": "2026-12-19",
+        "sha256": "a0f777bd70917ec052ac2bf01b697fd5c1f710009a3af68270b611cb4a750341"
+      },
+      "review": {
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-19"
+      },
+      "signoff": "signed",
+      "rule_revision": 1
+    }
+  ],
   "reaction_rules": [
     {
       "schema_version": "st.reaction_rule.v1",
@@ -6820,92 +6946,6 @@
         "status": "signed_off",
         "reviewer": "stellarisssa (user)",
         "date": "2026-11-22"
-      },
-      "rule_revision": 1
-    },
-    {
-      "schema_version": "st.reaction_rule.v1",
-      "rule_id": "fe3_reduction_by_ascorbic_acid",
-      "system": "redox",
-      "reaction": {
-        "equation": "2 Fe+3 + C6H8O6 = 2 Fe+2 + C6H6O6 + 2 H+",
-        "reactants": {
-          "Fe+3": 2,
-          "C6H8O6": 1
-        },
-        "products": {
-          "Fe+2": 2,
-          "C6H6O6": 1,
-          "H+": 2
-        },
-        "net_charge_reactants": 6,
-        "net_charge_products": 6
-      },
-      "redox": {
-        "oxidant": "Fe+3",
-        "oxidant_element": "Fe(3)",
-        "reductant": "ascorbic_acid",
-        "product": "Fe+2",
-        "product_element": "Fe(2)",
-        "electrons_per_reductant": 2,
-        "electrons_per_oxidant": 1,
-        "note": "抗坏血酸（维生素 C）被氧化为脱氢抗坏血酸，转移 2 e⁻；每摩尔 Fe(III) 接受 1 e⁻，故 2 Fe : 1 VC。求解器只搬运「Fe(3) → Fe(2)」的同一元素总量，不引入有机碳进平衡网络，也不让 PHREEQC 用 pe 重新分配价态。"
-      },
-      "kinetics": {
-        "law": "mass",
-        "needs": [],
-        "rate_constant_25C": 0.02,
-        "teaching": true,
-        "basis": "Fe(III)–抗坏血酸在水溶液中的表观二级速率常数约 0.1–1 L·mol⁻¹·s⁻¹（pH 2–3，文献量级）；本体系 Fe 约 0.01 mol/L，取假一级 k = 0.02 s⁻¹（半衰期 ≈ 35 s）以在该浓度下给出「分钟级可见」的演化。只保证方向与量级，不保证与某一条实测曲线逐点吻合。",
-        "note": "一阶近似：f(t) = 1 − exp(−k·t)，f 为「已被还原的 Fe(III) 占总可还原量的分数」。本切片不建模抗坏血酸的 pKa 4.17 解离、质子收支与脱氢抗坏血酸的后续分解——这些都不影响铁价态与颜色的定性结论。"
-      },
-      "applicability": {
-        "conditions": [
-          "aqueous",
-          "25C",
-          "reductant_present"
-        ],
-        "temp_range_K": [
-          283.15,
-          313.15
-        ]
-      },
-      "numerics": {
-        "rtol": 0.01,
-        "atol": 1e-09,
-        "note": "解析一阶解，无迭代；rtol 仅用于内部一致性断言"
-      },
-      "effects": [
-        "color_change"
-      ],
-      "data_class": "fact",
-      "source": {
-        "kind": "literature",
-        "ref": "抗坏血酸还原 Fe(III) 的计量与动力学：Merck Index 15th（抗坏血酸/脱氢抗坏血酸，2 e⁻ 氧化）；表观速率量级取自 Fe(III)–ascorbate 水溶液动力学研究（pH 2–3，k ≈ 10⁻¹–10⁰ L·mol⁻¹·s⁻¹）",
-        "endpoint": null,
-        "license": "reference values",
-        "version": "Merck 15th",
-        "snapshot_date": "2026-12-06",
-        "sha256": null
-      },
-      "confidence": {
-        "level": "extracted",
-        "note": "计量（2 Fe : 1 VC，2 e⁻/VC）为确定事实；速率常数为文献量级提取值，非本体系实测，故 teaching=true 且 basis 明示"
-      },
-      "ai_crosscheck": {
-        "method": "stoichiometry + first_order_analytic",
-        "record_path": null,
-        "expected_values": {
-          "electrons_per_reductant": 2,
-          "electrons_per_oxidant": 1,
-          "half_life_s": 34.66
-        },
-        "note": "电子守恒（2 e⁻/VC ÷ 1 e⁻/Fe = 2 Fe/VC）与一阶解析解 ln2/k 两条独立算式对拍；见 tests/redox"
-      },
-      "review": {
-        "status": "pending",
-        "reviewer": null,
-        "date": null
       },
       "rule_revision": 1
     },
@@ -7322,5 +7362,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "db81df5a6a767c95a585cb2d517d973ef505546bdbf0930523351cb532a9a1d7"
+  "ruleset_sha256": "3b91c3e84e24467f6d6460861873548d70e65122187f24774c74c3e2976f1fee"
 }

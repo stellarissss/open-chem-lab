@@ -9,7 +9,7 @@
  * 「故意扰动」自检：把扰动注入后断言必须失败——保证这不是一条恒真的假门禁。
  *
  * 续跑规格 §2.2 追加（2026-12-15）：**黄金截图指纹锁**。`golden-sha256.json` 记录
- * 39–52 这 14 张黄金截图的 sha256 与字节数，这里逐张校验「文件存在 + 字节数 + 哈希一致」；
+ * 39–52 与 56–58 共 17 张黄金截图的 sha256 与字节数，这里逐张校验「文件存在 + 字节数 + 哈希一致」；
  * 另带篡改自检（同一 Buffer 改 1 字节 / 追加 1 字节后必须判不匹配），证明这条门禁不是恒真。
  * 台账的重新锁定走 `node tests/visual-baseline/lock-golden.mjs --write`（人工审批后跑）。
  *
@@ -97,12 +97,12 @@ const c = runChain(kno3, { ...cfg, soluteG: soluteG * 1.1 });
 const differs = c.some((v, i) => v !== a[i]);
 ok(differs, "投料量 +10% 后读数与基准不同（门禁可被证伪，非恒真）");
 
-/* ---------------- 3) 黄金截图指纹锁（39–52，续跑规格 §2.2） ---------------- */
+/* ---------------- 3) 黄金截图指纹锁（39–52、56–58，续跑规格 §2.2 + 017） ---------------- */
 
 const HERE = dirname(fileURLToPath(import.meta.url)) + "/";
 const manifest = readManifest(HERE);
 const { issues, checked, total } = verifyGoldens(HERE, manifest);
-ok(total >= 14, `台账条数 ${total} ≥ 14（39–52 逐张锁定）`);
+ok(total >= 17, `台账条数 ${total} ≥ 17（39–52、56–58 逐张锁定）`);
 ok(issues.length === 0, `黄金截图与台账逐张一致（通过 ${checked.length}/${total}）${issues.length ? "：" + issues.join("；") : ""}`);
 
 // 3a) 篡改自检 A：同一张图改 1 个字节 → 必须判不匹配（证伪「恒真比较器」）

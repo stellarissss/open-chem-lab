@@ -124,6 +124,23 @@ def main() -> int:
             fail(f"{path.name} 缺 signed_off")
     print(f"[db-overlay] OK overlay 条目 {total_entries} 条，与基线集合不相交，均带来源与签核")
 
+    # 2b) manifest 条目归属：每条 overlay 只记自己声明的条目（防多 overlay 共享累积串账）
+    rec_by_name = {Path(o["path"]).name: o for o in db_record["overlays"]}
+    for path in overlay_files:
+        ov = build_database.parse_overlay(path)
+        rec = rec_by_name.get(path.name)
+        if not rec:
+            fail(f"manifest 未登记 overlay {path.name}")
+            continue
+        want = {kw: [{"entry": e, "from": path.name} for e in entries]
+                for kw, entries in ov["entries"].items() if entries}
+        got = {kw: items for kw, items in (rec.get("entries") or {}).items() if items}
+        if got != want:
+            fail(f"{path.name}: manifest entries 归属不符（应只含本文件声明的条目）："
+                 f"manifest={sorted((kw, [x['entry'] for x in v]) for kw, v in got.items())} "
+                 f"文件={sorted((kw, [x['entry'] for x in v]) for kw, v in want.items())}")
+    print("[db-overlay] OK manifest 条目按 overlay 各自归属（无串账）")
+
     # 4) sha256 与 db_ver
     if sha256_file(baseline_path) != db_record["baseline_sha256"]:
         fail("baseline sha256 与 manifest 不一致")

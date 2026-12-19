@@ -12,8 +12,7 @@
   "properties": {
     "molar_mass_g_mol": 176.12,
     "reference_temp_K": 298.15,
-    "phase": "liquid",
-    "reducing_equivalents_per_mol": 2
+    "phase": "liquid"
   },
   "safety": {
     "ghs_codes": [
@@ -25,7 +24,7 @@
   "presentation": {
     "appearance": "抗坏血酸水溶液（0.1 mol/L，无色透明）",
     "color_source": "colorless",
-    "notes": "有机还原剂：主库 minteq.dat 不含其解离与络合条目，故整卡不进 PHREEQC 平衡（不给 element_composition，避免把有机碳当作碳酸盐）。它只以 reducing_equivalents_per_mol 提供「能转移多少电子」的计量，电子转移写在 reaction_rule 的 redox 块里。"
+    "notes": "有机还原剂：主库 minteq.dat 不含其解离与络合条目，故整卡不进 PHREEQC 平衡（不给 element_composition，避免把有机碳当作碳酸盐）。017 起它的电子数与质子数由电对数据 content/electrochemistry/couples/dehydroascorbate_ascorbate.json 给出（脱氢抗坏血酸/抗坏血酸，2 e⁻/2 H⁺，独立有机电势路径 D-017-11），不再挂在规则卡或本卡的当量字段上。"
   },
   "reagent_solution": {
     "concentration_mol_L": 0.1,
@@ -42,14 +41,14 @@
   },
   "confidence": {
     "level": "verified",
-    "note": "分子式、摩尔质量、CAS 为权威值；还原当量 2 e⁻/mol 由抗坏血酸→脱氢抗坏血酸的两电子氧化给出。不建模其 pKa 4.17 的酸碱解离与质子收支，属教学近似，已在 redox 规则的 basis 中声明。"
+    "note": "分子式、摩尔质量、CAS 为权威值；2 e⁻/mol 与 2 H⁺/mol 由抗坏血酸→脱氢抗坏血酸的两电子两质子氧化给出（电对数据 dehydroascorbate/ascorbate，E°′ = +0.080 V @ pH 7，已签核 2026-12-19）。仍不建模其 pKa 4.17 的酸碱解离与脱氢抗坏血酸的后续反应，代价以电对记录的 basis 明示（D-017-11）。"
   },
   "review": {
     "status": "signed_off",
     "reviewer": "stellarisssa (user)",
-    "date": "2026-12-11",
+    "date": "2026-12-19",
     "ai_crosscheck": null
   },
-  "rule_revision": 1,
+  "rule_revision": 2,
   "playable": true
 }

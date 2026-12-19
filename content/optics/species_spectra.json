@@ -1,6 +1,6 @@
 {
   "schema_version": "st.species_spectra.v1",
-  "spectra_version": "2026-12-11.4",
+  "spectra_version": "2026-12-19.1",
   "solvent": "water",
   "temperature_K": 298.15,
   "notes": "线型：band_model 用波长域高斯 ε(λ)=εmax·exp(-4ln2·((λ-λmax)/FWHM)²)，measured 记录按测点线性插值。高斯不用洛伦兹：洛伦兹的长尾会让浓溶液在 700 nm 仍近乎全透（渲染成亮红），与实测不符；代价是高斯尾部偏保守，故 band_model 记录一律标 approximate。积分区间 360–780 nm @1 nm（CIE 1931 2° + D65，由 colour-science 提供）。无色物种不建记录：无谱即 ε≡0。2026-12-11：每条记录加 assignment（元素 + 价态归属），供 tools/visual-resolve.py 做确定性判定——颜色归属由数据给，不由 id 字符串猜。2026-12-11.2：补 Cr2O7-2、Cr+3、Ni+2 三条，供 015 批次 12 个新试剂判定。2026-12-11.4：MnO4- 由单带 band_model 改为 10 nm 实测谱——对称高斯在蓝翼多算了近一倍吸收（460 nm 处 ε 550 vs 实测 300），把紫红压成玫红；实测谱的蓝翼陡降让蓝紫光通过，色相回到紫红。",
@@ -484,6 +484,36 @@
         "indicators": [
           "phenolphthalein"
         ]
+      }
+    },
+    {
+      "species_id": "I2",
+      "method": "band_model",
+      "confidence": "approximate",
+      "bands": [
+        {
+          "lambda_max_nm": 460,
+          "epsilon_max": 750,
+          "fwhm_nm": 90
+        }
+      ],
+      "source": {
+        "kind": "literature",
+        "ref": "卤素水溶液吸收谱数据库：I₂(aq) 可见带 λmax ≈ 460 nm，ε ≈ 750 L·mol⁻¹·cm⁻¹（Chemical Reviews 卤素吸收数据汇编；另有 460 nm ε≈806 的文献值）；紫外 270 nm 带（ε≈120）在可见积分窗 360–780 nm 之外，不参与体色",
+        "endpoint": null,
+        "license": "reference values (facts, not copyrightable)",
+        "snapshot_date": "2026-12-19",
+        "sha256": "c123dfe65fd316b87ac22d179c5437f71902a44005796328dcf493fe2e5b1022"
+      },
+      "note": "峰位与 ε 取文献值（460 nm, ε≈750）；半高宽为可见宽电荷转移带的量级估计（approximate）。I₂(aq) 的棕黄色来自该蓝紫吸收带及其长波尾；KI 过量生成的 I₃⁻（353 nm 强带）不在本库物种内，不建模其显色。只积分可见带，不编造紫外带对体色的贡献。",
+      "assignment": {
+        "auto_match": true,
+        "elements": [
+          "I"
+        ],
+        "oxidation_states": {
+          "I": 0
+        }
       }
     }
   ]

@@ -85,9 +85,6 @@
     },
     "endpoint": {
       "$ref": "#/$defs/Endpoint"
-    },
-    "redox": {
-      "$ref": "#/$defs/Redox"
     }
   },
   "$defs": {
@@ -224,16 +221,6 @@
             }
           }
         },
-        "teaching": {
-          "type": "boolean",
-          "default": false,
-          "description": "速率为教学量级/估算值时必须为 true，并给出 basis（隐藏不精确不可接受）"
-        },
-        "basis": {
-          "type": "string",
-          "minLength": 1,
-          "description": "teaching=true 时必填：这个速率/量级是从哪来的（教材、文献、或「仅保证方向」的说明）"
-        },
         "a_arrhenius": {
           "type": "number",
           "description": "Arrhenius 指前因子（law=mass/surface/thermal 时可选）"
@@ -250,26 +237,7 @@
           "type": "string",
           "description": "动力学说明"
         }
-      },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "teaching": {
-                "const": true
-              }
-            },
-            "required": [
-              "teaching"
-            ]
-          },
-          "then": {
-            "required": [
-              "basis"
-            ]
-          }
-        }
-      ]
+      }
     },
     "Thermo": {
       "type": "object",
@@ -608,61 +576,6 @@
               "description": "发射体元素符号（Na/K/Li/Cu/Ca/Sr/Ba）。须在 flame_lines.json 有记录，否则门禁红——不许出现「卡上写了焰色、数据层没有」的空指针。"
             }
           }
-        }
-      }
-    },
-    "Redox": {
-      "type": "object",
-      "additionalProperties": false,
-      "description": "电子转移的显式声明（015 阶段 C）。求解器据此把氧化剂的元素总量按速率定律转移给还原产物，再交给平衡网络分别求解两个价态——不让 PHREEQC 用隐式 pe 一步跳到全局 redox 终态（D-015-06）。只在 oxidant 与 reductant 同时存在于体系中时生效。",
-      "required": [
-        "oxidant",
-        "oxidant_element",
-        "reductant",
-        "product",
-        "product_element",
-        "electrons_per_reductant"
-      ],
-      "properties": {
-        "oxidant": {
-          "type": "string",
-          "minLength": 1,
-          "description": "被还原的物种 id（species_id，如 Fe+3）；用于面板与现象派生"
-        },
-        "oxidant_element": {
-          "type": "string",
-          "minLength": 1,
-          "description": "氧化剂在 PHREEQC 元素总量中的键（如 Fe(3)）。求解器从该键扣减、从 product_element 增加，保证同一元素守恒"
-        },
-        "reductant": {
-          "type": "string",
-          "minLength": 1,
-          "description": "还原剂 compound_id（如 ascorbic_acid）。该物质必须在卡上给 reducing_equivalents_per_mol，且不给 element_composition"
-        },
-        "product": {
-          "type": "string",
-          "minLength": 1,
-          "description": "还原产物物种 id（如 Fe+2）"
-        },
-        "product_element": {
-          "type": "string",
-          "minLength": 1,
-          "description": "产物在 PHREEQC 元素总量中的键（如 Fe(2)）"
-        },
-        "electrons_per_reductant": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "description": "每摩尔还原剂转移的电子数（抗坏血酸 → 脱氢抗坏血酸为 2）"
-        },
-        "electrons_per_oxidant": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "default": 1,
-          "description": "每摩尔氧化剂被还原所需电子数（Fe(III)→Fe(II) 为 1）"
-        },
-        "note": {
-          "type": "string",
-          "description": "计量与建模边界说明"
         }
       }
     }

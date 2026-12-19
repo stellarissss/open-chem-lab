@@ -25,6 +25,7 @@ const SCHEMAS = [
   ["container_state.v1.schema.json", "ContainerStateV1"],
   ["device_graph.v1.schema.json", "DeviceGraphV1"],
   ["phase_diagram.v1.schema.json", "PhaseDiagramV1"],
+  ["redox_couple.v1.schema.json", "RedoxCoupleV1"],
 ];
 
 await mkdir(outDir, { recursive: true });

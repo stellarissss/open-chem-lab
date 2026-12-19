@@ -14,18 +14,23 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 export const MANIFEST_NAME = "golden-sha256.json";
-/** 本轮锁定的编号范围（39–52：取用层与交互态 39–46 + 续跑规格新增 47–52）。 */
-export const SCOPE = { min: 39, max: 52 };
+/**
+ * 锁定的编号范围：39–52（取用层与交互态 39–46 + 续跑规格新增 47–52）+
+ * 56–58（017 氧化还原电对三张：紫褪色 / 碘棕黄 / 铁价态联动）。
+ * 53–55 预留给 018（滤饼/油水分层/饼厚），产出前不扫入台账，避免 `--write` 把空号当缺图或把别家半成品锁进来。
+ */
+export const SCOPE = { min: 39, max: 58, exclude: [53, 54, 55] };
+export const SCOPE_LABEL = "39–52、56–58（取用层与交互态 39–46 + 续跑规格新增 47–52 + 017 氧化还原电对 56–58；53–55 预留 018，未产出前不入锁）";
 
 export const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
-/** 目录下落在编号范围内的黄金截图（按文件名排序，顺序稳定）。 */
-export function listGoldens(dir, { min, max } = SCOPE) {
+/** 目录下落在编号范围内（且不在预留排除项）的黄金截图（按文件名排序，顺序稳定）。 */
+export function listGoldens(dir, { min, max, exclude = [] } = SCOPE) {
   return readdirSync(dir)
     .filter((n) => /^\d{2}-.*\.png$/.test(n))
     .filter((n) => {
       const k = Number(n.slice(0, 2));
-      return k >= min && k <= max;
+      return k >= min && k <= max && !exclude.includes(k);
     })
     .sort();
 }
@@ -41,10 +46,10 @@ export function readManifest(dir) {
  * 已有的 `bitStable` / `note`（人工测量得到的稳定性结论）被保留，
  * 因为它们不是文件字节的属性，是「连跑几次会不会变」的实测结论。
  */
-export function lockGoldens(dir, { min, max } = SCOPE) {
+export function lockGoldens(dir, { min, max, exclude } = SCOPE) {
   let prev = {};
   try { prev = readManifest(dir).artifacts ?? {}; } catch { /* 首次锁定 */ }
-  const names = listGoldens(dir, { min, max });
+  const names = listGoldens(dir, { min, max, exclude });
   const artifacts = {};
   for (const name of names) {
     const buf = readFileSync(`${dir}${name}`);
@@ -62,9 +67,10 @@ export function lockGoldens(dir, { min, max } = SCOPE) {
 export function writeManifest(dir, { artifacts, meta = {} }) {
   const doc = {
     schema: "st.golden-sha256.v1",
-    scope: `${SCOPE.min}–${SCOPE.max}（取用层与交互态 39–46 + 续跑规格新增 47–52）`,
+    scope: SCOPE_LABEL,
     compare: "逐文件 sha256(bytes) + 字节数；文件缺失、少 1 字节、改 1 字节都判红",
     refresh: "xvfb-run -a node tests/visual-baseline/capture-return.mjs && "
+      + "xvfb-run -a node tests/visual-baseline/capture-redox.mjs && "
       + "node tests/visual-baseline/lock-golden.mjs --write",
     ...meta,
     artifacts,

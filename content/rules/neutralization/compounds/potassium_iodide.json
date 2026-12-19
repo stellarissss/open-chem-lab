@@ -14,7 +14,7 @@
     "phase": "liquid",
     "element_composition": {
       "K": 1,
-      "I": 1
+      "I(-1)": 1
     },
     "strong_electrolyte": true
   },
@@ -53,7 +53,7 @@
   },
   "confidence": {
     "level": "verified",
-    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 2 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。"
+    "note": "分子式、摩尔质量、CAS 由 PubChem 主记录快照与分子式×原子量双向对拍；元素计量与相名取自基线库。 该记录另列 2 个 CAS（相关物质），主 CAS 取 PUG-View `CAS` 字段。 017 起碘为多价态元素（overlay 补入 I(-1)/I(0)，D-015-12），碘写显式 I(-1)（碘离子）；碘在氧化还原电对 I2/I- 中可被氧化成 I₂。"
   },
   "review": {
     "status": "signed_off",
@@ -61,7 +61,7 @@
     "date": "2026-12-11",
     "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/potassium_iodide.json"
   },
-  "rule_revision": 1,
+  "rule_revision": 2,
   "playable": true,
   "reagent_solution": {
     "concentration_mol_L": 0.1,

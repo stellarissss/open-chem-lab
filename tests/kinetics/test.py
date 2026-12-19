@@ -5,7 +5,7 @@
 
 六条断言组：
   1. schema 拒绝未知 law（`law` 是枚举，不是自由字符串）；
-  2. `teaching: true` 必须给 `basis`（隐藏不精确不可接受）；
+  2. 017 起 `teaching` 近似退役：`kinetics.teaching` / `kinetics.basis` 不得再出现（schema 关闭扩展字段）；
   3. 现有 7 条规则的 law 合法、needs 是数组，且没有残留 `fast_equilibrium`；
   4. `needs` 判据：heat_above_K / ph_range / catalyst / light / oxygen 各自能拦住与放行；
   5. 未知 needs 类型一律不激活（宁可不动，不可凭空反应）；
@@ -63,11 +63,13 @@ def main() -> int:
 
     teaching = copy.deepcopy(base)
     teaching["kinetics"]["teaching"] = True
-    ok, _ = validate_rule(teaching)
-    check(not ok, "teaching=true 但缺 basis 未被拒绝")
-    teaching["kinetics"]["basis"] = "教材量级，仅保证方向"
-    ok, _ = validate_rule(teaching)
-    check(ok, "teaching=true + basis 仍被拒绝")
+    ok, msg = validate_rule(teaching)
+    check(not ok, "teaching 字段已退役，schema 必须拒绝（additionalProperties=false）")
+    with_basis = copy.deepcopy(base)
+    with_basis["kinetics"]["basis"] = "教材量级，仅保证方向"
+    ok2, _ = validate_rule(with_basis)
+    check(not ok2, "kinetics.basis 随 teaching 一并退役，schema 必须拒绝")
+    print(f"[kinetics] teaching 退役拒绝原因：{msg.splitlines()[0][:80]}")
 
     # ---------------------------------------------------------------- 3 现有规则
     files = sorted((REPO / "content/rules").glob("*/rules/*.json"))

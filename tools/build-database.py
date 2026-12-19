@@ -144,8 +144,11 @@ def merge(baseline_text: str, overlays: list[dict]) -> tuple[str, dict]:
         )
 
     inserts: dict[int, list[str]] = {}  # 插入行号 → 要插入的行
-    report: dict = {"entries": {}, "conflicts": []}
+    # entries 是「全库合计」（只用于打印）；by_overlay 按 overlay 逐份记账，
+    # manifest 里每条 overlay 只能记自己声明过的条目（共享累积列表会把 020 的条目串到 010 名下）。
+    report: dict = {"entries": {}, "conflicts": [], "by_overlay": []}
     for ov in overlays:
+        own: dict[str, list[dict]] = {}
         for kw, body in ov["sections"].items():
             ov_entries = ov["entries"].get(kw, [])
             clash = sorted(set(ov_entries) & base_entries.get(kw, set()))
@@ -154,9 +157,10 @@ def merge(baseline_text: str, overlays: list[dict]) -> tuple[str, dict]:
                     {"overlay": ov["path"], "section": kw, "entries": clash}
                 )
                 continue
-            report["entries"].setdefault(kw, []).extend(
-                {"entry": e, "from": Path(ov["path"]).name} for e in ov_entries
-            )
+            own_entries = [{"entry": e, "from": Path(ov["path"]).name} for e in ov_entries]
+            if own_entries:
+                own[kw] = own_entries
+                report["entries"].setdefault(kw, []).extend(own_entries)
             # 插入点：基线最后一个同关键字段的段尾；没有该段则插到 END 之前
             if kw in by_kw:
                 at = by_kw[kw][-1]["end"]
@@ -164,6 +168,7 @@ def merge(baseline_text: str, overlays: list[dict]) -> tuple[str, dict]:
                 at = by_kw["END"][0]["start"] if "END" in by_kw else len(lines)
                 body = [f"{kw}\n", *body]
             inserts.setdefault(at, []).extend(body)
+        report["by_overlay"].append(own)
 
     if report["conflicts"]:
         return "", report
@@ -222,10 +227,12 @@ def main(argv: list[str]) -> int:
                 )
             continue
 
-        overlay_version = next(
-            (ov["meta"].get("overlay_version") for ov in overlays if ov["meta"].get("overlay_version")),
-            None,
-        )
+        # 多份 overlay 同属一份合并库：库版本取各文件声明的**最新**版本（ISO 日期式，
+        # 字典序即时间序）。只取第一份会让后加的 overlay 沿用旧版本名，manifest 与
+        # 输出文件名都对不上「库确实变了」。
+        versions = [ov["meta"]["overlay_version"] for ov in overlays
+                    if ov["meta"].get("overlay_version")]
+        overlay_version = max(versions) if versions else None
         db_ver = sha256_text(
             baseline_sha + "|" + "|".join(ov["sha256"] for ov in overlays)
         )[:16]
@@ -242,9 +249,9 @@ def main(argv: list[str]) -> int:
                 {
                     "path": str(Path(ov["path"]).relative_to(root)),
                     "sha256": ov["sha256"],
-                    "entries": report["entries"],
+                    "entries": report["by_overlay"][i],
                 }
-                for ov in overlays
+                for i, ov in enumerate(overlays)
             ],
             "output": str(out_path.relative_to(root)),
             "output_sha256": merged_sha,

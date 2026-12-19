@@ -1,15 +1,16 @@
 /**
- * 015 阶段 C：氧化还原的黄金截图（29）。
+ * 017 氧化还原电对：黄金截图采集（56–58）。
  *
- * 三只烧杯同样组成：100 mL 0.1 M FeCl₃ + 60 mL 0.1 M 抗坏血酸（10 mmol Fe(III) / 6 mmol VC，
- * 2 e⁻/分子 → 12 mmol 电子，足够把 10 mmol Fe(III) 全部还原）。三杯只在**实验时间轴**上不同：
- * 刚混合、120 s、300 s。
- *
- * 「快进」快进的是 elapsed（实验时间），不是颜色：每杯都重新走一遍 solver，
- * 颜色仍由 Fe(III)/Fe(II) 物种浓度 × 谱 × 光程算出。屏上颜色与指令 rgb 必须一致。
- *
- * 用法（先起 pnpm dev）：
+ * 用法：先起 solver + gateway + web dev，然后
  *   xvfb-run -a node tests/visual-baseline/capture-redox.mjs
+ * 产物：
+ *   56-permanganate-fade.png  高锰酸钾紫褪色（KMnO₄ 稀释液 vs 加 FeCl₂ 后）
+ *   57-iodine-brown.png       I₂ 棕黄（KI 空白 vs FeCl₃ + KI）
+ *   58-fe-redox.png           Fe³⁺ 黄棕 ↔ Fe²⁺ 淡绿（FeCl₃ 稀释 vs +抗坏血酸）
+ *
+ * 017 起氧化还原是**瞬时平衡**（Nernst 条件电势 + 电子/质子守恒），没有实验时间轴：
+ * 每杯只倒一次真实体积、触发一次真实求解，颜色全部由溶液物种浓度经谱表 × 光程算出。
+ * 对照杯与反应杯同体积、同取景，只差最后加的那一瓶；脚本不注入任何终态读数。
  */
 import { chromium } from './_playwright.mjs';
 
@@ -32,27 +33,33 @@ await page.addStyleTag({ content: '.nearby-action{display:none!important}' });
 const lab = (fn, arg) => page.evaluate(fn, arg);
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-await lab(() => {
-  const s = window.__stLab.getState();
-  if (s.mode === 'pouring') s.endPour();
-  s.clearBench();
-  window.__stStage?.setFixedTime?.(null);
-  const tab = document.querySelector('.cab__handle');
-  if (tab?.getAttribute('aria-expanded') === 'true') tab.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-});
-await pause(400);
-
-const view = async (zoom, x, y, z = 0) => {
-  await lab(([zz, fx, fy, fz]) => window.__stStage.debugView(zz, { x: fx, y: fy, z: fz }), [zoom, x, y, z]);
+const reset = async () => {
+  await lab(() => {
+    const s = window.__stLab.getState();
+    if (s.mode === 'pouring') s.endPour();
+    s.clearBench();
+    window.__stStage?.setFixedTime?.(null);
+    const tab = document.querySelector('.cab__handle');
+    if (tab?.getAttribute('aria-expanded') === 'true') tab.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
   await pause(400);
 };
-const drive = async (n = 8) => page.evaluate((k) => new Promise((res) => {
-  let i = 0;
-  const tick = () => { if (++i >= k) res(); else requestAnimationFrame(tick); };
-  requestAnimationFrame(tick);
-}), n);
 
-const pourTo = async (src, dst, targetMl, tilt0 = 95) => {
+const view = async (zoom, x, y) => {
+  await lab(([zz, fx, fy]) => window.__stStage.debugView(zz, { x: fx, y: fy, z: 0 }), [zoom, x, y]);
+  await pause(400);
+};
+const shot = async (name) => { await page.screenshot({ path: OUT + name }); console.log('  ->', name); };
+const drive = async (n = 8) => {
+  await page.evaluate((k) => new Promise((res) => {
+    let i = 0;
+    const tick = () => { if (++i >= k) res(); else requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }), n);
+};
+
+/** 按体积倒到目标量（体积可复现；倾角 70° 收住最后一滴，不一次冲过配比）。 */
+const pourTo = async (src, dst, targetMl, tilt0 = 70) => {
   await lab(async ([sId, dId, tgt, tl]) => {
     const g = () => window.__stLab.getState();
     const vol = () => g().items.find((i) => i.instance_id === dId)?.volume_mL ?? 0;
@@ -78,12 +85,13 @@ const pourTo = async (src, dst, targetMl, tilt0 = 95) => {
     }
     await g().endPour();
   }, [src, dst, targetMl, tilt0]);
-  await pause(450);
+  await pause(420);
 };
 
+/** 触发求解（配比完成后必须显式重解，否则读数与颜色停在投料那一刻）。 */
 const solve = async (id) => {
   await lab((cid) => window.__stLib.solveContainer(cid), id);
-  await pause(1200);
+  await pause(1100);
 };
 
 const evidence = async (id) => lab((cid) => {
@@ -92,64 +100,132 @@ const evidence = async (id) => lab((cid) => {
   const sp = st.speciationById[cid];
   const conc = (sid) => {
     const s = (sp?.species ?? []).find((x) => x.species_id === sid);
-    return s ? +(s.concentration_mol_L * 1000).toFixed(2) : 0;
+    return s ? +(s.concentration_mol_L * 1000).toFixed(3) : 0;
   };
   return {
     volume_mL: +(st.items.find((i) => i.instance_id === cid)?.volume_mL ?? 0).toFixed(1),
-    ph: sp?.ph === undefined ? null : +sp.ph.toFixed(2),
+    ph: sp?.ph === undefined ? null : +sp.ph.toFixed(3),
+    mn_mM: conc('MnO4-'), mn2_mM: conc('Mn+2'),
+    i2_mM: conc('I2'), i_mM: conc('I-'),
     fe3_mM: conc('Fe+3'), fe2_mM: conc('Fe+2'),
-    redox: sp?.redox?.[0] ? {
-      law: sp.redox[0].law, elapsed_s: sp.redox[0].elapsed_s,
-      fraction: +sp.redox[0].fraction.toFixed(3),
-      converted: +sp.redox[0].converted_mmol_per_L.toFixed(2),
-      capacity: +sp.redox[0].capacity_mmol_per_L.toFixed(2),
-    } : null,
+    redox: (sp?.redox ?? []).map((r) => ({
+      ox: r.oxidant_couple, red: r.reductant_couple,
+      dE: +r.delta_E.toFixed(5), dir: r.direction, limit: r.limit,
+      conv: +r.converted_mmol_per_L.toFixed(3), h: +r.protons_exchanged.toFixed(3),
+    })),
     color: rc ? { rgb: rc.rgb, absorbance_max: rc.absorbance_max, path_mm: rc.path_mm } : null,
   };
 }, id);
 
-/* 摆台：三杯 + 三瓶 FeCl₃ + 三瓶抗坏血酸 */
-const setup = await lab(async () => {
+/**
+ * 摆两个烧杯（左对照、右反应）+ 各试剂瓶（瓶放在画面外右侧；状态里仍可取用倒液）。
+ * 返回 { left, right, bottles }：id 由 placeFromShelf 分配。
+ */
+const place = async (reagentIds) => lab((ids) => {
   const g = () => window.__stLab.getState();
-  const beakers = [];
-  for (const x of [-420, -220, -20]) beakers.push(g().placeFromShelf('apparatus', 'beaker_250ml', x, 60));
-  const fe = [], vc = [];
-  for (const x of [-620, -420, -220]) fe.push(g().placeFromShelf('reagent', 'ferric_chloride', x, -260));
-  // 倾倒有作用距离（beginPour 只对相邻器皿生效），VC 瓶必须放在各自杯子的近处
-  for (const x of [-390, -190, 10]) vc.push(g().placeFromShelf('reagent', 'ascorbic_acid', x, -110));
-  await new Promise((r) => setTimeout(r, 500));
-  return { beakers, fe, vc };
-});
-console.log('  beakers', JSON.stringify(setup.beakers));
+  const left = g().placeFromShelf('apparatus', 'beaker_250ml', -110, 60);
+  const right = g().placeFromShelf('apparatus', 'beaker_250ml', 110, 60);
+  const bottles = {};
+  for (let i = 0; i < ids.length; i++) {
+    bottles[ids[i]] = g().placeFromShelf('reagent', ids[i], 920 + i * 90, -80);
+  }
+  return { left, right, bottles };
+}, reagentIds);
 
-for (let i = 0; i < 3; i++) await pourTo(setup.fe[i], setup.beakers[i], 100, 93);
-// pourTo 的目标是「杯中最终体积」：已有 100 mL FeCl₃，再加 60 mL VC → 160
-for (let i = 0; i < 3; i++) await pourTo(setup.vc[i], setup.beakers[i], 160, 93);
-await pause(800);
+const pourPlan = async (beaker, plan, bottles) => {
+  let total = 0;
+  for (const [reagent, ml] of plan) {
+    total += ml;
+    await pourTo(bottles[reagent], beaker, total);
+  }
+};
 
-/* 实验时间轴：0 / 120 / 300 s。elapsed 是「反应开始后多久」，颜色仍由 solver 算。 */
-const marks = [0, 45, 300];
-for (let i = 0; i < 3; i++) {
-  await lab(([cid, t]) => {
-    window.__stLab.setState((s) => ({
-      items: s.items.map((it) => it.instance_id === cid ? { ...it, redox_elapsed_s: t } : it),
-    }));
-  }, [setup.beakers[i], marks[i]]);
-  await solve(setup.beakers[i]);
-  console.log(`  29-t=${marks[i]}s`, JSON.stringify(await evidence(setup.beakers[i])));
+const finish = async () => {
+  // 取消选中（状态动作，不注入读数）：取景里不留选中环与侧栏
+  await lab(() => window.__stLab.getState().select?.(null));
+};
+
+/* ---------------- 56 高锰酸钾紫褪色 ----------------
+ * 左：4 mL 0.02 M KMnO₄ + 116 mL 水 → 0.67 mM MnO₄⁻（A540≈7，肉眼读得出紫红；原液 3.3 mM 的
+ *     A540≈36 会被高吸收压缩成近灰黑，见 04 §5.3「高吸收压缩」，浓到读不出色相不是好证据）；
+ * 右：4 mL 0.02 M KMnO₄ + 16 mL 水 + 100 mL 0.1 M FeCl₂ → MnO₄⁻ 被 Fe²⁺ 瞬时还原耗尽，紫褪成淡黄/近无色。
+ * 两侧同体积（120 mL）、同取景。 */
+await reset();
+{
+  const p = await place(['potassium_permanganate', 'water', 'ferrous_chloride']);
+  await pourPlan(p.left, [['potassium_permanganate', 4], ['water', 116]], p.bottles);
+  await pourPlan(p.right, [['potassium_permanganate', 4], ['water', 16], ['ferrous_chloride', 100]], p.bottles);
+  await solve(p.left);
+  await solve(p.right);
+  const evL = await evidence(p.left);
+  const evR = await evidence(p.right);
+  console.log('  56-control', JSON.stringify(evL));
+  console.log('  56-reacted', JSON.stringify(evR));
+  if (!(evL.mn_mM > 0.5 && evR.mn_mM < 0.005)) {
+    throw new Error(`56 高锰酸根未被还原耗尽：对照 ${evL.mn_mM} mM → 反应 ${evR.mn_mM} mM`);
+  }
+  if (!(evL.color && evR.color && evR.fe2_mM > 10)) {
+    throw new Error('56 颜色或 Fe²⁺ 剩余量不成立，拒拍');
+  }
+  await finish();
+  await view(2.75, 0, 110);
+  await drive(8);
+  await shot('56-permanganate-fade.png');
 }
 
-/* 试剂瓶移出画面 */
-await lab((ids) => {
-  window.__stLab.setState((s) => ({
-    items: s.items.map((it) => ids.includes(it.instance_id) ? { ...it, x_mm: it.x_mm + 1200 } : it),
-  }));
-}, [...setup.fe, ...setup.vc]);
-await view(2.5, -220, 120);
-await lab(() => window.__stLab.setState({ nearby: null, hoverId: null, selectedId: null }));
-await drive(6);
-await page.screenshot({ path: OUT + '29-redox-ascorbic.png' });
-console.log('  -> 29-redox-ascorbic.png');
+/* ---------------- 57 碘的棕黄 ----------------
+ * 左：8 mL 0.1 M KI + 100 mL 水（无色对照）；
+ * 右：100 mL 0.1 M FeCl₃ + 8 mL 0.1 M KI → Fe³⁺ 氧化 I⁻ 生成 I₂（约 3.7 mM，460 nm 处 A≈14），
+ *     按 I₂ 460 nm 谱带算出棕黄；I⁻ 投 50 mL 时 I₂ 约 16.5 mM、A≈72，高吸收压缩会把棕色压灰。
+ * 两侧同体积（108 mL）、同取景。 */
+await reset();
+{
+  const p = await place(['ferric_chloride', 'potassium_iodide', 'water']);
+  await pourPlan(p.left, [['potassium_iodide', 8], ['water', 100]], p.bottles);
+  await pourPlan(p.right, [['ferric_chloride', 100], ['potassium_iodide', 8]], p.bottles);
+  await solve(p.left);
+  await solve(p.right);
+  const evL = await evidence(p.left);
+  const evR = await evidence(p.right);
+  console.log('  57-control', JSON.stringify(evL));
+  console.log('  57-reacted', JSON.stringify(evR));
+  const rec = evR.redox.find((r) => r.ox === 'Fe3+/Fe2+' && r.red === 'I2/I-');
+  if (!rec || !(evR.i2_mM > 2)) {
+    throw new Error(`57 未生成 I₂ 或电对方向不对：${JSON.stringify(evR.redox)} / I₂=${evR.i2_mM} mM`);
+  }
+  // 对照杯 KI 无色（无颜色指令 = 无色零数据），反应杯必须有由 I₂ 谱算出的颜色指令
+  if (!evR.color) throw new Error('57 反应杯应有颜色指令');
+  await finish();
+  await view(2.75, 0, 110);
+  await drive(8);
+  await shot('57-iodine-brown.png');
+}
+
+/* ---------------- 58 铁价态联动 ----------------
+ * 左：100 mL 0.1 M FeCl₃ + 60 mL 水 → Fe³⁺ 黄棕；
+ * 右：100 mL 0.1 M FeCl₃ + 60 mL 0.1 M 抗坏血酸 → Fe³⁺ 被还原为 Fe²⁺（2H⁺/分子），黄色褪成 Fe²⁺ 的淡绿/近无色。
+ * 两侧同体积（160 mL）、同取景。 */
+await reset();
+{
+  const p = await place(['ferric_chloride', 'water', 'ascorbic_acid']);
+  await pourPlan(p.left, [['ferric_chloride', 100], ['water', 60]], p.bottles);
+  await pourPlan(p.right, [['ferric_chloride', 100], ['ascorbic_acid', 60]], p.bottles);
+  await solve(p.left);
+  await solve(p.right);
+  const evL = await evidence(p.left);
+  const evR = await evidence(p.right);
+  console.log('  58-ironIII', JSON.stringify(evL));
+  console.log('  58-reduced', JSON.stringify(evR));
+  const rec = evR.redox.find((r) => r.ox === 'Fe3+/Fe2+' && r.red === 'dehydroascorbate/ascorbate');
+  if (!rec || rec.dir !== 'oxidant_reduced' || !(evR.fe2_mM > 10)) {
+    throw new Error(`58 Fe³⁺ 未被抗坏血酸还原：${JSON.stringify(evR.redox)} / Fe²⁺=${evR.fe2_mM} mM`);
+  }
+  if (!(evL.color && evR.color)) throw new Error('58 两侧都应有颜色指令');
+  await finish();
+  await view(2.75, 0, 110);
+  await drive(8);
+  await shot('58-fe-redox.png');
+}
 
 if (errors.length) {
   console.log('\n[errors]');

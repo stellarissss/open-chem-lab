@@ -5,7 +5,7 @@
     "minteq.dat.snapshot": {
       "baseline": "content/ai-crosscheck/neutralization/minteq.dat.snapshot",
       "baseline_sha256": "0858232d8126f95cda1c8edbb2e50fa4c06055a1bcbb1aed154cc89cf61d168d",
-      "overlay_version": "2026-12-05.1",
+      "overlay_version": "2026-12-19.1",
       "overlays": [
         {
           "path": "content/db/overlay/minteq/010-silver-ammine.dat",
@@ -22,11 +22,33 @@
               }
             ]
           }
+        },
+        {
+          "path": "content/db/overlay/minteq/020-iodine-redox.dat",
+          "sha256": "2b017808a3acc6bf70cbc62345ab505d9b871088ef1bca5610de11214c8023ec",
+          "entries": {
+            "SOLUTION_MASTER_SPECIES": [
+              {
+                "entry": "I(-1)     I-        0         126.904",
+                "from": "020-iodine-redox.dat"
+              },
+              {
+                "entry": "I(0)      I2        0         126.904",
+                "from": "020-iodine-redox.dat"
+              }
+            ],
+            "SOLUTION_SPECIES": [
+              {
+                "entry": "2 I- = I2 + 2 e-",
+                "from": "020-iodine-redox.dat"
+              }
+            ]
+          }
         }
       ],
-      "output": "content/db/materialized/minteq.dat.snapshot.st-2026-12-05.1.dat",
-      "output_sha256": "15b5d2b7b89924143f41d2500cefd1e90085a9f1299c7aa87eecaad28699bba9",
-      "db_ver": "e548e8d1ad35c745"
+      "output": "content/db/materialized/minteq.dat.snapshot.st-2026-12-19.1.dat",
+      "output_sha256": "f8d6c2b450eda8131959cbecdb6181a6b10f51fa6be27f8df45fed7f1fbbd4bb",
+      "db_ver": "96ca057e74e0d94d"
     }
   }
 }

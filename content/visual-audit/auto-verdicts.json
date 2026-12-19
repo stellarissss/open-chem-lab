@@ -3,7 +3,7 @@
   "kind": "verdicts",
   "generated_by": "tools/visual-resolve.py",
   "note": "自动判定台账：供人工抽检。判定输入只有卡的元素计量、卡上 insoluble、谱表 assignment——无网络、无模型。",
-  "spectra_version": "2026-12-11.4",
+  "spectra_version": "2026-12-19.1",
   "verdicts": [
     {
       "compound_id": "acetic_acid",
@@ -349,6 +349,18 @@
       "notes": []
     },
     {
+      "compound_id": "ice",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-element-composition",
+      "notes": []
+    },
+    {
       "compound_id": "iron_hydroxide",
       "declared": "colorless",
       "cited_species": [],
@@ -528,6 +540,18 @@
       "notes": []
     },
     {
+      "compound_id": "potassium_alum_dodecahydrate",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
       "compound_id": "potassium_dichromate",
       "declared": "band_model",
       "cited_species": [
@@ -572,6 +596,18 @@
       "expected": "colorless",
       "status": "ok",
       "basis": "no-element-composition",
+      "notes": []
+    },
+    {
+      "compound_id": "potassium_nitrate",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
       "notes": []
     },
     {
@@ -623,6 +659,18 @@
     },
     {
       "compound_id": "silver_nitrate",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "sodium_acetate_trihydrate",
       "declared": "colorless",
       "cited_species": [],
       "matched_species": [],
@@ -707,6 +755,18 @@
     },
     {
       "compound_id": "sodium_sulfide_nonahydrate",
+      "declared": "colorless",
+      "cited_species": [],
+      "matched_species": [],
+      "visible_epsilon_max": 0.0,
+      "visible_lambda_nm": null,
+      "expected": "colorless",
+      "status": "ok",
+      "basis": "no-spectrum-for-elements",
+      "notes": []
+    },
+    {
+      "compound_id": "sodium_thiosulfate_pentahydrate",
       "declared": "colorless",
       "cited_species": [],
       "matched_species": [],

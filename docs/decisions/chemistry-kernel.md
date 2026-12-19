@@ -13,6 +13,8 @@
 
 `none`（明确不发生）与 `unmodelled`（超出知识边界）必须是一等公民：它们让「没有明显变化」成为**可解释的结论**，而不是系统缺陷。速率为教学量级/估算值时，`teaching: true` + `basis` 强制声明依据——量级不精确可接受，隐瞒不精确不可接受。
 
+> **017 注（见 `D-017-10`）**：其中 `teaching: true` + `basis` 的教学近似已随 `reaction_rule` 的 `teaching`/`redox` 契约整体退役；速率定律分类与 `none`/`unmodelled` 出口仍有效。
+
 <a id="D-015-06"></a>
 ### D-015-06 氧化态由数据给，求解器不猜
 
@@ -45,6 +47,8 @@
 抗坏血酸、草酸这类有机还原剂在 minteq/PHREEQC 里没有可信的解离与络合条目。把它们连同 C/H/O 一起丢进 SOLUTION，求解器会把有机碳当碳酸盐、把羧基当质子源，凭空造出一个不存在的酸碱体系——比不建模更糟。
 
 因此：还原剂卡**不给** `element_composition`（只给 `reducing_equivalents_per_mol`），它贡献体积与还原当量，不贡献任何 PHREEQC 元素；电子转移写在 `reaction_rule.redox` 里，求解器只搬「同一元素的氧化态总量」。代价是不建模还原剂自身的酸碱解离与质子收支（抗坏血酸 pKa 4.17），故规则必须 `teaching: true` 并写明 basis。收益是铁价态与颜色的因果链完全可追：Fe(III) 水解物减少 → 黄棕褪去，Fe(II) 增加 → 近无色。
+
+> **已被取代（见 `D-017-10` / `D-017-11`，017）**：其中「只给 `reducing_equivalents_per_mol`」「电子转移写在 `reaction_rule.redox`」「必须 `teaching: true` 并写明 basis」作废。017 起有机还原剂由 `redox_couple`（`path: independent_organic`，带 `basis` 字段）承载 E°′/n/m，走独立电势路径结算电子与质子收支；「不给 `element_composition`、不进 PHREEQC 元素账」仍有效。
 
 <a id="D-015-15"></a>
 ### D-015-15 出口物种由「本次输入的元素」决定，不设代码白名单

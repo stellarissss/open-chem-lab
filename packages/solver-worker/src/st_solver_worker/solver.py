@@ -23,7 +23,7 @@ from typing import Any
 from phreeqpython import PhreeqPython
 import phreeqpython as _phreeqpython_pkg
 
-from . import complexity, constants, kinetics
+from . import complexity, constants, electrochem, kinetics
 from .paths import repo_root
 
 # 单位换算：输入浓度 mol/L → phreeqpython add_solution_simple 的 mmol（默认水 1L）
@@ -565,107 +565,329 @@ def valence_violation(compound_ids: list[str], ruleset: dict[str, Any],
     return None
 
 
-def reductant_equivalents(ruleset: dict[str, Any]) -> dict[str, float]:
-    """还原剂索引：compound_id → 每摩尔转移的电子数。
-
-    数据驱动：卡上写了 `properties.reducing_equivalents_per_mol` 就是还原剂，
-    代码里不维护名单。这类物质**不给** element_composition——有机分子进 PHREEQC 的
-    碳/氮价态会被当成碳酸盐/硝酸盐，凭空制造出一个不存在的酸碱体系。
-    """
-    out: dict[str, float] = {}
-    for c in ruleset.get("compounds", []):
-        props = c.get("properties") or {}
-        eq = props.get("reducing_equivalents_per_mol")
-        try:
-            value = float(eq)
-        except (TypeError, ValueError):
-            continue
-        if value > 0:
-            out[str(c["compound_id"])] = value
+def signed_redox_couples(ruleset: dict[str, Any]) -> list[dict[str, Any]]:
+    """已签核电对（spec-017 / D-017-08）：电对是 redox 数据原语，pending 只登记不进实现。"""
+    out: list[dict[str, Any]] = []
+    for c in ruleset.get("redox_couples") or []:
+        if isinstance(c, dict) and c.get("signoff") == "signed":
+            out.append(c)
     return out
 
 
-def _redox_transfer(system: dict[str, Any], totals: dict[str, float],
-                    ruleset: dict[str, Any], total_volume_L: float
-                    ) -> list[dict[str, Any]]:
-    """按显式 redox 规则做价态转移（015 阶段 C）。
+def independent_redox_compounds(ruleset: dict[str, Any]) -> set[str]:
+    """独立有机电势路径的还原态化合物 id（如 ascorbic_acid）：不进 PHREEQC 元素账，
+    但须被 solve() 的覆盖检查放行——它由电对数据（不是 element_composition）声明。"""
+    return {str(c.get("reduced_species")) for c in signed_redox_couples(ruleset)
+            if c.get("path") == "independent_organic" and c.get("reduced_species")}
 
-    只搬同一元素的电子数：把 `oxidant_element` 的总量按一阶定律转给 `product_element`。
-    不引入还原剂的有机元素，也不让 PHREEQC 用 pe 重新分配两个价态——
-    实测「同时显式给出 Fe(2) 与 Fe(3)」时 PHREEQC 按输入各自独立求解，不做 redox 平衡，
-    这正是我们要的「氧化态由数据给」。
 
-    时间来自 `system.reaction_time_s`（前端按真实时钟累计，求解器无状态）。
-    缺省或 0 → 转化分数 0：刚倒进去的一瞬间还没有产物，符合物理直觉。
-    """
-    red_eq = reductant_equivalents(ruleset)
-    if not red_eq:
-        return []
-    raw = system.get("reaction_time_s")
-    try:
-        elapsed = float(raw)
-    except (TypeError, ValueError):
-        elapsed = 0.0
-    if elapsed != elapsed or elapsed < 0:  # NaN / 负值一律按「还没开始」
-        elapsed = 0.0
-    substances = system.get("substances") or []
-    reports: list[dict[str, Any]] = []
-    handled: set[str] = set()
-    for rule in ruleset.get("reaction_rules") or []:
-        rd = rule.get("redox")
-        if not isinstance(rd, dict):
+# 反应物/产物“在场”判据：低于 1e-6 mmol/L（=1e-9 mol/L，与物种出口阈值同量级）按缺省处理。
+_REDOX_PRESENT_MMOL = 1e-6
+# 低于该净转化（mmol/L）按「无显著反应」出口，避免活度下限造成的天文数字小根被当成反应。
+_REDOX_SIGNIFICANT_MMOL = 1e-6
+# 一对相遇的多轮上限（多种电对竞争时逐对推进）
+_REDOX_MAX_ROUNDS = 8
+# 一次 solve 内 PHREEQC 试探求解上限（每轮二分 ~15-25 次）：超限按收敛失败降级，不挂死。
+_REDOX_SOLVE_BUDGET = 120
+
+
+def _independent_amounts(substances: list[dict[str, Any]],
+                         total_volume_L: float) -> dict[str, float]:
+    """substances 中化合物在混合液里的浓度（mol/L，按总体积归一）。"""
+    out: dict[str, float] = {}
+    if total_volume_L <= 0:
+        return out
+    for s in substances:
+        cid = str(s.get("compound_id") or "")
+        if not cid:
             continue
-        rule_id = str(rule.get("rule_id") or "")
-        if rule_id in handled:
-            # 同一规则出现两次（物化/overlay 合并事故）会转两次，直接违反守恒。
-            continue
-        handled.add(rule_id)
-        red_id = str(rd.get("reductant") or "")
-        if red_id not in red_eq:
-            continue
-        ox_key = str(rd.get("oxidant_element") or "")
-        pr_key = str(rd.get("product_element") or "")
-        if not ox_key or not pr_key:
-            continue
-        oxidant_mmol = float(totals.get(ox_key, 0.0) or 0.0)
-        if oxidant_mmol <= 1e-12:
-            continue
-        n_red_mol = sum(
-            float(s.get("concentration_mol_L", 0.0)) * float(s.get("volume_L", 1.0))
-            for s in substances if s.get("compound_id") == red_id)
-        if n_red_mol <= 0:
-            continue
-        e_red = float(rd.get("electrons_per_reductant") or 0.0)
-        e_ox = float(rd.get("electrons_per_oxidant") or 1.0)
-        if e_red <= 0 or e_ox <= 0:
-            continue
-        # 还原剂当量折成「每升可还原的氧化剂 mmol」：电子数比 × 摩尔数 / 总体积
-        red_equiv_mmol = n_red_mol * (e_red / e_ox) * _MMOL_PER_MOL_L / max(total_volume_L, 1e-12)
-        capacity = min(oxidant_mmol, red_equiv_mmol)
-        kin = rule.get("kinetics") or {}
         try:
-            k = float(kin.get("rate_constant_25C") or 0.0)
+            conc = float(s.get("concentration_mol_L", 0.0) or 0.0)
+            vol = float(s.get("volume_L", 0.0) or 0.0)
         except (TypeError, ValueError):
-            k = 0.0
-        fraction = 0.0 if k <= 0 or elapsed <= 0 else 1.0 - math.exp(-k * elapsed)
-        fraction = min(1.0, max(0.0, fraction))
-        converted = capacity * fraction
-        if converted > 0:
-            totals[ox_key] = oxidant_mmol - converted
-            totals[pr_key] = float(totals.get(pr_key, 0.0) or 0.0) + converted
-        reports.append({
-            "rule_id": rule.get("rule_id"),
-            "law": str(kin.get("law") or "mass"),
-            "oxidant": rd.get("oxidant"),
-            "product": rd.get("product"),
-            "reductant": red_id,
-            "elapsed_s": round(elapsed, 3),
-            "fraction": round(fraction, 6),
-            "capacity_mmol_per_L": round(capacity, 9),
-            "converted_mmol_per_L": round(max(0.0, converted), 9),
-            "teaching": bool(kin.get("teaching")),
-        })
-    return reports
+            continue
+        if conc > 0 and vol > 0:
+            out[cid] = out.get(cid, 0.0) + conc * vol / total_volume_L
+    return out
+
+
+def _couple_presence(couple: dict[str, Any], totals: dict[str, float],
+                     indep_state: dict[str, dict[str, float]]
+                     ) -> tuple[bool, bool, float, float]:
+    """电对的在场状态与可转移上限（按该电对自身半反应式的进度 mmol/L）。
+
+    返回 (oxidized_present, reduced_present, oxidized_extent_avail, reduced_extent_avail)。
+    在场只看**显式价态总量**（totals）和实际加入的化合物——不看 PHREEQC 的数值尾迹物种。
+    """
+    if couple.get("path") == "independent_organic":
+        red_id = str(couple.get("reduced_species") or "")
+        st = indep_state.get(red_id) or {}
+        amount_mmol = max(0.0, float(st.get("reduced", 0.0)) * 1000.0)
+        red_coeff = max(float(couple.get("reduced_species_coeff", 1.0)), 1e-12)
+        avail = amount_mmol / red_coeff
+        return False, amount_mmol > _REDOX_PRESENT_MMOL, 0.0, avail
+    ox_key = str(couple.get("oxidized_element") or "")
+    red_key = str(couple.get("reduced_element") or "")
+    ext = max(float(couple.get("extent_element_mol", 1.0)), 1e-12)
+    ox_t = max(0.0, float(totals.get(ox_key, 0.0) or 0.0))
+    red_t = max(0.0, float(totals.get(red_key, 0.0) or 0.0))
+    return (ox_t > _REDOX_PRESENT_MMOL, red_t > _REDOX_PRESENT_MMOL,
+            ox_t / ext, red_t / ext)
+
+
+def _species_activity(snap: SolutionSnapshot, species_id: str) -> float:
+    if not species_id:
+        return 0.0
+    try:
+        return float(snap.activity(species_id))
+    except Exception:
+        return 0.0
+
+
+def _couple_activities(couple: dict[str, Any], snap: SolutionSnapshot,
+                       indep_state: dict[str, dict[str, float]], red_extent_mmol: float
+                       ) -> tuple[float, float]:
+    """电对的 (a_oxidized, a_reduced)。
+
+    aqueous_network：取 PHREEQC 实际活度（试探解已按试探总量重新平衡）；
+    independent_organic：无 PHREEQC 物种，按理想活度（=浓度）由物料衡算给出，
+    `red_extent_mmol` > 0 表示该电对被还原（生成还原态）、< 0 表示被氧化。
+    """
+    if couple.get("path") == "independent_organic":
+        red_id = str(couple.get("reduced_species") or "")
+        st = indep_state.get(red_id) or {}
+        base_red = max(0.0, float(st.get("reduced", 0.0)))
+        base_ox = max(0.0, float(st.get("oxidized", 0.0)))
+        red_ct = float(couple.get("reduced_species_coeff", 1.0))
+        ox_ct = float(couple.get("oxidized_species_coeff", 1.0))
+        # red_extent_mmol > 0 = 该电对被还原（还原态生成、氧化态消耗）；< 0 = 被氧化（相反）
+        c_red = max(electrochem.ACTIVITY_FLOOR, base_red + red_extent_mmol * red_ct / 1000.0)
+        c_ox = max(electrochem.ACTIVITY_FLOOR, base_ox - red_extent_mmol * ox_ct / 1000.0)
+        return c_ox, c_red
+    return (_species_activity(snap, str(couple.get("oxidized_species") or "")),
+            _species_activity(snap, str(couple.get("reduced_species") or "")))
+
+
+class _RedoxBudgetError(RuntimeError):
+    pass
+
+
+def _redox_equilibrium(system: dict[str, Any], totals: dict[str, float],
+                       ruleset: dict[str, Any], total_volume_L: float,
+                       temp_C: float, root: Path | None, solute_mass_per_L: float,
+                       temp_K: float = 298.15
+                       ) -> tuple[list[dict[str, Any]], dict[str, float]]:
+    """电对相遇的瞬时平衡（spec-017 / D-017-08 ~ D-017-10）。
+
+    流程（无时间轴、无 teaching）：
+      1. 从已签核电对里找「氧化态在场」×「还原态在场」的有序对（高电势者作氧化剂）；
+      2. 每个候选对以 PHREEQC 实测活度算条件电势 ΔE = E_ox − E_red（能斯特，25 ℃）；
+         ΔE ≤ 0 → 诚实出口 direction=none；
+      3. ΔE > 0 的对按 ΔE 从大往小推进：在 [0, max_extent] 上二分求 ΔE(ξ)→0 的根
+         （每个试探点都重新跑 PHREEQC 平衡拿真实活度/pH，不用理想近似），
+         若到上限仍 ΔE>0 则该反应物耗尽；电子守恒换算另一电对的进度；
+      4. 按半反应系数同步改元素总量（同一元素在价态键间转移；独立有机电对不碰元素账），
+         质子交换按 m_H·ξ 结算进报告（pH 变化由 PHREEQC 电荷平衡/质子收支给出）；
+      5. 多电对竞争时逐对推进并重算，直到没有 ΔE>0 的可反应对或达到轮次上限。
+
+    返回 (redox 出口记录列表, 更新后的 totals)。
+    """
+    couples = signed_redox_couples(ruleset)
+    if not couples:
+        return [], totals
+    indep_amounts = _independent_amounts(system.get("substances") or [], total_volume_L)
+    # 每个独立有机还原态化合物一份显式物料：还原态（化合物）/ 氧化态（虚拟产物）。
+    # 只在本次 solve 内随多轮竞争递减（求解器无状态，输入不因求解而改写）。
+    indep_state: dict[str, dict[str, float]] = {
+        cid: {"reduced": conc, "oxidized": 0.0} for cid, conc in indep_amounts.items()
+    }
+    # 只有 independent_organic 电对的还原态来自 substances；其余电对只看显式价态总量。
+    current = dict(totals)
+    reports: dict[tuple[str, str], dict[str, Any]] = {}
+    solve_count = 0
+    snap_cache: dict[tuple[tuple[str, float], ...], SolutionSnapshot] = {}
+
+    def _totals_key(t: dict[str, float]) -> tuple[tuple[str, float], ...]:
+        return tuple(sorted((k, round(float(v), 12)) for k, v in t.items()))
+
+    def _snapshot(t: dict[str, float]) -> SolutionSnapshot:
+        nonlocal solve_count
+        key = _totals_key(t)
+        cached = snap_cache.get(key)
+        if cached is not None:
+            return cached
+        solve_count += 1
+        if solve_count > _REDOX_SOLVE_BUDGET:
+            raise _RedoxBudgetError(f"redox trial solves exceed budget {_REDOX_SOLVE_BUDGET}")
+        snap, _mol, _si, _rel, _ph0 = _run_engine_bootstrap(
+            t, temp_C, root, solute_mass_per_L)
+        snap_cache[key] = snap
+        return snap
+
+    def _with_deltas(base: dict[str, float], deltas: dict[str, float]) -> dict[str, float]:
+        out = dict(base)
+        for k, dv in deltas.items():
+            out[k] = max(0.0, float(out.get(k, 0.0) or 0.0) + float(dv))
+        return out
+
+    for _round in range(_REDOX_MAX_ROUNDS + 1):
+        # 1) 本轮候选对：氧化态在场 × 还原态在场的不同电对（A 氧化剂 → B 还原剂）
+        states: dict[str, tuple[bool, bool, float, float]] = {}
+        for c in couples:
+            states[str(c["couple_id"])] = _couple_presence(c, current, indep_state)
+        # 每个无序电对只取「在场形态支持」的取向；两种取向都成立时取电势差更大的那个，
+        # 不把同一对倒过来再报一条 none（那只是同一平衡的镜像）。
+        candidates: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        for i in range(len(couples)):
+            for j in range(i + 1, len(couples)):
+                a, b = couples[i], couples[j]
+                oa = states[str(a["couple_id"])]
+                ob = states[str(b["couple_id"])]
+                orient: list[tuple[dict[str, Any], dict[str, Any]]] = []
+                if oa[0] and ob[1]:
+                    orient.append((a, b))
+                if ob[0] and oa[1]:
+                    orient.append((b, a))
+                candidates.extend(orient)
+        if not candidates:
+            break
+
+        # 2) 初始态（当前 totals）快照与每对 ΔE
+        base_snap = _snapshot(current)
+        ph0_now = float(base_snap.pH)
+        evaluations: dict[tuple[str, str], tuple[float, float, float]] = {}
+        for a, b in candidates:
+            aox, ared = _couple_activities(a, base_snap, indep_state, 0.0)
+            box, bred = _couple_activities(b, base_snap, indep_state, 0.0)
+            e_ox, e_red, de = electrochem.delta_e(
+                a, b, a_ox_of_ox=aox, a_red_of_ox=ared,
+                a_ox_of_red=box, a_red_of_red=bred, ph=ph0_now, temperature_K=temp_K)
+            evaluations[(str(a["couple_id"]), str(b["couple_id"]))] = (e_ox, e_red, de)
+
+        # 同一无序对若两种取向都在候选里（两电对各两态都在场），只保留 ΔE 较大的取向
+        pair_groups: dict[frozenset[str], list[tuple[str, str]]] = {}
+        for key in evaluations:
+            pair_groups.setdefault(frozenset(key), []).append(key)
+        for keys in pair_groups.values():
+            if len(keys) > 1:
+                keep = max(keys, key=lambda k: evaluations[k][2])
+                for k in keys:
+                    if k != keep:
+                        evaluations.pop(k, None)
+
+        positive = [(key, val) for key, val in evaluations.items()
+                    if val[2] > electrochem.DELTA_E_TOL_V]
+        if not positive:
+            # 3b) 所有候选对 ΔE ≤ 容差：不反应，留下诚实出口（direction=none）。
+            # 已经在前面轮次反应过的无序对（及其镜像取向）不再重复记：那是同一平衡的残差。
+            reported_pairs = {frozenset(k) for k in reports}
+            for (aid, bid), (e_ox, e_red, de) in evaluations.items():
+                k = (aid, bid)
+                if k in reports or frozenset(k) in reported_pairs:
+                    continue
+                reports[k] = {
+                    "oxidant_couple": aid,
+                    "reductant_couple": bid,
+                    "E_ox": round(e_ox, 6),
+                    "E_red": round(e_red, 6),
+                    "delta_E": round(de, 6),
+                    "direction": "none",
+                    "limit": "none",
+                    "converted_mmol_per_L": 0.0,
+                    "protons_exchanged": 0.0,
+                }
+            break
+
+        # 取 ΔE 最大的候选对推进
+        (aid, bid), _val = max(positive, key=lambda kv: kv[1][2])
+        ca = next(c for c in couples if c["couple_id"] == aid)
+        cb = next(c for c in couples if c["couple_id"] == bid)
+        n_a = float(ca["n_electrons"])
+        n_b = float(cb["n_electrons"])
+        ox_avail_a = states[aid][2]
+        red_avail_b = states[bid][3]
+        max_extent_ox = min(ox_avail_a, red_avail_b * n_b / n_a)
+        if max_extent_ox <= _REDOX_SIGNIFICANT_MMOL:
+            # 上限太小，按无显著反应处理，不再消耗预算
+            k = (aid, bid)
+            if k not in reports:
+                e_ox, e_red, de = evaluations[k]
+                reports[k] = {
+                    "oxidant_couple": aid, "reductant_couple": bid,
+                    "E_ox": round(e_ox, 6), "E_red": round(e_red, 6),
+                    "delta_E": round(de, 6), "direction": "none", "limit": "none",
+                    "converted_mmol_per_L": 0.0, "protons_exchanged": 0.0,
+                }
+            break
+        oxidant_limiting = (ox_avail_a * n_a <= red_avail_b * n_b)
+
+        last_eval: dict[str, Any] = {}
+
+        def evaluate(extent: float) -> float:
+            """试探进度 ξ_A（mmol/L）→ ΔE；每次都用 PHREEQC 重新平衡后的真实活度。"""
+            trial = _with_deltas(current, electrochem.extent_transfer(ca, cb, extent))
+            snap_t = _snapshot(trial)
+            ph_t = float(snap_t.pH)
+            red_extent_b = -extent * n_a / n_b
+            aox_t, ared_t = _couple_activities(ca, snap_t, indep_state, extent)
+            box_t, bred_t = _couple_activities(cb, snap_t, indep_state, red_extent_b)
+            e_ox_t, e_red_t, de_t = electrochem.delta_e(
+                ca, cb, a_ox_of_ox=aox_t, a_red_of_ox=ared_t,
+                a_ox_of_red=box_t, a_red_of_red=bred_t, ph=ph_t, temperature_K=temp_K)
+            last_eval["e_ox"], last_eval["e_red"], last_eval["de"] = e_ox_t, e_red_t, de_t
+            return de_t
+
+        extent, limit = electrochem.solve_extent(evaluate, max_extent_ox)
+        if extent <= _REDOX_SIGNIFICANT_MMOL:
+            # 平衡根在天文数字小处（活度下限造成）→ 按无显著净转化出口
+            e_ox0, e_red0 = evaluations[(aid, bid)][0], evaluations[(aid, bid)][1]
+            reports[(aid, bid)] = {
+                "oxidant_couple": aid, "reductant_couple": bid,
+                "E_ox": round(e_ox0, 6), "E_red": round(e_red0, 6),
+                "delta_E": round(e_ox0 - e_red0, 6), "direction": "none", "limit": "none",
+                "converted_mmol_per_L": 0.0, "protons_exchanged": 0.0,
+            }
+            break
+        if limit == "depleted":
+            limit = "oxidant_depleted" if oxidant_limiting else "reductant_depleted"
+
+        deltas = electrochem.extent_transfer(ca, cb, extent)
+        current = _with_deltas(current, deltas)
+        protons = electrochem.protons_exchanged(ca, cb, extent)
+        # 独立有机电对：同步物料衡算（还原态消耗、氧化态产物生成），供本轮之后的多轮竞争
+        red_extent_b = extent * n_a / n_b
+        for couple, r_ext in ((ca, extent), (cb, -red_extent_b)):
+            if couple.get("path") == "independent_organic":
+                rid = str(couple.get("reduced_species") or "")
+                st = indep_state.setdefault(rid, {"reduced": 0.0, "oxidized": 0.0})
+                rc = float(couple.get("reduced_species_coeff", 1.0))
+                oc = float(couple.get("oxidized_species_coeff", 1.0))
+                st["reduced"] = max(0.0, st["reduced"] + r_ext * rc / 1000.0)
+                st["oxidized"] = max(0.0, st["oxidized"] - r_ext * oc / 1000.0)
+        # 最终状态的条件电势（在收敛后的总量上重算一次，供出口）
+        final_snap = _snapshot(current)
+        final_ph = float(final_snap.pH)
+        aox_f, ared_f = _couple_activities(ca, final_snap, indep_state, 0.0)
+        box_f, bred_f = _couple_activities(cb, final_snap, indep_state, 0.0)
+        e_ox_f, e_red_f, de_f = electrochem.delta_e(
+            ca, cb, a_ox_of_ox=aox_f, a_red_of_ox=ared_f,
+            a_ox_of_red=box_f, a_red_of_red=bred_f, ph=final_ph, temperature_K=temp_K)
+        prev = reports.get((aid, bid))
+        prev_converted = float(prev.get("converted_mmol_per_L", 0.0)) if prev else 0.0
+        prev_protons = float(prev.get("protons_exchanged", 0.0)) if prev else 0.0
+        reports[(aid, bid)] = {
+            "oxidant_couple": aid,
+            "reductant_couple": bid,
+            "E_ox": round(e_ox_f, 6),
+            "E_red": round(e_red_f, 6),
+            "delta_E": round(de_f, 6),
+            "direction": "oxidant_reduced",
+            "limit": limit,
+            "converted_mmol_per_L": round(prev_converted + extent, 9),
+            "protons_exchanged": round(prev_protons + protons, 9),
+        }
+
+    return list(reports.values()), current
 
 
 def _totals_for(substances: list[dict[str, Any]], ruleset: dict[str, Any]
@@ -897,12 +1119,12 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     # 指示剂虽无平衡元素，但属已签核可玩探针，允许通过（只进 indicators）。
     element_map = element_compositions(ruleset)
     playable = {c["compound_id"] for c in ruleset.get("compounds", []) if c.get("playable")}
-    red_eq = reductant_equivalents(ruleset)
+    indep_redox = independent_redox_compounds(ruleset)
     inert = inert_solid_cards(ruleset)
     for sub in substances:
         cid = sub.get("compound_id")
         allowed = (cid in element_map or cid in _INDICATOR_IDS
-                   or cid in _SOLVENT_IDS or cid in red_eq or cid in inert)
+                   or cid in _SOLVENT_IDS or cid in indep_redox or cid in inert)
         if cid not in playable or not allowed:
             return _empty_outcome(container_id, ruleset_version, "no_significant_change",
                                   reason=f"out-of-coverage: {cid}")
@@ -999,12 +1221,21 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
             per_L = mol / total_volume_L * coeff * _MMOL_PER_MOL_L
             totals[element] = max(0.0, totals.get(element, 0.0) - per_L)
 
-    # 电子转移（015 阶段 C）：只作用于**留在溶液里**的氧化剂——已经沉淀的铁不参与
-    # （固相还原是表面过程，本切片不建模）。转移发生在平衡求解之前，之后的 pH、
-    # 水解分配与颜色全部按新的 Fe(2)/Fe(3) 比例重新算，而不是在结果上做涂抹。
-    redox = _redox_transfer(system, totals, ruleset, total_volume_L)
-
     temp_C = temp_K - 273.15
+
+    # 电对相遇的瞬时平衡（spec-017 / D-017-08~10）：只作用于**留在溶液里**的氧化剂——
+    # 已经沉淀的铁不参与（固相还原是表面过程，本切片不建模）。求解器算出价态转移量、
+    # 质子收支后改元素总量，之后的 pH、水解分配与颜色全部按新的价态比例重新算。
+    # 无已签核电对相遇时直接原样返回，不额外跑引擎。
+    try:
+        redox, totals = _redox_equilibrium(
+            system, totals, ruleset, total_volume_L, temp_C, root, solute_mass_per_L, temp_K)
+    except _RedoxBudgetError as exc:
+        return _empty_outcome(container_id, ruleset_version, "degraded",
+                              confidence=0.4, reason=f"redox budget: {exc}")
+    except Exception as exc:  # 试探求解不收敛 → 诚实降级
+        return _empty_outcome(container_id, ruleset_version, "degraded",
+                              confidence=0.4, reason=f"redox non-convergence: {exc}")
     try:
         # 第一遍：不带沉淀相，拿到「该溶液实际相关的相」——只把卡上有的相当候选，
         # 不把全库塞进 EQUILIBRIUM_PHASES（也不必为此付两次求解的代价：
@@ -1099,23 +1330,23 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     solute_elements = {m.group(1) for k in totals if (m := _ELEMENT_KEY_RE.match(str(k)))} | {"H", "O"}
     species = _species_rows(snap, solute_mass_per_L, solute_elements)
 
-    # 数值噪声清理（015 阶段 C）：EQUILIBRIUM_PHASES 内部会为满足相平衡与电中性做一次
-    # 再平衡，即使显式写了 `Fe(+2) 0`，仍会漏出 ~1.5e-7 mol/L 的 Fe(II)（占总量 1.5e-6）。
-    # 那不是玩家加的、也不是 redox 规则转的——按「该价态没有显式输入也没有显式转移
-    # = 它为零」的口径剔除。否则面板会显示「我没加还原剂，怎么冒出来二价铁」，
-    # 玩家只能猜是 bug。有显式输入（如 FeCl2）或规则确实转移了量时，totals 里就有
-    # 该价态键，一律保留。
-    for r in ruleset.get("reaction_rules") or []:
-        rd = r.get("redox")
-        if not isinstance(rd, dict):
+    # 数值噪声清理（017 泛化自 015 的 redox 产物清理）：EQUILIBRIUM_PHASES 内部会为满足
+    # 相平衡与电中性做一次再平衡，即使显式写了 `Fe(+2) 0`，仍会漏出 ~1.5e-7 mol/L 的 Fe(II)。
+    # 那不是玩家加的、也不是电对转移出来的——按「该价态没有显式输入也没有显式转移
+    # = 它为零」的口径剔除。否则面板会显示「我没加还原剂，怎么冒出来二价铁」。
+    # 有显式输入（如 FeCl2）或电对确实转移了量时，totals 里就有该价态键，一律保留。
+    for c in signed_redox_couples(ruleset):
+        if c.get("path") == "independent_organic":
             continue
-        prod_key = str(rd.get("product_element") or "")
-        prod_sp = str(rd.get("product") or "")
-        if not prod_key or not prod_sp or prod_key in totals:
-            continue
-        species = [s for s in species
-                   if not (s["species_id"] == prod_sp
-                           and float(s.get("concentration_mol_L") or 0.0) < 1e-6)]
+        for sp_key, el_key in (("oxidized_species", "oxidized_element"),
+                               ("reduced_species", "reduced_element")):
+            sp_id = str(c.get(sp_key) or "")
+            count_key = str(c.get(el_key) or "")
+            if not sp_id or not count_key or float(totals.get(count_key, 0.0) or 0.0) > 0:
+                continue
+            species = [s for s in species
+                       if not (s["species_id"] == sp_id
+                               and float(s.get("concentration_mol_L") or 0.0) < 1e-6)]
 
     # 错误操作后果：强酸+强碱混合的中和放热回写 temperature_K，
     # 使状态派生能产出 temperature_change 现象（"错误混合入求解"）。
@@ -1136,18 +1367,11 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         "light": bool(system.get("light")),
         "oxygen": bool(system.get("oxygen")),
     }
-    # 适用性判定：普通规则要求「反应物物种都在体系里」；redox 规则的反应物含有机还原剂
-    # （它不是 PHREEQC 物种，永远不在 present_species 里），故改判「氧化剂在溶液里
-    # 且还原剂确实加入了」——两套判据，同一个分类器。
+    # 适用性判定：反应物物种都在体系里才判。redox 不再走反应规则（017：电对原语驱动，
+    # 记录在 redox[]），所以这里只有一套判据。
     def _rule_applies(r: dict[str, Any]) -> bool:
         if not r.get("kinetics"):
             return False
-        rd = r.get("redox")
-        if isinstance(rd, dict):
-            ox = str(rd.get("oxidant") or "")
-            red = str(rd.get("reductant") or "")
-            return bool(ox and ox in present_species and red and red in red_eq
-                        and any(s.get("compound_id") == red for s in substances))
         return set((r.get("reaction") or {}).get("reactants") or {}).issubset(present_species)
 
     applicable = [r for r in ruleset.get("reaction_rules", []) if _rule_applies(r)]
@@ -1197,7 +1421,7 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         # 在场但不溶的固体：溶液在算，固相也在场。不列出来，玩家会以为它消失了。
         result["inert_solids"] = inert_rows
     if redox:
-        # 价态转移的如实记录：转了多少、受谁限制、过了多久。前端据此决定还要不要继续推进。
+        # 电对相遇的瞬时平衡记录（017）：条件电势、方向、限度、转化量与质子收支。
         result["redox"] = redox
     if no_reaction:
         # 「没有明显变化」是结论，不是失败：把原因写进出口，别让它变成沉默。

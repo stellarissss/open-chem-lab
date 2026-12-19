@@ -151,6 +151,7 @@
 | [React](https://github.com/facebook/react) / [react-dom](https://github.com/facebook/react) | **MIT** | 直接集成 | UI 渲染层 |
 | [three.js](https://github.com/mrdoob/three.js) / [@types/three](https://github.com/DefinitelyTyped/DefinitelyTyped) | **MIT** | 直接集成 | 2.5D 台面渲染；类型定义随 `@types`（MIT） |
 | [zustand](https://github.com/pmndrs/zustand) | **MIT** | 直接集成 | 台面状态容器 |
+| [pinyin-pro](https://github.com/zh-lx/pinyin-pro) | **MIT** | 直接集成 | 柜内试剂/器材检索：中文名取拼音首字母（`cyan` 等缩写检索） |
 | [@dimforge/rapier2d-compat](https://github.com/dimforge/rapier) | **Apache-2.0**（兼容 LGPL-3.0） | 直接集成 | 2D 台面刚体（1/120 s 固定步；WASM 随包，可自托管离线）。取代 cannon-es：2D 专用、确定性、休眠与堆叠稳定（2026-12-13 返修） |
 | [TypeScript](https://github.com/microsoft/TypeScript) / [@types/node](https://github.com/DefinitelyTyped/DefinitelyTyped) / [@types/react](https://github.com/DefinitelyTyped/DefinitelyTyped) / [@types/react-dom](https://github.com/DefinitelyTyped/DefinitelyTyped) | **Apache-2.0** / **MIT** | 构建时 | 类型检查与 Node 类型定义 |
 

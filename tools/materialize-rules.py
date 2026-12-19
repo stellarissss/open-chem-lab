@@ -26,6 +26,7 @@ def main() -> int:
     apparatus: list[dict] = []
     rules: list[dict] = []
     physics: list[dict] = []
+    couples: list[dict] = []
     systems: set[str] = set()
 
     for path in sorted(rules_dir.rglob("*.json")):
@@ -43,6 +44,14 @@ def main() -> int:
             if data.get("system"):
                 systems.add(data["system"])
 
+    # 电对数据（spec-017）：一等原语，独立于 reaction_rule 存放；只收已签核（signed）的电对进物化层，
+    # pending 只登记不实现（D-017-08 的签核闸）。
+    couple_dir = root / "content" / "electrochemistry" / "couples"
+    if couple_dir.is_dir():
+        for path in sorted(couple_dir.glob("*.json")):
+            data = json.loads(path.read_text(encoding="utf-8"))
+            couples.append(data)
+
     payload = {
         "schema_version": "st.ruleset.v1",
         "ruleset_version": "neutralization-r1",
@@ -50,6 +59,7 @@ def main() -> int:
         "compounds": sorted(compounds, key=lambda c: c["compound_id"]),
         "apparatus": sorted(apparatus, key=lambda a: a["apparatus_id"]),
         "physics_constants": sorted(physics, key=lambda p: p["constants_id"]),
+        "redox_couples": sorted(couples, key=lambda c: c["couple_id"]),
         "reaction_rules": sorted(rules, key=lambda r: r["rule_id"]),
     }
     body = canonical(payload)
@@ -61,7 +71,7 @@ def main() -> int:
     (out / "ruleset.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    print(f"[materialize] {len(compounds)} compounds, {len(apparatus)} apparatus, {len(physics)} physics, {len(rules)} rules, {len(systems)} systems")
+    print(f"[materialize] {len(compounds)} compounds, {len(apparatus)} apparatus, {len(physics)} physics, {len(couples)} redox couples, {len(rules)} rules, {len(systems)} systems")
     print(f"[materialize] ruleset_sha256={digest}")
     print(f"[materialize] -> {out / 'ruleset.json'}")
     return 0

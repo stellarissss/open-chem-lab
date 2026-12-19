@@ -72,6 +72,17 @@
 | [`D-011-25`](device-seal.md#D-011-25) | 残骸上的容器倾角不写死 |
 | [`D-011-26`](device-seal.md#D-011-26) | 损毁即断热：状态与热源在同一拍收口 |
 
+## docs/decisions/electrochemistry.md
+
+| ID | 决定 |
+|---|---|
+| [`D-017-08`](electrochemistry.md#D-017-08) | 电对是一等原语，redox 由电势驱动而非逐反应写死方向 |
+| [`D-017-09`](electrochemistry.md#D-017-09) | 能斯特方程算条件电势，方向由 ΔE 判定 |
+| [`D-017-10`](electrochemistry.md#D-017-10) | 电子守恒与质子收支进同一本账，teaching 近似退役 |
+| [`D-017-11`](electrochemistry.md#D-017-11) | 有机还原剂走独立电势路径，仍不进平衡网络 |
+| [`D-017-12`](electrochemistry.md#D-017-12) | 现象是涌现验证项；银镜/斐林登记为机制就绪后的候选 |
+| [`D-017-13`](electrochemistry.md#D-017-13) | 瞬时平衡取代实验时间轴；跨 pH 基准的 E° 以基准点为锚归一化 |
+
 ## docs/decisions/filtration.md
 
 | ID | 决定 |
@@ -132,7 +143,7 @@
 | [`D-017-04`](solid-form.md#D-017-04) | 滤饼厚度是派生量，不独立记账 |
 | [`D-017-05`](solid-form.md#D-017-05) | 放大镜是真实光学，不是 UI 缩放 |
 | [`D-017-06`](solid-form.md#D-017-06) | 液-液分层的真实源是石蜡油/水，界面恢复由 Stokes 给 |
-| [`D-017-07`](solid-form.md#D-017-07) | 本片不做油浴的容器-浴耦合，登记 018 |
+| [`D-017-07`](solid-form.md#D-017-07) | 本片不做油浴的容器-浴耦合，登记 019 |
 
 ## docs/decisions/solver.md
 

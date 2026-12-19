@@ -439,17 +439,47 @@
       ]
     },
     {
-      "path": "docs/specs/spec-017-滤饼两态与液液分层.md",
-      "title": "规格 · 017 滤饼两态与液-液分层",
-      "summary": "非晶体范围：饼厚 h=m/(ρ_bulk·A_cone) 为派生量、湿干两态饼色读持液账、石蜡油/水的液相入账与密度分层、倾倒上层先出",
+      "path": "docs/specs/spec-017-氧化还原电对世界模型.md",
+      "title": "规格 · 017 氧化还原电对世界模型（已完成）",
+      "summary": "电对（半反应 + E°）为一等原语：能斯特条件电势跨 pH 基准归一化、瞬时平衡求方向与限度、电子守恒 + 质子收支进账、去 teaching/时间轴；Fe/Mn/I 三对 + 抗坏血酸独立路径已签核；碘数据经 overlay 补齐；现象由物种浓度派生；56–58 黄金截图入指纹锁",
       "tags": [
         "017",
+        "氧化还原",
+        "redox",
+        "电对",
+        "能斯特",
+        "电极电势",
+        "质子收支",
+        "涌现"
+      ]
+    },
+    {
+      "path": "docs/decisions/electrochemistry.md",
+      "title": "决策 · 电化学世界模型（D-017-08~13）",
+      "summary": "电对为原语、redox 由电势驱动而非逐反应写死；能斯特判方向、质子收支进账、teaching 退役、有机还原剂走独立电势路径、现象是涌现验证项、瞬时平衡取代时间轴且跨基准 E° 以基准 pH 为锚",
+      "tags": [
+        "017",
+        "电化学",
+        "电对",
+        "能斯特",
+        "电势",
+        "质子收支",
+        "redox",
+        "涌现",
+        "瞬时平衡"
+      ]
+    },
+    {
+      "path": "docs/specs/spec-018-滤饼两态与液液分层.md",
+      "title": "规格 · 018 滤饼两态与液-液分层（粗稿）",
+      "summary": "非晶体范围：饼厚 h=m/(ρ_bulk·A_cone) 为派生量、湿干两态饼色读持液账、石蜡油/水的液相入账与密度分层、倾倒上层先出；由 017 顺延、优先级待重排",
+      "tags": [
+        "018",
         "滤饼",
         "湿干",
         "分层",
         "石蜡油",
         "倾倒"
-
       ]
     },
     {
@@ -475,7 +505,8 @@
       ],
       "docs": [
         "docs/arch/entities.md",
-        "docs/arch/gates.md"
+        "docs/arch/gates.md",
+        "docs/decisions/electrochemistry.md"
       ]
     },
     {
@@ -538,7 +569,8 @@
       ],
       "docs": [
         "docs/arch/entities.md",
-        "docs/decisions/solver.md"
+        "docs/decisions/solver.md",
+        "docs/decisions/electrochemistry.md"
       ]
     },
     {
@@ -618,6 +650,17 @@
       ],
       "docs": [
         "docs/arch/gates.md"
+      ]
+    },
+    {
+      "paths": [
+        "content/electrochemistry/**",
+        "tools/stamp-couples.py",
+        "tests/redox/**"
+      ],
+      "docs": [
+        "docs/decisions/electrochemistry.md",
+        "docs/arch/entities.md"
       ]
     }
   ],

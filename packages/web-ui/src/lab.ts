@@ -216,12 +216,6 @@ export interface BenchItem {
    * 「把水倒进浓酸」这条真实且危险的路径就永远走不到。
    */
   addition_order?: "acid_into_water" | "water_into_acid";
-  /**
-   * 氧化还原已进行的真实秒数（015 阶段 C）。求解器是无状态的：它只按
-   * `f(t)=1−exp(−k·t)` 算「此刻转了多少」，不保存反应进度。时钟必须由前端记，
-   * 且用真实帧间隔累加——切走标签页再回来，反应该继续走多少就是多少。
-   */
-  redox_elapsed_s?: number;
   reagent?: ReagentOption;
   /** 固体试剂条目（solid_jar 持有） */
   solid?: SolidSpec;
@@ -4294,9 +4288,7 @@ export async function solveContainer(containerId: string): Promise<void> {
         addition_order: target.addition_order ?? "acid_into_water",
         // 015：溶液体色的光程 = 当前液层高度（半满与满杯颜色不同是物理必然）
         path_mm: pathMmOf(target),
-        // 015 阶段 C：电子转移的进度由前端时钟给出，求解器据此算该时刻的转化分数。
-        // 缺省 0 = 刚加入还原剂的一瞬间，产物为 0（不凭空瞬移）。
-        reaction_time_s: target.redox_elapsed_s ?? 0,
+        // 017：redox 走瞬时平衡，无时间轴参数；求解器由电对数据算条件电势与限度。
       }),
     });
     if (!res.ok) throw new Error(`求解 HTTP ${res.status}`);

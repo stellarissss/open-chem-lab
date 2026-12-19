@@ -1,0 +1,32 @@
+{
+  "schema_version": "st.redox_couple.v1",
+  "couple_id": "MnO4-/Mn2+",
+  "oxidized_species": "MnO4-",
+  "reduced_species": "Mn+2",
+  "path": "aqueous_network",
+  "element": "Mn",
+  "oxidized_element": "Mn(7)",
+  "reduced_element": "Mn(2)",
+  "oxidized_species_coeff": 1,
+  "reduced_species_coeff": 1,
+  "extent_element_mol": 1,
+  "n_electrons": 5,
+  "n_protons": 8,
+  "E0_V": 1.507,
+  "E0_ph_basis": 0,
+  "note": "半反应：MnO₄⁻ + 8H⁺ + 5e⁻ ⇌ Mn²⁺ + 4H₂O（n=5，m=8）。+1.507 V 是酸性基准（pH 0）的 E°；实际 pH 下必须经能斯特质子项换算，不可拿 E° 直接与中性基准的其它电对比较。",
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook of Chemistry and Physics（97th ed., W. M. Haynes 编, CRC Press）· Standard Reduction Potentials in Aqueous Solution at 25 °C：MnO₄⁻ + 8H⁺ + 5e⁻ ⇌ Mn²⁺ + 4H₂O，E° = +1.507 V（vs SHE，酸性基准 pH 0）",
+    "endpoint": null,
+    "license": "reference values (facts, not copyrightable)",
+    "snapshot_date": "2026-12-19",
+    "sha256": "0f87f0f01f8722b47c13f40799aeb50babf8c5976e6b24e79e8f0c5b761e2d91"
+  },
+  "review": {
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-19"
+  },
+  "signoff": "signed",
+  "rule_revision": 1
+}

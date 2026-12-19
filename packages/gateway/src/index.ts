@@ -428,8 +428,6 @@ async function solveContainerState(input: {
   /** 015：溶液体色的光程 = 当前液层高度 mm。前端按容器几何算好传来，
    *  求解侧只做 Beer–Lambert，不猜容器形状。 */
   path_mm?: number;
-  /** 015 阶段 C：电子转移已进行的真实秒数（前端时钟），求解器据此算转化分数。 */
-  reaction_time_s?: number;
 }): Promise<SolveResult> {
   const started = Date.now();
   const payload = {
@@ -439,8 +437,6 @@ async function solveContainerState(input: {
     present_phases: input.present_phases ?? [],
     ...(typeof input.path_mm === "number" && Number.isFinite(input.path_mm)
       ? { path_mm: input.path_mm } : {}),
-    ...(typeof input.reaction_time_s === "number" && Number.isFinite(input.reaction_time_s)
-      ? { reaction_time_s: input.reaction_time_s } : {}),
   };
   const [spec, directives] = await Promise.all([
     callSolver<Record<string, unknown>>("/solve", payload),
@@ -467,7 +463,7 @@ const scheduler = new Scheduler({
     const p = event.payload as {
       kind?: "speciation" | "thermal"; container_id: string; substances: unknown[];
       addition_order?: string; present_phases?: Array<{ phase_name: string; mol: number; age_s?: number }>;
-      path_mm?: number; reaction_time_s?: number;
+      path_mm?: number;
     };
     if (p.kind === "thermal") {
       // 加热 tick：调 solver 热演化端点（温度入求解 + 沸腾蒸发），组装 container_state 载荷
@@ -486,7 +482,7 @@ const scheduler = new Scheduler({
     return solveContainerState({
       containerId: p.container_id, substances: p.substances,
       addition_order: p.addition_order, present_phases: p.present_phases,
-      path_mm: p.path_mm, reaction_time_s: p.reaction_time_s,
+      path_mm: p.path_mm,
     });
   },
   pushFn: (containerId, payload) => { pushContainerState(containerId, { type: "container_state", ...(payload as object) }); },
@@ -512,9 +508,6 @@ app.post("/api/v1/bench/container-state", async (request, reply) => {
         // 015：光程随请求走，缺省则不产生溶液体色指令（不猜容器形状）
         ...(typeof body.path_mm === "number" && Number.isFinite(body.path_mm)
           ? { path_mm: body.path_mm } : {}),
-        // 015 阶段 C：电子转移进度（秒）随请求走；缺省即 0，不凭空产生还原产物
-        ...(typeof body.reaction_time_s === "number" && Number.isFinite(body.reaction_time_s)
-          ? { reaction_time_s: body.reaction_time_s } : {}),
       },
     });
     reply.header("x-protocol", CONTAINER_STATE_SCHEMA_VERSION);

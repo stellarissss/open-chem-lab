@@ -41,6 +41,7 @@ SCHEMA_MAP = {
     "flame_lines": "flame_lines.v1.schema.json",
     "capability_ledger": "capability_ledger.v1.schema.json",
     "phase_diagram": "phase_diagram.v1.schema.json",
+    "redox_couple": "redox_couple.v1.schema.json",
 }
 
 # 焰色数据层的元素集合：反应卡的 endpoint.emission.elements 必须在这里有落点。
@@ -230,6 +231,52 @@ def guard_apparatus(data: dict, path: Path) -> None:
         fail(f"护栏拒绝 {path.name}: 刻度值超出容量")
 
 
+def guard_couple(data: dict, path: Path) -> None:
+    """电对护栏（spec-017）：签核、来源哈希、半反应计量自洽。"""
+    if data.get("signoff") not in ("pending", "signed"):
+        fail(f"护栏拒绝 {path.name}: signoff 须为 pending/signed")
+    if data.get("signoff") == "signed":
+        rev = data.get("review") or {}
+        if not (isinstance(rev.get("reviewer"), str) and rev["reviewer"].strip()
+                and isinstance(rev.get("date"), str) and rev["date"].strip()):
+            fail(f"护栏拒绝 {path.name}: signoff=signed 但缺 review.reviewer/date（签核不可匿名）")
+    # 来源哈希：记录内容哈希（与 tools/stamp-couples.py 同口径），静默改数必须被抓住。
+    import hashlib  # noqa: PLC0415
+    body = {k: v for k, v in data.items() if k != "source"}
+    src = {k: v for k, v in (data.get("source") or {}).items() if k != "sha256"}
+    body["source"] = src
+    want = hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    got = (data.get("source") or {}).get("sha256")
+    if got != want:
+        fail(f"护栏拒绝 {path.name}: source.sha256 与记录内容不一致（重跑 tools/stamp-couples.py）")
+    n, m = data.get("n_electrons"), data.get("n_protons")
+    if not isinstance(n, (int, float)) or n <= 0:
+        fail(f"护栏拒绝 {path.name}: n_electrons 必须 > 0")
+    if not isinstance(m, (int, float)) or m < 0:
+        fail(f"护栏拒绝 {path.name}: n_protons 必须 >= 0")
+    if not isinstance(data.get("E0_V"), (int, float)) or not (-3.0 <= data["E0_V"] <= 3.0):
+        fail(f"护栏拒绝 {path.name}: E0_V 超出合理带（-3..3 V）")
+    if data.get("path") == "aqueous_network":
+        elem = data.get("element")
+        oxe, re_e = str(data.get("oxidized_element") or ""), str(data.get("reduced_element") or "")
+        for label, key in (("oxidized_element", oxe), ("reduced_element", re_e)):
+            mm = re.match(r"^([A-Z][a-z]?)", key)
+            if not mm or mm.group(1) != elem:
+                fail(f"护栏拒绝 {path.name}: {label}={key!r} 与 element={elem!r} 不同元素（同元素守恒）")
+        if oxe == re_e:
+            fail(f"护栏拒绝 {path.name}: 氧化态与还原态元素键相同（无价态转移）")
+        ext = data.get("extent_element_mol", 1)
+        if not isinstance(ext, (int, float)) or ext <= 0:
+            fail(f"护栏拒绝 {path.name}: extent_element_mol 必须 > 0")
+    else:
+        if any(k in data for k in ("element", "oxidized_element", "reduced_element")):
+            fail(f"护栏拒绝 {path.name}: 独立有机路径不得声明 element 元素键（不进 PHREEQC 元素账）")
+        if not (data.get("basis") or "").strip():
+            fail(f"护栏拒绝 {path.name}: 独立有机路径缺少 basis（代价须明示，D-017-11）")
+
+
 ELEMENT_RE = re.compile(r"([A-Z][a-z]?)(\d*)")
 
 
@@ -408,6 +455,37 @@ def main() -> int:
         elif kind == "reaction_rule":
             guard_rule(data, path, seen_rules)
         # thermal_constants：schema 校验已覆盖结构，护栏在物理单测中做（数值自检）
+
+    # 017 电对数据层：电对是 redox 一等原语（D-017-08），独立于 reaction_rule 存放。
+    couple_dir = rules_dir.parent / "electrochemistry" / "couples"
+    if not couple_dir.is_dir():
+        fail("缺少 content/electrochemistry/couples（017 电对数据层）")
+    else:
+        couple_files = sorted(couple_dir.glob("*.json"))
+        if not couple_files:
+            fail("content/electrochemistry/couples 为空（电对原语未落地）")
+        seen_ids: set[str] = set()
+        for path in couple_files:
+            data = validate_instance(path, validators["redox_couple"],
+                                     str(path.relative_to(root)))
+            if data is None:
+                continue
+            checked["redox_couple"] += 1
+            cid = data.get("couple_id")
+            if cid in seen_ids:
+                fail(f"电对 couple_id 重复: {cid}")
+            seen_ids.add(cid)
+            guard_couple(data, path)
+            if data.get("path") == "independent_organic":
+                red_id = str(data.get("reduced_species") or "")
+                card_paths = list(rules_dir.rglob(f"{red_id}.json"))
+                if not card_paths:
+                    fail(f"电对 {cid}: 独立有机还原态 {red_id!r} 找不到物质卡")
+                else:
+                    card = load_json(card_paths[0]) or {}
+                    if (card.get("properties") or {}).get("element_composition"):
+                        fail(f"护栏拒绝 {path.name}: 独立有机电对还原态 {red_id} 不得给 "
+                             f"element_composition（否则有机碳进 PHREEQC 元素账，D-017-11）")
 
     # 016 相图数据层：二元相图与物质卡互为引用，两边都要指向对方，避免单边漂移。
     phase_dir = root / "content" / "phase-diagrams"

@@ -1,9 +1,9 @@
 {
   "schema": "st.golden-sha256.v1",
-  "scope": "39–52（取用层与交互态 39–46 + 续跑规格新增 47–52）",
+  "scope": "39–52、56–58（取用层与交互态 39–46 + 续跑规格新增 47–52 + 017 氧化还原电对 56–58；53–55 预留 018，未产出前不入锁）",
   "compare": "逐文件 sha256(bytes) + 字节数；文件缺失、少 1 字节、改 1 字节都判红",
-  "refresh": "xvfb-run -a node tests/visual-baseline/capture-return.mjs && node tests/visual-baseline/lock-golden.mjs --write",
-  "locked_at": "2026-12-14",
+  "refresh": "xvfb-run -a node tests/visual-baseline/capture-return.mjs && xvfb-run -a node tests/visual-baseline/capture-redox.mjs && node tests/visual-baseline/lock-golden.mjs --write",
+  "locked_at": "2026-12-19",
   "artifacts": {
     "39-empty-bench.png": {
       "sha256": "7cf6d08d41e746cef624b2a777c274ca9e1436a736adcc4279528d400de15c9d",
@@ -88,6 +88,24 @@
       "bytes": 478096,
       "bitStable": true,
       "note": "连跑（xvfb + swiftshader）逐位相同"
+    },
+    "56-permanganate-fade.png": {
+      "sha256": "4ffc4e25123456d757bde83dcc505e4958587b34d9da2b0e25e635d9c1fb46f6",
+      "bytes": 474217,
+      "bitStable": false,
+      "note": "连续重拍偶发 1–2 px 边缘差（≤18/765）；哈希以台账为准"
+    },
+    "57-iodine-brown.png": {
+      "sha256": "c90fd6cf6db2700ca006afae8552e3bc8d91b67ef7e3361e7eda3fc4d4b082c4",
+      "bytes": 474197,
+      "bitStable": false,
+      "note": "连续重拍偶发 1–2 px 边缘差（≤18/765）；哈希以台账为准"
+    },
+    "58-fe-redox.png": {
+      "sha256": "d5db626dce939df2eef616add031e493de267b55be9cc65ffeee31930246f60f",
+      "bytes": 473236,
+      "bitStable": false,
+      "note": "连续重拍偶发 1–2 px 边缘差（≤18/765）；哈希以台账为准"
     }
   }
 }

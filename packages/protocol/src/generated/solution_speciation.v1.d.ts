@@ -116,43 +116,45 @@ export interface SolutionSpeciation {
     molar_mass_coverage?: string;
   };
   /**
-   * 015 阶段 C：显式电子转移的如实记录。氧化态由输入与规则决定，求解器不做 pe 全局平衡（D-015-06）。`fraction` 是一阶定律 f=1−exp(−k·t) 在 reaction_time_s 处的值；`capacity_mmol_per_L` 是氧化剂与还原剂当量取小后的上限——两者相乘才是实际转移量。
+   * 017：电对相遇的瞬时平衡记录（D-017-08…10）。由能斯特方程按溶液实际 pH 与活度算条件电势，方向（ΔE>0 自发）与限度（ΔE→0 或耗尽）由模型算出，非逐反应写死；电子守恒与质子收支同账（protons_exchanged 为按半反应结算的净质子 mmol/L，释放为正、消耗为负）。无时间轴、无 teaching 近似。
    */
   redox?: {
-    rule_id: string;
-    law: "instant" | "mass" | "surface" | "thermal" | "catalytic" | "none" | "unmodelled";
     /**
-     * 被还原的物种 id
+     * 按电势判定为氧化剂的电对 couple_id（高电势者被还原）
      */
-    oxidant: string;
+    oxidant_couple: string;
     /**
-     * 还原产物物种 id
+     * 按电势判定为还原剂的电对 couple_id（低电势者被氧化）
      */
-    product: string;
+    reductant_couple: string;
     /**
-     * 还原剂 compound_id
+     * 氧化剂电对在最终溶液 pH 与活度下的条件电势（V，vs SHE）
      */
-    reductant: string;
+    E_ox: number;
     /**
-     * 自加入还原剂起的真实秒数（前端时钟）
+     * 还原剂电对在最终溶液 pH 与活度下的条件电势（V，vs SHE）
      */
-    elapsed_s: number;
+    E_red: number;
     /**
-     * 该时刻的转化分数
+     * E_ox − E_red（V）；>0 自发，≤0 不反应
      */
-    fraction: number;
+    delta_E: number;
     /**
-     * 受氧化剂/还原剂当量限制的最大可转移量
+     * oxidant_reduced = 氧化剂电对按半反应被还原、还原剂电对被氧化；none = ΔE ≤ 0（含 |ΔE| 在数值容差内、净转化低于报告阈值）——无显著自发净反应（诚实出口）
      */
-    capacity_mmol_per_L: number;
+    direction: "oxidant_reduced" | "none";
     /**
-     * 本时刻实际转移量
+     * 限度：equilibrium = 推进到 ΔE→0；oxidant_depleted/reductant_depleted = 某一反应物耗尽；none = 未反应
+     */
+    limit: "equilibrium" | "oxidant_depleted" | "reductant_depleted" | "none";
+    /**
+     * 按 oxidant_couple 半反应式书写的反应进度 ξ（mmol/L）：该半反应式氧化态转化的物质的量
      */
     converted_mmol_per_L: number;
     /**
-     * 速率是否教学量级/估算值
+     * 净质子交换 mmol/L（释放为正、消耗为负），按各半反应 m_H·ξ 结算，进 pH 与元素总量账
      */
-    teaching?: boolean;
+    protons_exchanged: number;
   }[];
   /**
    * 015 纯加法出口：在场但不溶解、不参与平衡的固体（如 MnO₂、SiO₂）。由卡的 insoluble=true + 无 element_composition + 非沉淀 + 非计量终态反应物判定；基准取自卡上的溶解度依据，不在代码里写死物质名

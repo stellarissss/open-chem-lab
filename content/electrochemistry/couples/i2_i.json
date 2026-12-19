@@ -1,0 +1,32 @@
+{
+  "schema_version": "st.redox_couple.v1",
+  "couple_id": "I2/I-",
+  "oxidized_species": "I2",
+  "reduced_species": "I-",
+  "path": "aqueous_network",
+  "element": "I",
+  "oxidized_element": "I(0)",
+  "reduced_element": "I(-1)",
+  "oxidized_species_coeff": 1,
+  "reduced_species_coeff": 2,
+  "extent_element_mol": 2,
+  "n_electrons": 2,
+  "n_protons": 0,
+  "E0_V": 0.535,
+  "E0_ph_basis": 0,
+  "note": "半反应：I₂ + 2e⁻ ⇌ 2I⁻（n=2，m=0）。I₂ 为溶解分子碘（氧化态 I(0)，每分子含 2 个 I，故 extent_element_mol=2），I⁻ 为 I(-1)。I(0)/I₂ 物种由 overlay（content/db/overlay/minteq/020-iodine-redox.dat）补入基线库。",
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook of Chemistry and Physics（97th ed., W. M. Haynes 编, CRC Press）· Standard Reduction Potentials in Aqueous Solution at 25 °C：I₂ + 2e⁻ ⇌ 2I⁻，E° = +0.535 V（vs SHE）；酸性标准态（pH 0 基准）",
+    "endpoint": null,
+    "license": "reference values (facts, not copyrightable)",
+    "snapshot_date": "2026-12-19",
+    "sha256": "89fd6d87eb6d3f4dcd5360885a5bf491e6a7a8d4ce2d50b21d21a77fac14afe3"
+  },
+  "review": {
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-19"
+  },
+  "signoff": "signed",
+  "rule_revision": 1
+}

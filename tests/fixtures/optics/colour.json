@@ -8,7 +8,7 @@
       "xy_abs": 0.002,
       "note": "1 nm 矩形求和 vs 0.1 nm 细网格的离散化差异上界；实测余量见 tests/optics 输出"
     },
-    "species_spectra_version": "2026-12-11.4",
+    "species_spectra_version": "2026-12-19.1",
     "flame_lines_version": "2026-12-12.1"
   },
   "absorption": [
