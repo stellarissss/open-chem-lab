@@ -144,6 +144,12 @@ jobs:
         run: python3 tests/content-consistency/check.py
       - name: 范式红线门禁（禁旧演示层复活）
         run: python3 tests/paradigm-redline/check.py
+      - name: 门禁系统统一运行（W0/W1/W2：正式判定 + 可证伪自检）
+        run: python3 tests/gates/run_all.py
+      - name: 门禁敏感改动高亮（F3：阈值/白名单/截图锁变更须写明理由）
+        run: |
+          git fetch origin main --depth=1
+          python3 tests/gates/threshold_guard.py --base origin/main
       - name: 物化链产物一致性（幂等）
         run: |
           python3 tools/materialize-rules.py

@@ -665,7 +665,7 @@
     }
   ],
   "budgets": {
-    "AGENTS.md": 8192,
+    "AGENTS.md": 10240,
     "docs/01-Architecture.md": 16384,
     "docs/arch/entities.md": 16384,
     "docs/04-Visual-Spec.md": 102400,

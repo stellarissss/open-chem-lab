@@ -187,6 +187,7 @@
 | [CC0 1.0 官方法典](https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt) | CC0 | Kenney 许可证核实一手依据 |
 | [Microsoft Learn · WSL 跨文件系统](https://learn.microsoft.com/en-us/windows/wsl/filesystems) | 文档 | Windows 部署清单依据 |
 | REUSE / scancode-toolkit / pip-licenses / licensecheck | Apache-2.0 组合 / MIT | 许可证门禁候选（复用现成工具） |
+| [ts-morph](https://github.com/dsherret/ts-morph) | **MIT** | 开发期门禁：TypeScript 真实 AST 精确识别「拆拼写死结论量」（`tests/gates/ast_paradigm_tsmorph.mjs`），补 Python 文本基线盲点；不并入产品构建产物 |
 
 > 诊断类 GPL 工具（`readelf` / `ldd`）仅用于核验，不随产品分发、不进入主链，不触发 LGPL/GPL 组件选型问题；所有事实取自官方 API / LICENSE 原文。
 

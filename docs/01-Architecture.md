@@ -133,3 +133,5 @@ pnpm Monorepo：`packages/{protocol, solver-worker, reaktoro-service, wasm-view,
 9. **台面实体是刚体**：有质量、受重力、需支撑、可推可倒（[`arch/physics.md`](arch/physics.md) §一）；禁放置即锁定/瞬移回台面/动画冒充倾覆；洒液计入物料账。
 
 > 验证与门禁清单、对外口径、已知限制分别见 [`arch/gates.md`](arch/gates.md)、[`arch/positioning.md`](arch/positioning.md)。
+>
+> **门禁纪律**：本项目有 15 条注册门禁，覆盖上述全部红线（含观感）。改动后跑 `python3 tests/gates/run_all.py`、看 `python3 tests/gates/coverage.py --check`；新增玩法/现象/口径若现有门禁不覆盖，按四件套补门禁并注册到 `tests/gates/registry.py`。门禁是纠错工具，不是交付装饰——禁绕过、禁改阈值放行（见 `AGENTS.md`「门禁纪律」与 `arch/gates.md` §二）。

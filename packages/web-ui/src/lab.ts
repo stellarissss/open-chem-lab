@@ -1978,6 +1978,7 @@ export const useLab = create<LabState>((set, get) => ({
           ...item,
           volume_mL: 350,
           temperature_K: 273.15,
+          // 常备冰水浴的预置内容物（操作起点，非绕过求解的反应结论）
           contents: [{ compound_id: "water", concentration_mol_L: 55.5, volume_L: 0.35 }],
           solids: iceSpec
             ? [{ compound_id: "ice", mass_g: 250, d32_mm: iceSpec.d32_mm }]

@@ -45,9 +45,11 @@
     "validate:rigid": "packages/gateway/node_modules/.bin/tsx tests/bench-rigid/rigid.test.mjs",
     "validate:ui-catalog": "packages/gateway/node_modules/.bin/tsx tests/ui/cabinet.test.mjs",
     "validate:ui": "packages/gateway/node_modules/.bin/tsx tests/ui/cabinet.test.mjs && node tests/ui/coverage.mjs && node tests/ui/states.mjs && node tests/ui/pixels.mjs && node tests/bench-rigid/overlap.mjs && node tests/ui/material.mjs && node tests/ui/default-view.mjs && node tests/ui/hud.mjs && node tests/ui/detail-no-clip.mjs && node tests/ui/shelf-variety.mjs && node tests/ui/thumb-recognizable.mjs",
-    "validate:ui-no-red": "node tests/ui/no-red.mjs"
+    "validate:ui-no-red": "node tests/ui/no-red.mjs",
+    "validate:ast-paradigm-tsmorph": "node tests/gates/ast_paradigm_tsmorph.mjs"
   },
   "devDependencies": {
+    "ts-morph": "28.0.0",
     "typescript": "5.9.3"
   }
 }

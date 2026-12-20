@@ -1166,7 +1166,7 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     # 「没有可反应溶质」不等于「没有 pH」：水的自电离带温度依赖（0 ℃ 7.45 / 25 ℃ 7.00 / 100 ℃ 6.02）。
     # 早先这里把 ph 写死 7.0，纯水在 0/100 ℃ 的黄金用例就永远是错的——出口说「无变化」是对的，
     # 读数错是另一回事。走 solve_pure_water（PHREEQC 原生 SOLUTION + -temp，带 delta_h）。
-    pw_ph, pw_i = 7.0, 0.0
+    pw_ph, pw_i = 7.0, 0.0  # 求解失败兜底：中性 pH 初值（下面立即被 solve_pure_water 覆盖；定义值非化学事实）
     try:
         _pw = solve_pure_water(float(temp_K) - 273.15, root)
         pw_ph, pw_i = float(_pw.pH), float(_pw.I)
@@ -1647,7 +1647,7 @@ def solve_gas(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         return {**base, "p_co2_kPa": 0.0, "n_gas_mol": 0.0,
                 "dissolved_c_mol": total_c_mol, "iterations": 0}
 
-    v_head_m3 = headspace_mL / 1e6
+    v_head_m3 = headspace_mL / 1e6  # mL→m³ 单位换算（1e6 = 10⁶，量纲常数非化学事实）
     temp_C = temp_K - 273.15
 
     def residual(log_p: float) -> float:
@@ -1657,7 +1657,7 @@ def solve_gas(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         # 气相摩尔不能超过该压力下顶空能容纳的量：超过即压力应更高
         return gas_mol - (p_pa * v_head_m3) / (constants.GAS_CONSTANT_J_PER_MOL_K * temp_K)
 
-    lo, hi = -8.0, 3.0
+    lo, hi = -8.0, 3.0  # log10(p_CO2) 二分搜索边界（算法骨架，覆盖 -8…3 的 p 范围；非化学事实）
     f_lo, f_hi = residual(lo), residual(hi)
     if f_lo <= 0:
         # 全部碳都能溶在液相（极少见：碱度极高），没有气相
@@ -1665,10 +1665,10 @@ def solve_gas(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         return {**base, "p_co2_kPa": 0.0, "n_gas_mol": 0.0,
                 "dissolved_c_mol": c_diss * total_volume_L, "iterations": 1, "ph": ph}
     if f_hi > 0:
-        hi = 6.0
+        hi = 6.0  # 二分上界扩展（算法骨架：高碱度时 p 可能超出 3，非化学事实）
     it = 0
     mid = lo
-    ph = 7.0
+    ph = 7.0  # pH 迭代初值占位（二分中每次由 _dissolved_c_mol_per_l 覆盖；定义值非化学事实）
     c_diss = total_c_mol
     for _ in range(22):
         mid = (lo + hi) / 2

@@ -1,0 +1,38 @@
+name: gates-weekly
+
+# 慢检查走周期任务（决策账本第一组）：非针对性有效性实验要复制多份仓库、注入 9 类缺陷、
+# 逐条跑门禁，耗时远超 PR 门，故不进 ci.yml，改为每周 + 手动触发。
+# 实验 FAIL 说明门禁系统判定力退化（漏检或误报），必须返工门禁——与 PR 门互为补充。
+
+on:
+  schedule:
+    # 每周一 03:17（Asia/Shanghai = UTC+8 → UTC 19:17 周日），避开 CI 高峰
+    - cron: '17 19 * * 0'
+  workflow_dispatch:
+
+jobs:
+  effectiveness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - name: 安装依赖（ts-morph 强版本门禁需要）
+        run: pnpm install --frozen-lockfile
+      - name: 非针对性有效性实验（独立缺陷源 + 盲测 + 混淆矩阵）
+        run: python3 tests/gates/experiment/run.py --verbose
+      - name: 门禁系统统一运行（正式判定 + 可证伪自检）
+        run: python3 tests/gates/run_all.py
+      - name: 范式红线 AST 精确检测（ts-morph，识别拆拼写死结论量）
+        run: |
+          node tests/gates/ast_paradigm_tsmorph.mjs --selfcheck
+          node tests/gates/ast_paradigm_tsmorph.mjs

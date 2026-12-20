@@ -20,7 +20,8 @@ README.md、CONTRIBUTING.md、SECURITY.md。
 5. AGENTS.md「当前焦点」不得指向文末状态为「已完成」的 spec：焦点指向已封存切片
    会让下一个 Agent 重做一遍；收尾回写必须换焦点或显式声明「无活跃切片」。
 6. 04-Visual-Spec.md 里 `NN-name.png` 形式的黄金截图引用必须存在于
-   tests/visual-baseline/：验收物被删或改名即红，不靠人记。
+   tests/visual-baseline/：验收物被删或改名即红，不靠人记；但同行标注了
+   「已退役/已作废/已从基线删除/由 NN–NN 承接」的历史存档引用除外。
 
 能力边界（勿高估本门禁）：以上均为**字面/结构级**检查。语义级问题——目标冒充现状、
 跨文档状态语气不一致、承诺与实现脱节——本门禁抓不住，须靠 03 §2.3 回写前查漏与人工审查。
@@ -144,12 +145,19 @@ def main() -> int:
             fail("AGENTS.md 当前焦点既未指向 spec，也未声明「无活跃切片」")
 
     # 规则 6：04 视觉规格引用的黄金截图必须真实存在（防验收物被删/改名后无人察觉）。
+    # 已显式标注「已退役/已作废/已从基线删除/由 NN–NN 承接」的引用除外——这类是历史
+    # 存档说明，截图按设计删除，不应判为「验收物被误删」。这是字面标记识别，不是语义推断。
+    RETIRED_MARK = re.compile(r"已退役|已作废|已从基线删除|截图已从基线删除|由\s*\d{2}[–-]\d{2}\s*承接")
     vis_path = root / "docs" / "04-Visual-Spec.md"
     if vis_path.is_file():
-        vis = vis_path.read_text(encoding="utf-8")
-        for name in sorted(set(re.findall(r"`(\d{2}-[a-z0-9-]+\.png)`", vis))):
-            if not (root / "tests" / "visual-baseline" / name).is_file():
-                fail(f"04-Visual-Spec.md 引用的黄金截图 {name} 不在 tests/visual-baseline/")
+        vis_lines = vis_path.read_text(encoding="utf-8").splitlines()
+        for line_no, line in enumerate(vis_lines, 1):
+            if RETIRED_MARK.search(line):
+                continue
+            for name in sorted(set(re.findall(r"`(\d{2}-[a-z0-9-]+\.png)`", line))):
+                if not (root / "tests" / "visual-baseline" / name).is_file():
+                    fail(f"04-Visual-Spec.md:{line_no} 引用的黄金截图 {name} 不在 tests/visual-baseline/"
+                         f"（若已退役，请在该行标注「已退役/由 NN–NN 承接」）")
 
     if errors:
         print(f"[doc-hygiene] 失败 {len(errors)} 项", file=sys.stderr)

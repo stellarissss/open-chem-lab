@@ -177,10 +177,10 @@ def temperature_directive(speciation: dict[str, Any], timestamp_ms: int = 0) -> 
         return None
     temp = float(speciation.get("temperature_K", 298.15))
     delta = temp - 298.15
-    if abs(delta) < 0.5:
+    if abs(delta) < 0.5:  # 表现层死区：温差 < 0.5 K 不派生温度现象（04 §5 表现层阈值，非化学事实）
         return None
     container_id = speciation["container_id"]
-    intensity = min(1.0, abs(delta) / 40.0)
+    intensity = min(1.0, abs(delta) / 40.0)  # 表现层强度归一：40 K 映射到满强度（04 §5，非化学量）
     return {
         "schema_version": "st.phenomenon.v1",
         "directive_id": f"{container_id}-temperature-{timestamp_ms}",
@@ -222,7 +222,7 @@ def liquid_color_directive(speciation: dict[str, Any], path_mm: float | None,
         if isinstance(sid, str) and sid:
             conc[sid] = conc.get(sid, 0.0) + float(row.get("concentration_mol_L") or 0.0)
 
-    ph = float(speciation.get("ph") or 7.0)
+    ph = float(speciation.get("ph") or 7.0)  # 中性点缺省：缺 pH 读数时按中性处理（定义值，非化学事实）
     for card in _indicator_cards(ruleset, set(speciation.get("indicators") or [])):
         c = card.get("probe_concentration_mol_L")
         sa, sb = card.get("species_acid"), card.get("species_base")
@@ -305,7 +305,7 @@ def heat_directives(heat: dict[str, Any], container_id: str = "heat-beaker",
             "container_id": container_id,
             "type": "splash",
             "timestamp_ms": timestamp_ms,
-            "intensity": round(min(1.0, delta_T / 40.0), 6),
+            "intensity": round(min(1.0, delta_T / 40.0), 6),  # 表现层归一 40 K→满强度（04 §5，非化学量）
             "physics": {
                 "addition_order": heat.get("addition_order"),
                 "delta_T_K": round(delta_T, 4),
@@ -319,14 +319,14 @@ def heat_directives(heat: dict[str, Any], container_id: str = "heat-beaker",
             },
         })
 
-    if delta_T >= 0.5:
+    if delta_T >= 0.5:  # 表现层死区：温升 < 0.5 K 不派生（04 §5，非化学事实）
         out.append({
             "schema_version": "st.phenomenon.v1",
             "directive_id": f"{container_id}-temperature-{timestamp_ms}",
             "container_id": container_id,
             "type": "temperature_change",
             "timestamp_ms": timestamp_ms,
-            "intensity": round(min(1.0, delta_T / 40.0), 6),
+            "intensity": round(min(1.0, delta_T / 40.0), 6),  # 表现层归一 40 K→满强度（04 §5，非化学量）
             "physics": {"temperature_K": heat.get("final_temperature_K"),
                         "delta_K": round(delta_T, 4)},
             "trigger": {

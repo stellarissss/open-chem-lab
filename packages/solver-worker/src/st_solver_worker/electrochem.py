@@ -168,4 +168,4 @@ def solve_extent(evaluate: Callable[[float], float], max_extent: float,
             lo = mid
         else:
             hi = mid
-    return 0.5 * (lo + hi), "equilibrium"
+    return 0.5 * (lo + hi), "equilibrium"  # 二分中点 = 区间算术平均（算法骨架，非化学事实）

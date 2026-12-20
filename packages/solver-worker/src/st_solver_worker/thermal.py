@@ -135,7 +135,7 @@ def thermal_step(
     # 取 h 与 h_cond 的较小值。凝固后同一杯降同样的温要更久——这是断言，不是感觉。
     h_surface = heat_loss_W_per_m2K
     if slurry and slurry.get("gelled"):
-        phi = min(0.95, max(0.0, float(slurry.get("phi", 0.0))))
+        phi = min(0.95, max(0.0, float(slurry.get("phi", 0.0))))  # 固相体积分数上限 0.95（堆积极限近似，04 §5 表现层；非化学事实）
         k_s = float(slurry.get("k_s", 1.0))
         k_l = float(slurry.get("k_l", 0.6))
         k_eff = k_l * (k_s + 2 * k_l - 2 * phi * (k_l - k_s)) / (k_s + 2 * k_l + phi * (k_l - k_s))
