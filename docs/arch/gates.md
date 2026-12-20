@@ -26,6 +26,8 @@
   - `ci/ui-no-red`（V25）：`ui-validate` 全流程退出码 0；`tests/ui/console-classify.mjs` 把 console error 分为 `ignore`(404) / `degraded`(solver 不可用 503 等外部降级) / `fatal`（其余页面错误），降级项**逐条打印** `[degraded] ×N …`，`states.mjs` 输出结构化 summary；严格模式 `ST_REQUIRE_NO_DEGRADED=1` 要求 `degraded=0`。禁止静默吞错。
   - `ui/material-baseline`（V26）：`tests/ui/material.mjs` —— 玻璃为 `MeshPhysicalMaterial` 且 `clearcoat > 0`、低粗糙（滴管细管 opacity 0.35、depthWrite true）；台面/柜体/隔板/背景上屏像素与 `04` §4.3 令牌 CIE76 ΔE ≤ 12；令牌三处同源（`04` §4.3 ↔ `materials.ts` TOKEN ↔ `style.css`）。
   - `ui/default-view`（V27）：`tests/ui/default-view.mjs` —— 默认视口不缩放下从真实像素取证：选中描边相对背景对比度 ≥ 4.5:1、四角句柄可见、接地光环可辨（阈值 `states.config.json#defaultView`）。
+
+  > 017 返修起 `placeFromShelf` 带自动聚焦（`D-017-16`，放置后相机拉近）；`pixels.mjs` / `default-view.mjs` 考的是玩家手动缩回的默认视口基准，均在放置后显式复位到 zoom=1 再取证。
   - `ui/no-hud-noise`（V28）：`tests/ui/hud.mjs` —— 空闲态 `.hud-bottom` 子节点与 `.hud-tip` 均为 0；选中态无常驻底部操作条，操作浮标距选中件 ≤ 220 px 且不落底部中央；读数收起图标 `x + w = 视口宽 ± 1 px`（隐藏面板不占布局宽度）。
   - `ui/thumb-recognizable`（V29）：`tests/ui/thumb-recognizable.mjs` —— 22 件回落线稿缩略图在 72 px 渲染下描边 ≥ 1.0 px、墨迹 span、覆盖率、路径长度、图元数达标；表面皿 / 结晶皿 / 毛玻璃片另须 ≥ 2 连通墨迹分量（禁止单线/单弧）。
   - `ui/detail-no-clip`（V30）：`tests/ui/detail-no-clip.mjs` —— 试剂详情卡 `scrollWidth ≤ clientWidth`、底部动作按钮完整落在卡片与视口内。

@@ -94,26 +94,26 @@ export function glassMaterial(opts: { tint?: string; thickness?: number; transmi
 }
 
 /**
- * 溶液（04 §4.1）：半透明体色 + 高光，不用 transmission。
- *
- * 玻璃本身是透射材质；若液体也走透射，二者会进入同一条透射队列并互相采样，
- * 出现"液体被玻璃遮住/整杯染色"的排序失真。溶液改用带 alpha 的体色后，
- * 颜色可读性、刻度透视与集成显卡帧率都更好，也符合 04 §十一.5「液体裁剪到器型」。
- */
-/**
- * 溶液（04 §4.1）：**透光**体色 + 高光，不用不透明涂层。
+ * 溶液（04 §4.1）：**透光**体色 + 高光，不用不透明涂层、不用 transmission。
  *
  * 旧实现把有色液体的 opacity 一路钳到 0.92，看起来是「果冻/颜料柱」，
  * 既看不见器壁也没有玻璃透光感（011 复审 P1-11）。真实溶液是透明的：
- * 颜色来自**吸收**（attenuation），不是表面遮盖。浑浊体系才走低透光。
+ * 颜色来自**吸收**（attenuation / 求解色），不是表面遮盖。浑浊体系才走低透光。
+ * 017 视觉返修（D-017-15）进一步改为：颜色直接取求解色不混白、`transmission 0`，
+ * 液面以下的透光比例由 `vessel.applyState` 每帧按吸光度写 `opacity`（此处默认值仅作兜底）。
  */
 export function solutionMaterial(color: Color, opts: { attenuationDistance?: number; turbidity?: number; alpha?: number } = {}): MeshPhysicalMaterial {
   const turbid = Math.max(0, Math.min(1, opts.turbidity ?? 0));
   const alpha = Math.max(0.28, Math.min(0.92, opts.alpha ?? 0.62 + turbid * 0.3));
-  const transmission = Math.max(0.06, (1 - turbid) * 0.72);
   return new MeshPhysicalMaterial({
-    color: color.clone().lerp(new Color("#ffffff"), 0.1),
-    transmission,
+    // 色相由求解指令给出：**不混白**。线性工作空间里 `lerp(WHITE, 0.1)` 会把纯色的
+    // 零通道从 0 抬到 sRGB≈0.35（[187,0,146] → [194,89,161]），紫红被洗成淡粉紫。
+    color: color.clone(),
+    // **不用 transmission**（017 视觉返修，D-017-15）：Three.js 的 transmissive 管线
+    // 在内腔体几何上把背景采样叠回体色（实测 56 左：求解 [187,0,146] → 渲染 (173,156,166)，
+    // 饱和度 0.10，紫红洗成淡粉）。「看不见后墙」改成用 opacity 的透光比例表达
+    // （1 − opacity = 0.62·10^(−0.15·A_max)，见 vessel.ts），色相保持解算值。
+    transmission: 0,
     ior: 1.333,
     thickness: 7,
     attenuationColor: color.clone(),
@@ -121,16 +121,18 @@ export function solutionMaterial(color: Color, opts: { attenuationDistance?: num
     roughness: 0.07 + turbid * 0.4,
     metalness: 0,
     transparent: true,
-    // 浑浊（胶体/悬浊）才靠不透明度遮挡；清液几乎完全透光
+    // 默认兜底：vessel 每帧按 A_max 覆写 opacity（见 vessel.applyState）；浑浊体系才靠高 opacity 遮挡
     opacity: Math.max(0.45, Math.min(1, 0.68 + turbid * 0.32)),
     depthWrite: false,
     // 必须双面：内腔旋转体的法线朝内，FrontSide 会剔掉近侧壁、只剩远侧壁，
     // 水直接「消失」（只剩液面光圈）。
     side: DoubleSide,
-    envMapIntensity: 0.9,
-    clearcoat: 0.7,
+    // 溶液是体吸收不是涂层：高光的镜面反射留给玻璃与液面，体色不被 clearcoat 洗白。
+    envMapIntensity: 0.35,
+    clearcoat: 0.18,
     clearcoatRoughness: 0.08,
-    specularIntensity: 1,
+    specularIntensity: 0.6,
+    toneMapped: false,
   });
 }
 

@@ -82,6 +82,9 @@
 | [`D-017-11`](electrochemistry.md#D-017-11) | 有机还原剂走独立电势路径，仍不进平衡网络 |
 | [`D-017-12`](electrochemistry.md#D-017-12) | 现象是涌现验证项；银镜/斐林登记为机制就绪后的候选 |
 | [`D-017-13`](electrochemistry.md#D-017-13) | 瞬时平衡取代实验时间轴；跨 pH 基准的 E° 以基准点为锚归一化 |
+| [`D-017-14`](electrochemistry.md#D-017-14) | ΔE 单调性显式守护；多电对竞争预算按电对数放大 |
+| [`D-017-15`](electrochemistry.md#D-017-15) | 溶液材质不用 transmission、不混白；透光改由 opacity 表达 |
+| [`D-017-16`](electrochemistry.md#D-017-16) | 求解结果必须可观察：氧化还原面板区块 + 取用后自动聚焦 |
 
 ## docs/decisions/filtration.md
 

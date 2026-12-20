@@ -441,8 +441,10 @@ export function buildFavoritesGroup(reagents: ShelfReagent[]): {
   }
 
   if (liquidParts.length) {
+    // 收藏瓶的装饰液体与台面器皿同一口径（D-017-15）：不用 transmission、不混白；
+    // 透光由 opacity 表达。继续写 transmission 会把整瓶推进透射队列，背景叠回后发灰发粉。
     const liquidMat = solutionMaterial(new Color("#dfeae7"), { attenuationDistance: 60 });
-    liquidMat.transmission = 0.7;
+    liquidMat.opacity = 0.55;
     const liquidMesh = new Mesh(mergeGeometries(liquidParts)!, liquidMat);
     group.add(liquidMesh);
     liquidParts.forEach((g) => g.dispose());

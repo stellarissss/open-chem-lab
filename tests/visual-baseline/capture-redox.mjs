@@ -7,6 +7,7 @@
  *   56-permanganate-fade.png  高锰酸钾紫褪色（KMnO₄ 稀释液 vs 加 FeCl₂ 后）
  *   57-iodine-brown.png       I₂ 棕黄（KI 空白 vs FeCl₃ + KI）
  *   58-fe-redox.png           Fe³⁺ 黄棕 ↔ Fe²⁺ 淡绿（FeCl₃ 稀释 vs +抗坏血酸）
+ *   59-redox-panel.png        物种面板·氧化还原区块（选中反应杯 + 读数抽屉，电势尺/方向/限度）
  *
  * 017 起氧化还原是**瞬时平衡**（Nernst 条件电势 + 电子/质子守恒），没有实验时间轴：
  * 每杯只倒一次真实体积、触发一次真实求解，颜色全部由溶液物种浓度经谱表 × 光程算出。
@@ -28,7 +29,8 @@ page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404'
 
 await page.goto(TARGET, { waitUntil: 'networkidle' });
 await page.waitForTimeout(2500);
-await page.addStyleTag({ content: '.nearby-action{display:none!important}' });
+// 采集取景隐藏「柜 N 件」拉手（P2：不让 HUD 拉手入镜；不改状态）
+await page.addStyleTag({ content: '.nearby-action{display:none!important}.cab__handle{display:none!important}' });
 
 const lab = (fn, arg) => page.evaluate(fn, arg);
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -41,6 +43,9 @@ const reset = async () => {
     window.__stStage?.setFixedTime?.(null);
     const tab = document.querySelector('.cab__handle');
     if (tab?.getAttribute('aria-expanded') === 'true') tab.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    // 读数抽屉也要收（59 打开过）：否则下一枪的取景会带上面板
+    const drawerTab = document.querySelector('.drawer--open .drawer__tab');
+    if (drawerTab) drawerTab.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
   await pause(400);
 };
@@ -168,7 +173,7 @@ await reset();
     throw new Error('56 颜色或 Fe²⁺ 剩余量不成立，拒拍');
   }
   await finish();
-  await view(2.75, 0, 110);
+  await view(2.4, 0, 105);
   await drive(8);
   await shot('56-permanganate-fade.png');
 }
@@ -196,9 +201,48 @@ await reset();
   // 对照杯 KI 无色（无颜色指令 = 无色零数据），反应杯必须有由 I₂ 谱算出的颜色指令
   if (!evR.color) throw new Error('57 反应杯应有颜色指令');
   await finish();
-  await view(2.75, 0, 110);
+  await view(2.4, 0, 105);
   await drive(8);
   await shot('57-iodine-brown.png');
+
+  // 59：物种面板的氧化还原区块（P0-1 可观察性）——走真实 UI：选中反应杯 → 开读数抽屉，
+  // 从 DOM 读区块并核对与求解出口一致，再滚动到该区块截图。
+  await lab((cid) => window.__stLab.getState().select?.(cid), p.right);
+  await page.waitForTimeout(400);
+  await page.locator('.drawer__tab').click();
+  await page.waitForTimeout(700);
+  const dom = await page.evaluate(() => {
+    const items = [...document.querySelectorAll('.redox-item')].map((el) => ({
+      ox: el.getAttribute('data-oxidant'), red: el.getAttribute('data-reductant'),
+      dir: el.getAttribute('data-direction'), limit: el.getAttribute('data-limit'),
+      text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    }));
+    return {
+      items,
+      open: document.querySelector('.drawer')?.classList.contains('drawer--open') ?? false,
+      scale: document.querySelector('.redox-scale')?.getAttribute('aria-label') ?? null,
+    };
+  });
+  if (!dom.open) throw new Error('59 读数抽屉未打开');
+  const uiRec = dom.items.find((x) => x.ox === 'Fe3+/Fe2+' && x.red === 'I2/I-');
+  if (!uiRec) throw new Error('59 面板未渲染氧化还原区块：' + JSON.stringify(dom.items));
+  for (const kw of ['氧化剂被还原', '达平衡限度', rec.conv.toFixed(3), ' mmol/L', '净质子交换', '氧化剂 → 还原剂']) {
+    if (!uiRec.text.includes(kw)) throw new Error(`59 面板区块缺少「${kw}」：${uiRec.text.slice(0, 200)}`);
+  }
+  if (uiRec.dir !== 'oxidant_reduced' || uiRec.limit !== 'equilibrium') {
+    throw new Error('59 data 属性与求解出口不一致');
+  }
+  if (!dom.scale || !dom.scale.includes('条件电势尺')) throw new Error('59 电势尺未渲染');
+  console.log('  59-panel', JSON.stringify({ ...uiRec, scale: dom.scale }));
+  await page.evaluate(() => {
+    const h = [...document.querySelectorAll('.drawer__panel h3')]
+      .find((e) => (e.textContent ?? '').startsWith('氧化还原'));
+    h?.scrollIntoView({ block: 'start' });
+  });
+  await view(2.0, 200, 105);
+  await drive(8);
+  await page.waitForTimeout(300);
+  await shot('59-redox-panel.png');
 }
 
 /* ---------------- 58 铁价态联动 ----------------
@@ -222,7 +266,7 @@ await reset();
   }
   if (!(evL.color && evR.color)) throw new Error('58 两侧都应有颜色指令');
   await finish();
-  await view(2.75, 0, 110);
+  await view(2.4, 0, 105);
   await drive(8);
   await shot('58-fe-redox.png');
 }

@@ -16,11 +16,11 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 export const MANIFEST_NAME = "golden-sha256.json";
 /**
  * 锁定的编号范围：39–52（取用层与交互态 39–46 + 续跑规格新增 47–52）+
- * 56–58（017 氧化还原电对三张：紫褪色 / 碘棕黄 / 铁价态联动）。
+ * 56–59（017 氧化还原电对：紫褪色 / 碘棕黄 / 铁价态联动 / 物种面板氧化还原区块）。
  * 53–55 预留给 018（滤饼/油水分层/饼厚），产出前不扫入台账，避免 `--write` 把空号当缺图或把别家半成品锁进来。
  */
-export const SCOPE = { min: 39, max: 58, exclude: [53, 54, 55] };
-export const SCOPE_LABEL = "39–52、56–58（取用层与交互态 39–46 + 续跑规格新增 47–52 + 017 氧化还原电对 56–58；53–55 预留 018，未产出前不入锁）";
+export const SCOPE = { min: 39, max: 59, exclude: [53, 54, 55] };
+export const SCOPE_LABEL = "39–52、56–59（取用层与交互态 39–46 + 续跑规格新增 47–52 + 017 氧化还原电对 56–59；53–55 预留 018，未产出前不入锁）";
 
 export const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 

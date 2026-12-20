@@ -104,6 +104,7 @@ export default function BenchScene() {
   const mode = useLab((s) => s.mode);
   const nearby = useLab((s) => s.nearby);
   const selectedId = useLab((s) => s.selectedId);
+  const autoFocus = useLab((s) => s.autoFocus);
   const selectedPanel = useLab((s) => s.selectedPanel);
   const loading = useLab((s) => s.loading);
   const wsStatus = useLab((s) => s.wsStatus);
@@ -443,6 +444,12 @@ export default function BenchScene() {
   useEffect(() => {
     stageRef.current?.setLabelVisible(labelVisible);
   }, [labelVisible]);
+
+  // 017 返修（P1-3）：放入器材后自动拉近到该件，玩家首眼就能看清实验对象。
+  useEffect(() => {
+    if (!autoFocus) return;
+    stageRef.current?.focusItem(autoFocus.x_mm, autoFocus.y_mm, autoFocus.zoom);
+  }, [autoFocus]);
 
   const onNearby = useCallback(() => {
     const st = useLab.getState();

@@ -44,7 +44,7 @@ await page.waitForTimeout(2200);
  * 一件孤零零的烧杯：邻域里没有别的东西，像素差只能来自交互态本身。
  * `settle` 给够物理落定时间——刚落位时的微小位移会被误读成「状态差」。
  */
-const placeIsolatedBeaker = async () => {
+const placeIsolatedBeaker = async (resetView) => {
   const id = await page.evaluate(() => {
     const S = window.__stLab;
     S.getState().clearBench();
@@ -54,6 +54,12 @@ const placeIsolatedBeaker = async () => {
     return vid;
   });
   await page.waitForTimeout(1400);
+  // 017 返修起 `placeFromShelf` 带自动聚焦（D-017-16，放置后相机拉近）；
+  // 本门禁取证的是玩家手动缩回的「默认视口 / 最小视野」基准，故放置后显式复位机位。
+  if (resetView) {
+    await page.evaluate(([z, y]) => window.__stStage.debugView(z, { x: 0, y, z: 0 }), resetView);
+    await page.waitForTimeout(400);
+  }
   return id;
 };
 
@@ -100,7 +106,7 @@ const threshold = CFG.fourStateDiffMin ?? 0.005;
 
 /* ------------------------- 取景 A：默认视口（主判据） ------------------------- */
 
-let id = await placeIsolatedBeaker();
+let id = await placeIsolatedBeaker([CFG.defaultViewZoom ?? 1, 96]);
 ok(await page.evaluate(() => window.__stStage.getZoom()) === (CFG.defaultViewZoom ?? 1),
   `取景 A 为默认视口缩放（zoom=${CFG.defaultViewZoom ?? 1}，不放大）`);
 const clipDefault = await clipFor(id, "default");
@@ -113,7 +119,7 @@ await shotFourStates(id, clipDefault, "default");
 
 await page.evaluate((z) => window.__stStage.debugView(z, { x: 0, y: 60, z: 0 }), CFG.minZoom ?? 0.6);
 await page.waitForTimeout(400);
-id = await placeIsolatedBeaker();
+id = await placeIsolatedBeaker([CFG.minZoom ?? 0.6, 60]);
 const clipZoom = await clipFor(id, "zoom25");
 // 旧稿写的 "25%" 实为 debugView 被 VIEW.zoomMin=0.6 钳制后的值；口径改为「最小视野」写实
 ok(Math.abs(clipZoom.zoom - (CFG.minZoom ?? 0.6)) < 1e-6,

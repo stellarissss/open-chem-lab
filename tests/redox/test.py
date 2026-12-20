@@ -4,7 +4,7 @@
 守的是范式线：**电对是数据原语，方向与限度由电势算出**，不写死反应方向、不写死现象、
 不留 teaching 近似、有机还原剂只供电子与质子不进平衡网络。
 
-八条验收断言（每条都能失败）：
+十条验收断言（每条都能失败）：
   1. Fe³⁺/Fe²⁺ 单独存在：标准态 E=E°；无反应、无质子交换；
   2. Fe³⁺ + I⁻：ΔE=0.771−0.535>0，方向由电势推出（与输入顺序无关）、到平衡 ΔE→0；
   3. MnO₄⁻ 酸性 + Fe²⁺：紫褪色由 MnO₄⁻ 浓度下降经 Beer–Lambert 派生，无专用现象规则；
@@ -12,7 +12,11 @@
   5. 电对出口无 teaching（schema 与数据都不含教学近似字段）；
   6. 抗坏血酸独立路径：供电子 + 质子，不进 PHREEQC 元素账（无碳物种、pH 下降）；
   7. 全库无「银镜/斐林」等写死现象规则（静态扫描 + 注入自检会红）；
-  8. 黄金截图 56–58 由真实链路脚本产出，脚本无 setState 注入终态（且已入指纹锁）。
+  8. 黄金截图 56–58 由真实链路脚本产出，脚本无 setState 注入终态（且已入指纹锁）；
+  9. 数值守护：ΔE(ξ) 非单调时 solve_extent 抛错、求解器诚实降级（reason 前缀
+     `redox non-monotonic:`），不给错误根；
+  10. 多电对竞争压力（6 电对）：注入 Cu²⁺/Cu⁺ 与 CrO₄²⁻/Cr³⁺ 两个测试电对后，
+      求解收敛（不触预算降级）、6 电对全部入账、投料正序/逆序结果一致。
 
 用法：packages/solver-worker/.venv/bin/python tests/redox/test.py [repo_root]
 """
@@ -209,6 +213,8 @@ def main() -> int:
               f"−8×{conv:.6f}")
         check(abs(float(out_pm["ph"]) - float(out_pm_off["ph"])) > 1.0,
               "关掉质子收支（m=0）时这条 pH 关联会失败")
+        check(rec_pm["protons_exchanged"] < 0 and float(out_pm["ph"]) > float(out_pm_off["ph"]),
+              "交叉断言：质子消耗（<0）必须伴随 pH 上升（报告账与实际来源方向一致）")
         m_pm = species_map(out_pm)
         check(abs(m_pm.get("I2", 0.0) * 1000.0 - conv * 5.0 / 2.0) <= max(0.03 * conv, 0.01),
               f"I₂ 生成应满足电子守恒 5ξ/2：{m_pm.get('I2', 0) * 1000:.4f} vs {conv * 2.5:.4f}")
@@ -262,6 +268,9 @@ def main() -> int:
     out_fe_base = solve(rs, [sub("ferric_chloride", 0.1, 0.1)])
     check(float(out_vc["ph"]) < float(out_fe_base["ph"]),
           f"释放质子应使 pH 低于单独 Fe(III)：{out_fe_base['ph']:.3f} → {out_vc['ph']:.3f}")
+    if rec_vc:
+        check(rec_vc["protons_exchanged"] > 0 and float(out_vc["ph"]) < float(out_fe_base["ph"]),
+              "交叉断言：质子释放（>0）必须伴随 pH 下降（报告账与实际来源方向一致）")
     print(f"[redox] 6 抗坏血酸独立路径：ξ={rec_vc['converted_mmol_per_L']:.2f} mM，"
           f"H⁺释放 {rec_vc['protons_exchanged']:.2f} mM，pH "
           f"{out_fe_base['ph']:.2f}→{out_vc['ph']:.2f}，无碳物种"
@@ -291,7 +300,8 @@ def main() -> int:
     check(script.exists(), "缺 tests/visual-baseline/capture-redox.mjs")
     if script.exists():
         txt = script.read_text(encoding="utf-8")
-        shots = ["56-permanganate-fade.png", "57-iodine-brown.png", "58-fe-redox.png"]
+        shots = ["56-permanganate-fade.png", "57-iodine-brown.png", "58-fe-redox.png",
+                 "59-redox-panel.png"]
         for name in shots:
             check(name in txt, f"截图脚本未产出 {name}")
         check("setState" not in txt,
@@ -301,6 +311,8 @@ def main() -> int:
               "截图脚本不得再依赖时间轴参数（017 瞬时平衡）")
         check("29-redox-ascorbic.png" not in txt,
               "29 号旧时间轴截图应退役（由 56–58 承接）")
+        check("redox-item" in txt and "data-direction" in txt and "redox-scale" in txt,
+              "59 号面板截图必须以真实 DOM 核对物种面板的氧化还原区块（数据属性/电势尺）")
         # 指纹锁：56–58 一旦产出即入 golden-sha256.json，逐张校验存在/字节/哈希
         lock_path = REPO / "tests" / "visual-baseline" / "golden-sha256.json"
         lock = json.loads(lock_path.read_text(encoding="utf-8"))
@@ -319,9 +331,88 @@ def main() -> int:
                     check(sha == arts[name].get("sha256"),
                           f"{name} sha256 不符：{sha[:12]} vs {arts[name].get('sha256', '')[:12]}")
         if not (REPO / "tests" / "visual-baseline" / "29-redox-ascorbic.png").exists():
-            print("[redox] 8 29 号旧截图已退役；56–58 已入指纹锁")
+            print("[redox] 8 29 号旧截图已退役；56–59 已入指纹锁")
         else:
             check(False, "29-redox-ascorbic.png 应退役删除（时间轴口径已作废）")
+
+    # ------------------------------------------------------------ 9 数值守护：非单调 → 降级
+    import math
+    f_nonmono = lambda x: 1.1 - 2.0 * x + 0.5 * math.exp(-((x - 0.625) / 0.03) ** 2)
+    try:
+        electrochem.solve_extent(f_nonmono, 1.0)
+        check(False, "非单调 ΔE(ξ) 应触发 NonMonotonicError（二分假设守护失效）")
+    except electrochem.NonMonotonicError as exc:
+        print(f"[redox] 9 非单调守护触发：{exc}")
+    orig_solve_extent = electrochem.solve_extent
+
+    def _inject_nonmono(*_a, **_k):
+        raise electrochem.NonMonotonicError("injected non-monotonic response")
+
+    electrochem.solve_extent = _inject_nonmono
+    try:
+        out_deg = solve(rs, mix)
+    finally:
+        electrochem.solve_extent = orig_solve_extent
+    check(out_deg.get("outcome") == "degraded",
+          f"非单调响应应走 degraded，实际 outcome={out_deg.get('outcome')}")
+    check(str(out_deg.get("reason") or "").startswith("redox non-monotonic:"),
+          f"降级 reason 应以 redox non-monotonic: 开头，实际 {out_deg.get('reason')!r}")
+    check(solve(rs, mix).get("outcome") != "degraded", "恢复后同一体系应正常求解（降级由注入触发）")
+
+    # ------------------------------------------------------------ 10 多电对竞争压力（6 电对）
+    def _stress_couple(cid, ox, red, el_ox, el_red, ext, n, m, e0):
+        return {
+            "schema_version": "st.redox_couple.v1", "couple_id": cid,
+            "oxidized_species": ox, "reduced_species": red,
+            "path": "aqueous_network", "element": el_ox.split("(")[0],
+            "oxidized_element": el_ox, "reduced_element": el_red,
+            "oxidized_species_coeff": 1, "reduced_species_coeff": 1,
+            "extent_element_mol": ext, "n_electrons": n, "n_protons": m,
+            "E0_V": e0, "E0_ph_basis": 0.0,
+            "source": {"kind": "test", "ref": "tests/redox 压力用例（非内容库签核数据）",
+                       "license": "CC0-1.0", "snapshot_date": "2026-12-20", "sha256": "test"},
+            "review": {"reviewer": "test", "date": "2026-12-20"},
+            "signoff": "signed", "rule_revision": 1, "note": "压力用例临时电对",
+        }
+
+    rs_stress = copy.deepcopy(rs)
+    rs_stress["redox_couples"] = list(rs_stress["redox_couples"]) + [
+        # CrO4²⁻ + 8H⁺ + 3e⁻ → Cr³⁺ + 4H₂O（E°≈+1.35 V）；Cu²⁺ + e⁻ → Cu⁺（E°≈+0.159 V）
+        _stress_couple("CrO4-2/Cr+3", "CrO4-2", "Cr+3", "Cr(6)", "Cr(3)", 1, 3, 8, 1.35),
+        _stress_couple("Cu+2/Cu+", "Cu+2", "Cu+", "Cu(2)", "Cu(1)", 1, 1, 0, 0.159),
+    ]
+    stress_subs = [
+        sub("potassium_permanganate", 0.02, 0.02), sub("potassium_dichromate", 0.05, 0.03),
+        sub("ferric_chloride", 0.1, 0.05), sub("copper_sulfate_pentahydrate", 0.05, 0.05),
+        sub("potassium_iodide", 0.1, 0.08), sub("ascorbic_acid", 0.1, 0.06),
+    ]
+    out_fwd = solve(rs_stress, stress_subs)
+    out_rev = solve(rs_stress, list(reversed(stress_subs)))
+    check(out_fwd.get("outcome") == "solved" and out_rev.get("outcome") == "solved",
+          f"6 电对竞争应收敛（不触预算/轮次降级）：fwd={out_fwd.get('outcome')}/"
+          f"{out_fwd.get('reason')} rev={out_rev.get('outcome')}/{out_rev.get('reason')}")
+    recs_fwd = out_fwd.get("redox") or []
+    recs_rev = out_rev.get("redox") or []
+    check(len(recs_fwd) >= 10, f"6 电对应产出多条平衡记录：{len(recs_fwd)} 条")
+    involved = {r["oxidant_couple"] for r in recs_fwd} | {r["reductant_couple"] for r in recs_fwd}
+    check(len(involved) == 6, f"6 个电对都应参与（入账）：{sorted(involved)}")
+    mn_dh = find_record(out_fwd, "MnO4-/Mn2+", "dehydroascorbate/ascorbate")
+    check(mn_dh is not None and mn_dh["direction"] == "oxidant_reduced"
+          and mn_dh["limit"] == "oxidant_depleted",
+          f"最强氧化剂 MnO₄⁻ 应优先吃掉抗坏血酸并耗尽：{mn_dh}")
+
+    def _sig(out: dict) -> list[tuple]:
+        return sorted((r["oxidant_couple"], r["reductant_couple"], r["direction"], r["limit"],
+                       round(r["converted_mmol_per_L"], 5))
+                      for r in (out.get("redox") or []))
+
+    check(_sig(out_fwd) == _sig(out_rev),
+          "6 电对竞争的结果不得依赖投料顺序（正序 vs 逆序逐条一致）")
+    check(abs(float(out_fwd["ph"]) - float(out_rev["ph"])) < 1e-9,
+          f"正/逆序 pH 应一致：{out_fwd['ph']} vs {out_rev['ph']}")
+    print(f"[redox] 10 6 电对竞争：records={len(recs_fwd)}，involved={len(involved)}，"
+          f"pH={float(out_fwd['ph']):.4f}，正序/逆序一致；MnO₄⁻→抗坏血酸 ξ="
+          f"{mn_dh['converted_mmol_per_L']:.3f} mM（耗尽）" if mn_dh else "[redox] 10 缺记录")
 
     if errors:
         print(f"\n[redox] 失败 {len(errors)} 项")

@@ -12,7 +12,7 @@
 
 现有 `reaction_rule.redox` 把 `oxidant → product`、电子数、速率常数写死在每条规则里（`_redox_transfer`），加一个反应就写一条规则——这是规则清单，不是生成论。
 
-因此把**电对（半反应 + 标准电极电势 E°）**升为数据原语：每个电对是一条数据（氧化态/还原态物种、电子数 n、质子数 m、E°、来源签核），求解器按各电对的条件电势判定「谁氧化谁」与反应限度。**加一个反应 = 加一条电对数据，不改求解器代码**；任意两电对相遇都能算，这是「底层规则舞台让现象自己长出来」的确切含义。
+因此把**电对（半反应 + 标准电极电势 E°）**升为数据原语：每个电对是一条数据（氧化态/还原态物种、电子数 n、质子数 m、E°、来源签核），求解器按各电对的条件电势判定「谁氧化谁」与反应限度。**加一个反应 = 加一条电对数据，不改求解器代码**；已签核电对集合内任意两电对相遇都能算（ΔE 单调性由 `solve_extent` 显式守护，越界诚实降级），这是「底层规则舞台让现象自己长出来」的确切含义。
 
 只把现象当涌现验证项：褪色/变色由求解出的物种浓度经既有 Beer–Lambert 管线派生，禁止为「银镜」「斐林」等特定现象写专用规则或特判——无论多好玩。换一组物质即失效的规则，与写死数值同根。
 
@@ -52,3 +52,22 @@
 
 反应时间性同条定口径：017 起 redox 一律按**瞬时平衡**结算——在 `[0, max_extent]` 上每个试探点用 PHREEQC 实测活度与最终 pH 重算 ΔE，二分求 `ΔE → 0`（容差 1e-4 V）；`ΔE(max_extent) > 容差` 判反应物耗尽（`oxidant_depleted` / `reductant_depleted`）。没有 `elapsed_s` / `fraction` / `reaction_time_s` 时间轴：前端与网关不再传反应时间，进程内没有 redox 定时推进；spec-015 的 29 号时间轴截图退役，由 56–58 三张「同体积对照杯 vs 反应杯」的瞬时平衡图承接。
 
+
+<a id="D-017-14"></a>
+### D-017-14 ΔE 单调性显式守护；多电对竞争预算按电对数放大
+
+能斯特平衡假设 `ΔE(ξ)` 随反应进度单调下降；真实活度非理想、多电对逐轮推进时可能叠出局部回升，二分求根在此前提下不可信。因此 `solve_extent` 对每个已探测样本做单调核验（`MONOTONIC_TOL_V = 1e-5 V`；新点相对任一样本回升越界即抛 `electrochem.NonMonotonicError`，消息带两样本 ξ 与 ΔE），求解器捕获后走 `_empty_outcome(..., "degraded", confidence=0.4, reason="redox non-monotonic: …")`，不把不可信根当 `equilibrium` 写出去。
+
+多电对同场竞争按 ΔE 降序逐对贪心推进（片内不解全耦合网络）：轮次与试探预算随在场电对数线性放大——`max_rounds = max(8, 3·N)`、`trial_budget = max(120, 60·N)`（`_REDOX_ROUNDS_PER_COUPLE=3`、`_REDOX_BUDGET_PER_COUPLE=60`），超限仍走 `redox budget:` 降级。实测 6 电对同场（MnO₄⁻、CrO₄²⁻、Fe³⁺、Cu²⁺、I₂、抗坏血酸）两向投料序均 `solved`：15 条 redox 记录、6 电对全参与、正逆序逐项一致、pH 差 <1e-9；全耦合竞争仍登记为边界，不在本片。
+
+<a id="D-017-15"></a>
+### D-017-15 溶液材质不用 transmission、不混白；透光改由 opacity 表达
+
+017 视觉验收实测：求解色 `[187,0,146]`（紫红）被渲染成 `(173,156,166)`（饱和 0.10，淡粉）——两处根因叠加：① 线性工作空间 `lerp(WHITE, 0.1/0.32)` 把零通道从 0 抬到 sRGB≈0.35；② Three.js 的 transmissive 管线在内腔体几何上把背景采样叠回体色（消融实验：只关 transmission 即恢复 `(177,55,147)`、饱和 0.69）。故 `solutionMaterial` / `vessel.applyState` 规定：`color`/`attenuationColor` 直接取求解色（**不混白**）、`transmission 0`、`toneMapped false`；`clearcoat 0.18`、`specularIntensity 0.6`、`envMapIntensity 0.35`。透光由透明度表达：`clearTransmission = 0.62·10^(−0.15·A_max)`，`opacity = clamp(1 − clearTransmission·(1−turbidity), 0.35, 0.97)`；液面 `transmission 0`、`opacity = clamp(liquid.opacity + 0.12, 0.42, 0.97)`；收藏瓶装饰液同步 `opacity 0.55`、`transmission 0`；漏斗液与水槽固定水体同口径（`transmission 0`，opacity 保留 0.72/0.5）。实测渲染色：56 左 `(176,64,146)`（目标 `[187,0,146]`，色相差 3°、饱和 1.00→0.63）、57 右 `(214,141,77)`（目标 `[247,132,45]`，差 2°）、58 左 `(203,145,93)`（目标 `[232,148,78]`，差 1°）；剩余饱和度差来自 ACES 色调映射与玻璃叠加层，不许靠抬 opacity 换饱和（会把液体画成颜料柱）。
+
+<a id="D-017-16"></a>
+### D-017-16 求解结果必须可观察：氧化还原面板区块 + 取用后自动聚焦
+
+`redox[]` 原先只在出口里、前端零消费——算出来玩家看不见等于没算。因此映射原值透传：`PanelData.redox: RedoxRow[]`（`fromSpeciation` 直拷 9 个字段，不二次计算），物种面板在「物种分布」前设「氧化还原 · 电对条件电势（能斯特，vs SHE）」区块：每行电对、方向、限度、转化量 ξ（mmol/L）、净质子交换（mmol/L）与 `PotentialScale` 电势尺（E_red / E_ox / ΔE 刻度与间距）；空态明说本溶液无在场电对。门禁：`tests/web-ui` 校验 `fromSpeciation` 直传 + 组件消费 9 条断言；59 号截图落图前以 DOM 断言读 `.redox-item` 的 `data-*` 与文案、`.redox-scale` 的 `aria-label`。
+
+取用层同步补自动聚焦：`placeFromShelf` 设置 `autoFocus`（`y_mm = max(65, itemH·0.52)`、`zoom = clamp(260/max(110,itemH), 1.4, 2.2)`、seq 自增），`BenchScene` 经 `stage.focusItem` 调 `debugView`——放置后近景可读（默认视口烧杯仅约 60×90 px）；黄金截图相机与玩家同一路径（`view(2.4)`）。

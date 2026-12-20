@@ -27,6 +27,13 @@ NERNST_SLOPE_25C = R_J_MOL_K * T_REF_K * math.log(10.0) / F_C_MOL
 ACTIVITY_FLOOR = 1e-12
 # ΔE 数值容差（V）：低于此视为推进到了 ΔE→0 的平衡限度。
 DELTA_E_TOL_V = 1e-4
+# 单调性守护的噪声容差（V）：二分求根假设 ΔE 随 ξ 单调递减；允许 PHREEQC 求解噪声，
+# 但任一样本点出现超过该容差的回升就判假设失效并诚实降级，不给错误根。
+MONOTONIC_TOL_V = 1e-5
+
+
+class NonMonotonicError(ValueError):
+    """ΔE(ξ) 在采样点间回升：单调递减假设不成立，二分结果不可信（D-017-14）。"""
 
 
 def nernst_slope(temperature_K: float = T_REF_K) -> float:
@@ -117,26 +124,44 @@ def protons_exchanged(couple_ox: dict[str, Any], couple_red: dict[str, Any],
 def solve_extent(evaluate: Callable[[float], float], max_extent: float,
                  *, tol_v: float = DELTA_E_TOL_V,
                  max_iterations: int = 60) -> tuple[float, str]:
-    """在 [0, max_extent] 上求 ΔE(ξ)=0；ΔE 随 ξ 单调递减。
+    """在 [0, max_extent] 上求 ΔE(ξ)=0；依赖 ΔE 随 ξ 单调递减，并对此有显式守护。
 
     返回 (extent, limit)：
       - ΔE(0) ≤ 0            → (0, "none")       无自发方向
       - ΔE(max_extent) > tol → (max_extent, "depleted") 反应物耗尽（调用方区分哪一侧）
       - 否则二分到 ΔE≈0      → (extent, "equilibrium")
+
+    任一样本点出现超过 `MONOTONIC_TOL_V` 的回升 → 抛 `NonMonotonicError`（调用方降级）。
     """
     max_extent = max(0.0, float(max_extent))
     if max_extent <= 0.0:
         return 0.0, "none"
-    d0 = float(evaluate(0.0))
+
+    # 采样账：每对 (ξ, ΔE) 互相核验单调性（向后一点不应更高、向前一点不应更低）。
+    samples: list[tuple[float, float]] = []
+
+    def probe(x: float) -> float:
+        v = float(evaluate(x))
+        for x1, v1 in samples:
+            if abs(x - x1) <= 1e-15:
+                continue
+            if (x > x1 and v > v1 + MONOTONIC_TOL_V) or (x < x1 and v < v1 - MONOTONIC_TOL_V):
+                raise NonMonotonicError(
+                    f"ΔE non-monotonic between ξ={x1:.6g} ({v1:.6g} V) "
+                    f"and ξ={x:.6g} ({v:.6g} V)")
+        samples.append((x, v))
+        return v
+
+    d0 = probe(0.0)
     if d0 <= 0.0:
         return 0.0, "none"
-    dmax = float(evaluate(max_extent))
+    dmax = probe(max_extent)
     if dmax > tol_v:
         return max_extent, "depleted"
     lo, hi = 0.0, max_extent
     for _ in range(max_iterations):
         mid = 0.5 * (lo + hi)
-        dm = float(evaluate(mid))
+        dm = probe(mid)
         if abs(dm) <= tol_v or (hi - lo) <= max(1e-12, max_extent * 1e-9):
             return mid, "equilibrium"
         if dm > 0.0:

@@ -8,7 +8,8 @@
  *
  * 运行：packages/gateway/node_modules/.bin/tsx tests/web-ui/test.mjs
  */
-import { usageHintOf, useLab } from "../../packages/web-ui/src/lab.ts";
+import { readFileSync } from "node:fs";
+import { fromSpeciation, usageHintOf, useLab } from "../../packages/web-ui/src/lab.ts";
 
 let pass = 0;
 const failures = [];
@@ -93,6 +94,54 @@ const bulk = {
 check("指示剂给出「用滴管逐滴」提示", /滴管/.test(usageHintOf(indicator) ?? ""), usageHintOf(indicator) ?? "null");
 check("普通试剂不出现该提示", usageHintOf(bulk) === null, String(usageHintOf(bulk)));
 check("空/无 reagent 的器材不报错", usageHintOf(null) === null && usageHintOf({ ...VESSEL }) === null);
+
+/* ---------------- 3. 017 氧化还原：求解出口 → 面板视图模型 → 渲染消费 ---------------- */
+
+const specWithRedox = {
+  schema_version: "st.solution_speciation.v1",
+  speciation_id: "sp-redox-1",
+  container_id: "v1",
+  species: [],
+  ph: 1.31,
+  ionic_strength: 0.12,
+  outcome: "solved",
+  redox: [{
+    oxidant_couple: "Fe3+/Fe2+", reductant_couple: "dehydroascorbate/ascorbate",
+    E_ox: 0.72, E_red: 0.31, delta_E: 0.41, direction: "oxidant_reduced",
+    limit: "equilibrium", converted_mmol_per_L: 62.495, protons_exchanged: 62.495,
+  }, {
+    oxidant_couple: "MnO4-/Mn2+", reductant_couple: "I2/I-",
+    E_ox: 1.22, E_red: 1.22, delta_E: -0.0001, direction: "none",
+    limit: "none", converted_mmol_per_L: 0, protons_exchanged: 0,
+  }],
+};
+const redoxPanel = fromSpeciation(specWithRedox);
+check("redox[] 全量映射进 PanelData（条数一致）", redoxPanel.redox.length === 2, `n=${redoxPanel.redox.length}`);
+const r0 = redoxPanel.redox[0];
+check("redox 字段原值直传：电对/电势/方向/限度/转化量/质子",
+  r0.oxidantCouple === "Fe3+/Fe2+" && r0.reductantCouple === "dehydroascorbate/ascorbate"
+  && r0.eOx === 0.72 && r0.eRed === 0.31 && r0.deltaE === 0.41
+  && r0.direction === "oxidant_reduced" && r0.limit === "equilibrium"
+  && r0.convertedMmolPerL === 62.495 && r0.protonsExchanged === 62.495,
+  JSON.stringify(r0));
+check("无 redox 字段的旧出口安全退化为空数组",
+  Array.isArray(fromSpeciation({ ...specWithRedox, redox: undefined }).redox)
+  && fromSpeciation({ ...specWithRedox, redox: undefined }).redox.length === 0);
+
+const panelSrc = readFileSync(new URL("../../packages/web-ui/src/SpeciesPanel.tsx", import.meta.url), "utf8");
+for (const [name, needle] of [
+  ["区块容器（.redox-list）", "redox-list"],
+  ["两条条件电势读数（E_ox / E_red）", "E_ox "],
+  ["电势差（ΔE）", "ΔE "],
+  ["方向中文标签（氧化剂被还原 / 不反应）", "氧化剂被还原"],
+  ["限度中文标签（耗尽）", "oxidant_depleted"],
+  ["转化量（ξ, mmol/L）", "转化量 ξ"],
+  ["质子交换语义（释放/消耗）", "净质子交换"],
+  ["数据属性供门禁核对（方向/限度）", "data-direction"],
+  ["电势尺无障碍标签", "条件电势尺"],
+]) {
+  check(`SpeciesPanel 渲染消费：${name}`, panelSrc.includes(needle));
+}
 
 /* ---------------- 汇总 ---------------- */
 

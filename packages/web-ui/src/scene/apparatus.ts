@@ -540,7 +540,8 @@ export class ApparatusObject extends ToolBase {
     // 浑浊液：乳白半透明。真正的颜色仍由求解给容器里的液体，这里只表示「漏斗里有东西」
     const mat = new MeshPhysicalMaterial({
       color: new Color("#e9e7df"), roughness: 0.25, metalness: 0,
-      transparent: true, opacity: 0.72, transmission: 0.18, thickness: 8,
+      // 液体不用 transmission（D-017-15）：透射队列会把背景叠回体色，统一用 opacity 透光
+      transparent: true, opacity: 0.72, transmission: 0,
       side: DoubleSide, depthWrite: false,
     });
     // 锥斗里的液体是**圆台**不是圆柱：按液面处半径缩放时，直筒会在下半段穿出锥壁，
@@ -573,7 +574,8 @@ export class ApparatusObject extends ToolBase {
     this.troughInner = { w: w - wall * 2, d: d - wall * 2, h: h - wall - 1, wall };
     const mat = new MeshPhysicalMaterial({
       color: new Color("#cfe6ee"), roughness: 0.05, metalness: 0,
-      transparent: true, opacity: 0.5, transmission: 0.35, thickness: 20,
+      // 同上：固定水体与求解溶液同一透光口径（D-017-15）
+      transparent: true, opacity: 0.5, transmission: 0,
       side: DoubleSide, depthWrite: false,
     });
     const body = new Mesh(new BoxGeometry(this.troughInner.w - 1, 1, this.troughInner.d - 1).translate(0, 0.5, 0), mat);

@@ -62,9 +62,29 @@ export interface PanelData {
   species: SpeciesRow[];
   hiddenReactions: string[];
   phenomena: PhenomenonDirective[];
+  /**
+   * 017：氧化还原电对瞬时平衡记录（求解出口 `solution_speciation.redox[]` 原值直传）。
+   * 数值零加工；方向/限度/转化量/质子收支全部由求解器按能斯特与守恒算出。
+   */
+  redox: RedoxRow[];
   timestampMs?: number;
   speciationId?: string;
   rulesetVersion?: string;
+}
+
+/** 一条电对相遇的瞬时平衡记录（`RedoxRow` 与协议 `redox[]` 一一对应）。 */
+export interface RedoxRow {
+  oxidantCouple: string;
+  reductantCouple: string;
+  eOx: number;
+  eRed: number;
+  deltaE: number;
+  direction: string;
+  limit: string;
+  /** 按 oxidant_couple 半反应式书写的反应进度 ξ（mmol/L） */
+  convertedMmolPerL: number;
+  /** 净质子交换（mmol/L，释放为正、消耗为负），半反应计量账而非游离 H⁺ 浓度差 */
+  protonsExchanged: number;
 }
 
 export function fromSpeciation(spec: SolutionSpeciation): PanelData {
@@ -87,6 +107,17 @@ export function fromSpeciation(spec: SolutionSpeciation): PanelData {
     })),
     hiddenReactions: spec.hidden_reactions ?? [],
     phenomena: [],
+    redox: (spec.redox ?? []).map((r) => ({
+      oxidantCouple: r.oxidant_couple,
+      reductantCouple: r.reductant_couple,
+      eOx: r.E_ox,
+      eRed: r.E_red,
+      deltaE: r.delta_E,
+      direction: r.direction,
+      limit: r.limit,
+      convertedMmolPerL: r.converted_mmol_per_L,
+      protonsExchanged: r.protons_exchanged,
+    })),
     timestampMs: spec.timestamp_ms,
     speciationId: spec.speciation_id,
     rulesetVersion: spec.ruleset_version,
@@ -438,6 +469,11 @@ export interface LabState {
 
   items: BenchItem[];
   selectedId: string | null;
+  /**
+   * 017 返修（P1-3 默认取景）：放入器材后的一次自动聚焦请求（场景层消费，不进求解）。
+   * `seq` 递增保证「同一位置再放一件」也能触发；清台归零。
+   */
+  autoFocus: { x_mm: number; y_mm: number; zoom: number; seq: number } | null;
   hoverId: string | null;
   mode: BenchMode;
   nearby: NearbyAction | null;
@@ -1730,7 +1766,7 @@ export const useLab = create<LabState>((set, get) => ({
     }
   },
 
-  items: [], selectedId: null, hoverId: null, mode: "idle", nearby: null,
+  items: [], selectedId: null, autoFocus: null, hoverId: null, mode: "idle", nearby: null,
   favorites: loadFavorites(),
   standUpRequest: null,
   clockPaused: false,
@@ -1949,8 +1985,18 @@ export const useLab = create<LabState>((set, get) => ({
         };
       }
     }
-    set({ items: [...items, item], selectedId: item.instance_id, mode: "dragging",
-      drag: { instanceId: item.instance_id, x_mm: item.x_mm, z_mm: item.z_mm, valid: true } });
+    // 自动聚焦：把新放入的这件拉到玩家常用近景（默认全景 zoom=1 下烧杯只有约 60×90 px）。
+    // 高度越大倍率越低，小件不低于 1.4×、上限 2.2×；只改相机，不改任何物理/化学状态。
+    const itemH = item.kind === "heater" ? 130 : shapeOf(item).height_mm;
+    const focusZoom = Math.max(1.4, Math.min(2.2, 260 / Math.max(110, itemH)));
+    set({
+      items: [...items, item], selectedId: item.instance_id, mode: "dragging",
+      autoFocus: {
+        x_mm: item.x_mm, y_mm: Math.max(65, itemH * 0.52), zoom: focusZoom,
+        seq: (get().autoFocus?.seq ?? 0) + 1,
+      },
+      drag: { instanceId: item.instance_id, x_mm: item.x_mm, z_mm: item.z_mm, valid: true },
+    });
     subscribeContainer(item.instance_id);
     void get().reportOp("place", { target_instance_id: item.instance_id, payload: { position_mm: { x: item.x_mm, z: item.z_mm } } });
     return item.instance_id;

@@ -3,7 +3,9 @@
  *
  * 为什么单独一道门禁（规格 P1-1）：上一轮的状态断言只查「属性是否设置」，
  * 截图又在 2.16× / 1.4× 放大下采集，于是「测试通过、玩家看不见」。
- * 这里全部在 **1600×1000、zoom = 1（不调 debugView）** 下取真实像素：
+ * 这里全部在 **1600×1000、zoom = 1** 下取真实像素。017 返修起 `placeFromShelf`
+ * 带自动聚焦（D-017-16，放置后相机拉近）；本门禁考的是默认视口这个最严苛基准，
+ * 故放置后显式复位到默认机位再取证（不是靠放置前的机位状态）。
  *
  *   1. 描边对比度：在 selBars 实测屏幕坐标上扫描边带，相对相邻背景的 WCAG 对比度 ≥ 4.5:1，
  *      且描边像素不是被线稿后处理压成近黑（HSV V ≥ 0.25），并与 ink 令牌有色差。
@@ -84,10 +86,12 @@ const vid = await page.evaluate(() => {
   return id;
 });
 await page.waitForTimeout(1600);
+await page.evaluate(() => window.__stStage.debugView(1, { x: 0, y: 96, z: 0 }));
+await page.waitForTimeout(500);
 
-// 默认视口：**不调用 debugView**，zoom 必须还停在 1
+// 默认视口基准：复位后 zoom 必须为 1（不放大）
 const zoom = await page.evaluate(() => window.__stStage.getZoom());
-ok(zoom === 1, `取景为默认视口（1600×1000、zoom=${zoom}，未调用 debugView 放大）`);
+ok(zoom === 1, `取景为默认视口（1600×1000、zoom=${zoom}，复位后不放大）`);
 
 await page.evaluate(() => window.__stLab.setState({ selectedId: null }));
 await page.waitForTimeout(600);

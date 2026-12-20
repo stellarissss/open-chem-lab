@@ -2527,6 +2527,14 @@ export class LabStage {
     this.updateCamera();
   }
 
+  /**
+   * 放入器材后的自动聚焦（017 返修 P1-3）：把该件移到画面中心并切到常用近景倍率。
+   * 与 debugView 同一套 pan 限界，玩家仍可随时滚轮缩放/拖动平移。
+   */
+  focusItem(xMm: number, yMm: number, zoom = 2): void {
+    this.debugView(zoom, { x: xMm, y: yMm, z: 0 });
+  }
+
   /** 调试：货架试剂组的子对象清单。 */
   debugReagentChildren(): Array<{ type: string; count: number; pos: number[]; geo: string }> {
     const g = this.bench.group.children[2];

@@ -216,7 +216,7 @@ export class VesselObject {
     this.capGroup.rotation.order = "ZYX";
     this.model.add(this.capGroup);
     this.capMaterial = solutionMaterial(new Color("#e8eef0"), {});
-    this.capMaterial.transmission = 0.5;
+    this.capMaterial.transmission = 0;
     this.capMaterial.roughness = 0.08;
     this.capMaterial.thickness = 1;
     this.capMaterial.clippingPlanes = [];
@@ -298,9 +298,9 @@ export class VesselObject {
         color: new Color("#ffffff"),
         roughness: 0.22,
         metalness: 0.02,
-        // 晶体长在杯底、泡在母液里。液体是 transmission 材质（transmissive 队列，
-        // 在 opaque 之后渲染），纯不透明晶体会被整杯液体整片盖住——杯底什么都不剩。
-        // 走 transparent 队列 + renderOrder 4，与 014 沉降层同一手法（04 §五「沉降层不得被液体遮挡」）。
+        // 晶体长在杯底、泡在母液里。液体走 transparent 队列，纯不透明晶体会被整杯液体
+        // 整片盖住——杯底什么都不剩。走 transparent 队列 + renderOrder 4（在液体之后绘制），
+        // 与 014 沉降层同一手法（04 §五「沉降层不得被液体遮挡」）。
         // opacity 保持 1：晶体本身不透明，靠队列顺序拿到「液体之后」的绘制权，
         // 内部实例之间仍由 depthTest/depthWrite 正确互相遮挡。
         transparent: true,
@@ -343,7 +343,7 @@ export class VesselObject {
     this.sediment.visible = false;
     this.sediment.receiveShadow = true;
     this.sediment.castShadow = false;
-    // 层在液体里面：液体是不透明体（transmission 近似），开后绘制+关深度测试，
+    // 层在液体里面：液体是透明体色（现不用 transmission，opacity 按吸光度），开后绘制+关深度测试，
     // 否则「看得见的沉降层」会被液体前表面整片遮住，只剩一句「已沉降」的读数。
     this.sediment.renderOrder = 4;
     (this.sediment.material as MeshStandardMaterial).depthTest = false;
@@ -921,31 +921,27 @@ export class VesselObject {
       // 不是"酱油"）。这是散射的表现层近似，不改「是哪个相」——相仍由固相卡颜色给定。
       c.lerp(WHITE, Math.min(0.12, turbidity * 0.12));
     }
-    this.liquidMaterial.color.copy(c).lerp(WHITE, 0.1);
+    // 体色原样取求解色（不再向白 lerp 0.1：线性空间混白会把深色通道抬成粉彩）。
+    this.liquidMaterial.color.copy(c);
     this.liquidMaterial.attenuationColor.copy(c);
-    // 体色浓度：染料越被摊薄，液体越淡——靠**吸收距离**表达，不靠不透明度。
-    // 清液几乎完全透光（能看见后面的器壁/刻度），浑浊体系才降低透光率。
-    const fill = Math.min(1, volumeMl / this.shape.capacity_mL);
-    const dye = color ? Math.min(1, alpha * (0.55 + fill * 0.45)) : 0;
-    // 2 g/L 絮体已经是"看不见对面"的悬浊液：高浑浊区不许再透光，否则读成"深色溶液"。
-    // 清液的透光率跟着**吸光度**走：A≈0 能看见后墙，A>5 基本看不见（真实的一杯浓高锰酸钾）。
-    // 固定 0.62 会把米色后墙采上来，紫红被拉成玫红——颜色对、观感不对，根因在这里。
+    // 透光比例（017 视觉返修）：不用 transmission（transmissive 管线把背景叠回体色、
+    // 把求解色洗淡），改由 alpha 透射表达——稀溶液能看见后墙，浓溶液几乎不透光：
+    // 透光率 = 0.62·10^(−0.15·A_max)，opacity = 1 − 透光率（A≈0 → 0.38；A=7.5 → 0.955）。
+    // 2 g/L 絮体已经是"看不见对面"的悬浊液：高浑浊区不透明（0.5+0.46·t）。
     const absorb = visual?.absorbance ?? 0;
     const clearTransmission = 0.62 * Math.pow(10, -0.15 * Math.max(0, absorb));
-    this.liquidMaterial.transmission = turbidity > 0.35 ? 0.06 : clearTransmission * (1 - turbidity);
+    const clearOpacity = Math.max(0.35, Math.min(0.97, 1 - clearTransmission * (1 - turbidity)));
+    this.liquidMaterial.transmission = 0;
     this.liquidMaterial.opacity = turbidity > 0.35
-      ? Math.min(0.96, 0.5 + turbidity * 0.46) : 0.96;
-    this.liquidMaterial.attenuationDistance = 30 + (1 - dye) * 240;
-    this.liquidMaterial.thickness = 8;
+      ? Math.min(0.96, 0.5 + turbidity * 0.46) : clearOpacity;
     this.liquidMaterial.roughness = 0.06 + turbidity * 0.5;
-
-    this.capMaterial.color.copy(c).lerp(WHITE, 0.32);
+    // 液面不再向白 lerp 0.32（线性空间里那是把紫红液面刷成淡粉的元凶）：
+    // 液面高光由镜面反射给出，体色仍是求解色。
+    this.capMaterial.color.copy(c);
     this.capMaterial.attenuationColor.copy(c);
-    // 液面的透射率必须跟本体一起收：浑浊时液面仍是 0.5 的透射，会把液下的暗背景采上来，
-    // 乳白悬浊液顶上糊成一块「灰盖子」——真实的一杯牛奶，液面是亮白的。
-    this.capMaterial.transmission = turbidity > 0.35 ? 0.08 : 0.5;
-    // 液面是水的「镜子」：本体几乎透明，但液面反光明显，这是真实玻璃杯里水的识别特征
-    this.capMaterial.opacity = Math.max(0.42, Math.min(0.95, this.liquidMaterial.opacity + 0.28));
+    // 液面与本体同一吸光度口径（深液浅面 → 一起收），同样不使用 transmission。
+    this.capMaterial.transmission = 0;
+    this.capMaterial.opacity = Math.max(0.42, Math.min(0.97, this.liquidMaterial.opacity + 0.12));
     this.capMaterial.roughness = color ? 0.12 : 0.04;
 
     // 受热区微亮（表现层近似；温度本身来自求解）

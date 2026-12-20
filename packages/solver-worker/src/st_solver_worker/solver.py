@@ -585,10 +585,13 @@ def independent_redox_compounds(ruleset: dict[str, Any]) -> set[str]:
 _REDOX_PRESENT_MMOL = 1e-6
 # 低于该净转化（mmol/L）按「无显著反应」出口，避免活度下限造成的天文数字小根被当成反应。
 _REDOX_SIGNIFICANT_MMOL = 1e-6
-# 一对相遇的多轮上限（多种电对竞争时逐对推进）
+# 一对相遇的多轮上限（多种电对竞争时逐对推进）；下限 8，电对更多时按 3×电对数放大。
 _REDOX_MAX_ROUNDS = 8
 # 一次 solve 内 PHREEQC 试探求解上限（每轮二分 ~15-25 次）：超限按收敛失败降级，不挂死。
+# 120 为 4 电对基线；电对更多时按 60×电对数放大（6 对=360），保证多电对竞争能收敛。
 _REDOX_SOLVE_BUDGET = 120
+_REDOX_BUDGET_PER_COUPLE = 60
+_REDOX_ROUNDS_PER_COUPLE = 3
 
 
 def _independent_amounts(substances: list[dict[str, Any]],
@@ -687,7 +690,8 @@ def _redox_equilibrium(system: dict[str, Any], totals: dict[str, float],
          （每个试探点都重新跑 PHREEQC 平衡拿真实活度/pH，不用理想近似），
          若到上限仍 ΔE>0 则该反应物耗尽；电子守恒换算另一电对的进度；
       4. 按半反应系数同步改元素总量（同一元素在价态键间转移；独立有机电对不碰元素账），
-         质子交换按 m_H·ξ 结算进报告（pH 变化由 PHREEQC 电荷平衡/质子收支给出）；
+         质子交换按 m_H·ξ 结算进报告（`protons_exchanged` 是半反应计量账，释放为正/消耗为负，
+         不是游离 H⁺ 浓度差；pH 变化由 PHREEQC 电荷平衡对实际总量求解给出，方向与符号一致）；
       5. 多电对竞争时逐对推进并重算，直到没有 ΔE>0 的可反应对或达到轮次上限。
 
     返回 (redox 出口记录列表, 更新后的 totals)。
@@ -695,6 +699,8 @@ def _redox_equilibrium(system: dict[str, Any], totals: dict[str, float],
     couples = signed_redox_couples(ruleset)
     if not couples:
         return [], totals
+    max_rounds = max(_REDOX_MAX_ROUNDS, _REDOX_ROUNDS_PER_COUPLE * len(couples))
+    trial_budget = max(_REDOX_SOLVE_BUDGET, _REDOX_BUDGET_PER_COUPLE * len(couples))
     indep_amounts = _independent_amounts(system.get("substances") or [], total_volume_L)
     # 每个独立有机还原态化合物一份显式物料：还原态（化合物）/ 氧化态（虚拟产物）。
     # 只在本次 solve 内随多轮竞争递减（求解器无状态，输入不因求解而改写）。
@@ -717,8 +723,8 @@ def _redox_equilibrium(system: dict[str, Any], totals: dict[str, float],
         if cached is not None:
             return cached
         solve_count += 1
-        if solve_count > _REDOX_SOLVE_BUDGET:
-            raise _RedoxBudgetError(f"redox trial solves exceed budget {_REDOX_SOLVE_BUDGET}")
+        if solve_count > trial_budget:
+            raise _RedoxBudgetError(f"redox trial solves exceed budget {trial_budget}")
         snap, _mol, _si, _rel, _ph0 = _run_engine_bootstrap(
             t, temp_C, root, solute_mass_per_L)
         snap_cache[key] = snap
@@ -730,7 +736,7 @@ def _redox_equilibrium(system: dict[str, Any], totals: dict[str, float],
             out[k] = max(0.0, float(out.get(k, 0.0) or 0.0) + float(dv))
         return out
 
-    for _round in range(_REDOX_MAX_ROUNDS + 1):
+    for _round in range(max_rounds + 1):
         # 1) 本轮候选对：氧化态在场 × 还原态在场的不同电对（A 氧化剂 → B 还原剂）
         states: dict[str, tuple[bool, bool, float, float]] = {}
         for c in couples:
@@ -1233,6 +1239,9 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     except _RedoxBudgetError as exc:
         return _empty_outcome(container_id, ruleset_version, "degraded",
                               confidence=0.4, reason=f"redox budget: {exc}")
+    except electrochem.NonMonotonicError as exc:
+        return _empty_outcome(container_id, ruleset_version, "degraded",
+                              confidence=0.4, reason=f"redox non-monotonic: {exc}")
     except Exception as exc:  # 试探求解不收敛 → 诚实降级
         return _empty_outcome(container_id, ruleset_version, "degraded",
                               confidence=0.4, reason=f"redox non-convergence: {exc}")

@@ -152,7 +152,7 @@ export interface SolutionSpeciation {
      */
     converted_mmol_per_L: number;
     /**
-     * 净质子交换 mmol/L（释放为正、消耗为负），按各半反应 m_H·ξ 结算，进 pH 与元素总量账
+     * 半反应计量净质子转移量 mmol/L：按各半反应 m_H·ξ 结算（ξ_red·m_red − ξ_ox·m_ox），释放为正、消耗为负。它是化学计量账，不是溶液游离 H⁺ 浓度差（后者由 pH 给出；弱酸/水解放缓时两者量级可差数量级）
      */
     protons_exchanged: number;
   }[];
