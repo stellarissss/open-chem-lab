@@ -120,7 +120,7 @@ def experiment_selfcheck() -> int:
     d = [x for x in s2_benchmarks() if x.id == "S2-hardcoded-purity"][0]
     with ShadowRepo() as sh:
         assert d.apply(sh)
-        # 故意用一个不会红的门禁（heldout 与该缺陷无关）→ 应判未检出
+        # 故意用一个不会红的门禁（metamorphic 与该缺陷无关）→ 应判未检出
         r = sh.run_gate("tests/gates/metamorphic.py")  # metamorphic 不抓 purity 写死
     if r["exit"] == 0:  # 无关门禁对 purity 缺陷绿 → 证明实验能区分「命中/未命中」
         print("[effectiveness] 可证伪自检通过：无关门禁对 purity 缺陷保持绿（判定逻辑可区分命中/未命中）")

@@ -9,7 +9,7 @@ AI 主导开发中最隐蔽的失守路径不是写坏代码，而是「测试�
 
 监控对象（用户裁决：CI 高亮 + 单独审批）
 ----------------------------------------
-敏感文件：阈值配置、黄金截图指纹锁、注册表、held-out 清单、灰度阈值。
+敏感文件：阈值配置、黄金截图指纹锁、注册表、MISF 用例池（关系生成器）、灰度阈值。
 敏感模式：容差放大（0.01→0.1）、断言删除、白名单扩容、excluded 新增。
 
 输入：git diff（默认 HEAD，可用 --base <ref> / --diff <file> 指定）。
@@ -44,7 +44,7 @@ SENSITIVE_PATHS = [
     r"tests/ui/states\.config\.json$",           # 交互态像素阈值
     r"tests/visual-baseline/golden-sha256\.json$",  # 黄金截图指纹锁
     r"tests/gates/registry\.py$",                 # 门禁注册表
-    r"tests/gates/heldout.*\.json$",              # 私有用例清单
+    r"tests/gates/misf\.py$",                     # MISF 用例池（关系生成器，改它=改判定规则）
     r"tests/gates/thresholds\.json$",             # 集中阈值表
     r"tests/gates/experiment/.*baseline.*\.json$",  # 外部基准集
 ]

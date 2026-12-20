@@ -113,13 +113,14 @@ GATES: list[dict[str, Any]] = [
         "protects": ["诚实计算", "数值正确"],
     },
     {
-        "id": "gate-heldout", "name": "私有 held-out 用例", "family": "B", "wave": "W1",
-        "oracle": "O1", "grade": "relevant",
-        "dims": {"scope": "atomic", "trigger": "triggered", "nature": "dynamic",
+        "id": "gate-misf", "name": "MISF 防背题（蜕变不变量+种子化模糊）", "family": "B", "wave": "W1",
+        "oracle": "O2", "grade": "key",
+        "dims": {"scope": "holistic", "trigger": "triggered", "nature": "dynamic",
                  "autonomy": "automated", "temporal": "none"},
-        "rationale": "关键数值保留不进仓库的验收用例，防实现方针对可见测试优化（用户裁决：保留私有）",
-        "selfcheck": None, "script": "tests/gates/heldout.py",
-        "protects": ["数值正确"],
+        "rationale": "替代私有 held-out：判定源是不变量关系而非固定答案，用例由全随机 seed 参数化生成并逐条留痕；"
+                     "针对具体输入写死/特判无法通过随机重抽，防实现方背题（用户裁决：删除 held-out，改用不变量+模糊）",
+        "selfcheck": "misf_selfcheck", "script": "tests/gates/misf.py",
+        "protects": ["数值正确", "涌现", "诚实计算"],
     },
 
     # -------- W2 精神守卫 --------

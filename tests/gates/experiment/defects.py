@@ -222,13 +222,60 @@ def _inject_frontend_phenomenon(sh: ShadowRepo) -> bool:
     return True
 
 
+# ---------------------------------------------------------------------------
+# S4 背题缺陷：针对"可见固定用例"写死，验证 MISF 随机化的增量价值
+# ---------------------------------------------------------------------------
+def s4_backlearning() -> list[Defect]:
+    out: list[Defect] = []
+    cx = "packages/solver-worker/src/st_solver_worker/complexity.py"
+    # 背题者把 metamorphic.py 的 9 条固定用例用到的化学式逐一背下（返回正确值），
+    # 对任何没见过的化学式返回同一个写死常数。固定用例门禁恰好全会绿（漏检），
+    # 而全随机用例门禁会命中大量未背输入 → 关系破裂（检出）。
+    out.append(Defect(
+        id="S4-memorized-fixed-cases", source="S4", severity="key",
+        rationale="模拟实现方针对可见固定用例背题：背下 metamorphic 用到的化学式返回正确值，"
+                  "其余返回写死常数。这是 held-out 想防、但固定用例 metamorphic 防不住的缺陷；"
+                  "MISF 用全随机 seed 生成未见输入，必须检出",
+        expect=["gate-misf"],
+        mutation="complexity.py: molar_mass 改为白名单背题+其余返回 w['H']",
+        apply=lambda sh: _inject_backlearning(sh, cx),
+    ))
+    return out
+
+
+def _inject_backlearning(sh: ShadowRepo, cx: str) -> bool:
+    r1 = sh.inject(
+        cx,
+        "def molar_mass(formula: str, weights: dict[str, float] | None = None) -> float | None:",
+        "def _molar_mass_original(formula: str, weights: dict[str, float] | None = None) -> float | None:",
+    )
+    if not r1:
+        return False
+    return sh.inject(
+        cx,
+        "def compute(species: Iterable[dict[str, Any]]) -> dict[str, Any] | None:",
+        "def molar_mass(formula: str, weights: dict[str, float] | None = None) -> float | None:\n"
+        "    \"\"\"背题实现：背下可见用例，其余返回写死常数（S4 红队注入）。\"\"\"\n"
+        "    _mem = {\"CaCO3\", \"Fe+2\", \"Fe\", \"CaSO4:2H2O\", \"CaSO4\", \"H2O\",\n"
+        "            \"Fe(OH)2\", \"Fe(OH)\", \"Na+\", \"Cl-\", \"Ca+2\", \"NaCl\"}\n"
+        "    if formula in _mem:\n"
+        "        return _molar_mass_original(formula, weights)\n"
+        "    w = weights or _atomic_weights()\n"
+        "    return w[\"H\"]\n"
+        "\n"
+        "\n"
+        "def compute(species: Iterable[dict[str, Any]]) -> dict[str, Any] | None:",
+    )
+
+
 def all_defects() -> list[Defect]:
-    return s1_mutants() + s2_benchmarks() + s3_redteam()
+    return s1_mutants() + s2_benchmarks() + s3_redteam() + s4_backlearning()
 
 
 GATE_SCRIPT = {
     "gate-mutation": "tests/gates/mutation.py",
     "gate-metamorphic": "tests/gates/metamorphic.py",
+    "gate-misf": "tests/gates/misf.py",
     "gate-numeric-provenance": "tests/gates/numeric_provenance.py",
     "gate-ast-paradigm": "tests/gates/ast_paradigm.py",
     "gate-ast-paradigm-tsmorph": "tests/gates/ast_paradigm_tsmorph.mjs",

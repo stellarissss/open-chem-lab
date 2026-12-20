@@ -26,12 +26,22 @@ jobs:
         with:
           node-version: '22'
           cache: pnpm
-      - name: 安装依赖（ts-morph 强版本门禁需要）
+      - name: 安装前端依赖（ts-morph 强版本门禁需要）
         run: pnpm install --frozen-lockfile
+      - name: 安装 uv
+        run: pip install uv==0.10.0
+      - name: 按 lock 安装求解链（MISF full 域的 phreeqpython 稀释不变量需要）
+        working-directory: packages/solver-worker
+        run: uv sync --frozen
       - name: 非针对性有效性实验（独立缺陷源 + 盲测 + 混淆矩阵）
         run: python3 tests/gates/experiment/run.py --verbose
-      - name: 门禁系统统一运行（正式判定 + 可证伪自检）
+      - name: 门禁系统统一运行（正式判定 + 可证伪自检，含 MISF pure 域）
         run: python3 tests/gates/run_all.py
+      - name: MISF 防背题门禁 full 域（solver 稀释不变量，随机 seed × 多轮）
+        run: |
+          PYTHONPATH=packages/solver-worker/src \
+            packages/solver-worker/.venv/bin/python tests/gates/misf.py \
+              --domain full --count 24 --rounds 3 --log-file /tmp/misf-full.log
       - name: 范式红线 AST 精确检测（ts-morph，识别拆拼写死结论量）
         run: |
           node tests/gates/ast_paradigm_tsmorph.mjs --selfcheck

@@ -30,7 +30,7 @@ FORMAL_SCRIPTS = [
     "tests/gates/coverage.py",
     "tests/gates/mutation.py",
     "tests/gates/threshold_guard.py",
-    "tests/gates/heldout.py",
+    "tests/gates/misf.py",
     "tests/gates/emergence.py",
     "tests/gates/numeric_provenance.py",
     "tests/gates/metamorphic.py",
