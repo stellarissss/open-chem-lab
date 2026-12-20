@@ -71,3 +71,10 @@
 `redox[]` 原先只在出口里、前端零消费——算出来玩家看不见等于没算。因此映射原值透传：`PanelData.redox: RedoxRow[]`（`fromSpeciation` 直拷 9 个字段，不二次计算），物种面板在「物种分布」前设「氧化还原 · 电对条件电势（能斯特，vs SHE）」区块：每行电对、方向、限度、转化量 ξ（mmol/L）、净质子交换（mmol/L）与 `PotentialScale` 电势尺（E_red / E_ox / ΔE 刻度与间距）；空态明说本溶液无在场电对。门禁：`tests/web-ui` 校验 `fromSpeciation` 直传 + 组件消费 9 条断言；59 号截图落图前以 DOM 断言读 `.redox-item` 的 `data-*` 与文案、`.redox-scale` 的 `aria-label`。
 
 取用层同步补自动聚焦：`placeFromShelf` 设置 `autoFocus`（`y_mm = max(65, itemH·0.52)`、`zoom = clamp(260/max(110,itemH), 1.4, 2.2)`、seq 自增），`BenchScene` 经 `stage.focusItem` 调 `debugView`——放置后近景可读（默认视口烧杯仅约 60×90 px）；黄金截图相机与玩家同一路径（`view(2.4)`）。
+
+<a id="D-017-17"></a>
+### D-017-17 可观察性须含「排版几何」断言：电势尺标签单行不换行
+
+续跑质量审查发现返修自身引入的 P1：59 号面板截图里电势尺三标签 `E_red 0.773 V / ΔE +0.000 V / E_ox 0.773 V` 的单位「V」全部掉到下一行——根因是通用 `.mono` 自带 `font-size:12px` 覆盖父级 10.5px，三标签自然宽 272px > 窄抽屉内容区 259px，flex 压缩后单位断行。旧 59 号 DOM 断言只核对文本关键词与 `data-*`，9 条 `tests/web-ui` 消费断言也是 `includes()` 静态匹配，均测不出排版缺陷，于是缺陷被截图锁进基线——与项目自己批判的「测试通过、玩家看不见」同类。
+
+修复与防回归两层：① `style.css` 给 `.redox-scale__labels .mono` 显式锁 `font-size:10.5px` + `white-space:nowrap`、容器 `gap:4px`/`align-items:baseline`（实测三标签同一行、高度 12px、不溢出）；② 断言升级为「真实截图 + 布局几何」——`capture-redox.mjs` 59 段落图前用 `getBoundingClientRect()` 断言三标签同一行、单行高度、`nowrap`、容器不溢出，任一不满足即拒拍；`tests/web-ui` 补 CSS nowrap/字号静态断言。**判定原则**：可观察性类需求不能只靠文本/属性断言，必须补真实渲染的几何证据（位置/尺寸/换行/溢出）。59 重拍后连跑感知距离 `dhash=0`、色相 L1=0.0008（无害抖动），但字节差 87 B、哈希不同，故 `bitStable` 由 `true` 诚实降为 `false`；截图锁改动附 `REASON:` 留痕（F3）。

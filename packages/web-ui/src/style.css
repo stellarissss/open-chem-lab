@@ -572,7 +572,12 @@ body { margin: 0; background: #e9ebe4; color: var(--ink); overflow: hidden; }
 .redox-scale__mark { position: absolute; top: -3px; width: 3px; height: 16px; margin-left: -1.5px; border-radius: 2px; }
 .redox-scale__mark--ox { background: #b5522f; box-shadow: 0 0 0 2px rgba(181,82,47,0.16); }
 .redox-scale__mark--red { background: #2f6b4f; box-shadow: 0 0 0 2px rgba(47,107,79,0.16); }
-.redox-scale__labels { display: flex; justify-content: space-between; gap: 6px; margin-top: 5px; font-size: 10.5px; color: #5f5a4e; }
+/* 三标签在窄抽屉（320px，内容区 259px）内并排：必须单行不换行。
+ * 根因：通用 .mono 自带 font-size:12px 会覆盖父级 10.5px，三标签自然宽 272px > 259px，
+ * flex 压缩后单位「V」断到下一行（59 号截图曾把缺陷锁进基线）。
+ * 修复：显式锁 10.5px + nowrap（实测总宽 ≤ 259px、三标签同一行、高度 12px），gap 4px。D-017-17。 */
+.redox-scale__labels { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; margin-top: 5px; font-size: 10.5px; color: #5f5a4e; }
+.redox-scale__labels .mono { font-size: 10.5px; white-space: nowrap; }
 .redox-scale__labels .strong { color: var(--ink); font-weight: 700; }
 .redox-meta { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #3f3b33; }
 .redox-foot { margin: 6px 0 0; line-height: 1.5; }

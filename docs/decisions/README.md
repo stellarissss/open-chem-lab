@@ -85,6 +85,7 @@
 | [`D-017-14`](electrochemistry.md#D-017-14) | ΔE 单调性显式守护；多电对竞争预算按电对数放大 |
 | [`D-017-15`](electrochemistry.md#D-017-15) | 溶液材质不用 transmission、不混白；透光改由 opacity 表达 |
 | [`D-017-16`](electrochemistry.md#D-017-16) | 求解结果必须可观察：氧化还原面板区块 + 取用后自动聚焦 |
+| [`D-017-17`](electrochemistry.md#D-017-17) | 可观察性须含「排版几何」断言：电势尺标签单行不换行 |
 
 ## docs/decisions/filtration.md
 

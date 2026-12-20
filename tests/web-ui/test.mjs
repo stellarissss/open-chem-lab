@@ -143,6 +143,13 @@ for (const [name, needle] of [
   check(`SpeciesPanel 渲染消费：${name}`, panelSrc.includes(needle));
 }
 
+// 续跑质量审查 P1（D-017-17）：电势尺三标签曾在窄抽屉里换行，静态文本断言测不出。
+// 这条样式断言 + capture-redox 59 的真实布局几何断言共同守住「可观察性」。
+const cssSrc = readFileSync(new URL("../../packages/web-ui/src/style.css", import.meta.url), "utf8");
+const scaleLabelRule = cssSrc.match(/\.redox-scale__labels \.mono\s*\{([^}]*)\}/)?.[1] ?? "";
+check("电势尺标签防换行（nowrap）", scaleLabelRule.includes("white-space: nowrap"));
+check("电势尺标签显式字号（覆盖 .mono 12px）", /font-size:\s*10\.5px/.test(scaleLabelRule));
+
 /* ---------------- 汇总 ---------------- */
 
 console.log("");

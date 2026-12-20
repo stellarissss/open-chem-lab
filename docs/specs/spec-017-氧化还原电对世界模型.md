@@ -1,6 +1,6 @@
 # spec-017 · 氧化还原电对世界模型
 
-> **状态**：已完成（2026-12-19；2026-12-20 按外部验收报告返修 P0/P1/P2 全项并复验）。四问裁决已落盘，A–G 七段交付并实测；D 段四对 E° 已签核。
+> **状态**：已完成（2026-12-19；2026-12-20 按外部验收报告返修 P0/P1/P2 全项并复验；同日按续跑质量审查返修 P1「电势尺标签换行」并复验）。四问裁决已落盘，A–G 七段交付并实测；D 段四对 E° 已签核。
 > 范式锚点：生成论 / 涌现主义（`AGENTS.md`、`01-Architecture.md` §一/§八）。仿真主体是**化学世界模型**，现象是涌现后果，不写死。
 
 ## 目标
@@ -78,11 +78,11 @@
 - `56-permanganate-fade.png`：左 KMnO₄ 0.686 mM（A540 7.51，rgb [187,0,146]）vs 右 +FeCl₂ 耗尽 MnO₄⁻（ξ 0.686 mM，protons −5.49 mM，A 2.51，rgb [245,237,215]）。
 - `57-iodine-brown.png`：左 KI 稀释液无色（无颜色指令）vs 右 FeCl₃+KI（I₂ 3.69 mM，A 29.7，rgb [247,132,45]）。
 - `58-fe-redox.png`：左 FeCl₃ 稀释液（Fe³⁺ 18.45 mM，A 40.7，rgb [232,148,78]）vs 右 +抗坏血酸（Fe²⁺ 62.31 mM，ξ 62.50 mM，H⁺ +62.50 mM，A 0.19，rgb [238,243,244]）。
-- **59 号（返修新增）**：`59-redox-panel.png` 物种面板「氧化还原」区块——选中 FeCl₃+KI 反应杯 → 开读数抽屉 → DOM 断言读 `.redox-item`（Fe3+/Fe2+、I2/I-、`data-direction=oxidant_reduced`、`data-limit=equilibrium`、文本含「氧化剂 → 还原剂」「氧化剂被还原」「达平衡限度」「转化量 ξ」「净质子交换」）与 `.redox-scale` 的 `aria-label`（含「条件电势尺」与 E=0.773 V/ΔE 0.000 V）→ 滚到区块标题 → `view(2.4)` 截图；采集时隐藏柜拉手（`.cab__handle`），拍完收起抽屉以免染到后续帧。
-- 56–59 均由真实链路（`placeFromShelf` → `pourTo` 按体积 → `solveContainer`）产出，2026-12-20 随材质返修重拍；56–58 连拍有 1–2 px 级边缘抖动（`bitStable=false`），59 连跑逐位相同（`bitStable=true`），哈希以台账为准。
+- **59 号（返修新增）**：`59-redox-panel.png` 物种面板「氧化还原」区块——选中 FeCl₃+KI 反应杯 → 开读数抽屉 → DOM 断言读 `.redox-item`（Fe3+/Fe2+、I2/I-、`data-direction=oxidant_reduced`、`data-limit=equilibrium`、文本含「氧化剂 → 还原剂」「氧化剂被还原」「达平衡限度」「转化量 ξ」「净质子交换」）与 `.redox-scale` 的 `aria-label`（含「条件电势尺」与 E=0.773 V/ΔE 0.000 V），**并补布局几何断言**（三标签同一行、单行高度、`nowrap`、容器不溢出，`D-017-17`）→ 滚到区块标题 → `view(2.4)` 截图；采集时隐藏柜拉手（`.cab__handle`），拍完收起抽屉以免染到后续帧。
+- 56–59 均由真实链路（`placeFromShelf` → `pourTo` 按体积 → `solveContainer`）产出，2026-12-20 随材质返修重拍、同日随电势尺标签修复（D-017-17）再重拍；56–58 连拍有 1–2 px 级边缘抖动（`bitStable=false`），59 修复后连跑感知距离 `dhash=0`/色相 L1=0.0008（无害抖动）但字节差 87 B、哈希不同，故 `bitStable` 由 `true` 诚实降为 `false`；哈希以台账为准。
 - **渲染真实度（返修实测，`materials.ts`/`vessel.ts` 去 transmission 与不混白后）**：56 左液面平均 `(176,64,146)` vs 求解目标 `[187,0,146]`（色相差 3°、饱和 0.63）；57 右 `(214,141,77)` vs `[247,132,45]`（差 2°、饱和 0.64）；58 左 `(203,145,93)` vs `[232,148,78]`（差 1°、饱和 0.54）；56 右 `(202,192,176)` 低饱和、58 右饱和 0.02 与目标一致。返修前 56 左被洗成 `(173,156,166)`（饱和 0.10）——根因是 `transmission` 管线叠回背景 + 线性空间混白，均按 `D-017-15` 根除。
 
-**其他门禁**：`validate:content`（112 文件含 redox_couple 4）、`validate:db-overlay`、`validate:optics`、`validate:spectra-hash`（14 条）、`validate:fixture`、`validate:golden`、`validate:visual`（58 卡 0 不一致）、`validate:complexity`、`validate:kinetics`（teaching 退役断言改 schema 拒绝）、`paradigm-redline`、`typecheck`、`tests/visual-pipeline`、`repro-check`（18/18）、`tests/web-ui`（22 项）、`docs:check`。
+**其他门禁**：`validate:content`（112 文件含 redox_couple 4）、`validate:db-overlay`、`validate:optics`、`validate:spectra-hash`（14 条）、`validate:fixture`、`validate:golden`、`validate:visual`（58 卡 0 不一致）、`validate:complexity`、`validate:kinetics`（teaching 退役断言改 schema 拒绝）、`paradigm-redline`、`typecheck`、`tests/visual-pipeline`、`repro-check`（18/18）、`tests/web-ui`（24 项）、`docs:check`。
 
 ## 任务拆解（A–F 全部完成）
 
@@ -100,16 +100,19 @@
 
 | 项 | 根因 | 修复 | 验证 |
 |---|---|---|---|
-| P0-1 可观察性 | `redox[]` 到前端与网关零消费 | `lab.ts` `PanelData.redox: RedoxRow[]` 直拷 9 字段；`SpeciesPanel.tsx` 新增「氧化还原」区块 + `PotentialScale` 电势尺（E_red/E_ox/ΔE 刻度、方向、限度、转化量 ξ、净质子交换，空态文案）；`style.css` 配套样式 | `tests/web-ui` 22 项（9 条组件消费断言）；59 号截图 DOM 断言 + 实拍 |
+| P0-1 可观察性 | `redox[]` 到前端与网关零消费 | `lab.ts` `PanelData.redox: RedoxRow[]` 直拷 9 字段；`SpeciesPanel.tsx` 新增「氧化还原」区块 + `PotentialScale` 电势尺（E_red/E_ox/ΔE 刻度、方向、限度、转化量 ξ、净质子交换，空态文案）；`style.css` 配套样式 | `tests/web-ui` 24 项（9 条组件消费断言 + 2 条电势尺样式断言）；59 号截图 DOM + 布局几何断言 + 实拍 |
 | P0-2 视觉真实度 | 线性空间混白 + Three transmission 管线叠背景 | `solutionMaterial`/`vessel.applyState`：`color`/`attenuationColor` 直接取求解色、`transmission 0`、`toneMapped false`、`clearcoat 0.18`、`specularIntensity 0.6`、`envMapIntensity 0.35`；透光改 `opacity = 1 − 0.62·10^(−0.15·A)·(1−turbidity)`（0.35–0.97）；液面 `opacity = clamp(liquid+0.12, 0.42, 0.97)`；收藏瓶液 `opacity 0.55`（消融实验定位 transmission 为主凶，关掉即从饱和 0.10 回到 0.69） | 实测渲染色见上；56–58 重拍入 18 张锁；`tests/optics` 全绿 |
 | P1-1 单调性 | `solve_extent` 二分对非单调 ΔE 无守护 | `MONOTONIC_TOL_V=1e-5`、`NonMonotonicError`、`solve_extent` 每样本核验；solver 捕获走 `degraded` + `redox non-monotonic:` reason；文案统一为「已签核电对集合内任意两电对」 | 验收 #9（单测 + 注入求解链） |
 | P1-2 质子语义 | `protons_exchanged` 易被误读为游离 H⁺ 差 | schema description 与 solver docstring 明确「半反应计量净质子转移量，不是游离 H⁺ 浓度差」；pH 方向一致由交叉断言钉住 | 验收 #4（消耗 → pH 升）、#6（释放 → pH 降） |
 | P1-3 取景 | 默认视口烧杯仅约 60×90 px | `placeFromShelf` 写入 `autoFocus`（y 居中偏下、zoom clamp 1.4–2.2），`stage.focusItem` → `debugView`；截图相机同路径 `view(2.4)` | 48 保留默认视口基线；56–59 取景更近 |
 | P2-1 多电对竞争 | 仅单电对/两电对用例 | 动态预算 `trial_budget=max(120,60N)`、`max_rounds=max(8,3N)`（`D-017-14`） | 验收 #10（6 电对，15 条记录，正逆序一致） |
-| P2-2 截图抖动口径 | 重拍哈希波动未分口径 | 56–58 标 `bitStable=false`，59 标 `bitStable=true`，台账 note 写清；`repro-check` 18 张逐张校验 | `lock-golden` / `repro-check` 18/18 |
+| P2-2 截图抖动口径 | 重拍哈希波动未分口径 | 56–58 标 `bitStable=false`；59 原标 `true`，电势尺修复重拍后连跑字节差 87 B（感知 jitter），诚实降为 `false`，台账 note 写清；`repro-check` 18 张逐张校验；截图锁改动附 `REASON:` 留痕（F3） | `lock-golden` / `repro-check` 18/18；`threshold_guard` 放行 |
 | P2-3 采集隐藏拉手 | 截图带入「柜 77 件」拉手 | `capture-redox.mjs` 注入 `.cab__handle{display:none!important}` | 56–59 重拍无拉手 |
+| 续跑 P1 电势尺标签换行 | 通用 `.mono` 12px 覆盖父级 10.5px，三标签自然宽 272px > 内容区 259px，flex 压缩后单位「V」断行；静态文本断言测不出、被 59 号截图锁进基线 | `style.css` 给 `.redox-scale__labels .mono` 锁 `font-size:10.5px` + `white-space:nowrap`、容器 `gap:4px`/`align-items:baseline`（`D-017-17`）；断言升级「真实截图 + 布局几何」：`capture-redox.mjs` 59 段落图前断言三标签同一行/单行高度/nowrap/不溢出，`tests/web-ui` 补 CSS nowrap/字号断言 | 实测三标签同一行、高 12px、不溢出；`tests/web-ui` 24 项；59 号截图目视确认；`run_all` 14/14 + repro-check 18/18 |
 
-**复跑门禁（2026-12-20）**：`validate:content`、`validate:db-overlay`、`validate:optics`、`validate:spectra-hash`、`validate:fixture`、`validate:golden`、`validate:visual`（58 卡 0 不一致）、`validate:complexity`、`validate:kinetics`、`validate:redox`、`paradigm-redline`、`typecheck`、`tests/web-ui`、`tests/optics`、`tests/redox`（10 条）、`tests/visual-pipeline`、`repro-check`（18/18）、`lock-golden`、`docs:check` 全绿。
+**复跑门禁（2026-12-20，续跑审查返修后）**：`tests/gates/run_all.py`（W0–W3 + MISF 15 条注册门禁，14/14 项全绿，含观感指纹门禁 `visual_gate` 与 10 条 key 门禁可证伪自检）、`repro-check`（18/18 指纹 + 篡改自检）、`threshold_guard`（截图锁改动附 REASON 放行）。
+
+**复跑门禁（2026-12-20，首轮返修）**：`validate:content`、`validate:db-overlay`、`validate:optics`、`validate:spectra-hash`、`validate:fixture`、`validate:golden`、`validate:visual`（58 卡 0 不一致）、`validate:complexity`、`validate:kinetics`、`validate:redox`、`paradigm-redline`、`typecheck`、`tests/web-ui`、`tests/optics`、`tests/redox`（10 条）、`tests/visual-pipeline`、`repro-check`（18/18）、`lock-golden`、`docs:check` 全绿。
 
 ## 风险与边界（现状）
 
@@ -127,7 +130,7 @@
 | `docs/01-Architecture.md` §一/§八 | 生成论 / 涌现主义范式红线、诚实计算 |
 | `AGENTS.md` | 仿真哲学、开工五步、不许猜的六个时刻 |
 | `docs/decisions/chemistry-kernel.md` | `D-015-06/12`（氧化态不猜）、`D-015-15/17`（出口元素决定/不反应判据）；`D-015-05/13` 的 teaching/写死 redox 部分已被取代 |
-| `docs/decisions/electrochemistry.md` | `D-017-08~16`：电对原语、能斯特判向、质子收支、有机路径、现象涌现、瞬时平衡与跨基准归一化、单调性守护与动态预算、液体材质去 transmission、面板可观察性与自动聚焦 |
+| `docs/decisions/electrochemistry.md` | `D-017-08~17`：电对原语、能斯特判向、质子收支、有机路径、现象涌现、瞬时平衡与跨基准归一化、单调性守护与动态预算、液体材质去 transmission、面板可观察性与自动聚焦、可观察性须含排版几何断言 |
 | `docs/arch/entities.md` §5.1 | `redox_couple` 与 `solution_speciation.redox[]` 出口字段 |
 | `docs/arch/database.md` | 基线 + overlay 扩展层、`overlay_version` 取 max、`db_ver` 缓存键 |
 | `docs/04-Visual-Spec.md` | 颜色由物种谱派生、溶液材质 opacity 透光口径、56–59 黄金截图口径、29 退役 |
@@ -148,9 +151,10 @@
 | `tests/redox/test.py` | 验收断言（10 组） |
 | `packages/web-ui/src/SpeciesPanel.tsx` | 物种面板「氧化还原」区块 + 电势尺（`PanelData.redox`） |
 | `packages/web-ui/src/scene/{materials,vessel,bench}.ts` | 溶液材质：不混白、`transmission 0`、opacity 透光（`D-017-15`） |
-| `tests/visual-baseline/capture-redox.mjs` | 56–59 真实链路采集脚本（59 含 DOM 断言） |
+| `tests/visual-baseline/capture-redox.mjs` | 56–59 真实链路采集脚本（59 含 DOM + 布局几何断言） |
+| `tests/web-ui/test.mjs` | 24 项（3 映射 + 9 消费断言 + 2 电势尺样式断言） |
 | `tests/visual-baseline/golden-sha256.json` | 黄金截图指纹锁（39–52、56–59 共 18 张） |
 
 ## 状态
 
-**已完成（2026-12-19；2026-12-20 返修复验）**。A–G 全部交付：`redox_couple` 原语与 4 条签核数据、能斯特纯函数、电对瞬时平衡求解与质子收支、有机独立路径、teaching/时间轴全链路退役、碘 overlay 与光谱补齐、56–59 黄金截图入指纹锁（18 张）、文档回写；返修补齐面板可观察性、液体材质真实度、单调性守护与动态预算、语义交叉断言、自动聚焦与 6 电对压力用例。`tests/redox` 10 组断言、`tests/web-ui` 22 项与全量门禁全绿（见上）。后续候选：银镜/斐林等机制就绪后的涌现验收；固液置换 019；完整电化学序列属 M3。
+**已完成（2026-12-19；2026-12-20 返修复验）**。A–G 全部交付：`redox_couple` 原语与 4 条签核数据、能斯特纯函数、电对瞬时平衡求解与质子收支、有机独立路径、teaching/时间轴全链路退役、碘 overlay 与光谱补齐、56–59 黄金截图入指纹锁（18 张）、文档回写；返修补齐面板可观察性、液体材质真实度、单调性守护与动态预算、语义交叉断言、自动聚焦与 6 电对压力用例。`tests/redox` 10 组断言、`tests/web-ui` 24 项与全量门禁全绿（见上）。后续候选：银镜/斐林等机制就绪后的涌现验收；固液置换 019；完整电化学序列属 M3。

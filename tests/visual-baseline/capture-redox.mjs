@@ -217,10 +217,23 @@ await reset();
       dir: el.getAttribute('data-direction'), limit: el.getAttribute('data-limit'),
       text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
     }));
+    // 布局几何断言（续跑质量审查 P1）：文本断言测不出「单位 V 换行/重叠」。
+    // 三标签必须同一行、单行高度、nowrap、容器不溢出，否则缺陷会被截图锁进基线。
+    const labelsWrap = document.querySelector('.redox-scale__labels');
+    const labels = labelsWrap ? [...labelsWrap.querySelectorAll('.mono')] : [];
+    const rects = labels.map((s) => s.getBoundingClientRect());
+    const scaleLayout = labelsWrap ? {
+      count: labels.length,
+      sameRow: rects.length > 0 && rects.every((r) => Math.abs(r.y - rects[0].y) < 1),
+      singleLine: rects.length > 0 && rects.every((r) => r.height < 20),
+      nowrap: labels.every((s) => getComputedStyle(s).whiteSpace === 'nowrap'),
+      overflow: labelsWrap.scrollWidth > labelsWrap.clientWidth + 1,
+    } : null;
     return {
       items,
       open: document.querySelector('.drawer')?.classList.contains('drawer--open') ?? false,
       scale: document.querySelector('.redox-scale')?.getAttribute('aria-label') ?? null,
+      scaleLayout,
     };
   });
   if (!dom.open) throw new Error('59 读数抽屉未打开');
@@ -233,7 +246,11 @@ await reset();
     throw new Error('59 data 属性与求解出口不一致');
   }
   if (!dom.scale || !dom.scale.includes('条件电势尺')) throw new Error('59 电势尺未渲染');
-  console.log('  59-panel', JSON.stringify({ ...uiRec, scale: dom.scale }));
+  const lay = dom.scaleLayout;
+  if (!lay || lay.count !== 3 || !lay.sameRow || !lay.singleLine || !lay.nowrap || lay.overflow) {
+    throw new Error('59 电势尺标签换行/重叠（D-017-17）:' + JSON.stringify(lay));
+  }
+  console.log('  59-panel', JSON.stringify({ ...uiRec, scale: dom.scale, scaleLayout: lay }));
   await page.evaluate(() => {
     const h = [...document.querySelectorAll('.drawer__panel h3')]
       .find((e) => (e.textContent ?? '').startsWith('氧化还原'));
