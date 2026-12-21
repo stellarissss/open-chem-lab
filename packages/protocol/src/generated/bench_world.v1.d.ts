@@ -52,6 +52,28 @@ export interface ApparatusInstance {
    * 因压在碎片上产生的倾角（由接触点高度差算出，011）
    */
   tilt_from_debris_deg?: number;
+  /**
+   * 液相分层派生视图（018，不落库、按密度降序重在下）：由 contents[] 按 phase 分组 + 物质卡密度/折射率/表面张力派生。单相长度 1；无源不画。
+   */
+  liquid_phases?: {
+    kind: "aqueous" | "organic";
+    volume_mL: number;
+    density_g_ml: number;
+    refractive_index?: number;
+    surface_tension_mN_m?: number;
+    /**
+     * 可选液相表现色（无色相不填，界面靠折射率差可见）
+     */
+    color?: string;
+    /**
+     * 与下相邻层的界面张力（Antonow 近似）
+     */
+    interface_mN_m?: number;
+  }[];
+  /**
+   * 滤饼厚度派生读数（018）：h = m_cake/(ρ_bulk·A_cone)，A_cone 取贴滤纸锥面面积。与 filter.cake_g 同源，不独立记账。
+   */
+  cake_thickness_mm?: number;
 }
 /**
  * 台面坐标（mm，原点左上角）
@@ -82,6 +104,10 @@ export interface SubstanceContent {
    * 本次加入/当前体积 L（由倾倒操作产生）
    */
   volume_L: number;
+  /**
+   * 液相身份（018）：organic 相不进水相求解、不参与 pH/活度；缺省 aqueous。倒入不相溶液体时由物质卡 immiscible_with 派生标记。
+   */
+  phase?: "aqueous" | "organic";
 }
 /**
  * 台面物理边界（真实尺度 mm）；摆放与重叠判定用。渲染按比例换算 px。

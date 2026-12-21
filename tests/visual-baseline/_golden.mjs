@@ -17,10 +17,11 @@ export const MANIFEST_NAME = "golden-sha256.json";
 /**
  * 锁定的编号范围：39–52（取用层与交互态 39–46 + 续跑规格新增 47–52）+
  * 56–59（017 氧化还原电对：紫褪色 / 碘棕黄 / 铁价态联动 / 物种面板氧化还原区块）。
- * 53–55 预留给 018（滤饼/油水分层/饼厚），产出前不扫入台账，避免 `--write` 把空号当缺图或把别家半成品锁进来。
+ * 39–59 全部入锁：53–55 已由 018（滤饼湿干/油水分层/饼厚阶梯）真实链路产出并签收，
+ * 解除预留排除，避免 `--write` 把已交付的图当空号漏掉。
  */
-export const SCOPE = { min: 39, max: 59, exclude: [53, 54, 55] };
-export const SCOPE_LABEL = "39–52、56–59（取用层与交互态 39–46 + 续跑规格新增 47–52 + 017 氧化还原电对 56–59；53–55 预留 018，未产出前不入锁）";
+export const SCOPE = { min: 39, max: 59, exclude: [] };
+export const SCOPE_LABEL = "39–59（取用层与交互态 39–46 + 续跑规格新增 47–52 + 018 滤饼两态与液液分层 53–55 + 017 氧化还原电对 56–59；共 21 张，53–55 由 capture-cake-layer.mjs 真实链路产出）";
 
 export const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 

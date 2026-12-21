@@ -92,7 +92,9 @@ class Handler(BaseHTTPRequestHandler):
                 # 015：溶液体色需要光程（= 当前液层高度 mm）。不给就不出颜色。
                 directives = phenomena.derive(
                     spec, payload.get("timestamp_ms", 0),
-                    path_mm=payload.get("path_mm"))
+                    path_mm=payload.get("path_mm"),
+                    substances=payload.get("substances"),
+                    stir=payload.get("stir"))
                 self._send(200, directives)
             elif self.path == "/solve/heat":
                 heat = solver.solve_heat(

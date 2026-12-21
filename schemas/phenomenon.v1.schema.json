@@ -99,6 +99,53 @@
             "type": "string"
           },
           "description": "本次参与显色的物种 id（回答「是哪个物种让它变蓝」）"
+        },
+        "layers": {
+          "type": "array",
+          "description": "phase_separation 的液相分层（018，[上→下] 按密度升序）。每层颜色可缺省（无色相靠界面折射可见）；界面张力/折射率由物质卡派生，渲染据此算菲涅尔反射与弯月面。",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "kind",
+              "volume_mL",
+              "density_g_ml"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "aqueous",
+                  "organic"
+                ]
+              },
+              "volume_mL": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "density_g_ml": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "refractive_index": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "interface_gamma_mN_m": {
+                "type": "number",
+                "minimum": 0,
+                "description": "与本层下界面的张力（Antonow |γ_i−γ_{i+1}|）"
+              },
+              "color": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "emulsion_mm": {
+          "type": "number",
+          "minimum": 0,
+          "description": "乳化带界面厚度 mm（018）：搅拌输入功率→Hinze 液滴 d32→Stokes 恢复；静置后按 τ=液柱高/v 衰减，不写死秒数。"
         }
       }
     },

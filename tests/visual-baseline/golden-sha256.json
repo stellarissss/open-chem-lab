@@ -1,9 +1,9 @@
 {
   "schema": "st.golden-sha256.v1",
-  "scope": "39–52、56–59（取用层与交互态 39–46 + 续跑规格新增 47–52 + 017 氧化还原电对 56–59；53–55 预留 018，未产出前不入锁）；REASON: 2026-12-20 续跑质量审查 P1——59 号电势尺三标签换行修复（D-017-17），CSS 后重拍 56–59 并据实重锁；56/58 为已知 1–2px 抖动，59 修复后连跑 dhash=0/色相 0.0008 属无害抖动、bitStable 由 true 诚实降为 false",
+  "scope": "39–59（取用层与交互态 39–46 + 续跑规格新增 47–52 + 018 滤饼两态与液液分层 53–55 + 017 氧化还原电对 56–59；共 21 张，53–55 由 capture-cake-layer.mjs 真实链路产出）",
   "compare": "逐文件 sha256(bytes) + 字节数；文件缺失、少 1 字节、改 1 字节都判红",
-  "refresh": "xvfb-run -a node tests/visual-baseline/capture-return.mjs && xvfb-run -a node tests/visual-baseline/capture-redox.mjs && node tests/visual-baseline/lock-golden.mjs --write",
-  "locked_at": "2026-12-20",
+  "refresh": "xvfb-run -a node tests/visual-baseline/capture-return.mjs && xvfb-run -a node tests/visual-baseline/capture-redox.mjs && xvfb-run -a node tests/visual-baseline/capture-cake-layer.mjs && node tests/visual-baseline/lock-golden.mjs --write && python3 tests/gates/visual_gate.py --write-baseline",
+  "locked_at": "2026-12-21",
   "artifacts": {
     "39-empty-bench.png": {
       "sha256": "3624c845bab6f9d866de0d415527a1ebf408b743bf18a561d8b8a49792e4a17a",
@@ -88,6 +88,24 @@
       "bytes": 477187,
       "bitStable": true,
       "note": "连跑（xvfb + swiftshader）逐位相同"
+    },
+    "53-cake-wet-dry.png": {
+      "sha256": "d447e2811b16ef87634999521750f235bd1332effc0f71dbaa19760d8b3b5646",
+      "bytes": 489268,
+      "bitStable": true,
+      "note": "018 湿干对比：同批 SiO2 饼左湿(FeCl3染棕#c5986e)右干(本色#e8e5dc)；连跑2次逐位相同"
+    },
+    "54-phase-separation.png": {
+      "sha256": "c5ba46fa3ab9cc11859dad8fc768e26e2db6fbd30f8f8c990b69c2a590cb5c4a",
+      "bytes": 475902,
+      "bitStable": true,
+      "note": "018 油水分层：界面 Fresnel 掠射高光+毛细弯月面自发可见，上层先出纯油；连跑2次逐位相同"
+    },
+    "55-cake-thickness.png": {
+      "sha256": "cbb0fe0992db786acacf5a4ee12f446e5192d7c7b3798cd3d7da343da6932126",
+      "bytes": 522423,
+      "bitStable": false,
+      "note": "018 饼厚阶梯：0.054/0.083/0.110mm 随投料递增，物理读数连跑一致；截图字节因取景反光/提示时序有1-2px抖动，按灰区判定为无害抖动"
     },
     "56-permanganate-fade.png": {
       "sha256": "45f53348582102661db3f8dd210fe87ba56177e21751544849d45335f1013b71",

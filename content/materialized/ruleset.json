@@ -2057,6 +2057,70 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "liquid_paraffin",
+      "names": {
+        "zh": "液体石蜡（白油）",
+        "en": "liquid paraffin (white mineral oil)",
+        "common": "石蜡油"
+      },
+      "formula": "CnH2n+2 (n≈14–18 混合物)",
+      "cas_number": "8012-95-1",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 250.0,
+        "density_g_ml": 0.86,
+        "reference_temp_K": 293.15,
+        "phase": "liquid",
+        "refractive_index": 1.467,
+        "surface_tension_mN_m": 31.0,
+        "viscosity_mPa_s": 170.0,
+        "immiscible_with": [
+          "water"
+        ]
+      },
+      "safety": {
+        "ghs_codes": [
+          "H304"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "吞咽并进入呼吸道可能致命（H304）；闪点 200–235 ℃，可燃液体。本片只做不相溶相与分层，不做油浴加热。"
+      },
+      "presentation": {
+        "appearance": "无色透明油状液体",
+        "solution_color": "无色",
+        "color_source": "colorless",
+        "notes": "真实实验室材料（油浴、液封用），无毒、不挥发、与水不互溶、零反应规则。密度 0.86 g/cm³（20 ℃，Ph. Eur. 范围 0.827–0.890）；折射率 n20/D 1.467；动力黏度 110–230 mPa·s（20 ℃，Ph. Eur.）；表面张力约 31 mN/m（矿物油量级）。比热 cp 无权威源，按 D-017-06 不填、不进热账。液-液界面靠折射率差（Fresnel）与表面张力弯月面自发可见，不为本物质写专用画法。"
+      },
+      "reagent_solution": {
+        "concentration_mol_L": 1.0,
+        "solvent": true,
+        "applicability": "纯液体试剂：倒入即作为独立 organic 相，不进水相求解、不参与 pH/活度",
+        "source": "石蜡油试剂瓶标称规格（纯液体）"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "Merck Ph. Eur. 1.07160（密度 0.86 g/cm³ @20 ℃、动力黏度 110–230 mPa·s @20 ℃、bp 300–500 ℃、闪点 200 ℃）；ChemicalBook CB00128922（n20/D 1.467、practically insoluble in water、Merck 14,7023）；表面张力取矿物油典型量级",
+        "endpoint": null,
+        "license": "vendor TDS / pharmacopoeia",
+        "version": "Ph. Eur. / Merck Index 14",
+        "snapshot_date": "2026-12-21",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "密度/黏度/折射率/水溶性来自药典与 ChemicalBook 权威源；比热缺源故不填（宁可不做不做假数）；表面张力为矿物油量级近似，仅用于界面物理派生、不进化学账"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-21",
+        "ai_crosscheck": "018 液-液最小源物性签核：密度/黏度/折射率/水溶性来自 Ph. Eur. 与 ChemicalBook 权威源；比热缺源不填；界面物理由通用规则派生，无物质特判"
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "manganese_dioxide",
       "names": {
         "zh": "二氧化锰",
@@ -4232,7 +4296,10 @@
         "molar_mass_g_mol": 18.015,
         "density_g_ml": 1.0,
         "reference_temp_K": 298.15,
-        "phase": "liquid"
+        "phase": "liquid",
+        "refractive_index": 1.333,
+        "surface_tension_mN_m": 72.75,
+        "viscosity_mPa_s": 1.002
       },
       "safety": {
         "ghs_codes": [],
@@ -4242,7 +4309,7 @@
       "presentation": {
         "appearance": "无色透明液体",
         "solution_color": "无色",
-        "notes": "水溶液体系的溶剂与化学计量基准（PHREEQC 固定 1kg 水）。不贡献溶质元素、只贡献体积参与归一：加水稀释使溶质浓度按比例下降、pH 按强度量口径变化。纯水中性点随温度变化（Kw 温度依赖）：0°C≈7.45 / 25°C≈7.00 / 50°C≈6.62 / 100°C≈6.02，由 PHREEQC 原生 -temp 求解，对拍 IAPWS R11-24（2024）。比热 4.184 J/(g·K)、密度 1000 g/L 为热效应层常量（见 solver heat 路径），非新增化学事实参数。",
+        "notes": "水溶液体系的溶剂与化学计量基准（PHREEQC 固定 1kg 水）。不贡献溶质元素、只贡献体积参与归一：加水稀释使溶质浓度按比例下降、pH 按强度量口径变化。纯水中性点随温度变化（Kw 温度依赖）：0°C≈7.45 / 25°C≈7.00 / 50°C≈6.62 / 100°C≈6.02，由 PHREEQC 原生 -temp 求解，对拍 IAPWS R11-24（2024）。比热 4.184 J/(g·K)、密度 1000 g/L 为热效应层常量（见 solver heat 路径），非新增化学事实参数。 光学物性（018）：n20/D=1.333、表面张力 72.75 mN/m（20 ℃，CRC Handbook），液-液界面 Fresnel 反射与 Antonow 界面张力的物理源。",
         "color_source": "colorless"
       },
       "reagent_solution": {
@@ -4270,7 +4337,7 @@
         "date": "2026-11-27",
         "ai_crosscheck": "content/ai-crosscheck/neutralization/"
       },
-      "rule_revision": 2,
+      "rule_revision": 3,
       "playable": true
     },
     {
@@ -5122,7 +5189,10 @@
         "port_kinds": [
           "funnel_mouth",
           "funnel_spout"
-        ]
+        ],
+        "cone_half_angle_deg": 30.0,
+        "filter_cone_area_mm2": 5654.9,
+        "cone_geometry_note": "口 φ60（r=30mm）、60° 锥角（半角 30°）、母线 l=r/sin30°=60mm；贴滤纸锥面面积 A_cone=π·r·l=5655 mm²（滤饼厚度 h=m/(ρ_bulk·A_cone) 的分母，D-017-04）。04 §三。"
       },
       "render": {
         "height_mm": 127,
@@ -5158,7 +5228,7 @@
         "date": "2026-12-02",
         "ai_crosscheck": null
       },
-      "rule_revision": 1,
+      "rule_revision": 2,
       "capacity_mL": 60,
       "max_temp_K": 573.15
     },
@@ -7362,5 +7432,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "3b91c3e84e24467f6d6460861873548d70e65122187f24774c74c3e2976f1fee"
+  "ruleset_sha256": "a4acd462eb0225361bfe061b317fd8f4012d225a7f193d59eb8c6871be56d741"
 }

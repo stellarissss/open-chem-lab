@@ -181,6 +181,11 @@ function loadBenchCatalog(): BenchCatalog {
       density_g_ml: p.density_g_ml ?? null,
       crystal_density_g_ml: p.crystal_density_g_ml ?? null,
       phase: p.phase ?? null,
+      // 018：液- liquid 物性（选液上层先出 + 界面物理），前端按物质卡派生相序、不写死物质对
+      refractive_index: p.refractive_index ?? null,
+      surface_tension_mN_m: p.surface_tension_mN_m ?? null,
+      viscosity_mPa_s: p.viscosity_mPa_s ?? null,
+      immiscible_with: p.immiscible_with ?? null,
     };
   }
 
@@ -437,6 +442,8 @@ async function solveContainerState(input: {
     present_phases: input.present_phases ?? [],
     ...(typeof input.path_mm === "number" && Number.isFinite(input.path_mm)
       ? { path_mm: input.path_mm } : {}),
+    // 018：搅拌输入（ω/棒半径/浸入/体积）随请求走，供乳化带物理派生；无搅拌则清晰界面
+    ...(input.stir && typeof input.stir === "object" ? { stir: input.stir } : {}),
   };
   const [spec, directives] = await Promise.all([
     callSolver<Record<string, unknown>>("/solve", payload),
@@ -508,6 +515,7 @@ app.post("/api/v1/bench/container-state", async (request, reply) => {
         // 015：光程随请求走，缺省则不产生溶液体色指令（不猜容器形状）
         ...(typeof body.path_mm === "number" && Number.isFinite(body.path_mm)
           ? { path_mm: body.path_mm } : {}),
+        ...(body.stir && typeof body.stir === "object" ? { stir: body.stir } : {}),
       },
     });
     reply.header("x-protocol", CONTAINER_STATE_SCHEMA_VERSION);

@@ -112,6 +112,8 @@ export interface ContentsEntry {
   compound_id: string;
   concentration_mol_L: number;
   volume_L: number;
+  /** 液相身份（018）：organic 相不进水相求解；缺省 aqueous。倒入不相溶液体时由物质卡派生。 */
+  phase?: "aqueous" | "organic";
 }
 
 export interface SolidEntry {

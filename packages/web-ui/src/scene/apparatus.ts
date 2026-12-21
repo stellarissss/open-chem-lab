@@ -721,20 +721,28 @@ export class ApparatusObject extends ToolBase {
   }
 
   /**
-   * 滤饼（011 过滤 / 014 沉淀截留）。
+   * 滤饼（011 过滤 / 014 沉淀截留 / 018 厚度与湿干两态）。
    *
    * 形态：贴滤纸的一层**锥面薄膜**（不是塞满锥斗的实心块）——真实抽滤/重力过滤里，
    * 截留物是沿整张锥形滤纸沉积的薄层，越积越厚、颜色越实。
-   * 颜色 = 各相按截留质量加权的混色（`filter.cake_color`，由 store 算好）；
-   * 厚度按 0.6 mm/g、下限 0.25 mm；薄层的「实」用不透明度表达（质量越大越不透明），
-   * 因为 0.05 g 滤饼在 φ60 漏斗上只有 0.02 mm——按几何画永远看不见（04 §五 允许的下限）。
+   *
+   * 018 起厚度与颜色都只读派生账，渲染层不猜：
+   *   - 厚度 = `filter.cake_thickness_mm = m/(ρ_bulk·A_cone)`（store 派生量），
+   *     表现层给可见下限（04 §五：亚毫米饼按几何画永远看不见），但**相对厚薄**严格随质量；
+   *   - 湿干两态色由持液权重 `filter.wet_fraction` 决定：湿饼显示被母液染深的 `cake_color`，
+   *     持液趋零（滤液流干/烘干）回到固相本色 `cake_color_dry`。同一物理链，无物质特判。
    *
    * 必须 DoubleSide：锥面法线朝外，玩家是从锥斗**里面**看这张饼，单面会被背面剔除，
    * 结果就是「有饼、有读数、屏上什么也没有」（014 验收缺陷 47）。
    */
-  setFilterCake(massG: number, color: string | null): void {
+  setFilterCake(cake: {
+    cake_g: number; color: string | null; dryColor: string | null;
+    thicknessMm: number; wetFraction: number;
+  }): void {
     const inner = this.funnelInner;
     if (!inner) return;
+    const massG = cake.cake_g;
+    const color = cake.color ?? cake.dryColor;
     const on = massG > 0.005 && Boolean(color);
     if (!on) {
       if (this.cake) this.cake.visible = false;
@@ -760,9 +768,18 @@ export class ApparatusObject extends ToolBase {
     }
     this.cake.visible = true;
     const mat = this.cake.material as MeshStandardMaterial;
-    mat.color.set(color!);
-    // 质量 → 遮盖力：薄薄一层是半透的湿滤饼，积厚了才不透光
-    mat.opacity = Math.min(0.94, 0.42 + massG * 0.9);
+    // 湿/干色：store 已按持液权重算好湿显示色（cake_color）与干基准（cake_color_dry）；
+    // 这里再按 wet_fraction 做一次连续插值，让「滤液流干 → 回本色」是渐变而非跳变。
+    const dry = cake.dryColor ? new Color(cake.dryColor) : new Color(color!);
+    const wet = new Color(color!);
+    const w = Math.max(0, Math.min(1, cake.wetFraction));
+    mat.color.copy(dry).lerp(wet, w);
+    // 厚度 → 遮盖力：派生厚度越大越不透光（04 §五「薄层用不透明度表达」）。
+    // 映射对亚毫米段敏感：h/0.3 归一，0.05→0.11 mm 也能读出递增的「实」，
+    // 而不是全被统一下限抹平（那样三档投料的厚度阶梯在屏上就消失了）。
+    // 同时保住下限 0.34：太透时湿/干色被玻璃器壁冲淡，ΔE 在屏上读不出来。
+    const h = Math.max(0, cake.thicknessMm);
+    mat.opacity = Math.min(0.95, 0.34 + Math.min(1, h / 0.3) * 0.55);
     mat.transparent = mat.opacity < 0.93;
   }
 

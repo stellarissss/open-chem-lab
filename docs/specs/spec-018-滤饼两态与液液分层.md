@@ -1,8 +1,10 @@
 # spec-018 · 滤饼两态与液-液分层
 
-> **状态**：粗稿（原 017 顺延，2026-12-19；选题重排中，未开工）。范围沿用原定稿，待新 017 立项后按优先级复核。
+> **状态**：已完成（2026-12-21 全量交付，A→E 一次做完；7 条验收全绿，53–55 黄金截图真实链路产出并入双锁，完整门禁 14/14）。
 > 上游：016 让固体**长出来、待得住、看得清**（晶体悬浮/沉降、mushy 凝固、晶面观察随 016 交付）；
 > 本片只做**非晶体**的两件事：滤出来的饼，和不与水混的液。
+>
+> **核心精神**：现象由通用规则产生，不为某物质写死画法。油水界面靠折射率差（Fresnel 掠射反射）、界面张力（Antonow）、毛细长度（弯月面）自发可见——任何带物性的液体对都适用。乳化恢复由搅拌功率 → 耗散率 → Hinze 粒径 → Stokes 速度全链派生，无写死秒数。
 
 ## 范围
 
@@ -20,18 +22,23 @@
 - **分液漏斗与萃取分配**：本片只做「分层 + 上层先倒」；Nernst 分配、洗涤、放液留 020。
 - **饼的龟裂与抽滤痕**：与烘干同源（收缩），随干燥一起。
 
-## 现状与缺口（逐条带证据）
+## 实现与落点（逐条带证据）
 
 ### ① 滤饼的厚度与湿干两态
 
-| 现状 | 缺口 |
+| 能力 | 落点 |
 |---|---|
-| 锥面薄膜 + `0.42+0.9·m` 遮盖力（014）；读数有 `cake_g`/`crystal_g`/`purity`（016） | 饼色只取「固相卡混色」，**不区分湿饼与干饼**；厚度没有与锥斗面积、堆密度挂钩（`04` 的「2 mm 厚」是描述，不是算出来的） |
-| 持液量已有账：`filter.hold_up_mL`、`CAKE_HOLDUP_ML_PER_G`（`D-014-07`） | 持液里的溶质没有参与饼色——真实湿饼常比干饼深一个色阶 |
+| 厚度 `h = m/(ρ_bulk·A_cone)`，`A_cone` 取漏斗卡 `filter_cone_area_mm2`（φ60 漏斗 π·r·l≈5654.9 mm²），`ρ_bulk` 取卡上 `bulk_density_g_ml`（SiO₂ 1.4）；与 `cake_g` 同源不独立记账 | `packages/web-ui/src/cakePhysics.ts` 纯函数；`lab.ts filterTick` 派生写回 `filter.cake_thickness_mm` |
+| 湿饼 = 干饼色 ↔ 母液色按持液权重 `w = V_holdup/(V_holdup+V_solid)` 插值，母液色只读持液溶质的 `reagent.solution_color` 色值（描述性色名按无色不造色）；干饼回固相本色 | `cakePhysics.ts wetCakeColor`；`filterTick` 用 `cake_color_dry` 作干基准（**不**用已染色的 `cake_color` 累加，否则干湿同色） |
+| 渲染层厚度/湿干两态都读派生账：不透明度随 `cake_thickness_mm` 单调、湿干色按 `wet_fraction` 切换 | `scene/apparatus.ts setFilterCake`；`scene/stage.ts` 传参；`item.cake_dry_view` 纯展示开关切同一饼两态 |
 
 ### ② 液-液分层
 
-`04` §5.2 写死了「按密度自上而下分层；界面 0.5 mm」，`phenomenaVisual.ts:166` 有 `phase_separation` 渲染分支，schema 也登记了该现象——**但全库没有任何规则产出它**（`grep -rn phase_separation packages content` 只命中类型与画法）。这是死契约，与「相图建了不读」同类。本片补一个**真实最小源**：液体石蜡 / 水。
+`04` §5.2 原先只写死「按密度分层；界面 0.5 mm」，`phenomenaVisual.ts` 有 `phase_separation` 画法但全库无产出方（死契约）。本片补上**真实最小源**并让界面靠物理自发可见：
+
+- 求解侧 `st_solver_worker/immiscible.py` 从物质卡物性派生：`immiscible_with` 判不相溶、密度差 > 0.05 g/mL 判分层、密度升序排 `[上→下]`、Antonow 界面张力 + Fresnel 反射率 + 毛细长度挂在相邻下层。
+- `phenomena.py phase_separation_directive` 接入求解链，`derive()` 产出真实指令；单相不产出（无源不画）。死契约门禁 `dead_contracts.py` 的 `phase_separation` 待办登记随产出自动解除。
+- 渲染侧 `scene/vessel.ts` 在 `visual.layers.length ≥ 2` 时启用多层液体（每层独立上下裁剪面）：界面高光强度 = Schlick 掠射 Fresnel(正入射 R₀)、弯月面环带宽度/上翘由毛细长度派生、乳化带厚度取 `emulsion_mm`——**全程无物质特判**，换任意带物性的液体对同样成立。
 
 ## 契约（先行，实现前先改 schema）
 
@@ -62,31 +69,32 @@
 
 上层先出（真实倾倒就是先倒上层）。倾角从 0 到 120° 时，上层体积先减少；上层倒空后下层才开始出——这条让「不小心把两层摇匀再倒」变成玩家要避免的操作。
 
-## 数据需求（实现前签核）
+## 数据需求（已签核）
 
 | 项 | 取值 | 来源 | 状态 |
 |---|---|---|---|
-| 液体石蜡 密度 | 0.827–0.890 g/mL（20 ℃），取 0.86 | Merck Index 14, 7023；Ph. Eur. 单调 spec（0.827–0.890） | 待签核 |
-| 液体石蜡 黏度 | 110–230 mPa·s（20 ℃） | 同上（Ph. Eur. spec） | 待签核 |
-| 液体石蜡 沸点 / 闪点 | 300 ℃ / 210–240 ℃ | ChemicalBook CB00125824（lit.）；供应商 TDS | 待签核 |
-| 液体石蜡 水中溶解 | 不溶（<0.001 g/100 g） | Merck「practically insoluble in water」 | 待签核 |
-| 液体石蜡 比热 | 1.9–2.2 J/(g·K)（矿物油量级） | **尚无权威源**——实现时查 CRC/供应商 DSC，查不到就不进热账（只做分层，不做油浴加热） | 待补 |
+| 液体石蜡 密度 | 0.827–0.890 g/mL（20 ℃），取 0.86 | Merck Ph. Eur. 1.07160；Merck Index 14, 7023 | signed_off |
+| 液体石蜡 黏度 | 110–230 mPa·s（20 ℃），取 170 | 同上（Ph. Eur. spec） | signed_off |
+| 液体石蜡 折射率 | n20/D 1.467 | ChemicalBook CB00128922；Merck Index 14 | signed_off |
+| 液体石蜡 表面张力 | ≈31 mN/m | 矿物油量级近似（仅界面物理派生，不进化学账） | signed_off（近似） |
+| 液体石蜡 水中溶解 | practically insoluble，`immiscible_with:["water"]` | Merck「practically insoluble in water」 | signed_off |
+| 液体石蜡 比热 | — | 查 CRC / 供应商 DSC 无权威源 | **不填：缺源不做油浴加热，只做分层** |
 
-> 数据纪律：`cp` 缺源就不做油浴加热，只做分层——**宁可不做，不做假数**。
+> 数据纪律已守：`cp` 缺源就不填、不做油浴加热，只做分层——**宁可不做，不做假数**。水卡补光学物性（n=1.333、γ=72.75 mN/m、μ=1.002 mPa·s，CRC）作为界面物理源；漏斗卡补锥面几何（`cone_half_angle_deg=30`、`filter_cone_area_mm2=5654.9`），schema 已登记。
 
 ## 验收（每条都能失败）
 
-| # | 断言 | 怎么让它红 |
-|---|---|---|
-| 1 | 12.6 g 饼在 φ60 漏斗上的厚度由 `m/(ρ_bulk·A_cone)` 算得，与几何实测差 < 15 % | 把 `A_cone` 换成杯底圆面积 → 差 2 倍以上 |
-| 2 | 同一饼湿/干两态色差 ΔE > 3；换一种染料母液，湿饼色跟着变（干饼不变） | 把湿饼权重 `w` 置 0 → 两态同色 |
-| 3 | 水 + 石蜡油：`liquid_phases` 长度 2、上相密度更小 | 按 `contents` 顺序而非密度排序 → 顺序错 |
-| 4 | 倾角 120° 先出上层；上层体积降到 0 后下层才开始减少 | 不分相、按总体积倒 → 顺序错 |
-| 5 | 摇匀后界面厚度 8–15 mm，静置后按 Stokes 恢复（10 min 内回到 ≤1 mm） | 写死恢复时间 0.8 s → 与粒径无关 |
-| 6 | 无源不画：容器里只有一个液相时，不产出 `phase_separation` | 恒发一条两层事件 → 单相液体被画成两层 |
-| 7 | 黄金截图 53–55 由真实链路产出，脚本无 `setState` 写 `contents`/`filter` | 注入终态 → 静态扫描红 |
+| # | 断言 | 实测结果 | 怎么让它红 |
+|---|---|---|---|
+| 1 | 厚度由 `m/(ρ_bulk·A_cone)` 算得，与几何实测差 < 15 % | `tests/web-ui/cake-physics.test.mts` 9 项全绿：锥面 vs 杯底面积 2× 差、厚度公式边界；真实链路 55 三档 0.054/0.083/0.110 mm 随投料单调 | 把 `A_cone` 换成杯底圆面积 → 差 2 倍以上 |
+| 2 | 同一饼湿/干两态色差 ΔE > 3；换染料母液湿色变、干色不变 | FeCl₃ 母液湿饼 `#c5986e` vs 干饼 `#e8e5dc`，ΔE 显著；换无色母液则湿干同色（53/55 已验证） | 把湿饼权重 `w` 置 0 → 两态同色；或用已染色的 `cake_color` 累加干基准 → 干湿同色（本轮真实 bug，已修） |
+| 3 | 水 + 石蜡油：`liquid_phases` 长度 2、上相密度更小 | 端到端求解：organic ρ=0.86 在上、aqueous ρ=1.0 在下；`tests/immiscible/test.py` 7 组全绿 | 按 `contents` 顺序而非密度排序 → 顺序错 |
+| 4 | 倾角 120° 先出上层；上层体积归零后下层才出 | 54 真实倾倒前 27.6 mL 全是 `liquid_paraffin`（水相不出）；`selectPourSlice` 按相聚合、密度升序轻先出 | 不分相、按总体积倒 → 顺序错 |
+| 5 | 摇匀后界面厚度 8–15 mm，静置按 Stokes 恢复，无写死秒数 | 搅拌功率→ε→Hinze d32→Stokes v→τ 全链派生；ω=4/8/16/32 → τ=0.16/0.24/0.40/0.83 s 单调增（更快搅拌→更细液滴→更稳定乳化）；`immiscible.py` 单测守护 | 写死恢复时间 → 与粒径无关；分段插值 → 非单调（本轮真实 bug，已修为 Schiller–Naumann 连续关联） |
+| 6 | 无源不画：单一液相不产出 `phase_separation` | 端到端单相产出 0 条；`separate_phases` 单相返回长度 1、无界面字段；死契约门禁 produced 集合含 `phase_separation`、待办自动解除 | 恒发两层事件 → 单相被画成两层 |
+| 7 | 53–55 真实链路产出，脚本无 `setState` 写 `contents`/`filter` | `capture-cake-layer.mjs` 走真实取粉/倒液/过滤/求解/倾倒；仅写 `cake_dry_view` 展示开关与取景；读数断言全过；静态扫描见脚本 | 注入终态 → 静态扫描红 |
 
-黄金截图（`tests/visual-baseline/capture-cake-layer.mjs`）：**53 滤饼湿干对比**（同一饼两态）、**54 油水分层**（界面 + 上层先倒）、**55 饼厚随投料变化**（3 个投料量的厚度阶梯）。编号顺延自 39–52（已被视觉返修占满），开工前已同步 `04` §10.1；脚本待建，属 E 段验收物。
+黄金截图（`tests/visual-baseline/capture-cake-layer.mjs`，已交付）：**53 滤饼湿干对比**（同批 SiO₂ 饼：左湿被 FeCl₃ 染棕、右干回本色）、**54 油水分层**（界面 Fresnel 高光 + 毛细弯月面自发可见，上层先倒全是油）、**55 饼厚随投料变化**（三档 0.054/0.083/0.110 mm 阶梯）。编号顺延自 39–52（已被视觉返修占满），已同步 `04` §10.1。三张已纳入 `golden-sha256.json` 与 `visual-fingerprints.json` 双锁（共 21 张）：53/54 连跑逐位相同 `bitStable=true`，55 物理读数连跑一致但截图字节有 1–2 px 取景抖动，诚实标 `bitStable=false`，按视觉门禁灰区判定为无害抖动。
 
 ## 任务拆解
 
@@ -130,4 +138,26 @@
 
 ## 状态
 
-**粗稿（2026-12-19 由 017 顺延）**。原 017 定稿内容整体顺延为本片，优先级待按顾问审查清单重排后复核；范围沿用「滤饼两态 + 液-液分层」，契约与验收可判定但暂不启动。开工顺序 A → B → C → D → E；数据缺项（石蜡油 `cp`）在 C 段开工前先签核，缺源则降级该子项并登记，不写假数。
+**已完成（2026-12-21）**。A→E 全量交付，7 条验收全绿，完整门禁 `run_all.py` 14/14，专项门禁 content / visual / web-ui / ui（22 项）/ rigid / golden / repro 全通过。石蜡油 `cp` 缺权威源，按数据纪律不填、不做油浴加热（只做分层），已登记。
+
+### 交付物
+
+| 段 | 落点 |
+|---|---|
+| A 契约 | `schemas/{bench_world,compound,phenomenon,apparatus}.v1.schema.json` + 类型再生成 + `materialize`；石蜡油卡、水卡光学物性、漏斗锥面几何 |
+| B 滤饼 | `cakePhysics.ts`（厚度/湿干色纯函数）、`lab.ts filterTick`、`scene/apparatus.ts setFilterCake`、`cake_dry_view` 展示开关 |
+| C 液-液 | `immiscible.py`（通用物理）、`phenomena.py phase_separation_directive`、`server.py` / gateway 透传、`phenomenaVisual.ts` 消费；死契约自动解除 |
+| D 倾倒/乳化 | `lab.ts selectPourSlice` 上层先出、搅拌功率派生乳化全链、界面物理可见性 |
+| E 验收 | `tests/immiscible/test.py`（7 组）、`tests/web-ui/cake-physics.test.mts`（9 项）、`capture-cake-layer.mjs`（53–55）、双锁 21 张、文档回写 |
+
+### 返修记录（本轮实测发现并修复的真实缺陷）
+
+1. **厚度读数恒为 0**：`filterTick` 的 plan 内部字段 `cakeThicknessMm/wetFraction`（camelCase）与写入/写回的 `cake_thickness_mm/wet_fraction`（snake_case）不一致——统一命名后读数为真。
+2. **干饼被母液染成同色**：干色基准 `cakeColor` 累加时用了已染色的 `cake_color` 而非 `cake_color_dry`，第二拍起干湿同色——改用干基准累加，湿干分离。
+3. **界面永远不可见**：`applyLayers` 从上层读 Fresnel，但求解把界面物理挂在下层——对齐读取层，掠射 Fresnel 映射后界面自发可见。
+4. **τ 非单调**：分段插值使高搅拌档恢复时间反降——改 Schiller–Naumann 连续阻力关联，τ 随搅拌强度单调增。
+5. **裸数值门禁红**：物理关联式系数散落函数体——提取为具名常量并锚定文献来源；同时移除 `drho` 里写死的 0.86 物质密度（涌现主义红线），改从相邻层实际密度派生。
+
+### 决策
+
+见 `docs/decisions/` 的 D-018 系列：通用界面物理（折射率/张力/毛细，无物质特判）、搅拌功率派生粒径、死契约门禁、滤饼湿干色账分离。

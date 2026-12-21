@@ -1204,8 +1204,15 @@ export class LabStage {
           // 漏斗里排队的液体（过滤）：看不见就只剩「漏斗满了」一行字
           if (item.apparatus_id === "funnel_60mm") {
             tool.setWater(item.volume_mL ?? 0);
-            // 滤饼：截留的未溶物与沉淀留在纸上，颜色与厚度都来自截留结果（011/014）
-            tool.setFilterCake(item.filter?.cake_g ?? 0, item.filter?.cake_color ?? null);
+            // 滤饼：截留的未溶物与沉淀留在纸上，厚度/湿干色都读派生账（011/014/018）
+            tool.setFilterCake({
+              cake_g: item.filter?.cake_g ?? 0,
+              color: item.filter?.cake_color ?? null,
+              dryColor: item.filter?.cake_color_dry ?? null,
+              thicknessMm: item.filter?.cake_thickness_mm ?? 0,
+              // 干视图：wetFraction 置 0 → 显示干饼本色；不写任何化学账，仅切展示面。
+              wetFraction: item.cake_dry_view ? 0 : (item.filter?.wet_fraction ?? 0),
+            });
           }
           // 滤纸碰到液体就湿：半透明变化是「这张纸在工作」的唯一视觉证据
           if (item.apparatus_id === "filter_paper_90mm") {

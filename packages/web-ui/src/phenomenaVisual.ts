@@ -26,8 +26,25 @@ export interface VisualState {
   bubbles: number;
   /** 沸腾（比气泡更强的翻滚 + 蒸汽）。 */
   boiling: number;
-  /** 不相溶分层：[上→下] 每层的颜色与体积分数。 */
-  layers: Array<{ color: RGBA; fraction: number }>;
+  /**
+   * 不相溶分层：[上→下] 每层的颜色、体积分数与界面物理（018）。
+   * 无色相 color 近透明，界面靠折射率差（Fresnel 反射）与表面张力（弯月面）自发可见——
+   * 不为某物质写专用画法，任何带物性的液体对都适用。
+   */
+  layers: Array<{
+    color: RGBA;
+    fraction: number;
+    kind: "aqueous" | "organic";
+    refractive_index?: number;
+    /** 本层与上相邻层界面的 Fresnel 反射率（0..1）：由求解挂在本层，界面高光强度的物理源 */
+    fresnel_reflectance?: number;
+    /** 本层与上相邻层的界面张力 mN/m（Antonow）：弯月面上翘驱动力 */
+    interface_gamma_mN_m?: number;
+    /** 毛细长度 mm：本层与上界面的弯月面上翘尺度 √(γ/Δρg) */
+    capillary_length_mm?: number;
+  }>;
+  /** 乳化带界面厚度 mm（018）：搅拌输入派生，静置后按 Stokes 恢复 */
+  emulsion_mm: number;
   /** 结晶析出。 */
   crystals: number;
   /** 加热对流纹路强度。 */
@@ -42,7 +59,7 @@ export interface VisualState {
 
 export const EMPTY_VISUAL: VisualState = {
   liquid: null, absorbance: 0, overlays: [], precipitate: null, colloid: null,
-  bubbles: 0, boiling: 0, layers: [], crystals: 0, convection: 0,
+  bubbles: 0, boiling: 0, layers: [], emulsion_mm: 0, crystals: 0, convection: 0,
   thermal: null, splash: 0, diffusion: 0,
 };
 
@@ -165,11 +182,28 @@ export function transformVisual(directives: PhenomenonDirective[]): VisualState 
       }
       case "phase_separation": {
         const layers = p.layers;
-        if (Array.isArray(layers)) {
-          out.layers = layers.map((l) => {
+        if (Array.isArray(layers) && layers.length >= 2) {
+          // 体积分数：优先用 volume_mL（018 求解下发），兼容旧 fraction 字段。
+          const vols = layers.map((l) => num((l as Record<string, unknown>).volume_mL, 0));
+          const total = vols.reduce((a, b) => a + b, 0);
+          out.layers = layers.map((l, i) => {
             const o = l as Record<string, unknown>;
-            return { color: namedColor(String(o.color ?? "colorless")), fraction: clamp01(num(o.fraction, 0.5)) };
+            const frac = total > 0 ? vols[i] / total : clamp01(num(o.fraction, 1 / layers.length));
+            // 无色相：近透明白（不是造色）——界面靠 Fresnel/弯月面可见（04 §5.3 无色不造色）。
+            const col = o.color != null
+              ? namedColor(String(o.color))
+              : ([255, 255, 255, 0.12] as RGBA);
+            return {
+              color: col,
+              fraction: frac,
+              kind: (o.kind === "organic" ? "organic" : "aqueous") as "aqueous" | "organic",
+              refractive_index: typeof o.refractive_index === "number" ? o.refractive_index : undefined,
+              fresnel_reflectance: typeof o.fresnel_reflectance === "number" ? o.fresnel_reflectance : undefined,
+              interface_gamma_mN_m: typeof o.interface_gamma_mN_m === "number" ? o.interface_gamma_mN_m : undefined,
+              capillary_length_mm: typeof o.capillary_length_mm === "number" ? o.capillary_length_mm : undefined,
+            };
           });
+          out.emulsion_mm = Math.max(0, num(p.emulsion_mm, 0));
         }
         break;
       }

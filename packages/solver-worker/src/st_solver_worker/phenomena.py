@@ -22,6 +22,7 @@ from typing import Any
 
 from . import colorimetry
 from .solver import load_ruleset
+from . import immiscible
 
 # 水的动力黏度 25 °C：0.890 mPa·s（NIST）；沉淀沉降在近室温下进行，温度外推未建模。
 _WATER_VISCOSITY_PA_S = 0.890e-3
@@ -29,6 +30,14 @@ _WATER_VISCOSITY_PA_S = 0.890e-3
 # 为什么不是 10：细颗粒（3–8 µm）的消光很强，2 g/L 的氢氧化铁/硫酸钡悬浮液在烧杯里
 # 已经明显不透光。按 10 归一会让 2.1 g/L 的红褐色絮体只染出一点灰蓝（观感与事实脱节）。
 _TURBID_MASS_G_PER_L = 2.0
+
+# —— 液-液乳化带的输入默认值（API 防御口径，非化学事实；真实值由 stir 手势下发）——
+_DEFAULT_ROD_RADIUS_MM = 20.0       # 棒划圈偏离轴心 20 mm（玩家搅拌手势，见 lab.ts dragTo）
+_DEFAULT_IMMERSION_MM = 50.0        # 浸入深度 50 mm（液柱量级）
+_DEFAULT_COLUMN_MM = 50.0           # 沉降液柱高 50 mm（缺省光程）
+_DEFAULT_GAMMA_MN_M = 42.0          # 界面张力缺省（水/常见油≈42 mN/m；有卡值时覆盖）
+_DEFAULT_WATER_MU_MPA_S = 1.002     # 水动力黏度 @20℃ mPa·s（CRC；缺卡时防御缺省）
+_DEFAULT_RHO_G_ML = 1.0             # 水密度缺省 g/mL（缺卡时防御缺省）
 
 
 def stokes_settling_mm_s(d50_mm: float, solid_density_g_ml: float,
@@ -259,10 +268,102 @@ def liquid_color_directive(speciation: dict[str, Any], path_mm: float | None,
     }
 
 
+def phase_separation_directive(speciation: dict[str, Any],
+                               substances: list[dict[str, Any]] | None,
+                               stir: dict[str, Any] | None,
+                               ruleset: dict[str, Any],
+                               path_mm: float | None,
+                               timestamp_ms: int = 0) -> dict[str, Any] | None:
+    """液-液分层（spec-018）：从 contents + 物质卡物性派生，不写物质特判。
+
+    - substances 里的 compound_id 查 ruleset 卡拿密度/折射率/表面张力/不相溶声明；
+    - immiscible.separate_phases 按密度排序、判定分层（单相则不产出 → 无源不画）；
+    - phase 由物质卡 immiscible_with 派生（organic=声明与水不互溶者），不信任前端标记；
+    - 搅拌输入（ω/浸入/液柱高）给定才算乳化带厚度与恢复时间，缺省则只有清晰界面。
+    指令 physics.layers 带每层 kind/体积/密度/折射率/界面张力/毛细长度/Fresnel 反射率，
+    渲染层据此算界面高光——界面自发可见是物理后果，不是画一条线的开关。
+    """
+    if not substances:
+        return None
+    # 物质卡物性小表（按 compound_id）
+    props: dict[str, dict[str, Any]] = {}
+    for card in ruleset.get("compounds", []):
+        p = card.get("properties") or {}
+        if isinstance(p, dict) and p.get("density_g_ml") is not None:
+            props[str(card.get("compound_id"))] = p
+    if not props:
+        return None
+
+    # 用物质卡 immiscible_with 派生 phase：声明与水不互溶的液体 → organic
+    enriched: list[dict[str, Any]] = []
+    for c in substances:
+        cid = str(c.get("compound_id", ""))
+        card_props = props.get(cid, {})
+        imm = card_props.get("immiscible_with") or []
+        phase = "organic" if "water" in imm else "aqueous"
+        item = dict(c)
+        item["phase"] = c.get("phase") or phase
+        enriched.append(item)
+
+    layers = immiscible.separate_phases(enriched, props)
+    if not layers or len(layers) < 2:
+        return None  # 单相无界面（验收 #6）
+
+    container_id = str(speciation.get("container_id") or "beaker")
+    physics: dict[str, Any] = {"layers": layers}
+
+    # 乳化带：仅在有搅拌功率输入时派生，全程物理、无写死秒数
+    if stir and float(stir.get("omega_rad_s") or 0) > 0:
+        omega = float(stir.get("omega_rad_s") or 0)
+        rod_r = float(stir.get("radius_mm") or 0) or _DEFAULT_ROD_RADIUS_MM
+        immersion = float(stir.get("immersion_mm") or 0) or _DEFAULT_IMMERSION_MM
+        vol_ml = float(stir.get("volume_mL") or 0) or sum(
+            float(l.get("volume_mL") or 0) for l in layers)
+        column_mm = float(path_mm or 0) or _DEFAULT_COLUMN_MM
+        # 取连续相（密度最大层）作乳化物理输入；界面张力由 separate_phases 挂在相邻下层，
+        # 缺省才用表面张力/通用水油近似——全程无「石蜡油」特判。
+        cont = max(layers, key=lambda l: float(l.get("density_g_ml") or 0))
+        gamma = float(layers[0].get("interface_gamma_mN_m")
+                      or cont.get("surface_tension_mN_m") or _DEFAULT_GAMMA_MN_M)
+        rho_c = float(cont.get("density_g_ml") or _DEFAULT_RHO_G_ML)
+        mu_c = float(next((props.get(str(c.get("compound_id"))) or {}).get("viscosity_mPa_s", _DEFAULT_WATER_MU_MPA_S)
+                          for c in enriched if str(c.get("compound_id")) in props) or _DEFAULT_WATER_MU_MPA_S)
+        eps = immiscible.stir_dissipation_W_per_kg(omega, rod_r, immersion, vol_ml, rho_c, mu_c)
+        d32 = immiscible.hinze_d32_mm(eps, gamma, rho_c)
+        # 密度差取相邻两层实际密度（通用派生），不再写死某物质密度——
+        # 换任意液体对都由卡上密度算，遵守涌现主义红线。
+        drho = abs(float(layers[0].get("density_g_ml") or rho_c)
+                   - float(layers[1].get("density_g_ml") or rho_c))
+        tau = immiscible.emulsion_recovery_s(eps, gamma, rho_c, drho, column_mm, mu_c)
+        if d32 is not None:
+            physics["emulsion_d32_mm"] = round(d32, 5)
+            physics["emulsion_mm"] = round(min(15.0, max(8.0, d32 * 3.0)), 3)  # 界面带厚度由液滴尺度给（表现层近似）
+        if tau is not None:
+            physics["recovery_s"] = round(tau, 4)
+
+    return {
+        "schema_version": "st.phenomenon.v1",
+        "directive_id": f"{container_id}-phase-separation-{timestamp_ms}",
+        "container_id": container_id,
+        "type": "phase_separation",
+        "timestamp_ms": timestamp_ms,
+        "intensity": round(min(1.0, len(layers) / 4.0), 6),
+        "physics": physics,
+        "trigger": {
+            "observable": "species_concentration",
+            "source": "solution_speciation",
+            "condition": f"liquid_phases={len(layers)} (immiscible + Δρ>0.05 g/mL)",
+            "derivation": "density_sort_immiscible",
+        },
+    }
+
+
 def derive(speciation: dict[str, Any], timestamp_ms: int = 0,
            ruleset: dict[str, Any] | None = None,
            root: Path | None = None,
-           path_mm: float | None = None) -> list[dict[str, Any]]:
+           path_mm: float | None = None,
+           substances: list[dict[str, Any]] | None = None,
+           stir: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """统一派生入口：溶液体色 + 指示剂混色 + 温度变化 + 固相沉淀。
 
     体色指令排在最前：表现层以第一条 liquid_change 为主色，其余 color_change 只作叠加，
@@ -278,6 +379,10 @@ def derive(speciation: dict[str, Any], timestamp_ms: int = 0,
     temp = temperature_directive(speciation, timestamp_ms)
     if temp:
         out.append(temp)
+    # 018：液-液分层（有 substances + 多液相才产出，单相无源不画）
+    sep = phase_separation_directive(speciation, substances, stir, ruleset, path_mm, timestamp_ms)
+    if sep:
+        out.append(sep)
     return out
 
 

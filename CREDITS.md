@@ -132,7 +132,26 @@
 | 晶体热导 `k_s` | 卡上 `thermal_coefficient_W_mK`，缺省 1.0 | 缺省值标 `estimated`（多数离子晶体 0.6–2 W/(m·K)），有实测的卡直接给实测值 |
 | 混合相热导 | Maxwell–Eucken（球形夹杂） | Maxwell, *A Treatise on Electricity and Magnetism*（1873）的体积分数有效介质式；Eucken 1932 推广到热导。适用域： dilute–moderate φ（< 0.5）、无对流 |
 
-> **Stokes 的适用域**：本片用全区间 Stokes 式（未做 Re 修正），1 mm 晶体的终端速度算出 905 mm/s 明显高于真实值（Re ≈ 900，拖曳已进入 Newton 区）。这不影响「细晶悬、粗晶沉」的**排序**与「没给速度就不动」的约束，但会让 1 mm 晶体的沉降时间偏短约一个数量级。Re 修正（Schiller–Naumann）登记为后续口径，改动时须同时改 014 沉淀的沉降出口，不许只改一处。
+> **Stokes 的适用域**：本片用全区间 Stokes 式（未做 Re 修正），1 mm 晶体的终端速度算出 905 mm/s 明显高于真实值（Re ≈ 900，拖曳已进入 Newton 区）。这不影响「细晶悬、粗晶沉」的**排序**与「没给速度就不动」的约束，但会让 1 mm 晶体的沉降时间偏短约一个数量级。Re 修正（Schiller–Naumann）已在 018 的液-液乳化链 `immiscible.py` 落地（粗液滴改用连续阻力关联，避免超音速）；014 沉淀的沉降出口仍用全区间 Stokes，两处口径差异各有适用域，改动任一处须单独核对其 Re 区间。
+
+### 10.6 液-液界面物理与滤饼常数（018）
+
+| 常数 / 物性 | 取值 | 出处与适用域 |
+|---|---|---|
+| 液体石蜡 密度 | 0.86 g/mL（20 ℃） | Merck Ph. Eur. 1.07160；Merck Index 14, 7023（规格范围 0.827–0.890） |
+| 液体石蜡 动力黏度 | 170 mPa·s（20 ℃） | Ph. Eur. 规格范围 110–230 mPa·s |
+| 液体石蜡 折射率 | n20/D 1.467 | ChemicalBook CB00128922；Merck Index 14 |
+| 液体石蜡 表面张力 | ≈31 mN/m | 矿物油量级近似，仅用于界面物理派生，不进化学账 |
+| 液体石蜡 比热 | — | 查 CRC / 供应商 DSC 无权威源 → 不填、不做油浴加热（只做分层） |
+| 水 光学物性 | n=1.333、γ=72.75 mN/m、μ=1.002 mPa·s | CRC Handbook（water, 20 ℃），液-液界面物理源 |
+| Fresnel 正入射反射率 | `R₀=((n_a−n_b)/(n_a+n_b))²` | 菲涅耳方程（Born & Wolf, *Principles of Optics*）；渲染用 Schlick 近似从掠射角放大 |
+| Antonow 界面张力 | `γ_AB ≈ |γ_A−γ_B|` | Antonow 规则（1907），不相溶液体界面张力近似 |
+| 毛细长度 | `l_c=√(γ/(Δρ·g))` | 毛细静力学标准式；给弯月面上翘尺度 |
+| Schiller–Naumann 阻力 | `Cd=24/Re·(1+0.15·Re^0.687)`（Re<1000）、牛顿区 Cd=0.44 | Schiller & Naumann 1935；Clift, Gauvin & Grace《Bubbles, Drops and Particles》1978 |
+| Hinze 最大稳定液滴 | `d_max=0.725·(γ/ρ_c)^(3/5)·ε^(−2/5)`，d32≈0.5·d_max | Hinze 1955；Van & Mason 1984（C_h≈0.725±0.05） |
+| 搅拌功率数 | Np≈1.8（湍流平板桨）、层流 Np=60/Re | Hall《Rules of Thumb for Chemical Engineers》2018 p.104–105 |
+| 漏斗锥面面积 | `A_cone=π·r·l`，φ60 漏斗≈5654.9 mm² | 器型几何（口径 φ60、60° 锥角 → 母线 60 mm）；滤饼厚度 `h=m/(ρ_bulk·A_cone)` 的分母 |
+| 湿饼堆密度 | 优先卡上 `bulk_density_g_ml`（SiO₂ 1.4）；无则 `0.55·ρ_crystal` | 湿饼堆密度近似，待实测（D-017-04） |
 
 ## 10.5 运行时与构建直接依赖（spec-015 阶段 F 补登）
 

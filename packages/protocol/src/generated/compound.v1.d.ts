@@ -416,6 +416,26 @@ export interface CompoundProperties {
     t50_s: number;
     note: string;
   };
+  /**
+   * 液体折射率 n（20 °C，钠 D 线 n20/D）。液-液界面菲涅尔反射的物理源：两相邻液相折射率不同即可见界面，不写死物质对。水 1.333、液体石蜡 1.467（20 °C lit.）。
+   */
+  refractive_index?: number;
+  /**
+   * 液体表面张力 mN/m（20 °C）。液-液界面张力按 Antonow 近似 γ_AB≈|γ_A−γ_B| 派生，进而给毛细长度 l_c=√(γ/(Δρ·g))（弯月面上翘尺度）。水 72.75、液体石蜡约 31 mN/m。
+   */
+  surface_tension_mN_m?: number;
+  /**
+   * 动力黏度 mPa·s（20 °C）。液滴 Stokes 速度 v=g·d²·Δρ/(18μ) 的分母；搅拌→Hinze 液滴粒径→乳化带恢复时间链的输入。
+   */
+  viscosity_mPa_s?: number;
+  /**
+   * 不互溶的化合物 ID 列表（如 ["water"]）。与 density_g_ml 共同决定液-液分层：两液相不相溶且密度差 >0.05 g/mL 即分层，不写物质特判。
+   */
+  immiscible_with?: string[];
+  /**
+   * 比热 J/(g·K)（定压）。仅在有权威源时填；液体石蜡无权威源 → 不填 → 不进热账（D-017-06：宁可不做，不做假数）。
+   */
+  cp_J_per_gK?: number;
 }
 /**
  * 溶解度曲线的来源（Lange's/CRC/NTP-HSDB 直接测量值；与 logK 快照分列，避免双真理源）

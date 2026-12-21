@@ -15,7 +15,7 @@ import type { VisualState } from "../phenomenaVisual";
 import { DERIVED, porcelainMaterial } from "./materials";
 import {
   buildGlass, cavityGeometry, cylinderBase, glassHighlightBand, innerRadiusAt, levelForVolume,
-  levelForVolumeFromMouth, surfaceDisc, wallBand, type VesselShape,
+  levelForVolumeFromMouth, meniscusRingGeometry, surfaceDisc, wallBand, type VesselShape,
 } from "./profiles";
 import {
   contactShadowTexture, glassHighlightTexture, glassMaterial, labelTexture, solutionMaterial, TOKEN,
@@ -84,6 +84,36 @@ function fract(x: number): number {
   return x - Math.floor(x);
 }
 
+/**
+ * 掠射观测角的 cos（表现层口径，04 §五允许）：台面相机约 7° 俯视，视线几乎水平地扫过
+ * 水平液面/液-液界面，与界面法线（竖直）夹角约 83°，cos≈0.12。
+ * 这是「相机怎么看」的表现层常量，**不是**为任何物质写死的画法——所有液体对共用同一个
+ * Schlick 近似，反射强度只由求解下发的正入射 Fresnel 反射率 R₀ 决定。
+ */
+const GRAZING_COS = 0.12;
+function grazingReflectance(r0: number): number {
+  const r = Math.max(0, Math.min(1, r0));
+  return r + (1 - r) * Math.pow(1 - GRAZING_COS, 5);
+}
+
+interface LayerSlot {
+  mesh: Mesh;
+  material: MeshPhysicalMaterial;
+  /** 法线朝下：保留 y < 上界 */
+  topPlane: Plane;
+  /** 法线朝上：保留 y > 下界 */
+  bottomPlane: Plane;
+  /** 本层的局部高度区间（mm），倾角变化时据此重算世界裁剪面 */
+  y0: number;
+  y1: number;
+}
+
+interface InterfaceSlot {
+  ring: Mesh;
+  emulsion: Mesh;
+  key: string;
+}
+
 export class VesselObject {
   readonly id: string;
   readonly apparatusId: string;
@@ -140,6 +170,17 @@ export class VesselObject {
   private flocStokes = 0;
   private readonly liquidMaterial: MeshPhysicalMaterial;
   private readonly capMaterial: MeshPhysicalMaterial;
+  /** 内腔几何共用一份：分层时每层一个 mesh，但裁剪面在材质上，几何不必重建。 */
+  private readonly cavityGeo: BufferGeometry;
+  /**
+   * 分层液体槽（018）：visual.layers 每出现一层就惰性建一个 mesh + 上下裁剪面。
+   * 单层/无色体系走原来的 liquid mesh，槽全部隐藏——老行为零改动。
+   */
+  private readonly layerSlots: LayerSlot[] = [];
+  /** 界面环 + 乳化带槽（018）：层间 n-1 个界面，强度全部从物性派生。 */
+  private readonly interfaceSlots: InterfaceSlot[] = [];
+  /** 界面组：与液面盘同口径抵消倾角，保持界面世界水平。 */
+  private readonly interfaceGroup = new Group();
   // 法线朝下：three 保留 dot(n, p) + constant >= 0 的一侧，故 n=(0,-1,0) + constant=level 即「保留液面以下」
   private readonly clipPlane = new Plane(new Vector3(0, -1, 0), 0);
   private level_mm: number;
@@ -203,14 +244,19 @@ export class VesselObject {
     }
 
     // 液体：内腔整体（静态几何），世界水平面裁剪——体积变化只改裁剪面，不重建几何
+    this.cavityGeo = cavityGeometry(opts.shape);
     this.liquidMaterial = solutionMaterial(new Color("#e8eef0"), {});
     this.liquidMaterial.clippingPlanes = [this.clipPlane];
     this.liquidMaterial.clipShadows = true;
-    this.liquid = new Mesh(cavityGeometry(opts.shape), this.liquidMaterial);
+    this.liquid = new Mesh(this.cavityGeo, this.liquidMaterial);
     this.liquid.renderOrder = 2;
     this.liquid.visible = false;
     this.liquid.userData.pickId = opts.id;
     this.model.add(this.liquid);
+
+    // 分层界面组（018）：与液面盘同口径抵消倾角，保持界面世界水平；惰性填槽，单层时为空。
+    this.interfaceGroup.rotation.order = "ZYX";
+    this.model.add(this.interfaceGroup);
 
     // 液面盘：抵消倾角、世界水平；边缘弯月面上翘
     this.capGroup.rotation.order = "ZYX";
@@ -876,6 +922,161 @@ export class VesselObject {
   get level(): number { return this.level_mm; }
   get tiltDeg(): number { return this.tilt_deg; }
 
+  /** 惰性取第 i 层液体槽：每槽一份材质 + 上下两个世界裁剪面，几何共用 cavityGeo。 */
+  private ensureLayerSlot(i: number): LayerSlot {
+    while (this.layerSlots.length <= i) {
+      const material = solutionMaterial(new Color("#e8eef0"), {});
+      const topPlane = new Plane(new Vector3(0, -1, 0), 0);
+      const bottomPlane = new Plane(new Vector3(0, 1, 0), 0);
+      material.clippingPlanes = [topPlane, bottomPlane];
+      material.clipShadows = true;
+      const mesh = new Mesh(this.cavityGeo, material);
+      mesh.renderOrder = 2;
+      mesh.visible = false;
+      mesh.userData.pickId = this.id;
+      this.model.add(mesh);
+      this.layerSlots.push({ mesh, material, topPlane, bottomPlane, y0: 0, y1: 0 });
+    }
+    return this.layerSlots[i]!;
+  }
+
+  /** 惰性取第 i 个界面槽：一圈弯月面高光环 + 一条乳化带。 */
+  private ensureInterfaceSlot(i: number): InterfaceSlot {
+    while (this.interfaceSlots.length <= i) {
+      const ring = new Mesh(
+        new RingGeometry(1, 1.1, 64),
+        new MeshBasicMaterial({
+          color: new Color("#ffffff"), transparent: true, opacity: 0.5,
+          depthWrite: false, side: DoubleSide, toneMapped: false,
+        }),
+      );
+      ring.renderOrder = 5;
+      ring.visible = false;
+      this.interfaceGroup.add(ring);
+      // 乳化带：薄壁圆筒（无盖），厚度由 emulsion_mm 决定，静置后归零消失
+      const emulsion = new Mesh(
+        new CylinderGeometry(1, 1, 1, 48, 1, true),
+        new MeshStandardMaterial({
+          color: new Color("#eef1ec"), roughness: 0.9, transparent: true,
+          opacity: 0.2, depthWrite: false, side: DoubleSide,
+        }),
+      );
+      emulsion.renderOrder = 4;
+      emulsion.visible = false;
+      this.interfaceGroup.add(emulsion);
+      this.interfaceSlots.push({ ring, emulsion, key: "" });
+    }
+    return this.interfaceSlots[i]!;
+  }
+
+  /**
+   * 应用液-液分层（018）：`layers` 为 [上→下]（轻相在上），从杯底往上累加体积
+   * 反解每层高度区间（体积→高度仍走器型截面积积分，不写死百分比）。
+   *
+   * 界面可见性全部由物理派生，无物质特判：
+   *   - 高光环强度 = Schlick 掠射 Fresnel(正入射 R₀)，R₀ 由两相折射率差算出；
+   *   - 环带宽度/上翘幅度 = 毛细长度 √(γ/Δρg) 的表现层映射；
+   *   - 乳化带厚度 = 求解侧 Stokes/Hinze 链派生的 emulsion_mm，静置后衰减。
+   */
+  private applyLayers(visual: VisualState, volumeMl: number): void {
+    const layers = visual.layers;
+    const n = layers.length;
+    const shape = this.shape;
+    const base = shape.baseThickness_mm;
+
+    // 从底往上累加：layers[n-1] 是最底层。fraction 是体积分数，先归一化防脏数据。
+    const fSum = layers.reduce((a, l) => a + Math.max(0, l.fraction), 0) || 1;
+    const spans: Array<{ y0: number; y1: number }> = new Array(n);
+    let cum = 0;
+    let yPrev = base;
+    for (let k = n - 1; k >= 0; k--) {
+      cum += (Math.max(0, layers[k]!.fraction) / fSum) * volumeMl;
+      let yTop = levelForVolume(shape, cum);
+      if (k === 0) yTop = this.level_mm;       // 最上层锚定真液面，消除积分累积误差
+      if (yTop < yPrev) yTop = yPrev;          // 保证单调，绝不出现倒挂层
+      spans[k] = { y0: yPrev, y1: yTop };
+      yPrev = yTop;
+    }
+
+    this.root.updateWorldMatrix(true, false);
+    for (let i = 0; i < n; i++) {
+      const slot = this.ensureLayerSlot(i);
+      const { mesh, material, topPlane, bottomPlane } = slot;
+      mesh.visible = true;
+      slot.y0 = spans[i]!.y0;
+      slot.y1 = spans[i]!.y1;
+      const col = layers[i]!.color;
+      const c = new Color().setRGB(col[0] / 255, col[1] / 255, col[2] / 255, SRGBColorSpace);
+      material.color.copy(c);
+      material.attenuationColor.copy(c);
+      // 无色相（alpha≈0.12）：只给极低可见度（靠液面反射与器壁透视读出「有液体」），
+      // 不成色块；有色相按 alpha 给透光。不为无色物质造色（04 §5.3）。
+      const alpha = Math.max(0, Math.min(1, col[3]));
+      material.opacity = Math.max(0.08, Math.min(0.92, 0.08 + alpha * 0.84));
+      material.roughness = 0.06;
+      material.emissive.setRGB(0, 0, 0);
+      // 世界水平裁剪面：上下界各自转到世界 y（法线定义见 LayerSlot）
+      const pTop = this.axisPoint.set(0, slot.y1, 0);
+      this.model.localToWorld(pTop);
+      const pBot = this.axisPoint.set(0, slot.y0, 0);
+      this.model.localToWorld(pBot);
+      topPlane.constant = pTop.y;
+      bottomPlane.constant = -pBot.y;
+    }
+    for (let i = n; i < this.layerSlots.length; i++) this.layerSlots[i]!.mesh.visible = false;
+
+    // 界面：层间 n-1 个，位于 spans[i].y0（=上层底 =下层顶）。
+    const emulsionMm = Math.max(0, visual.emulsion_mm);
+    for (let i = 0; i < n - 1; i++) {
+      const slot = this.ensureInterfaceSlot(i);
+      // solver 把界面物理挂在**下层**（immiscible.py separate_phases：描述该层与上方相邻层的界面）。
+      // 界面 i 位于 layers[i]（上）与 layers[i+1]（下）之间，故从下层读 R₀ 与毛细长度。
+      const lower = layers[i + 1]!;
+      const y = spans[i]!.y0;
+      const r = Math.max(1, innerRadiusAt(shape, y) - 0.5);
+
+      // 1) Fresnel 掠射反射：正入射 R₀ → 掠射观测角反射率（Schlick），任何液体对通用。
+      const r0 = lower.fresnel_reflectance ?? 0;
+      const graze = grazingReflectance(r0);
+      slot.ring.visible = graze > 0.008;
+      const ringMat = slot.ring.material as MeshBasicMaterial;
+      ringMat.opacity = Math.max(0.1, Math.min(0.8, graze));
+
+      // 2) 弯月面上翘几何：宽度/幅度由毛细长度 √(γ/Δρg) 派生（表现层封顶）。
+      const capMm = Math.max(0, lower.capillary_length_mm ?? 0);
+      const band = Math.max(0.5, Math.min(4, capMm * 0.6));
+      const lift = Math.max(0.15, Math.min(2.5, capMm * 0.35));
+      const key = `${r.toFixed(1)}|${band.toFixed(1)}|${lift.toFixed(1)}`;
+      if (slot.key !== key) {
+        slot.key = key;
+        slot.ring.geometry.dispose();
+        slot.ring.geometry = meniscusRingGeometry(r, band, lift);
+      }
+      slot.ring.position.y = y;
+
+      // 3) 乳化带：厚度 = 搅拌功率派生的 emulsion_mm；静置后求解侧按 Stokes 衰减到 0。
+      slot.emulsion.visible = emulsionMm > 0.15;
+      if (slot.emulsion.visible) {
+        const h = Math.max(0.4, Math.min(this.heightMm * 0.5, emulsionMm));
+        slot.emulsion.scale.set(r, h, r);
+        slot.emulsion.position.y = y - h / 2;
+        const em = slot.emulsion.material as MeshStandardMaterial;
+        em.opacity = Math.max(0.08, Math.min(0.5, 0.12 + Math.min(1, emulsionMm / 12) * 0.4));
+      }
+    }
+    for (let i = n - 1; i < this.interfaceSlots.length; i++) {
+      this.interfaceSlots[i]!.ring.visible = false;
+      this.interfaceSlots[i]!.emulsion.visible = false;
+    }
+    this.interfaceGroup.rotation.z = (this.tilt_deg * Math.PI) / 180;
+  }
+
+  /** 隐藏所有分层槽（回到单层/无色体系时调用）。 */
+  private hideLayers(): void {
+    for (const s of this.layerSlots) s.mesh.visible = false;
+    for (const s of this.interfaceSlots) { s.ring.visible = false; s.emulsion.visible = false; }
+  }
+
   /**
    * 应用状态：体积（操作产生）、求解派生的视觉状态、温度。
    * 无求解指令时液体透明无色——不虚构颜色（诚实计算红线）。
@@ -888,9 +1089,12 @@ export class VesselObject {
       : levelForVolume(this.shape, volumeMl);
 
     const hasLiquid = volumeMl > 0.05;
-    this.liquid.visible = hasLiquid;
+    const layered = hasLiquid && (visual?.layers?.length ?? 0) >= 2;
+    // 分层时单个 liquid mesh 让位给每层独立裁剪的 layerSlots；液面盘（最上层）仍保留。
+    this.liquid.visible = hasLiquid && !layered;
     this.cap.visible = hasLiquid;
     if (this.surfaceRing) this.surfaceRing.visible = hasLiquid;
+    if (!layered) this.hideLayers();
     if (!hasLiquid) {
       this.floc.visible = false;
       this.flocLast = 0;
@@ -954,6 +1158,7 @@ export class VesselObject {
     this.capMaterial.emissive.copy(c).multiplyScalar(sheen);
     if (hot > 0) this.capMaterial.emissive.lerp(HOT, Math.min(1, hot * 0.3));
     this.updateFloc(turbidity, volumeMl, visual?.precipitate?.stokes_mm_s ?? 0);
+    if (layered && visual) this.applyLayers(visual, volumeMl);
     this.updateSurface();
   }
 
@@ -979,15 +1184,32 @@ export class VesselObject {
     const p = this.axisPoint.set(0, this.level_mm, 0);
     this.model.localToWorld(p);
     this.clipPlane.constant = p.y;
+
+    // 分层液体：倾角变化时重算每层上下裁剪面（与液面同一世界水平口径），
+    // 否则倒液时分层界面会跟着容器一起倾斜，违反 04 §5.1。
+    if (this.visual && this.visual.layers.length >= 2) {
+      for (const slot of this.layerSlots) {
+        if (!slot.mesh.visible) continue;
+        const pt = this.axisPoint.set(0, slot.y1, 0);
+        this.model.localToWorld(pt);
+        const pb = this.axisPoint.set(0, slot.y0, 0);
+        this.model.localToWorld(pb);
+        slot.topPlane.constant = pt.y;
+        slot.bottomPlane.constant = -pb.y;
+      }
+      this.interfaceGroup.rotation.z = (this.tilt_deg * Math.PI) / 180;
+    }
   }
 
   update(): void {
     this.updateSurface();
   }
 
-  /** 射线拾取目标：玻璃 + 液体（液体命中面积更大，细口容器也好点）。 */
+  /** 射线拾取目标：玻璃 + 液体（分层时含每层可见液体 mesh，命中面积更大）。 */
   pickTargets(): Mesh[] {
-    return [this.glass, this.liquid];
+    const targets = [this.glass, this.liquid];
+    for (const s of this.layerSlots) if (s.mesh.visible) targets.push(s.mesh);
+    return targets;
   }
 
   dispose(): void {

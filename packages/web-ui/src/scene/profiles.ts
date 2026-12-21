@@ -336,6 +336,41 @@ export function surfaceDisc(shape: VesselShape, radiusMm: number, segments = 64)
   return geo;
 }
 
+/**
+ * 液-液界面弯月面环带（018）：一圈紧贴器壁的窄环，外缘按毛细长度上翘。
+ *
+ * 界面「可见」靠两件事，都不是为某物质写死的画法：
+ *   1. Fresnel 掠射反射（渲染层 grazingReflectance 算强度）——由折射率差决定；
+ *   2. 这里的弯月面上翘几何——上翘尺度由物理毛细长度 √(γ/Δρg) 给。
+ * 本函数只负责第 2 件事的几何形态；bandMm/liftMm 全部由调用方从物性派生。
+ */
+export function meniscusRingGeometry(
+  radiusMm: number, bandMm: number, liftMm: number, segments = 64,
+): BufferGeometry {
+  const geo = new BufferGeometry();
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const rOuter = Math.max(0.5, radiusMm);
+  const rInner = Math.max(0.1, rOuter - Math.max(0.3, bandMm));
+  for (let i = 0; i < segments; i++) {
+    const a = (i / segments) * Math.PI * 2;
+    pos.push(Math.cos(a) * rInner, 0, Math.sin(a) * rInner);
+  }
+  for (let i = 0; i < segments; i++) {
+    const a = (i / segments) * Math.PI * 2;
+    pos.push(Math.cos(a) * rOuter, Math.max(0, liftMm), Math.sin(a) * rOuter);
+  }
+  for (let i = 0; i < segments; i++) {
+    const i1 = (i + 1) % segments;
+    idx.push(i, segments + i, segments + i1);
+    idx.push(i, segments + i1, i1);
+  }
+  geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 /** 方瓶瓶身：四面墙 + 底，壁厚真实，合并为单一几何（一次 draw call）。 */
 function squareBottleBody(w: number, h: number, d: number, wall: number, base: number): BufferGeometry {
   const parts: BufferGeometry[] = [];

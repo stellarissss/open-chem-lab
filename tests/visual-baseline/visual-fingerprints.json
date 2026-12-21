@@ -1,6 +1,6 @@
 {
   "schema": "visual-fingerprints-v1",
-  "scope": "39–52、56–59（取用层与交互态 39–46 + 续跑规格新增 47–52 + 017 氧化还原电对 56–59；53–55 预留 018，未产出前不入锁）",
+  "scope": "39–59（取用层与交互态 39–46 + 续跑规格新增 47–52 + 018 滤饼两态与液液分层 53–55 + 017 氧化还原电对 56–59；共 21 张，53–55 由 capture-cake-layer.mjs 真实链路产出）",
   "artifacts": {
     "39-empty-bench.png": {
       "sha256": "3624c845bab6f9d866de0d415527a1ebf408b743bf18a561d8b8a49792e4a17a",
@@ -365,6 +365,84 @@
         "samples": 6300
       },
       "bitStable": true
+    },
+    "53-cake-wet-dry.png": {
+      "sha256": "d447e2811b16ef87634999521750f235bd1332effc0f71dbaa19760d8b3b5646",
+      "bytes": 489268,
+      "dhash": 579000663390391378,
+      "color": {
+        "hue": [
+          0.0071,
+          0.9929,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lum": 200.36,
+        "sat": 0.05575,
+        "edge": 0.10825,
+        "samples": 6300
+      },
+      "bitStable": true
+    },
+    "54-phase-separation.png": {
+      "sha256": "c5ba46fa3ab9cc11859dad8fc768e26e2db6fbd30f8f8c990b69c2a590cb5c4a",
+      "bytes": 475902,
+      "dhash": 1148203815163141,
+      "color": {
+        "hue": [
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lum": 200.57,
+        "sat": 0.05654,
+        "edge": 0.07063,
+        "samples": 6300
+      },
+      "bitStable": true
+    },
+    "55-cake-thickness.png": {
+      "sha256": "cbb0fe0992db786acacf5a4ee12f446e5192d7c7b3798cd3d7da343da6932126",
+      "bytes": 522423,
+      "dhash": 579000663394071122,
+      "color": {
+        "hue": [
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lum": 199.83,
+        "sat": 0.05464,
+        "edge": 0.11698,
+        "samples": 6300
+      },
+      "bitStable": false
     },
     "56-permanganate-fade.png": {
       "sha256": "45f53348582102661db3f8dd210fe87ba56177e21751544849d45335f1013b71",
