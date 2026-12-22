@@ -130,6 +130,18 @@ export interface Physics {
    * 出液口外径 mm（Tate 定律 d_tip 输入，决定单滴体积；010）
    */
   tip_outer_mm?: number;
+  /**
+   * 漏斗锥半角 deg（φ60、60° 锥角 → 30°；滤纸锥面几何，018 滤饼厚度）
+   */
+  cone_half_angle_deg?: number;
+  /**
+   * 贴滤纸锥面面积 mm²（= π·r·l，φ60 漏斗约 5654.9；滤饼厚度 h=m/(ρ_bulk·A_cone) 的分母，018）
+   */
+  filter_cone_area_mm2?: number;
+  /**
+   * 锥面几何来源说明（口径/锥角/母线/面积推导，018 D-017-04）
+   */
+  cone_geometry_note?: string;
   notes?: string;
   /**
    * 材质（热震极限/应变点/密度的选择依据，011）

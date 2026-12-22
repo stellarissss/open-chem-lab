@@ -903,8 +903,13 @@ def _totals_for(substances: list[dict[str, Any]], ruleset: dict[str, Any]
     浓度按各自体积折成摩尔数后除以总体积归一（pH 是强度量，与绝对体积无关）；
     溶剂只贡献体积；指示剂是痕量探针，不参与元素统计。
     计量来自事实层卡（element_composition），代码里不再有物质→元素表。
+    惰性非水液相（018：与水不互溶、无元素计量的液相）自成一层，不进水相体积归一——
+    否则往水里浮一层油会把盐浓度「稀释」，那是把两相当成单相才会有的结果。
     """
-    reactive = [s for s in substances if s["compound_id"] not in _INDICATOR_IDS]
+    inert_liq = inert_liquid_cards(ruleset)
+    reactive = [s for s in substances
+                if s["compound_id"] not in _INDICATOR_IDS
+                and s["compound_id"] not in inert_liq]
     total_volume_L = sum(float(s.get("volume_L", 1.0)) for s in reactive)
     totals: dict[str, float] = {}
     element_map = element_compositions(ruleset)
@@ -973,6 +978,74 @@ def inert_solid_cards(ruleset: dict[str, Any]) -> dict[str, dict[str, Any]]:
             "solid_color": str((c.get("presentation") or {}).get("solid_color") or "#f2f2f2"),
         }
     return out
+
+
+def inert_liquid_cards(ruleset: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """惰性非水液相索引（018 返修）：与水不互溶、无元素计量、不进水相平衡的液体。
+
+    判据全部来自事实层，不逐物质点名：
+      `playable: true` + `properties.phase == "liquid"`
+      + `properties.immiscible_with` 含 `"water"`（物性卡声明它不和水混溶）
+      + 无 `element_composition`（不提供可溶元素，不参与水相 pH/活度）
+      + 非溶剂特例（water）/指示剂/氧化还原独立相/沉淀/计量终态反应物
+
+    为什么需要它：这些卡以前在 solve 入口被判成 `out-of-coverage`——玩家把矿物油
+    浮在水上，系统回答「覆盖外物质」。真实答案是**两相共存**：油相自成一层，
+    水相照常算 pH/平衡，油体积不参与水相稀释归一；出口如实列出 `inert_liquids`。
+    分层几何（密度/界面张力/折射率）由 phenomena 从同一张卡的 properties 派生。
+    """
+    element_map = element_compositions(ruleset)
+    indep_redox = independent_redox_compounds(ruleset)
+    endpoint_reactants = set()
+    for r in ruleset.get("reaction_rules") or []:
+        ep = r.get("endpoint") or {}
+        endpoint_reactants.update((ep.get("reactants_compounds") or {}).keys())
+    out: dict[str, dict[str, Any]] = {}
+    for c in ruleset.get("compounds", []):
+        cid = str(c.get("compound_id") or "")
+        if not cid or cid in _SOLVENT_IDS or cid in _INDICATOR_IDS:
+            continue
+        if cid in element_map or cid in indep_redox or cid in endpoint_reactants:
+            continue
+        props = c.get("properties") or {}
+        if c.get("playable") is not True or props.get("phase") != "liquid":
+            continue
+        imm = props.get("immiscible_with")
+        if not (isinstance(imm, list) and "water" in imm):
+            continue
+        density = props.get("density_g_ml")
+        if density is None:
+            continue
+        out[cid] = {
+            "compound_id": cid,
+            "names": c.get("names") or {},
+            "density_g_ml": float(density),
+            "refractive_index": props.get("refractive_index"),
+            "surface_tension_mN_m": props.get("surface_tension_mN_m"),
+            "viscosity_mPa_s": props.get("viscosity_mPa_s"),
+            "immiscible_with": list(imm),
+            "liquid_color": str((c.get("presentation") or {}).get("solution_color") or ""),
+        }
+    return out
+
+
+def _inert_liquid_charge(substances: list[dict[str, Any]],
+                         inert_liq: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """惰性非水液相的投料量与出处（数据驱动，不猜）。"""
+    rows: list[dict[str, Any]] = []
+    for sub in substances:
+        card = inert_liq.get(str(sub.get("compound_id")))
+        if card is None:
+            continue
+        vol_l = float(sub.get("volume_L") or 0.0)
+        rows.append({
+            "compound_id": card["compound_id"],
+            "volume_mL": round(vol_l * 1000.0, 4),
+            "density_g_ml": card["density_g_ml"],
+            "immiscible_with": card["immiscible_with"],
+            "basis": "immiscible_with water; phase=liquid; no aqueous elemental composition",
+        })
+    return rows
 
 
 def _inert_charge(substances: list[dict[str, Any]],
@@ -1127,10 +1200,12 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     playable = {c["compound_id"] for c in ruleset.get("compounds", []) if c.get("playable")}
     indep_redox = independent_redox_compounds(ruleset)
     inert = inert_solid_cards(ruleset)
+    inert_liq = inert_liquid_cards(ruleset)
     for sub in substances:
         cid = sub.get("compound_id")
         allowed = (cid in element_map or cid in _INDICATOR_IDS
-                   or cid in _SOLVENT_IDS or cid in indep_redox or cid in inert)
+                   or cid in _SOLVENT_IDS or cid in indep_redox or cid in inert
+                   or cid in inert_liq)
         if cid not in playable or not allowed:
             return _empty_outcome(container_id, ruleset_version, "no_significant_change",
                                   reason=f"out-of-coverage: {cid}")
@@ -1157,12 +1232,23 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     # 缺此归一会让 0.1M×2L 被当成 0.2M（pH 从 1.08 错到 0.80），违反事实零错。
     # 指示剂是被动探针，不贡献体积基准也不参与平衡。
     totals, total_volume_L, solute_mass_per_L = _totals_for(substances, ruleset)
+    # 惰性在场固相/非水液相（不溶/不互溶、无计量、不参与水相平衡）：必须在出口里如实列出，
+    # 否则「加了 MnO₂ / 浮了一层油却什么都没发生」会变成沉默而不是结论。
+    inert_rows = _inert_charge(substances, inert)
+    inert_liq_rows = _inert_liquid_charge(substances, inert_liq)
     if total_volume_L <= 0:
+        if inert_liq_rows:
+            # 纯油相（没有任何水相体积）：水相平衡不适用，但油相在场这件事必须如实说。
+            detail = "；".join(f"{r['compound_id']} {r['volume_mL']} mL" for r in inert_liq_rows)
+            # 无水相：不伪造水相 pH/离子强度（_empty_outcome 的默认值仅为契约占位）。
+            out = _empty_outcome(container_id, ruleset_version, "no_significant_change",
+                                 reason=f"inert liquids only (no aqueous phase): {detail}")
+            out["inert_liquids"] = inert_liq_rows
+            if inert_rows:
+                out["inert_solids"] = inert_rows
+            return out
         return _empty_outcome(container_id, ruleset_version, "degraded",
                               confidence=0.2, reason="non-positive reactive volume")
-    # 惰性在场固相（不溶、无计量、不参与平衡）：必须在出口里如实列出，
-    # 否则「加了 MnO₂ 却什么都没发生」会变成沉默而不是结论。
-    inert_rows = _inert_charge(substances, inert)
     # 「没有可反应溶质」不等于「没有 pH」：水的自电离带温度依赖（0 ℃ 7.45 / 25 ℃ 7.00 / 100 ℃ 6.02）。
     # 早先这里把 ph 写死 7.0，纯水在 0/100 ℃ 的黄金用例就永远是错的——出口说「无变化」是对的，
     # 读数错是另一回事。走 solve_pure_water（PHREEQC 原生 SOLUTION + -temp，带 delta_h）。
@@ -1173,15 +1259,27 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     except Exception:  # 引擎不可用时退回 7.0，但出口仍是「无显著变化」，不伪造温度依赖
         pass
     if not totals:
-        # 只有溶剂与惰性固体：没有元素进入平衡，这是「没有可观测反应」而不是「覆盖外」。
-        # 原因逐条取自卡的溶解度依据（数据驱动，不写死化学解释）。
-        if inert_rows:
-            detail = "；".join(
-                f"{r['formula'] or r['compound_id']} 不溶（{r['basis']}）" for r in inert_rows)
+        # 只有溶剂（与惰性固体/惰性非水液相）：没有元素进入平衡，这是「没有可观测反应」而不是「覆盖外」。
+        # 原因逐条取自卡的溶解度/不互溶依据（数据驱动，不写死化学解释）。
+        if inert_rows or inert_liq_rows:
+            parts: list[str] = []
+            if inert_rows:
+                parts.append("；".join(
+                    f"{r['formula'] or r['compound_id']} 不溶（{r['basis']}）" for r in inert_rows))
+            if inert_liq_rows:
+                parts.append("；".join(
+                    f"{r['compound_id']} {r['volume_mL']} mL 不与水混溶（{r['basis']}）"
+                    for r in inert_liq_rows))
+            detail = "；".join(parts)
+            prefix = ("inert solids + liquids only: " if inert_rows and inert_liq_rows
+                      else ("inert solids only: " if inert_rows else "inert liquids only: "))
             out = _empty_outcome(container_id, ruleset_version, "no_significant_change",
-                                 reason=f"inert solids only: {detail}",
+                                 reason=f"{prefix}{detail}",
                                  ph=pw_ph, ionic_strength=pw_i)
-            out["inert_solids"] = inert_rows
+            if inert_rows:
+                out["inert_solids"] = inert_rows
+            if inert_liq_rows:
+                out["inert_liquids"] = inert_liq_rows
             return out
         return _empty_outcome(container_id, ruleset_version, "no_significant_change",
                               reason="no solute with elemental composition",
@@ -1429,6 +1527,9 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
     if inert_rows:
         # 在场但不溶的固体：溶液在算，固相也在场。不列出来，玩家会以为它消失了。
         result["inert_solids"] = inert_rows
+    if inert_liq_rows:
+        # 在场但不进平衡的非水液相：水相读数照常，油相作为独立层如实列出。
+        result["inert_liquids"] = inert_liq_rows
     if redox:
         # 电对相遇的瞬时平衡记录（017）：条件电势、方向、限度、转化量与质子收支。
         result["redox"] = redox

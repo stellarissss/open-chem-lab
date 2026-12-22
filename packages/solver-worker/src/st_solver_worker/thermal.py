@@ -403,7 +403,10 @@ def thermal_settle(
         "substances": concentrated,
         "temperature_K": step["temperature_K"],
     }, root=root)
-    directives = phenomena.derive(spec, timestamp_ms, root=root, path_mm=path_mm)
+    # 018：传浓缩后的物质清单，热结算的同时保留液-液分层指令——
+    # 否则加热会让界面/乳化带从指令里消失（只派生温度与颜色），表现层误判为单相。
+    directives = phenomena.derive(spec, timestamp_ms, root=root, path_mm=path_mm,
+                                  substances=concentrated)
     # 沸腾：过热/相变状态派生（物理层状态，非化学事实层数值）
     if step["boiling"]:
         directives.append({

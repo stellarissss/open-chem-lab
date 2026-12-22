@@ -117,9 +117,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: 安装前端依赖（门禁 run_all 需 tsx 执行同源 TS 物理测试）
+        run: pnpm install --frozen-lockfile
       - name: 安装 jsonschema
         run: pip install jsonschema==4.26.0
       - name: 内容层 schema 校验与事实层护栏
@@ -198,6 +207,11 @@ jobs:
 
       - name: 氧化还原解耦门禁（价态显式、无还原剂不瞬移、随时间推进、守恒、颜色联动）
         run: packages/solver-worker/.venv/bin/python tests/redox/test.py
+
+      - name: 液-液通用物理 + 非水液相/分层端到端门禁（018 返修）
+        run: |
+          python3 tests/immiscible/test.py
+          packages/solver-worker/.venv/bin/python tests/immiscible/liquid_solve.py
 
       - name: 中和体系求解链数值零错复核（活度口径对拍 + chempy + 出口三态 + SLA）
         run: |

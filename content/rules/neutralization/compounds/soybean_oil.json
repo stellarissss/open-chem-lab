@@ -1,0 +1,62 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "soybean_oil",
+  "names": {
+    "zh": "大豆油",
+    "en": "soybean oil",
+    "common": "豆油"
+  },
+  "formula": "混合甘油三酯（C57H104O6 为主）",
+  "cas_number": "8001-22-7",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 880.0,
+    "density_g_ml": 0.917,
+    "reference_temp_K": 298.15,
+    "phase": "liquid",
+    "refractive_index": 1.4743,
+    "surface_tension_mN_m": 27.6,
+    "viscosity_mPa_s": 50.09,
+    "immiscible_with": [
+      "water"
+    ]
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "食用植物油，无毒、无刺激；可燃但闪点 >230 ℃（不易燃）；长时间光照/空气会氧化酸败，避免与强氧化剂接触。本片只做不相溶相与分层。"
+  },
+  "presentation": {
+    "appearance": "淡黄色澄清油状液体，几乎无臭",
+    "solution_color": "淡黄",
+    "color_source": "colorless",
+    "notes": "真实实验室材料（食用油/药用辅料油相，油酸与亚油酸甘油酯为主）。密度 0.917 g/mL（25 ℃，ChemicalBook CB2703220；药典相对密度 0.916–0.922）、折射率 n20/D 1.4743、与水不混溶 → 轻有机相浮于水面上。动力黏度 50.09 mPa·s（25 ℃，化救通/王等文献值）、表面张力 27.6 mN/m（30 ℃，化救通）——黏度介于煤油（1.92）与液体石蜡（170）之间，铺展/界面行为随之不同。外观「淡黄」只作油相外观说明（油相为惰性有机相，无溶质显色，不进 Beer–Lambert 谱模型）。平均摩尔质量按三油酸甘油酯 ≈880 g/mol 估算（混合物，仅量级）；比热无权威源不填。"
+  },
+  "reagent_solution": {
+    "concentration_mol_L": 1.0,
+    "solvent": true,
+    "applicability": "纯液体试剂：倒入即作为独立 organic 相，不进水相求解、不参与 pH/活度；密度小于水，浮在水相之上",
+    "source": "大豆油试剂瓶标称规格（纯液体）"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "ChemicalBook CB2703220（密度 0.917 g/mL @25 ℃、折射率 n20/D 1.4743、Immiscible with water、熔点 -10 to -16 ℃）；中国药典大豆油（相对密度 0.916–0.922、折光率 1.472–1.476）；化救通物化参数（25 ℃ 黏度 50.09 cP、30 ℃ 表面张力 27.6 mN/m）",
+    "endpoint": null,
+    "license": "vendor TDS / pharmacopoeia",
+    "version": "ChemicalBook / ChP",
+    "snapshot_date": "2026-12-22",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "密度/折射率/水不溶性来自 ChemicalBook 与药典；黏度 50.09 mPa·s @25 ℃、表面张力 27.6 mN/m @30 ℃ 来自化救通物性条目（温度基准与 reference_temp_K 略有差异，已注明）；平均摩尔质量为混合物量级估算（仅目录展示，不进化学账）。"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-22",
+    "ai_crosscheck": "018 返修：液-液通用物性补卡（高黏度轻有机相，无物质特判）"
+  },
+  "rule_revision": 1,
+  "playable": true
+}

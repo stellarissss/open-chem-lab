@@ -29,6 +29,9 @@ export interface ShelfReagent {
   formula: string;
   hazard: boolean;
   solutionColor: string | null;
+  /** 试剂类别来源：事实层 reagent_solution.solvent（真溶剂 → 溶剂格），不再靠 id 猜测 */
+  solvent?: boolean;
+  concentrationMolL?: number;
 }
 
 /** 常用架上的一个瓶位（世界坐标，供拾取与取用）。 */
@@ -284,7 +287,7 @@ export function buildFavoritesGroup(reagents: ShelfReagent[]): {
     const z = BENCH.upright.z;
     bottles.push({ id: r.compound_id, x: slot.x, y: slot.y, z });
 
-    const cat = categoryOfReagent(r.compound_id);
+    const cat = categoryOfReagent({ compound_id: r.compound_id, solvent: r.solvent });
     const color = CATEGORY_COLOR[cat];
     const catLabel: Record<string, string> = { acid: "酸", base: "碱", salt: "盐", indicator: "指示剂", solvent: "溶剂" };
     const shape: ReagentBottleShape =
@@ -368,7 +371,9 @@ export function buildFavoritesGroup(reagents: ShelfReagent[]): {
     const bandBottom = shape.labelBottomMm;
     const bandH = bandTop - bandBottom;
     const labelTex = labelTexture(r.label, r.formula, r.hazard, {
-      categoryColor: color, categoryLabel: catLabel[cat], note: "0.1 mol/L",
+      categoryColor: color, categoryLabel: catLabel[cat],
+      // 浓度行来自试剂事实（原先对所有瓶写死 0.1 mol/L，水/油被错标）
+      note: r.solvent ? "纯液体" : `${r.concentrationMolL ?? 0.1} mol/L`,
       compact: true, aspect: arcMm / bandH,
     });
     // wallBand 的方位角是 x=cos(a)、z=sin(a)：a=0 朝 +x（右手边）、a=π/2 朝 +z（正对玩家）。

@@ -45,6 +45,8 @@ export interface VisualState {
   }>;
   /** 乳化带界面厚度 mm（018）：搅拌输入派生，静置后按 Stokes 恢复 */
   emulsion_mm: number;
+  /** 乳化恢复时间常数 s（018，求解派生 τ = 液柱高/v）：静置后乳化带按 exp(−t/τ) 渐隐 */
+  recovery_s?: number;
   /** 结晶析出。 */
   crystals: number;
   /** 加热对流纹路强度。 */
@@ -188,7 +190,7 @@ export function transformVisual(directives: PhenomenonDirective[]): VisualState 
           const total = vols.reduce((a, b) => a + b, 0);
           out.layers = layers.map((l, i) => {
             const o = l as Record<string, unknown>;
-            const frac = total > 0 ? vols[i] / total : clamp01(num(o.fraction, 1 / layers.length));
+            const frac = total > 0 ? (vols[i] ?? 0) / total : clamp01(num(o.fraction, 1 / layers.length));
             // 无色相：近透明白（不是造色）——界面靠 Fresnel/弯月面可见（04 §5.3 无色不造色）。
             const col = o.color != null
               ? namedColor(String(o.color))
@@ -204,6 +206,7 @@ export function transformVisual(directives: PhenomenonDirective[]): VisualState 
             };
           });
           out.emulsion_mm = Math.max(0, num(p.emulsion_mm, 0));
+          out.recovery_s = typeof p.recovery_s === "number" && p.recovery_s > 0 ? p.recovery_s : undefined;
         }
         break;
       }

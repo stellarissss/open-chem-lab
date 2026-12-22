@@ -56,5 +56,12 @@
   "rule_revision": 1,
   "capacity_mL": 250,
   "max_temp_K": 573.15,
-  "sealable": true
+  "sealable": true,
+  "graduations": [
+    50,
+    100,
+    150,
+    200,
+    250
+  ]
 }

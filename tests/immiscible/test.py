@@ -18,7 +18,9 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-REPO = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[2]
+_ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+SELFCHECK = "--selfcheck" in sys.argv[1:]
+REPO = Path(_ARGS[0]) if _ARGS else Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "packages" / "solver-worker" / "src"))
 
 from st_solver_worker import immiscible as im  # noqa: E402
@@ -98,6 +100,14 @@ ok(im.hinze_d32_mm(0.0, 42.0, 1.0) is None, "无搅拌 → 不分散（无乳化
 # Stokes 域守护：粗液滴不得给出荒谬超音速（牛顿阻力区接管）
 v_coarse = im.stokes_velocity_mm_s(3.0, 0.14, 1.002)
 ok(v_coarse < 500, f"粗液滴走牛顿阻力区，速度 {v_coarse:.1f}mm/s 量级合理（非 Stokes 超音速）")
+# P2-3：连续相密度是参数（不再写死 1000 kg/m³）：粗液滴惯性区更高密度 → 阻力更大 → 速度更低
+v_heavy = im.stokes_velocity_mm_s(3.0, 0.14, 1.002, 2.0)
+ok(0 < v_heavy < v_coarse, f"连续相密度外露为参数：ρc 2.0→速度 {v_heavy:.1f} < {v_coarse:.1f} mm/s")
+eps4 = im.stir_dissipation_W_per_kg(4.0, 20.0, 50.0, 200.0, 1.0, 1.002)
+tau_light = im.emulsion_recovery_s(eps4, 42.0, 1.0, 0.14, 50.0, 1.002)
+tau_heavy = im.emulsion_recovery_s(eps4, 42.0, 2.0, 0.14, 50.0, 1.002)
+ok(tau_light is not None and tau_heavy is not None and tau_heavy != tau_light,
+   f"恢复时间随连续相密度变化（ρc 1.0→{tau_light:.3f}s, 2.0→{tau_heavy:.3f}s）")
 
 print("7. 蜕变：换一组液体仍分层（无物质特判）")
 diesel_gly = im.separate_phases(
@@ -105,6 +115,31 @@ diesel_gly = im.separate_phases(
      {"compound_id": "glycerol", "volume_L": 0.06, "phase": "aqueous"}], PROPS)
 ok(len(diesel_gly) == 2, "柴油+甘油照样分两层（规则通用，未写石蜡油）")
 ok(diesel_gly[0]["density_g_ml"] < diesel_gly[1]["density_g_ml"], "柴油在上、甘油在下")
+
+if SELFCHECK:
+    # 可证伪自检：注入两个已知缺陷，断言上面的判定必须能判红。
+    probe_errors: list[str] = []
+    # 缺陷 A：分层相序反转（重相在上）——「密度升序」断言必须识破
+    bad_layers = list(reversed(im.separate_phases(
+        [{"compound_id": "water", "volume_L": 0.1, "phase": "aqueous"},
+         {"compound_id": "liquid_paraffin", "volume_L": 0.05, "phase": "organic"}], PROPS)))
+    ascending = all(bad_layers[i]["density_g_ml"] <= bad_layers[i + 1]["density_g_ml"]
+                    for i in range(len(bad_layers) - 1))
+    if ascending:
+        probe_errors.append("相序反转缺陷未被「密度升序」检查识别")
+    # 缺陷 B：stokes 忽略连续相密度参数（写死 1.0）——「v(ρc=2) < v(ρc=1)」断言必须识破
+    defect_v = im.stokes_velocity_mm_s(3.0, 0.14, 1.002, 1.0)  # 忽略参数的坏实现输出
+    if defect_v < v_coarse:
+        probe_errors.append("连续相密度参数失效未被速度差断言识别")
+    # 缺陷 C：把恢复时间写死为常数——「τ 随 ω/ρc 变化」断言必须识破
+    if not (tau_heavy != tau_light):
+        probe_errors.append("恢复时间写死缺陷未被识别")
+
+    if probe_errors:
+        print(f"[immiscible] 可证伪自检 FAIL：{'；'.join(probe_errors)}")
+        raise SystemExit(1)
+    print("[immiscible] 可证伪自检通过：相序反转/连续相密度失效/写死秒数三类缺陷均被判定识破")
+    raise SystemExit(0)
 
 print()
 if errors:

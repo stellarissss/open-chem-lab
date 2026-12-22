@@ -1,0 +1,65 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "benzyl_benzoate",
+  "names": {
+    "zh": "苯甲酸苄酯",
+    "en": "benzyl benzoate",
+    "common": "安息香酸苄酯"
+  },
+  "formula": "C14H12O2",
+  "cas_number": "120-51-4",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 212.24,
+    "density_g_ml": 1.118,
+    "reference_temp_K": 293.15,
+    "phase": "liquid",
+    "refractive_index": 1.568,
+    "surface_tension_mN_m": 45.95,
+    "viscosity_mPa_s": 8.45,
+    "immiscible_with": [
+      "water"
+    ]
+  },
+  "safety": {
+    "ghs_codes": [
+      "H302",
+      "H411"
+    ],
+    "signal_word": "warning",
+    "hazard_notes": "吞咽有害（H302）；对水生生物有毒并具有长期持续影响（H411）；可燃液体（闪点约 145–147 ℃），避免与强氧化剂接触。熔点 17–20 ℃，低温会凝固；本片按室温液态处理。"
+  },
+  "presentation": {
+    "appearance": "无色透明油状液体，微弱芳香气味",
+    "solution_color": "无色",
+    "color_source": "colorless",
+    "notes": "真实实验室材料（香料定香剂、杀疥剂、有机溶剂）。密度 1.118 g/mL（20 ℃，ChemicalBook）大于水 → 倒入水中作为重有机相沉在水相之下（液-液分层的密度序特例：上水相、下有机相），沉降方向完全由卡上密度与通用堆叠规则派生，不写物质特判。折射率 n20/D 1.568、表面张力 45.95 mN/m（20 ℃）、动力黏度 8.45 mPa·s（20 ℃，ChemicalBook CB00134955）；practically insoluble in water。熔点 17–20 ℃（近室温，冬季使用前需水浴熔化），本片只做液态分层与倾倒。"
+  },
+  "reagent_solution": {
+    "concentration_mol_L": 1.0,
+    "solvent": true,
+    "applicability": "纯液体试剂：倒入即作为独立 organic 相，不进水相求解、不参与 pH/活度；密度大于水，沉在水相之下",
+    "source": "苯甲酸苄酯试剂瓶标称规格（纯液体）"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "ChemicalBook CB00134955（密度 1.118 g/mL @20 ℃、折射率 n20/D 1.568、表面张力 45.95 mN/m @20 ℃、黏度 8.45 mPa·s @20 ℃、practically insoluble in water、熔点 17–20 ℃）；Merck Index 14,1127",
+    "endpoint": null,
+    "license": "vendor TDS / ChemicalBook",
+    "version": "Merck Index 14",
+    "snapshot_date": "2026-12-22",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "密度/折射率/表面张力/黏度/水溶性/熔点全部来自 ChemicalBook 权威物性条目与 Merck Index；比热无权威源故不填，不进热账。密度 >1 带来「油在下、水在上」的密度序特例，物理后果由通用规则派生。"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa (user)",
+    "date": "2026-12-22",
+    "ai_crosscheck": "018 返修：液-液通用物性补卡（重有机相密度序特例，无物质特判）"
+  },
+  "rule_revision": 1,
+  "playable": true
+}

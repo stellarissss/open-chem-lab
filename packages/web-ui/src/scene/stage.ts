@@ -12,8 +12,8 @@ import {
   Scene, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, SRGBColorSpace,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { DERIVED, TOKEN, backgroundTexture, glassMaterial, labelTexture, metalMaterial } from "./materials";
-import { BENCH, SCENE_EXTENT, SHELF_LOWER_Y, VIEW } from "./world";
+import { CATEGORY_COLOR, DERIVED, TOKEN, backgroundTexture, glassMaterial, labelTexture, metalMaterial } from "./materials";
+import { BENCH, categoryOfReagent, REAGENT_CATEGORIES, SCENE_EXTENT, SHELF_LOWER_Y, VIEW } from "./world";
 import { buildBench, buildFavoritesGroup, nearestBottle, type BenchBuild, type ShelfReagent } from "./bench";
 import { VesselObject } from "./vessel";
 import { BurnerObject } from "./burner";
@@ -1134,6 +1134,7 @@ export class LabStage {
       .map((r) => ({
         compound_id: r.compound_id, label: r.label, formula: r.formula,
         hazard: r.hazard, solutionColor: r.solution_color,
+        solvent: r.solvent, concentrationMolL: r.concentration_mol_L,
       }));
     this.bench.group.remove(this.bench.favoriteGroup);
     const next = buildFavoritesGroup(list);
@@ -1230,6 +1231,9 @@ export class LabStage {
       let rt = this.vessels.get(item.instance_id);
       if (!rt) {
         const shape = shapeOf(item);
+        const rCat = item.kind === "reagent_bottle" && item.reagent
+          ? categoryOfReagent({ compound_id: item.reagent.compound_id, solvent: item.reagent.solvent })
+          : null;
         const vessel = new VesselObject({
           id: item.instance_id,
           apparatusId: item.apparatus_id,
@@ -1242,6 +1246,12 @@ export class LabStage {
           // 刻度来自 apparatus 卡（单一事实源）；卡片缺失时不画，而不是本地编一套
           graduations: state.apparatus.find((a) => a.apparatus_id === item.apparatus_id)?.graduations,
           material: state.apparatus.find((a) => a.apparatus_id === item.apparatus_id)?.physics?.material,
+          // 018 P1-2：瓶标三重区分（名称/化学式/类别色带）+ 浓度行都来自试剂事实，不写死
+          categoryColor: rCat ? CATEGORY_COLOR[rCat] : undefined,
+          categoryLabel: rCat ? REAGENT_CATEGORIES.find((c) => c.key === rCat)?.label : undefined,
+          labelNote: item.reagent
+            ? (item.reagent.solvent ? "纯液体" : `${item.reagent.concentration_mol_L} mol/L`)
+            : undefined,
         });
         vessel.attachHelpers(this.overlays);
         this.scene.add(vessel.root);
@@ -1335,7 +1345,7 @@ export class LabStage {
       // （实测：三杯硫酸铜里最深那杯屏上仍是清水，直到玩家再倒一点水才刷新）。
       const vis = visualOf(item);
       const visStamp = vis
-        ? `${vis.liquid?.join(",") ?? "-"}|${vis.colloid?.amount.toFixed(2) ?? ""}|${vis.precipitate?.amount.toFixed(2) ?? ""}|${vis.layers.length}|${vis.bubbles.toFixed(2)}`
+        ? `${vis.liquid?.join(",") ?? "-"}|${vis.colloid?.amount.toFixed(2) ?? ""}|${vis.precipitate?.amount.toFixed(2) ?? ""}|${vis.layers.length}|${vis.bubbles.toFixed(2)}|${vis.emulsion_mm.toFixed(2)}`
         : "-";
       const signature = `${(item.volume_mL ?? 0).toFixed(2)}|${(item.temperature_K ?? 0).toFixed(2)}|${panelStamp}|${panel?.phenomena?.length ?? 0}|${covStamp}|${colorStamp}|${visStamp}`;
       if (signature !== rt.signature) {

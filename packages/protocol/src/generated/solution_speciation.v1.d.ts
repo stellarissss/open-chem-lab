@@ -179,6 +179,28 @@ export interface SolutionSpeciation {
      */
     basis?: string;
   }[];
+  /**
+   * 018 两相出口：在场但不进水相平衡的非水液相（与水不互溶、无元素计量、自成一层）。由卡 properties.phase=liquid + immiscible_with 含 water + 无 element_composition 判定；其体积不参与水相稀释归一，密度/折射率/界面张力由同一张卡的物性供现象层分层派生
+   */
+  inert_liquids?: {
+    compound_id: string;
+    /**
+     * 该相体积 mL
+     */
+    volume_mL: number;
+    /**
+     * 密度 g/mL（决定浮于水面或沉于水下）
+     */
+    density_g_ml: number;
+    /**
+     * 卡上声明的互不相溶对象
+     */
+    immiscible_with?: string[];
+    /**
+     * 判据依据（数据驱动，不写死物质名）
+     */
+    basis?: string;
+  }[];
 }
 export interface SpeciesConcentration {
   /**

@@ -26,6 +26,7 @@ from typing import Any, Iterable
 # 物理常量（SI）。来源写进注释，改常数须同步 spec 决策与 CREDITS。
 G_M_S2 = 9.80665           # 标准重力加速度 m/s²（CODATA）
 WATER_MU_PA_S = 1.002e-3   # 水动力黏度 Pa·s @20°C（CRC Handbook）
+WATER_RHO_G_ML = 1.0       # 水密度 g/mL（298.15 K，与 water 卡 density_g_ml 同源；连续相缺省）
 DENSITY_GAP_MIN_G_ML = 0.05  # 分层密度差下限 g/mL（spec-018 契约）
 
 # Hinze/Kolmogorov 最大稳定液滴系数：d_max = C_h · (γ/ρ_c)^(3/5) · ε^(-2/5)
@@ -101,11 +102,14 @@ def capillary_length_mm(gamma_mN_m: float, delta_rho_g_ml: float) -> float | Non
 
 
 def stokes_velocity_mm_s(d32_mm: float, delta_rho_g_ml: float,
-                         mu_mPa_s: float = WATER_MU_PA_S * 1000) -> float:
+                         mu_mPa_s: float = WATER_MU_PA_S * 1000,
+                         rho_continuous_g_ml: float = WATER_RHO_G_ML) -> float:
     """Stokes 终端速度 v = g·d²·Δρ/(18μ)（mm/s），**仅低雷诺数（Re<1）成立**。
 
     d32 用 mm → m，Δρ 用 g/mL → kg/m³，μ 用 mPa·s → Pa·s（÷1000）。
-    这是与 phenomena.py::stokes_settling_mm_s 同式的液滴版本（连续相黏度）。
+    rho_continuous_g_ml 是连续相密度（原实现写死 water=1000 kg/m³；P2-3 外露为参数，
+    由调用方从实际连续相层密度传入，缺省水）。这是与 phenomena.py::stokes_settling_mm_s
+    同式的液滴版本（连续相黏度）。
 
     物理正确性：Stokes 只在 Re = ρ·v·d/μ < 1 时有效。粗液滴（mm 级）Re≫1，
     公式会给出荒谬的超音速值。对超出 Stokes 域的液滴，改用牛顿阻力区
@@ -117,7 +121,7 @@ def stokes_velocity_mm_s(d32_mm: float, delta_rho_g_ml: float,
     mu = mu_mPa_s / 1000.0
     if d_m <= 0 or drho <= 0 or mu <= 0:
         return 0.0
-    rho_c = 1000.0  # 连续相（水）密度 kg/m³；液滴密度差已由 delta_rho 给出
+    rho_c = rho_continuous_g_ml * 1000.0  # 连续相密度 kg/m³（由调用方按连续相层传入）
     # 目标：终端速度 v 必须随粒径 d **单调增**（全阻力区）。用 Schiller–Naumann
     # 阻力系数 Cd(Re)=24/Re·(1+0.15·Re^0.687)（Re<1000）与牛顿区 Cd=0.44 连续衔接，
     # 对终端速度平衡 0.5·Cd·ρ_c·v²·A = (ρ_d−ρ_c)·g·V 做少量迭代求解。
@@ -208,7 +212,7 @@ def emulsion_recovery_s(epsilon_W_kg: float, gamma_mN_m: float,
     d32 = hinze_d32_mm(epsilon_W_kg, gamma_mN_m, rho_continuous_g_ml)
     if d32 is None or column_height_mm <= 0 or d32 >= column_height_mm:
         return None
-    v = stokes_velocity_mm_s(d32, delta_rho_g_ml, mu_mPa_s)
+    v = stokes_velocity_mm_s(d32, delta_rho_g_ml, mu_mPa_s, rho_continuous_g_ml)
     if v <= 0:
         return None
     return column_height_mm / v

@@ -186,6 +186,8 @@ export default function BenchScene() {
         formula: r.formula,
         hazard: r.hazard,
         solutionColor: r.solution_color,
+        solvent: r.solvent,
+        concentrationMolL: r.concentration_mol_L,
       }));
     const stage = new LabStage(rootRef.current, {
       onDragStart: (id) => useLab.getState().startDrag(id),
@@ -286,6 +288,21 @@ export default function BenchScene() {
       // 装置演化（干烧 → 损伤 → 裂纹 → 贯穿）：与加热请求解耦，
       // 空烧的容器没有求解请求可搭车，必须自己有一条时钟。
       st.deviceTick(dt);
+      // 018 P1-1：乳化带静置恢复按真实 dt 衰减（搅拌中保持；clockPaused 已在上方返回）
+      st.emulsionTick(dt);
+      // 018：搅拌是真实操作，但旧链路只在倒液/滴加时才求解——拖棒划圈永不产生
+      // 乳化带指令。搅拌中节流重解（同一容器最多 1.2 s 一次），松手后按 τ 渐隐。
+      const stirNow = useLab.getState().stirring;
+      if (stirNow && Math.abs(stirNow.rateRadS) > 0.2) {
+        const vs = useLab.getState().items.find((i) => i.instance_id === stirNow.vesselId);
+        if (vs && vs.contents.length > 0) {
+          const t = lastSolve.get(stirNow.vesselId) ?? 0;
+          if (nowTick - t >= 1200) {
+            lastSolve.set(stirNow.vesselId, nowTick);
+            void solveContainer(stirNow.vesselId);
+          }
+        }
+      }
       // 溶解/结晶热结算：没在加热的容器也要把焦耳数换成温度（吸热就真的会降温），
       // 每杯 1.5 s 最多一次，避免与 speciation 求解抢队列
       const nowHeat = performance.now();

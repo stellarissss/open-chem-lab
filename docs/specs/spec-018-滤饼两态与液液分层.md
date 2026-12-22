@@ -1,6 +1,6 @@
 # spec-018 · 滤饼两态与液-液分层
 
-> **状态**：已完成（2026-12-21 全量交付，A→E 一次做完；7 条验收全绿，53–55 黄金截图真实链路产出并入双锁，完整门禁 14/14）。
+> **状态**：已完成（2026-12-21 全量交付，A→E 一次做完；7 条验收全绿，53–55 黄金截图真实链路产出并入双锁，完整门禁 14/14；**2026-12-22 返修补强** P1×3 + P2×8 全闭环，补 3 种真实不相溶液体与惰性非水液相出口，门禁注册 +2、`visual_gate` 并入可读性/刻度几何检查，53–55 及受影响基线重拍重锁）。
 > 上游：016 让固体**长出来、待得住、看得清**（晶体悬浮/沉降、mushy 凝固、晶面观察随 016 交付）；
 > 本片只做**非晶体**的两件事：滤出来的饼，和不与水混的液。
 >
@@ -12,7 +12,7 @@
 
 1. **滤饼厚度**：`h = m_cake/(ρ_bulk·A_cone)`，`A_cone` 由漏斗口径与锥角算（贴滤纸的锥面面积，不是杯底圆面积）。
 2. **湿干两态**：湿饼被母液染深、干饼回到晶体本色；颜色只读既有持液账 `filter.hold_up_mL`，不新开质量字段。
-3. **液-液分层（最小真实源）**：液体石蜡 / 水。有机相入账、不进水相求解；按密度分层；倾倒时上层先出。
+3. **液-液分层（通用液体对）**：液体石蜡 / 水为真实最小源；返修补入 3 种真实不相溶液体——苯甲酸苄酯（ρ=1.118 重有机相沉底特例）、煤油（ρ=0.80 低黏轻相）、大豆油（ρ=0.917 高黏轻相）。有机相入账、不进水相求解（`inert_liquids[]` 如实出口，水相体积不被油体积稀释）；按卡上密度排序分层；倾倒时上层先出。
 
 **不做**（显式记录，不藏）：
 
@@ -39,6 +39,22 @@
 - 求解侧 `st_solver_worker/immiscible.py` 从物质卡物性派生：`immiscible_with` 判不相溶、密度差 > 0.05 g/mL 判分层、密度升序排 `[上→下]`、Antonow 界面张力 + Fresnel 反射率 + 毛细长度挂在相邻下层。
 - `phenomena.py phase_separation_directive` 接入求解链，`derive()` 产出真实指令；单相不产出（无源不画）。死契约门禁 `dead_contracts.py` 的 `phase_separation` 待办登记随产出自动解除。
 - 渲染侧 `scene/vessel.ts` 在 `visual.layers.length ≥ 2` 时启用多层液体（每层独立上下裁剪面）：界面高光强度 = Schlick 掠射 Fresnel(正入射 R₀)、弯月面环带宽度/上翘由毛细长度派生、乳化带厚度取 `emulsion_mm`——**全程无物质特判**，换任意带物性的液体对同样成立。
+
+### ③ 返修补强落点（2026-12-22，P1×3 + P2×8）
+
+| 编号 | 能力 | 落点 |
+|---|---|---|
+| P1-1 | 乳化静置恢复由前端按求解给的 `recovery_s` 指数衰减（停搅拌不瞬消）：`emulsionById{mm,h0,tauS}` 状态 + `emulsionTick(dt)`；搅拌中保持 `h0` 并节流求解（同容器 ≥1200 ms 一次，纯拖棒划圈也会出求解指令）；`visualOf` 读 `emulsion_mm`/`recovery_s`；`visStamp` 纳入 `emulsion_mm`；gateway `/solve` 透传 `stir` | `lab.ts`（`emulsionTick` / `syncEmulsionFromDirectives` / `solveContainer` / `visualOf`）、`phenomenaVisual.ts`（`VisualState.recovery_s`）、`BenchScene.tsx`（250 ms 节拍）、`scene/stage.ts`（`visStamp`）、`gateway/src/index.ts`（`stir` 载荷与 `scheduler.solveFn`） |
+| P1-2 | 试剂瓶标签宽度自适应：名称/化学式/注记按标签宽度定字号，超宽名称在括号前折两行、化学式按空格/括号折两行；类别色环/类别名/注记全部由事实层派生（纯液体 → `纯液体`，溶液 → 浓度） | `scene/materials.ts labelTexture`、`scene/vessel.ts`（`categoryColor/categoryLabel/labelNote`）、`scene/stage.ts`、`scene/world.ts categoryOfReagent`、`cabinetCatalog.ts`、`scene/bench.ts` |
+| P1-3 | 通用液体对扩充 + 惰性非水液相不进求解：求解侧 `inert_liquid_cards`（数据判据：卡 `phase=="liquid"` + `immiscible_with` 含 `water` + 无 `element_composition`）放行且不进 `_totals_for` 元素/体积归一，出口 `inert_liquids[]`；前端 `contents` 携带并按 `compound_id+phase` 合并 `phase` | `solver.py`、`schemas/solution_speciation.v1.schema.json`、`lab.ts`（`placeFromShelf` / `mergeContents` / `pourTick` / `filterTick` / `dropperTick`）、`content/rules/.../compounds/{benzyl_benzoate,kerosene,soybean_oil}.json` |
+| P2-1 | 锥形瓶等器材刻度来自卡上 `graduations`（`flask_250ml` 补 `[50,100,150,200,250]`），去掉编造的 10 档兜底；`makeTickTexture` 按行距缩放字号并跳过会叠印的文字 | `apparatus/flask_250ml.json`、`scene/vessel.ts`、`scene/ticks.ts`、`tests/web-ui/ticks-layout.test.mts` |
+| P2-2 | `rhoBulk` 兜底 `1.27` 注明来源（典型硅酸盐粉体堆密度 1.2–1.4 中值，仅厚度显示派生）；`coneArea` 兜底改用 `FUNNEL_CONE_AREA_MM2` 具名常量 | `lab.ts filterTick`、`cakePhysics.ts` |
+| P2-3 | `immiscible.stokes_velocity_mm_s` 连续相密度参数化（`rho_continuous_g_ml=WATER_RHO_G_ML`），`emulsion_recovery_s` 透传；`phenomena.py` 黏度按连续相层 kind 体积加权、界面张力优先取连续相 `interface_gamma_mN_m` | `immiscible.py`、`phenomena.py`、`tests/immiscible/test.py` |
+| P2-4 | `visual_gate.py` 并入文字可读性/刻度几何检查：对全部图（含 EXACT）扫标签白纸边缘 1px 中性墨迹（触边裁切 → 红）；`write_baseline()` 写前跑可读性 + 刻度几何检查，缺陷图拒绝写入台账；`--selfcheck` 新增「标签触边裁切」「刻度叠印」两类注入缺陷 | `tests/gates/visual_gate.py`、`tests/web-ui/ticks-layout.test.mts` |
+| P2-5 | solver 冷启动预热（`warmup()` 后台线程：colorimetry / 焰色线表 / 元素谱 / 溶液谱）+ gateway `/flame-colors` 超时 3s→15s 且 `listen` 后主动预热 | `solver-worker/.../server.py`、`gateway/src/index.ts` |
+| P2-6 | 湿饼持液改为厚度相关排液动力学：Kozeny–Carman 渗透率 `k=d32²ε³/(180(1−ε)²)` → 达西排液特征时间 `τ=μH/(kρg)` → 持液因子 `1+GAIN·exp(−t_obs/τ)`（随厚度增大 → 厚饼持液权重更高，不再三档同权重） | `cakePhysics.ts`（`cakePermeabilityM2` / `cakeDrainageTimeS` / `thicknessHoldUpFactor`）、`lab.ts filterTick`、`tests/web-ui/cake-physics.test.mts` |
+| P2-7 | `tests/immiscible/test.py` 与 `tests/web-ui/cake-physics.test.mts` 注册进门禁矩阵：新增 `gate-immiscible-physics`（key）与 `gate-cake-physics`（key，经 `tests/gates/cake_physics_gate.py` 以 tsx 跑同源 TS），两者含 `--selfcheck` 可证伪自检 | `tests/gates/{registry.py,run_all.py,cake_physics_gate.py}`、`.github/workflows/ci.yml` |
+| P2-8 | 性能口径诚实标注：30 件器材帧时 396 ms 为 Xvfb + SwiftShader 软件渲染，无 GPU 不能判定达标，待真机 GPU 复测 | `docs/04-Visual-Spec.md` §九、`docs/arch/gates.md` |
 
 ## 契约（先行，实现前先改 schema）
 
@@ -82,6 +98,16 @@
 
 > 数据纪律已守：`cp` 缺源就不填、不做油浴加热，只做分层——**宁可不做，不做假数**。水卡补光学物性（n=1.333、γ=72.75 mN/m、μ=1.002 mPa·s，CRC）作为界面物理源；漏斗卡补锥面几何（`cone_half_angle_deg=30`、`filter_cone_area_mm2=5654.9`），schema 已登记。
 
+### 返修补入的不相溶液体（2026-12-22，签核）
+
+| 物质 | 密度 g/mL（基准温度） | 折射率 | 表面张力 mN/m | 黏度 mPa·s | 与水 | 角色（由通用规则派生，无特判） | 来源 |
+|---|---|---|---|---|---|---|---|
+| 苯甲酸苄酯 `benzyl_benzoate` | 1.118（20 ℃） | 1.568 | 45.95 | 8.45 | 不溶 `immiscible_with:["water"]` | **重有机相**：倒入后沉在水相之下（上水下油，密度序特例） | ChemicalBook CB00134955；Merck Index 14,1127；CAS 120-51-4 |
+| 煤油 `kerosene` | 0.80（25 ℃） | 1.436 | 27.5（文献 23–32 中值，仅界面派生） | 1.92 | 不溶 | 轻相低黏（浮于水上，界面扰动/液滴行为异于石蜡油） | ChemicalBook CB6854421；White《Fluid Mechanics》Table A.3；Nanomaterials 2020, 10(1), 86；CAS 8008-20-6 |
+| 大豆油 `soybean_oil` | 0.917（25 ℃） | 1.4743 | 27.6（30 ℃ 上标） | 50.09 | 不溶 | 轻相高黏（介于煤油与液体石蜡之间） | ChemicalBook CB2703220；中国药典大豆油；化救通物性条目；CAS 8001-22-7 |
+
+> 三卡均为 `reagent_solution.solvent:true`（纯液体，按 `categoryOfReagent` 归「溶剂」类），`presentation.color_source:"colorless"`（守 `D-015-20`）；混合物平均摩尔质量仅目录展示、不进化学账；`cp` 缺权威源不填。
+
 ## 验收（每条都能失败）
 
 | # | 断言 | 实测结果 | 怎么让它红 |
@@ -93,6 +119,13 @@
 | 5 | 摇匀后界面厚度 8–15 mm，静置按 Stokes 恢复，无写死秒数 | 搅拌功率→ε→Hinze d32→Stokes v→τ 全链派生；ω=4/8/16/32 → τ=0.16/0.24/0.40/0.83 s 单调增（更快搅拌→更细液滴→更稳定乳化）；`immiscible.py` 单测守护 | 写死恢复时间 → 与粒径无关；分段插值 → 非单调（本轮真实 bug，已修为 Schiller–Naumann 连续关联） |
 | 6 | 无源不画：单一液相不产出 `phase_separation` | 端到端单相产出 0 条；`separate_phases` 单相返回长度 1、无界面字段；死契约门禁 produced 集合含 `phase_separation`、待办自动解除 | 恒发两层事件 → 单相被画成两层 |
 | 7 | 53–55 真实链路产出，脚本无 `setState` 写 `contents`/`filter` | `capture-cake-layer.mjs` 走真实取粉/倒液/过滤/求解/倾倒；仅写 `cake_dry_view` 展示开关与取景；读数断言全过；静态扫描见脚本 | 注入终态 → 静态扫描红 |
+| 8 | 乳化停搅拌后按 `recovery_s` 指数衰减（不瞬消），搅拌中维持并节流求解 | 前端 `emulsionTick` 消费 `recovery_s`；停搅拌 `mm·exp(−dt/τ)`、<0.01 删除；纯拖棒划圈 ≥1200 ms 出 `stir` 求解 | 去掉 `emulsionTick` / 不消费 `recovery_s` → 乳化带冻结或瞬消 |
+| 9 | 试剂瓶标签不裁切、类别/注记来自事实层 | `labelTexture` 宽度自适应折行；类别色环/名（酸/碱/盐/指示剂/溶剂）与「纯液体 / x mol/L」全部数据派生 | 恢复固定字号单行 → 长名（「液体石蜡（白油）」）被裁 |
+| 10 | 非水液相不进求解且不稀释水相：带油的水溶液 pH 与不带油一致；纯油杯不出 `out-of-coverage` | `solver.py` 惰性非水液相出口 `inert_liquids[]`；`tests/immiscible/liquid_solve.py` 断言 pH 不变、inert 列出、`phase` 保留；`_totals_for` 不计油体积 | 把油体积算进水相总体积 → pH 被稀释偏移；不列惰性液相 → `out-of-coverage` |
+| 11 | 换液体对仍分层：苯甲酸苄酯 ρ>1 沉底（上水下油）、煤油/大豆油浮上；三液体两两密度序正确 | 密度升序排层由卡上 `density_g_ml` 派生（`immiscible/test.py` 7 组 + `liquid_solve.py`） | 写死「油在上水在下」 → 苯甲酸苄酯顺序错 |
+| 12 | 刻度文字不叠印、字号有下限、不出画布；器材刻度只来自卡上 `graduations` | `makeTickTexture` 按行距缩放并跳过叠印行；`ticks-layout.test.mts` 断言（含 5 档锥形瓶/烧杯/量筒）；`visual_gate.geometry_test` 每次实跑 | 恢复 10 档兜底或跳过逻辑 → 恒等断言红 |
+| 13 | 湿饼持液随厚度增大（厚饼更重湿色权重），排液时间 τ∝H 且随渗透率降 | `cakeDrainageTimeS` / `thicknessHoldUpFactor` 断言（τ∝H、因子随厚度单调 ≤1.5+1、无效输入 1、厚饼 w>薄饼）；三档投料不再同权重 | 去掉厚度因子 → 三档 w 相同（P2-6 真实缺陷） |
+| 14 | 视觉门禁能识别基线自带缺陷：标签触边裁切 / 刻度叠印注入必红；缺陷图拒绝写入基线 | `visual_gate.py --selfcheck` 五类注入缺陷全判红；`write_baseline` 写前检查 | 只在基线变更时检查 → 缺陷基线永远绿 |
 
 黄金截图（`tests/visual-baseline/capture-cake-layer.mjs`，已交付）：**53 滤饼湿干对比**（同批 SiO₂ 饼：左湿被 FeCl₃ 染棕、右干回本色）、**54 油水分层**（界面 Fresnel 高光 + 毛细弯月面自发可见，上层先倒全是油）、**55 饼厚随投料变化**（三档 0.054/0.083/0.110 mm 阶梯）。编号顺延自 39–52（已被视觉返修占满），已同步 `04` §10.1。三张已纳入 `golden-sha256.json` 与 `visual-fingerprints.json` 双锁（共 21 张）：53/54 连跑逐位相同 `bitStable=true`，55 物理读数连跑一致但截图字节有 1–2 px 取景抖动，诚实标 `bitStable=false`，按视觉门禁灰区判定为无害抖动。
 
@@ -113,7 +146,7 @@
 1. **倾倒改上层先出，撞 016 刚稳的晶浆链路**：`pourTick` 现在同时管「凝胶限流」「悬浮固相按比例带走」「沉淀随液走」三条，再叠一条「上层先出」会让分支互相影响。要求：先读 `pourTick` 现有三个分支，把「相序」做成**选液**的前置步骤，而不是在每条分支里重复判一次。
 2. **石蜡油黏度高（110–230 mPa·s）**：油滴 Stokes 速度很慢，乳化带恢复要几分钟——这是真实后果，不是 bug；但截图脚本的等待时长要按 `τ` 算，不能写死 10 s。
 3. **湿饼色的 `w` 是比例，不是化学量**：它只影响表现层，不许回写 `purity`（016 的纯度账独立）。若哪天发现饼色读数被当纯度用，优先修读数来源而不是调色。
-4. **有机相不进求解**：石蜡油若出现在 `contents` 里又被传给 solver，会污染水相活度。入账时就打 `phase: "organic"` 标记，并在发求解前过滤——这条要在契约层就定死。
+4. **有机相不进求解**：石蜡油若出现在 `contents` 里又被传给 solver，会污染水相活度。入账时就打 `phase: "organic"` 标记，求解侧按数据判据（`phase=="liquid"` + `immiscible_with` 含 `water` + 无 `element_composition`）把非水液相排除出 `_totals_for` 元素/体积归一、出口 `inert_liquids[]` 如实列出（**2026-12-22 已实现并测试**；不写物质名）。
 
 ## 档案（本稿读过的文档与代码）
 
@@ -161,3 +194,25 @@
 ### 决策
 
 见 `docs/decisions/` 的 D-018 系列：通用界面物理（折射率/张力/毛细，无物质特判）、搅拌功率派生粒径、死契约门禁、滤饼湿干色账分离。
+
+### 返修记录（2026-12-22 第二轮：专业测评 P1×3 / P2×8 闭环 + 门禁改造）
+
+> 测评结论「工程质量较好但未通过」；以下逐条落码，全部有断言或门禁守护。决策见 D-018-07 ~ D-018-12。
+
+| 编号 | 测评问题 | 根因 | 修复 |
+|---|---|---|---|
+| P1-1 | 乳化「静置恢复」未兑现：求解算了 `recovery_s`，全仓无消费方，停搅拌乳化带冻结到下次求解瞬间消失 | 前端无衰减状态、纯搅拌无求解触发 | `lab.ts` 新增 `emulsionById` + `emulsionTick(dt)` 指数衰减，`visualOf` 读 `recovery_s`，`BenchScene` 250 ms 节拍驱动并节流求解，gateway 透传 `stir` |
+| P1-2 | 试剂瓶标签文字被水平裁切（「水（溶剂）」「石蜡（白…」残字） | `labelTexture` 固定字号单行绘制；类别/浓度写死在前端 | 名称/化学式/注记按宽度定字号并折行；类别色环/类别名/注记全部由事实层派生 |
+| P1-3 | 「通用规则」在内容侧落空：全库仅 water 与 liquid_paraffin 带完整液体物性，可分层液体对只有一对 | 仅一对样本，缺密度序特例与黏度谱 | 补 3 张真实液体卡（苯甲酸苄酯/煤油/大豆油，详见数据需求表）；求解 `inert_liquids[]` 出口让非水液相合法在场 |
+| P2-1 | 锥形瓶刻度数字重叠/倒置/镜像 | `vessel.ts` 编造 10 档刻度；`ticks.ts` 无行距判断 | `flask_250ml` 卡补 `[50,100,150,200,250]`、去掉 10 档兜底；`makeTickTexture` 行距缩放 + 叠印跳过；`ticks-layout.test.mts` + `visual_gate.geometry_test` 双守 |
+| P2-2 | `rhoBulk` 兜底 `1.27` 无来源注释 | 裸浮点 | 注明来源（典型硅酸盐粉体堆密度 1.2–1.4 中值，仅厚度显示派生）；`coneArea` 兜底换具名常量 |
+| P2-3 | `stokes_velocity_mm_s` 内 `rho_c = 1000.0` 硬编码未外露 | 连续相密度写死水 | 参数化 `rho_continuous_g_ml=WATER_RHO_G_ML` 并在 `emulsion_recovery_s` 透传；黏度按连续相层 kind 体积加权、界面张力取连续相；`immiscible/test.py` 增 2 断言（ρc 2.0 → v 67.0<87.2、τ 0.158→0.275） |
+| P2-4 | 视觉门禁只做「当前 vs 基线」感知比对，基线自带缺陷不被发现 | 无独立可读性/几何判据；`write_baseline` 不拒缺陷 | `visual_gate.py` 并入标签触边裁切检查（对含 EXACT 的全部图都跑）+ 刻度几何检查（实跑 tsx 测试）；`write_baseline` 写前检查拒绝缺陷；`--selfcheck` 增两类注入缺陷（共 5 类） |
+| P2-5 | solver 冷启动首次 `flame-colors` >3 s 超时 → 503 | 冷启动未预热；超时过短 | `server.py warmup()` 后台线程预热 colorimetry/焰色线/元素谱/溶液谱；gateway 超时 15 s 且 `listen` 后主动预热 |
+| P2-6 | 湿饼染色权重 `w` 恒 0.627（三档相同） | 持液上限 `0.6·volume` 未触顶，与厚度无关 | 厚度相关排液动力学：Kozeny–Carman → 达西 τ → 持液因子 `1+0.5·exp(−t_obs/τ)`；`cake-physics.test.mts` 增 5 断言（14 项全绿） |
+| P2-7 | `tests/immiscible/test.py` 与 `tests/web-ui/cake-physics.test.mts` 未注册进门禁矩阵 | 测试存在但无 registry / run_all 条目、无 `--selfcheck` | 新增 `gate-immiscible-physics` / `gate-cake-physics`（均 key，均带可证伪自检）+ wrapper `tests/gates/cake_physics_gate.py`；`run_all.py` 与 CI 同步 |
+| P2-8 | 30 件器材帧时 396 ms 为 Xvfb+SwiftShader 软渲染，无 GPU 无法判定达标 | 环境限制未诚实标注 | `04` §九与 `docs/arch/gates.md` 标注软渲染口径与待真机复测 |
+
+### 决策（2026-12-22 追加）
+
+见 `docs/decisions/immiscible.md`：D-018-07 非水液相不进求解、D-018-08 乳化衰减表现层消费、D-018-09 滤饼厚度相关排液动力学、D-018-10 标签宽度自适应与类别数据化、D-018-11 刻度只来自卡上 graduations、D-018-12 视觉门禁并入可读性/几何检查并拒写缺陷基线。

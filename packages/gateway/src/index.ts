@@ -239,7 +239,9 @@ app.get("/api/v1/bench/catalog", async (_request, reply) => {
 app.get("/api/v1/optics/flame-colors", async (_request, reply) => {
   try {
     const res = await fetch(`${SOLVER_URL}/optics/flame-colors`, {
-      signal: AbortSignal.timeout(3000),
+      // 018 P2-5：冷机首次 import colour-science 可 >3 s；求解侧已后台预热，
+      // 这里放宽到 15 s 兜住预热尚未完成的首次请求，避免误报 503 阻塞采集。
+      signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) throw new Error(`solver ${res.status}`);
     return reply.send(await res.json());
@@ -433,6 +435,8 @@ async function solveContainerState(input: {
   /** 015：溶液体色的光程 = 当前液层高度 mm。前端按容器几何算好传来，
    *  求解侧只做 Beer–Lambert，不猜容器形状。 */
   path_mm?: number;
+  /** 018：搅拌输入（ω/棒半径/浸入/体积），供求解侧派生乳化带厚度与静置恢复时间。 */
+  stir?: unknown;
 }): Promise<SolveResult> {
   const started = Date.now();
   const payload = {
@@ -471,6 +475,7 @@ const scheduler = new Scheduler({
       kind?: "speciation" | "thermal"; container_id: string; substances: unknown[];
       addition_order?: string; present_phases?: Array<{ phase_name: string; mol: number; age_s?: number }>;
       path_mm?: number;
+      stir?: unknown;
     };
     if (p.kind === "thermal") {
       // 加热 tick：调 solver 热演化端点（温度入求解 + 沸腾蒸发），组装 container_state 载荷
@@ -489,7 +494,7 @@ const scheduler = new Scheduler({
     return solveContainerState({
       containerId: p.container_id, substances: p.substances,
       addition_order: p.addition_order, present_phases: p.present_phases,
-      path_mm: p.path_mm,
+      path_mm: p.path_mm, stir: p.stir,
     });
   },
   pushFn: (containerId, payload) => { pushContainerState(containerId, { type: "container_state", ...(payload as object) }); },
@@ -637,3 +642,6 @@ try {
   app.log.error(err);
   process.exit(1);
 }
+
+// 018 P2-5：启动即向求解侧发一次焰色请求，触发其色度管线预热（失败不阻塞网关）。
+void fetch(`${SOLVER_URL}/optics/flame-colors`, { signal: AbortSignal.timeout(15_000) }).catch(() => {});

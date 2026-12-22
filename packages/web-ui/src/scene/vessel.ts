@@ -29,6 +29,10 @@ export interface VesselOptions {
   label: string;
   formula?: string;
   hazard?: boolean;
+  /** 试剂瓶标签的类别色带/类别字/浓度行（来自试剂数据，渲染层不猜） */
+  categoryColor?: string;
+  categoryLabel?: string;
+  labelNote?: string;
   /** 试剂瓶贴标（无标签的器材为 false）。 */
   showLabel?: boolean;
   capacityMl: number;
@@ -739,31 +743,31 @@ export class VesselObject {
     const g = new Group();
     const shape = this.shape;
     if (shape.kind === "lathe") {
-      const marks = this.opts.graduations?.length
-        ? this.opts.graduations
-        : this.apparatusId === "beaker_250ml"
-          ? [50, 100, 150, 200, 250]
-          : [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
-      // 刻度高度来自体积-高度积分：读数与真实液面必须一致（04 §三）
-      const fracs = marks.map((m) => levelForVolume(shape, m) / shape.height_mm);
-      const tex = makeTickTexture(this.apparatusId, shape.capacity_mL, marks, fracs);
-      // 刻度要朝玩家（wallBand 的 a=0 朝 +x，正视图里只剩一条边——和贴标同一个毛病）：
-      // 旋到 a=π/2 并水平翻转 uv，读数才是正的。
-      tex.repeat.set(-1, 1);
-      tex.offset.set(1, 0);
-      // 贴在器壁上的曲面带（锥形瓶的壁是斜的，用等半径圆柱会套出一个方框）
-      const geo = wallBand(shape, { offsetMm: 0.45, phiStart: Math.PI / 2 - 1.3, phiLength: 2.6 });
-      const mat = new MeshBasicMaterial({
-        map: tex, transparent: true, depthWrite: false, side: DoubleSide, opacity: 0.92,
-      });
-      const mesh = new Mesh(geo, mat);
-      // 新几何自 0 起高（旧圆柱是居中于原点，需要抬 h/2）——这里不能再抬
-      mesh.position.y = 0;
-      mesh.renderOrder = 4;
-      // 刻度带是「贴纸」不是玻璃：它薄薄一层贴在壁外，进轮廓 pass 会被描出
-      // 两条竖边 + 上下两道横边，远看就是给瓶子套了个方框。layer 1 = 不描边。
-      mesh.layers.set(1);
-      g.add(mesh);
+      const marks = this.opts.graduations ?? [];
+      // 刻度是器材卡的事实（唯一事实源）：卡上没有刻度就不画，不在渲染层编一套 10 档
+      // （018 P2-1：锥形瓶卡缺 graduations 时兜底 10 档全挤在底部成黑团）。
+      if (marks.length > 0) {
+        // 刻度高度来自体积-高度积分：读数与真实液面必须一致（04 §三）
+        const fracs = marks.map((m) => levelForVolume(shape, m) / shape.height_mm);
+        const tex = makeTickTexture(this.apparatusId, shape.capacity_mL, marks, fracs);
+        // 刻度要朝玩家（wallBand 的 a=0 朝 +x，正视图里只剩一条边——和贴标同一个毛病）：
+        // 旋到 a=π/2 并水平翻转 uv，读数才是正的。
+        tex.repeat.set(-1, 1);
+        tex.offset.set(1, 0);
+        // 贴在器壁上的曲面带（锥形瓶的壁是斜的，用等半径圆柱会套出一个方框）
+        const geo = wallBand(shape, { offsetMm: 0.45, phiStart: Math.PI / 2 - 1.3, phiLength: 2.6 });
+        const mat = new MeshBasicMaterial({
+          map: tex, transparent: true, depthWrite: false, side: DoubleSide, opacity: 0.92,
+        });
+        const mesh = new Mesh(geo, mat);
+        // 新几何自 0 起高（旧圆柱是居中于原点，需要抬 h/2）——这里不能再抬
+        mesh.position.y = 0;
+        mesh.renderOrder = 4;
+        // 刻度带是「贴纸」不是玻璃：它薄薄一层贴在壁外，进轮廓 pass 会被描出
+        // 两条竖边 + 上下两道横边，远看就是给瓶子套了个方框。layer 1 = 不描边。
+        mesh.layers.set(1);
+        g.add(mesh);
+      }
 
       // 玻璃高光条（04 §4.1）：主光在右前上，器壁右前侧的一条柔光带。
       // 玻璃本体不透明度仍是 §4.1 的 0.17（口径不动），这层只补「反射」——
@@ -782,7 +786,11 @@ export class VesselObject {
 
       // 圆瓶的贴标：贴在柱面上的一段弧带（不是悬空的平面），随瓶身一起转
       if (this.opts.showLabel && this.apparatusId === "reagent_bottle") {
-        const label = labelTexture(this.opts.label, this.opts.formula ?? "", this.opts.hazard ?? false);
+        const label = labelTexture(this.opts.label, this.opts.formula ?? "", this.opts.hazard ?? false, {
+          categoryColor: this.opts.categoryColor,
+          categoryLabel: this.opts.categoryLabel,
+          note: this.opts.labelNote,
+        });
         // 贴标旋到正对相机的一侧（a=π/2 朝 +z），并水平翻转 uv 免得字是镜像
         label.repeat.set(-1, 1);
         label.offset.set(1, 0);
@@ -799,7 +807,11 @@ export class VesselObject {
       }
     }
     if (this.opts.showLabel && shape.kind === "box") {
-      const tex = labelTexture(this.opts.label, this.opts.formula ?? "", this.opts.hazard ?? false);
+      const tex = labelTexture(this.opts.label, this.opts.formula ?? "", this.opts.hazard ?? false, {
+        categoryColor: this.opts.categoryColor,
+        categoryLabel: this.opts.categoryLabel,
+        note: this.opts.labelNote,
+      });
       const front = new Mesh(new PlaneGeometry(36, 40), new MeshBasicMaterial({
         map: tex, transparent: true, side: DoubleSide,
       }));

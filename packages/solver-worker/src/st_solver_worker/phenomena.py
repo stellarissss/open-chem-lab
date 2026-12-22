@@ -323,11 +323,25 @@ def phase_separation_directive(speciation: dict[str, Any],
         # 取连续相（密度最大层）作乳化物理输入；界面张力由 separate_phases 挂在相邻下层，
         # 缺省才用表面张力/通用水油近似——全程无「石蜡油」特判。
         cont = max(layers, key=lambda l: float(l.get("density_g_ml") or 0))
-        gamma = float(layers[0].get("interface_gamma_mN_m")
+        # 界面张力挂在相邻下层（= 密度较大的连续相层）；缺省才退回表面张力/通用水油近似。
+        gamma = float(cont.get("interface_gamma_mN_m")
+                      or layers[0].get("interface_gamma_mN_m")
                       or cont.get("surface_tension_mN_m") or _DEFAULT_GAMMA_MN_M)
         rho_c = float(cont.get("density_g_ml") or _DEFAULT_RHO_G_ML)
-        mu_c = float(next((props.get(str(c.get("compound_id"))) or {}).get("viscosity_mPa_s", _DEFAULT_WATER_MU_MPA_S)
-                          for c in enriched if str(c.get("compound_id")) in props) or _DEFAULT_WATER_MU_MPA_S)
+        # 连续相黏度按**连续相层**内各液相体积加权（原实现取 contents 里第一张有物性的卡，
+        # 倒液顺序不同会误取分散相黏度）；缺黏度卡才退回水缺省。
+        cont_kind = str(cont.get("kind") or "aqueous")
+        mu_num = 0.0
+        mu_vol = 0.0
+        for c in enriched:
+            if str(c.get("phase") or "aqueous") != cont_kind:
+                continue
+            mu_card = (props.get(str(c.get("compound_id"))) or {}).get("viscosity_mPa_s")
+            vol_l = float(c.get("volume_L") or 0.0)
+            if mu_card is not None and vol_l > 0:
+                mu_num += float(mu_card) * vol_l
+                mu_vol += vol_l
+        mu_c = mu_num / mu_vol if mu_vol > 0 else _DEFAULT_WATER_MU_MPA_S
         eps = immiscible.stir_dissipation_W_per_kg(omega, rod_r, immersion, vol_ml, rho_c, mu_c)
         d32 = immiscible.hinze_d32_mm(eps, gamma, rho_c)
         # 密度差取相邻两层实际密度（通用派生），不再写死某物质密度——

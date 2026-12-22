@@ -3,8 +3,8 @@
   "scope": "39–59（取用层与交互态 39–46 + 续跑规格新增 47–52 + 018 滤饼两态与液液分层 53–55 + 017 氧化还原电对 56–59；共 21 张，53–55 由 capture-cake-layer.mjs 真实链路产出）",
   "artifacts": {
     "39-empty-bench.png": {
-      "sha256": "3624c845bab6f9d866de0d415527a1ebf408b743bf18a561d8b8a49792e4a17a",
-      "bytes": 536642,
+      "sha256": "40b924c2dd203d28083a06fcc2c982481bcc530d326e53270c912ff9b717d0e7",
+      "bytes": 536703,
       "dhash": 9490669514118447755,
       "color": {
         "hue": [
@@ -21,16 +21,16 @@
           0.0,
           0.0
         ],
-        "lum": 199.11,
-        "sat": 0.07781,
-        "edge": 0.12222,
+        "lum": 199.12,
+        "sat": 0.07779,
+        "edge": 0.12206,
         "samples": 6300
       },
       "bitStable": true
     },
     "40-cab-apparatus.png": {
-      "sha256": "f8e23aab8e9cb5015781f35209c7cfb713fbfc6437352b2111a0df759d71fbd7",
-      "bytes": 413817,
+      "sha256": "2d3c130599c1fb27b18b07cd599bee6403df3386ef8b5c1763dbd7df42596f83",
+      "bytes": 413884,
       "dhash": 9490669514107389189,
       "color": {
         "hue": [
@@ -47,16 +47,16 @@
           0.0,
           0.0
         ],
-        "lum": 216.23,
-        "sat": 0.05881,
-        "edge": 0.13206,
+        "lum": 216.24,
+        "sat": 0.05879,
+        "edge": 0.1319,
         "samples": 6300
       },
       "bitStable": true
     },
     "41-cab-reagents.png": {
-      "sha256": "893c1e082be44e7d51c2f5fde939bd0d7145e647a228e2c021b5f1679af4f938",
-      "bytes": 406918,
+      "sha256": "114f2e3657afb3d7de51d5c3c249587a263ee45f5aae5807c0b31d189b2da101",
+      "bytes": 407021,
       "dhash": 9490669514107392530,
       "color": {
         "hue": [
@@ -73,16 +73,16 @@
           0.0,
           0.0
         ],
-        "lum": 216.03,
-        "sat": 0.05927,
-        "edge": 0.13333,
+        "lum": 216.04,
+        "sat": 0.05925,
+        "edge": 0.13317,
         "samples": 6300
       },
       "bitStable": true
     },
     "42-favorite-shelf.png": {
-      "sha256": "fa25c74d77ccabfa6ad968e54bdd655da7339733eddb19a6f1bec923184d281a",
-      "bytes": 475936,
+      "sha256": "a6afe443ec72b127539cf500447196819318ad7ae0f456d91e0d3909bef00aef",
+      "bytes": 476015,
       "dhash": 586038190714586373,
       "color": {
         "hue": [
@@ -99,16 +99,16 @@
           0.0,
           0.0
         ],
-        "lum": 196.83,
-        "sat": 0.09551,
-        "edge": 0.19683,
+        "lum": 196.84,
+        "sat": 0.09549,
+        "edge": 0.19667,
         "samples": 6300
       },
       "bitStable": true
     },
     "43-selected.png": {
-      "sha256": "e8e89593d5702e20964180b2494b234a4da8bc8d1b03b1f7e8f23c983bd04763",
-      "bytes": 501403,
+      "sha256": "887de2bf6cacdf59d0340363f2f61bb9ceebed7b5e96e1a727c27a7b948c2480",
+      "bytes": 501500,
       "dhash": 19502321756095061,
       "color": {
         "hue": [
@@ -125,47 +125,47 @@
           0.0,
           0.0
         ],
-        "lum": 197.42,
-        "sat": 0.06652,
-        "edge": 0.05476,
+        "lum": 197.43,
+        "sat": 0.0665,
+        "edge": 0.0546,
         "samples": 6300
       },
       "bitStable": true
     },
     "44-tipped.png": {
-      "sha256": "afb692f3e1c8b3d457142f624b69c394a8d4e85f234cc38a8a8627ee729b6b59",
-      "bytes": 568538,
+      "sha256": "7352242a53b4e698aeb7e6026398b811ef3edccdf49672bded08204002aba4b8",
+      "bytes": 568267,
       "dhash": 9676014324569420,
       "color": {
         "hue": [
           0.0146,
-          0.9854,
+          0.98476,
           0.0,
           0.0,
           0.0,
           0.0,
-          0.0,
+          0.00065,
           0.0,
           0.0,
           0.0,
           0.0,
           0.0
         ],
-        "lum": 194.92,
-        "sat": 0.07631,
-        "edge": 0.07111,
+        "lum": 194.95,
+        "sat": 0.07646,
+        "edge": 0.07127,
         "samples": 6300
       },
       "bitStable": false
     },
     "45-collision.png": {
-      "sha256": "ef50a1d61e23b40a92287c3fcb705833ce3783ab7e65269c4e1209125d3f12b2",
-      "bytes": 592853,
+      "sha256": "8f45cd15fc3c586a5f0ff0650247b37f8681cf678dc273f5e22178ebae59bb05",
+      "bytes": 593120,
       "dhash": 1763754972097105,
       "color": {
         "hue": [
-          0.0,
-          0.99894,
+          0.00141,
+          0.99753,
           0.0,
           0.0,
           0.0,
@@ -177,16 +177,16 @@
           0.0,
           0.0
         ],
-        "lum": 196.13,
-        "sat": 0.06932,
+        "lum": 196.14,
+        "sat": 0.06976,
         "edge": 0.05206,
         "samples": 6300
       },
       "bitStable": false
     },
     "46-readings.png": {
-      "sha256": "1a2aca7a02b56fb2ab0475977c6d7bec4cfa8d7b21edf09397d34c4de4c68ab2",
-      "bytes": 515153,
+      "sha256": "f1be3df8be7285015441a24926ab2161ff0d9f5138deee564239c373ce7f2aba",
+      "bytes": 515035,
       "dhash": 4661600003718189577,
       "color": {
         "hue": [
@@ -203,16 +203,16 @@
           0.0,
           0.0
         ],
-        "lum": 192.9,
-        "sat": 0.08274,
-        "edge": 0.15159,
+        "lum": 192.92,
+        "sat": 0.08272,
+        "edge": 0.15111,
         "samples": 6300
       },
       "bitStable": true
     },
     "47-material-baseline.png": {
-      "sha256": "3624c845bab6f9d866de0d415527a1ebf408b743bf18a561d8b8a49792e4a17a",
-      "bytes": 536642,
+      "sha256": "40b924c2dd203d28083a06fcc2c982481bcc530d326e53270c912ff9b717d0e7",
+      "bytes": 536703,
       "dhash": 9490669514118447755,
       "color": {
         "hue": [
@@ -229,16 +229,16 @@
           0.0,
           0.0
         ],
-        "lum": 199.11,
-        "sat": 0.07781,
-        "edge": 0.12222,
+        "lum": 199.12,
+        "sat": 0.07779,
+        "edge": 0.12206,
         "samples": 6300
       },
       "bitStable": true
     },
     "48-selected-default-zoom.png": {
-      "sha256": "518d2162304b7a5ca3db4e71d91906ca1cdce6dd766173108a36ff70d13a91b6",
-      "bytes": 553603,
+      "sha256": "cc769b0791a1f8293e022daa248946e5cadf6d28df5139b711bd6343e8043030",
+      "bytes": 553670,
       "dhash": 9490669514118447755,
       "color": {
         "hue": [
@@ -255,16 +255,16 @@
           0.0,
           0.0
         ],
-        "lum": 198.56,
-        "sat": 0.07865,
-        "edge": 0.12778,
+        "lum": 198.57,
+        "sat": 0.07862,
+        "edge": 0.12762,
         "samples": 6300
       },
       "bitStable": true
     },
     "49-glass-contrast.png": {
-      "sha256": "abf4dfb202b475c35e4fafb2855e4a8c19988850cee1ef78e0926c21e0f731a6",
-      "bytes": 533703,
+      "sha256": "350611058b92ffc280187b4a020464a83b1d581d5ee714018047f91404a46737",
+      "bytes": 533766,
       "dhash": 4802810279987882,
       "color": {
         "hue": [
@@ -281,16 +281,16 @@
           0.0,
           0.0
         ],
-        "lum": 197.78,
-        "sat": 0.06529,
-        "edge": 0.0773,
+        "lum": 197.79,
+        "sat": 0.06527,
+        "edge": 0.07714,
         "samples": 6300
       },
       "bitStable": true
     },
     "50-hud-clean.png": {
-      "sha256": "3624c845bab6f9d866de0d415527a1ebf408b743bf18a561d8b8a49792e4a17a",
-      "bytes": 536642,
+      "sha256": "40b924c2dd203d28083a06fcc2c982481bcc530d326e53270c912ff9b717d0e7",
+      "bytes": 536703,
       "dhash": 9490669514118447755,
       "color": {
         "hue": [
@@ -307,16 +307,16 @@
           0.0,
           0.0
         ],
-        "lum": 199.11,
-        "sat": 0.07781,
-        "edge": 0.12222,
+        "lum": 199.12,
+        "sat": 0.07779,
+        "edge": 0.12206,
         "samples": 6300
       },
       "bitStable": true
     },
     "51-thumb-recognizable.png": {
-      "sha256": "3eea02cc487bc5ae6b8fe4d60f9b56759718de23f54f6e8ee4fe7b6906576971",
-      "bytes": 395158,
+      "sha256": "54334763a1748b1c373a0a210d988b67f20c55dcdc88d97581cde4b02751b85d",
+      "bytes": 395229,
       "dhash": 9490669514107389313,
       "color": {
         "hue": [
@@ -333,47 +333,47 @@
           0.0,
           0.0
         ],
-        "lum": 216.15,
-        "sat": 0.05998,
-        "edge": 0.12444,
+        "lum": 216.16,
+        "sat": 0.05996,
+        "edge": 0.12429,
         "samples": 6300
       },
       "bitStable": true
     },
     "52-shelf-variety.png": {
-      "sha256": "44ff8a2e758559e5cc8ad279664af9f1f248d8a797731dc223b48bd18aa06fe1",
-      "bytes": 477187,
+      "sha256": "fe2a2dc6706924bd5fd23a4325c40b3247b341f78f66240276ee3b2b97e7a1f6",
+      "bytes": 477623,
       "dhash": 586038190714586373,
       "color": {
         "hue": [
-          0.33083,
-          0.6604,
+          0.33187,
+          0.65933,
           0.0,
           0.0,
           0.0,
-          0.00188,
-          0.00188,
+          0.00189,
+          0.00189,
           0.0,
-          0.00125,
-          0.00376,
+          0.00126,
+          0.00377,
           0.0,
           0.0
         ],
-        "lum": 196.96,
-        "sat": 0.09485,
-        "edge": 0.19603,
+        "lum": 196.93,
+        "sat": 0.09462,
+        "edge": 0.19651,
         "samples": 6300
       },
       "bitStable": true
     },
     "53-cake-wet-dry.png": {
-      "sha256": "d447e2811b16ef87634999521750f235bd1332effc0f71dbaa19760d8b3b5646",
-      "bytes": 489268,
+      "sha256": "388bd56d9963926aaebdac9d9a54193e78c77f01bfe2b0de17370187e915074c",
+      "bytes": 487213,
       "dhash": 579000663390391378,
       "color": {
         "hue": [
-          0.0071,
-          0.9929,
+          0.01146,
+          0.98854,
           0.0,
           0.0,
           0.0,
@@ -385,16 +385,16 @@
           0.0,
           0.0
         ],
-        "lum": 200.36,
-        "sat": 0.05575,
-        "edge": 0.10825,
+        "lum": 200.35,
+        "sat": 0.05583,
+        "edge": 0.10905,
         "samples": 6300
       },
       "bitStable": true
     },
     "54-phase-separation.png": {
-      "sha256": "c5ba46fa3ab9cc11859dad8fc768e26e2db6fbd30f8f8c990b69c2a590cb5c4a",
-      "bytes": 475902,
+      "sha256": "0418f26eed21d9c3bc802cd1ee960fa7e86378bb4e5abf77790a7cb4e889fa9e",
+      "bytes": 475667,
       "dhash": 1148203815163141,
       "color": {
         "hue": [
@@ -411,16 +411,16 @@
           0.0,
           0.0
         ],
-        "lum": 200.57,
-        "sat": 0.05654,
-        "edge": 0.07063,
+        "lum": 200.6,
+        "sat": 0.05658,
+        "edge": 0.07048,
         "samples": 6300
       },
       "bitStable": true
     },
     "55-cake-thickness.png": {
-      "sha256": "cbb0fe0992db786acacf5a4ee12f446e5192d7c7b3798cd3d7da343da6932126",
-      "bytes": 522423,
+      "sha256": "ce959e22018fb3717b39c7529edeb4ebbcf5b61aacf31f6ffddfa165cfe03bb1",
+      "bytes": 519982,
       "dhash": 579000663394071122,
       "color": {
         "hue": [
@@ -437,16 +437,16 @@
           0.0,
           0.0
         ],
-        "lum": 199.83,
-        "sat": 0.05464,
-        "edge": 0.11698,
+        "lum": 199.91,
+        "sat": 0.05463,
+        "edge": 0.11873,
         "samples": 6300
       },
       "bitStable": false
     },
     "56-permanganate-fade.png": {
-      "sha256": "45f53348582102661db3f8dd210fe87ba56177e21751544849d45335f1013b71",
-      "bytes": 453382,
+      "sha256": "588c8d3de3dcfdb0aae80ddc049e480bfbbf0ab6bd6f01c3ff571ceff7650bd2",
+      "bytes": 453381,
       "dhash": 1148203817391365,
       "color": {
         "hue": [
@@ -471,8 +471,8 @@
       "bitStable": false
     },
     "57-iodine-brown.png": {
-      "sha256": "14606c3e724c4f5fffd6deac6671af68e760db0474022dd3983a40ad64997a13",
-      "bytes": 455887,
+      "sha256": "56245c5bab92f2a550a90e2587baf99fd99ba0659445bf8d15c5831d3d59e4bf",
+      "bytes": 455848,
       "dhash": 1148203817391365,
       "color": {
         "hue": [
@@ -489,9 +489,9 @@
           0.0,
           0.0
         ],
-        "lum": 200.28,
-        "sat": 0.06103,
-        "edge": 0.06476,
+        "lum": 200.29,
+        "sat": 0.06108,
+        "edge": 0.0646,
         "samples": 6300
       },
       "bitStable": false
@@ -523,8 +523,8 @@
       "bitStable": false
     },
     "59-redox-panel.png": {
-      "sha256": "ae30c759cba89013e7e067a1ca312b367f6b367803e52a3977e112c5397bddd5",
-      "bytes": 603029,
+      "sha256": "a703418bbe8762acb698e0bf6bd35abdf0262f168b272f9205191d496a3650b4",
+      "bytes": 602909,
       "dhash": 721789819773264404,
       "color": {
         "hue": [

@@ -152,6 +152,11 @@
 | 搅拌功率数 | Np≈1.8（湍流平板桨）、层流 Np=60/Re | Hall《Rules of Thumb for Chemical Engineers》2018 p.104–105 |
 | 漏斗锥面面积 | `A_cone=π·r·l`，φ60 漏斗≈5654.9 mm² | 器型几何（口径 φ60、60° 锥角 → 母线 60 mm）；滤饼厚度 `h=m/(ρ_bulk·A_cone)` 的分母 |
 | 湿饼堆密度 | 优先卡上 `bulk_density_g_ml`（SiO₂ 1.4）；无则 `0.55·ρ_crystal` | 湿饼堆密度近似，待实测（D-017-04） |
+| 苯甲酸苄酯 物性 | ρ=1.118 g/mL @20 ℃、n20/D=1.568、γ=45.95 mN/m、μ=8.45 mPa·s、practically insoluble in water、熔点 17–20 ℃ | ChemicalBook CB00134955；Merck Index 14,1127；CAS 120-51-4（密度 > 1 → 重有机相沉底，物理后果由通用规则派生） |
+| 煤油 物性 | ρ=0.80 g/mL @25 ℃、n20/D=1.436、μ=1.92 mPa·s @20 ℃、γ 取文献 23–32 mN/m 中值 27.5、平均摩尔质量 ≈170 g/mol（混合物量级估算） | ChemicalBook CB6854421；F. M. White, *Fluid Mechanics*, Table A.3（黏度）；Nanomaterials 2020, 10(1), 86 Table 1（表面张力区间）；CAS 8008-20-6 |
+| 大豆油 物性 | ρ=0.917 g/mL @25 ℃、n20/D=1.4743、μ=50.09 mPa·s @25 ℃、γ=27.6 mN/m @30 ℃、平均摩尔质量 ≈880 g/mol（三油酸甘油酯量级估算） | ChemicalBook CB2703220；中国药典大豆油（相对密度 0.916–0.922、折光率 1.472–1.476）；化救通物性条目（黏度/表面张力）；CAS 8001-22-7 |
+| 滤饼排液常数（018 返修） | `CAKE_KC_COEFF=180`、`CAKE_POROSITY=0.4`、`CAKE_WATER_VISCOSITY_PA_S=1.002e-3`、`CAKE_WATER_DENSITY_KG_M3=1000`、`CAKE_GRAVITY_M_S2=9.81`、`CAKE_DRAIN_OBS_S=0.25`、`CAKE_RETENTION_GAIN=0.5` | Kozeny–Carman 标准常数 180（Carman 1937）；孔隙率 0.4 为细滤饼典型值；水黏度/密度 CRC Handbook（20 ℃）；`t_obs=0.25 s` 为装置物理拍（与 `BenchScene` 驱动同源）；`GAIN=0.5` 为模型取值（持液随厚度增幅上界 1.5×，只进表现层权重 `w`，不进化学账） |
+| 粉体堆密度兜底 `1.27` | 1.27 g/mL（仅当 `cake_g` 无法给出厚度时，`lab.ts filterTick` 显示派生兜底） | 典型硅酸盐粉体堆密度 1.2–1.4 g/mL 中值（工程经验区间），只影响厚度显示，不进任何化学断言 |
 
 ## 10.5 运行时与构建直接依赖（spec-015 阶段 F 补登）
 

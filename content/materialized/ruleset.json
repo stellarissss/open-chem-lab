@@ -682,6 +682,71 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "benzyl_benzoate",
+      "names": {
+        "zh": "苯甲酸苄酯",
+        "en": "benzyl benzoate",
+        "common": "安息香酸苄酯"
+      },
+      "formula": "C14H12O2",
+      "cas_number": "120-51-4",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 212.24,
+        "density_g_ml": 1.118,
+        "reference_temp_K": 293.15,
+        "phase": "liquid",
+        "refractive_index": 1.568,
+        "surface_tension_mN_m": 45.95,
+        "viscosity_mPa_s": 8.45,
+        "immiscible_with": [
+          "water"
+        ]
+      },
+      "safety": {
+        "ghs_codes": [
+          "H302",
+          "H411"
+        ],
+        "signal_word": "warning",
+        "hazard_notes": "吞咽有害（H302）；对水生生物有毒并具有长期持续影响（H411）；可燃液体（闪点约 145–147 ℃），避免与强氧化剂接触。熔点 17–20 ℃，低温会凝固；本片按室温液态处理。"
+      },
+      "presentation": {
+        "appearance": "无色透明油状液体，微弱芳香气味",
+        "solution_color": "无色",
+        "color_source": "colorless",
+        "notes": "真实实验室材料（香料定香剂、杀疥剂、有机溶剂）。密度 1.118 g/mL（20 ℃，ChemicalBook）大于水 → 倒入水中作为重有机相沉在水相之下（液-液分层的密度序特例：上水相、下有机相），沉降方向完全由卡上密度与通用堆叠规则派生，不写物质特判。折射率 n20/D 1.568、表面张力 45.95 mN/m（20 ℃）、动力黏度 8.45 mPa·s（20 ℃，ChemicalBook CB00134955）；practically insoluble in water。熔点 17–20 ℃（近室温，冬季使用前需水浴熔化），本片只做液态分层与倾倒。"
+      },
+      "reagent_solution": {
+        "concentration_mol_L": 1.0,
+        "solvent": true,
+        "applicability": "纯液体试剂：倒入即作为独立 organic 相，不进水相求解、不参与 pH/活度；密度大于水，沉在水相之下",
+        "source": "苯甲酸苄酯试剂瓶标称规格（纯液体）"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "ChemicalBook CB00134955（密度 1.118 g/mL @20 ℃、折射率 n20/D 1.568、表面张力 45.95 mN/m @20 ℃、黏度 8.45 mPa·s @20 ℃、practically insoluble in water、熔点 17–20 ℃）；Merck Index 14,1127",
+        "endpoint": null,
+        "license": "vendor TDS / ChemicalBook",
+        "version": "Merck Index 14",
+        "snapshot_date": "2026-12-22",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "密度/折射率/表面张力/黏度/水溶性/熔点全部来自 ChemicalBook 权威物性条目与 Merck Index；比热无权威源故不填，不进热账。密度 >1 带来「油在下、水在上」的密度序特例，物理后果由通用规则派生。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-22",
+        "ai_crosscheck": "018 返修：液-液通用物性补卡（重有机相密度序特例，无物质特判）"
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "calcium_carbonate",
       "names": {
         "zh": "碳酸钙",
@@ -1835,6 +1900,73 @@
         "reviewer": "stellarisssa (user)",
         "date": "2026-12-11",
         "ai_crosscheck": "content/proposals/015-batch-20/crosscheck/iron_sulfide.json"
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
+      "compound_id": "kerosene",
+      "names": {
+        "zh": "煤油",
+        "en": "kerosene",
+        "common": "火油"
+      },
+      "formula": "C11–C17 烷烃混合物",
+      "cas_number": "8008-20-6",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 170.0,
+        "density_g_ml": 0.8,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "refractive_index": 1.436,
+        "surface_tension_mN_m": 27.5,
+        "viscosity_mPa_s": 1.92,
+        "immiscible_with": [
+          "water"
+        ]
+      },
+      "safety": {
+        "ghs_codes": [
+          "H227",
+          "H304",
+          "H315",
+          "H411"
+        ],
+        "signal_word": "danger",
+        "hazard_notes": "可燃液体（闪点约 38–82 ℃，视馏分；H227）；吞咽并进入呼吸道可能致命（H304）；皮肤刺激（H315）；对水生生物有毒并具有长期持续影响（H411）；与强氧化剂剧烈反应。本片只做不相溶相、分层与倾倒，不点火、不做燃烧。"
+      },
+      "presentation": {
+        "appearance": "无色至淡黄色透明流动性油状液体，轻微石油气味",
+        "solution_color": "无色",
+        "color_source": "colorless",
+        "notes": "真实实验室材料（石油馏分，C11–C17 烷烃为主，含少量芳烃/环烷烃）。密度 0.80 g/mL（25 ℃，ChemicalBook CB6854421）、折射率 n20/D 1.436、不溶于水 → 轻有机相浮于水面上（油在上）。动力黏度 1.92 mPa·s（20 ℃，F. M. White《Fluid Mechanics》Table A.3）远低于液体石蜡（170 mPa·s），同是浮油但界面扰动/液滴行为不同；表面张力取文献范围 23–32 mN/m（25 ℃，Nanomaterials 2020, 10(1), 86 Table 1）的中值 27.5 mN/m，仅用于界面物理派生、不进化学账。平均摩尔质量按 C12H26 ≈170 g/mol 估算（混合物，仅量级）。比热无权威源不填。"
+      },
+      "reagent_solution": {
+        "concentration_mol_L": 1.0,
+        "solvent": true,
+        "applicability": "纯液体试剂：倒入即作为独立 organic 相，不进水相求解、不参与 pH/活度；密度小于水，浮在水相之上",
+        "source": "煤油试剂瓶标称规格（纯液体）"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "ChemicalBook CB6854421（密度 0.80 g/mL @25 ℃、折射率 n20/D 1.436、闪点 179 °F、不溶于水、沸点 175–325 ℃）；F. M. White, Fluid Mechanics, Table A.3（动力黏度 1.92 mPa·s @20 ℃）；Nanomaterials 2020, 10(1), 86 Table 1（表面张力 23–32 mN/m @25 ℃）",
+        "endpoint": null,
+        "license": "vendor TDS / ChemicalBook / textbook table",
+        "version": "Merck Index 14,5294",
+        "snapshot_date": "2026-12-22",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "密度/折射率/水溶性/闪点来自 ChemicalBook 与 Merck Index；黏度来自 White 流体力学手册表；表面张力为文献区间中值、平均摩尔质量为混合物量级估算（两者只用于界面物理派生与目录展示，不进化学账）。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-22",
+        "ai_crosscheck": "018 返修：液-液通用物性补卡（低黏度轻有机相，易燃安全标注，无物质特判）"
       },
       "rule_revision": 1,
       "playable": true
@@ -4214,6 +4346,68 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "soybean_oil",
+      "names": {
+        "zh": "大豆油",
+        "en": "soybean oil",
+        "common": "豆油"
+      },
+      "formula": "混合甘油三酯（C57H104O6 为主）",
+      "cas_number": "8001-22-7",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 880.0,
+        "density_g_ml": 0.917,
+        "reference_temp_K": 298.15,
+        "phase": "liquid",
+        "refractive_index": 1.4743,
+        "surface_tension_mN_m": 27.6,
+        "viscosity_mPa_s": 50.09,
+        "immiscible_with": [
+          "water"
+        ]
+      },
+      "safety": {
+        "ghs_codes": [],
+        "signal_word": "none",
+        "hazard_notes": "食用植物油，无毒、无刺激；可燃但闪点 >230 ℃（不易燃）；长时间光照/空气会氧化酸败，避免与强氧化剂接触。本片只做不相溶相与分层。"
+      },
+      "presentation": {
+        "appearance": "淡黄色澄清油状液体，几乎无臭",
+        "solution_color": "淡黄",
+        "color_source": "colorless",
+        "notes": "真实实验室材料（食用油/药用辅料油相，油酸与亚油酸甘油酯为主）。密度 0.917 g/mL（25 ℃，ChemicalBook CB2703220；药典相对密度 0.916–0.922）、折射率 n20/D 1.4743、与水不混溶 → 轻有机相浮于水面上。动力黏度 50.09 mPa·s（25 ℃，化救通/王等文献值）、表面张力 27.6 mN/m（30 ℃，化救通）——黏度介于煤油（1.92）与液体石蜡（170）之间，铺展/界面行为随之不同。外观「淡黄」只作油相外观说明（油相为惰性有机相，无溶质显色，不进 Beer–Lambert 谱模型）。平均摩尔质量按三油酸甘油酯 ≈880 g/mol 估算（混合物，仅量级）；比热无权威源不填。"
+      },
+      "reagent_solution": {
+        "concentration_mol_L": 1.0,
+        "solvent": true,
+        "applicability": "纯液体试剂：倒入即作为独立 organic 相，不进水相求解、不参与 pH/活度；密度小于水，浮在水相之上",
+        "source": "大豆油试剂瓶标称规格（纯液体）"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "ChemicalBook CB2703220（密度 0.917 g/mL @25 ℃、折射率 n20/D 1.4743、Immiscible with water、熔点 -10 to -16 ℃）；中国药典大豆油（相对密度 0.916–0.922、折光率 1.472–1.476）；化救通物化参数（25 ℃ 黏度 50.09 cP、30 ℃ 表面张力 27.6 mN/m）",
+        "endpoint": null,
+        "license": "vendor TDS / pharmacopoeia",
+        "version": "ChemicalBook / ChP",
+        "snapshot_date": "2026-12-22",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "密度/折射率/水不溶性来自 ChemicalBook 与药典；黏度 50.09 mPa·s @25 ℃、表面张力 27.6 mN/m @30 ℃ 来自化救通物性条目（温度基准与 reference_temp_K 略有差异，已注明）；平均摩尔质量为混合物量级估算（仅目录展示，不进化学账）。"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa (user)",
+        "date": "2026-12-22",
+        "ai_crosscheck": "018 返修：液-液通用物性补卡（高黏度轻有机相，无物质特判）"
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "sulfuric_acid_conc",
       "names": {
         "zh": "浓硫酸",
@@ -5168,7 +5362,14 @@
       "rule_revision": 1,
       "capacity_mL": 250,
       "max_temp_K": 573.15,
-      "sealable": true
+      "sealable": true,
+      "graduations": [
+        50,
+        100,
+        150,
+        200,
+        250
+      ]
     },
     {
       "schema_version": "st.apparatus.v1",
@@ -7432,5 +7633,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "a4acd462eb0225361bfe061b317fd8f4012d225a7f193d59eb8c6871be56d741"
+  "ruleset_sha256": "2ccae7fd7933406d86851467c9c1d3f6ae0a52e30545fc57767e100f7b730595"
 }

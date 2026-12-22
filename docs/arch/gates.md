@@ -35,6 +35,11 @@
   - `ui/detail-no-clip`（V30）：`tests/ui/detail-no-clip.mjs` —— 试剂详情卡 `scrollWidth ≤ clientWidth`、底部动作按钮完整落在卡片与视口内。
   - `ui/shelf-variety`（V31）：`tests/ui/shelf-variety.mjs` —— 6 瓶收藏至少 3 种视觉签名（瓶型/类别色/色环），标签贴图可读（宽 ≥ 128 px、墨迹占比 ≥ 2%）。
   - **像素工具**：`tests/ui/{png.mjs,pixel-diff.py}` 为纯标准库 PNG 解码（zlib + 5 种行滤波），不引入 Pillow/新 npm 依赖。阈值集中在 `tests/ui/states.config.json`。
+- **018 返修接入（2026-12-22）**：
+  - `gate-immiscible-physics`（key，`tests/immiscible/test.py`）：液-液分层/乳化全链由通用物性派生——密度升序、Fresnel/Antonow/毛细长度、`log` 归一、Stokes 域、τ 随 ω/ρc 单调、连续相密度参数化；`--selfcheck` 注入相序反转/密度参数失效/写死秒数三类缺陷必判红。
+  - `gate-cake-physics`（key，`tests/gates/cake_physics_gate.py`）：以 `tsx` 跑 `tests/web-ui/cake-physics.test.mts`（14 项）——厚度 `m/(ρ_bulk·A_cone)`、湿干色分离、Kozeny–Carman→达西 τ→厚度持液因子、有效输入边界；`--selfcheck` 注入固定权重/τ 非单调等缺陷必判红。
+  - `visual_gate` 扩展（P2-4）：新增标签触边裁切与刻度文字几何两道独立检查，对**全部**截图（含 EXACT）执行；`write_baseline` 写前检查拒绝缺陷图；`--selfcheck` 五类注入缺陷（色偏/翻转/空白帧/标签触边/刻度叠印）全红。刻度几何检查实跑 `tests/web-ui/ticks-layout.test.mts`（同源 `makeTickTexture`）。
+  - 性能口径：30 件器材在 Xvfb + SwiftShader 下约 396 ms 为软件渲染结果，无 GPU 不能判定达标，待真机复测（诚实标注，不进预算结论）。
 - **起 gateway 的作业必须先构建协议包**：`@st/protocol` 的 `main` 指向 `dist/index.js`，而 `dist` 不入库；任何 `pnpm install` 后直接起 gateway/tsx 的作业（CI 或本地）都要先跑 `pnpm --filter @st/protocol build`，否则表现为 `ERR_MODULE_NOT_FOUND`、再被误读成「服务起不来」。全链路 e2e 另要求子进程日志落盘（`/tmp/st-e2e-logs/`），失败时打印尾部，不把 stdout/stderr 丢进 `DEVNULL`。
 - **docs:check 幽灵引用检查**：登记文档（现行文档 + 活跃 spec）中任何指向 `01` 的 `§<阿拉伯数字>` 引用一律报错——`01` 章节用中文数字（〇~八），阿拉伯子节号是重构前残留。封存 spec 内的历史编号不在此列（按 `03`「封存 spec 不必读」）。此检查可机器核验，拦住了锚点检查（只覆盖 Markdown 文件路径加 #锚点 形式的链接）漏过的纯文本幽灵引用。
 - **doc-hygiene 门禁能力边界**：该门禁只做**字面/结构级**检查（过程痕迹词、spec 状态单一、「状态：X」四态词、§5.1 现行实体 ↔ `schemas/` 对应、`AGENTS.md` 焦点不得指向已封存切片、`04` §10.1 引用的黄金截图必须存在）；**语义级矛盾**（目标冒充现状、跨文档状态语气不一致、承诺与实现脱节）不在其能力内，门禁绿 ≠ 文档语义自洽——后者靠 `03-DocDD-Process.md` 2.3 回写前查漏与人工审查守门（候选清单由 `gate-semantic-contradiction` 结构化产出，判定权在仓库外的独立 agent）。

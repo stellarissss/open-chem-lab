@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import {
   cakeThicknessMm, wetFraction, wetCakeColor, colorLiteral, FUNNEL_CONE_AREA_MM2,
+  cakeDrainageTimeS, thicknessHoldUpFactor, CAKE_DRAIN_OBS_S, CAKE_RETENTION_GAIN,
 } from "../../packages/web-ui/src/cakePhysics.ts";
 
 let passed = 0;
@@ -39,5 +40,20 @@ ok(wetBlue !== wetRed, `换母液湿饼色改变（${wetBlue} vs ${wetRed}）`);
 ok(wetCakeColor(dry, motherBlue, 0) === dry, "干饼（w=0）回固相本色，不受母液影响");
 ok(wetCakeColor(dry, null, w) === dry, "无色母液不染饼（无色不造色）");
 ok(colorLiteral("蓝色") === null && colorLiteral("#2f6fb5") === "#2f6fb5", "描述色名按无色、色值字面量保留");
+
+// P2-6 厚度相关排液动力学：排液特征时间随饼厚线性增 → 残余持液因子随厚度单调增 → 湿分权重随厚度变
+const d32 = 0.2; // SiO2 卡 d32 mm
+const tThin = cakeDrainageTimeS(0.06, d32);
+const tThick = cakeDrainageTimeS(0.129, d32);
+ok(tThin > 0 && tThick > tThin * 1.9, `排液特征时间 τ∝H（τ=${tThin.toFixed(3)}s → ${tThick.toFixed(3)}s）`);
+const fThin = thicknessHoldUpFactor(0.06, d32);
+const fThick = thicknessHoldUpFactor(0.129, d32);
+ok(fThin >= 1 && fThin < fThick && fThick <= 1 + CAKE_RETENTION_GAIN + 1e-12,
+  `持液因子随厚度单调增且封顶（${fThin.toFixed(3)} → ${fThick.toFixed(3)}）`);
+ok(thicknessHoldUpFactor(0, d32) === 1 && thicknessHoldUpFactor(0.1, 0) === 1, "无效输入退化为基线 1");
+const wThin = wetFraction(0.474 * 1.2 * fThin, 0.474, 1.4);
+const wThick = wetFraction(1.018 * 1.2 * fThick, 1.018, 1.4);
+ok(wThick > wThin + 0.005, `厚饼湿分权重高于薄饼（w ${wThin.toFixed(3)} → ${wThick.toFixed(3)}，不再恒为 0.627）`);
+ok(cakeDrainageTimeS(0.1, d32) > 0 && CAKE_DRAIN_OBS_S > 0, "排液观察窗与达西时间同量纲");
 
 console.log(`cake-physics: ${passed} 项断言全绿`);

@@ -626,33 +626,56 @@ export function labelTexture(title: string, formula: string, hazard: boolean, op
     ctx.fillText(opts.categoryLabel, w / 2, bandH / 2 + (compact ? 1 : 2));
   }
 
-  // 名称：4 个汉字必须一行放得下 → 默认版式字号 = 0.185h（59 px × 4 = 236 px < 256）；
-  // 紧凑版式把空间让给名称（0.34h，再按最长行字数收一次），因为小标签只有 34–40 mm 高
+  // 名称：按标签宽度自适应字号（原先只按行数定字号，「水（溶剂）」5 字 295 px 直接
+  // 冲出 256 px 画布被裁成残字）。长名在括号前折成两行，两行合计仍比硬缩字号更可读。
   ctx.fillStyle = "#1c1a16";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const lines = title.split("\n");
+  let lines = title.split("\n");
+  if (!compact && lines.length === 1 && [...title].length > 5) {
+    const m = title.match(/^(.+?)([（(].*)$/);
+    if (m && m[1] && m[2]) lines = [m[1], m[2]];
+  }
   const maxChars = Math.max(1, ...lines.map((l) => [...l].length));
+  const fitW = w * 0.9;
   const nameSize = compact
-    ? Math.round(Math.min(h * 0.34, (w * 0.9) / maxChars))
-    : lines.length > 1 ? Math.round(h * 0.125) : Math.round(h * 0.185);
+    ? Math.round(Math.min(h * 0.34, fitW / maxChars))
+    : Math.round(Math.min(
+      lines.length > 1 ? h * 0.125 : h * 0.185,
+      fitW / maxChars,
+    ));
   ctx.font = `750 ${nameSize}px 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif`;
   const nameTop = bandH + (h - bandH) * (compact ? 0.42 : 0.28);
   lines.forEach((line, i) => ctx.fillText(line, w / 2, nameTop + i * nameSize * 1.12));
 
-  // 化学式：紧凑版式按标签宽度收字号——NH3·H2O / CH3COOH 这类长式在 352 px 画布上
-  // 按 0.24h 写会横向溢出标签（屏幕上读到「H3·H2O」，第一格被切在弧带外）
+  // 化学式：按标签宽度收字号。原先默认版式恒 46px，长式（CnH2n+2 (n≈14–18 混合物)）
+  // 横向溢出画布被切掉两端；超宽且含空格/括号时折成两行，字号按最长行反算。
   ctx.fillStyle = "#2a2a28";
+  let formulaLines = formula ? [formula] : [];
+  if (!compact && formulaLines.length === 1 && [...formula].length * 46 > w * 0.88) {
+    const sp = formula.search(/\s/);
+    const par = formula.search(/[（(]/);
+    const cut = sp > 0 ? sp : par > 0 ? par : -1;
+    if (cut > 0) formulaLines = [formula.slice(0, cut).trim(), formula.slice(cut).trim()].filter(Boolean);
+  }
+  const maxFChars = Math.max(1, ...formulaLines.map((l) => [...l].length));
   const formulaSize = compact
-    ? Math.round(Math.min(h * 0.24, (w * 0.86) / Math.max(1, [...formula].length)))
-    : 46;
+    ? Math.round(Math.min(h * 0.24, (w * 0.86) / maxFChars))
+    : Math.round(Math.min(46, (w * 0.88) / maxFChars));
   ctx.font = `600 ${formulaSize}px ui-monospace, 'DejaVu Sans Mono', monospace`;
-  ctx.fillText(formula, w / 2, bandH + (h - bandH) * (compact ? 0.8 : 0.66));
+  const formulaMid = bandH + (h - bandH) * (compact ? 0.8 : 0.66);
+  formulaLines.forEach((line, i) => {
+    const y = formulaLines.length === 1
+      ? formulaMid
+      : formulaMid + (i - (formulaLines.length - 1) / 2) * formulaSize * 1.18;
+    ctx.fillText(line, w / 2, y);
+  });
 
   // 浓度/说明（紧凑版式不放：34–40 mm 的标签面上第三行会掉到 3 px，等于糊字）
   if (opts.note && !compact) {
     ctx.fillStyle = "#5a564b";
-    ctx.font = "500 34px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+    const noteSize = Math.round(Math.min(34, (w * 0.88) / Math.max(1, [...opts.note].length)));
+    ctx.font = `500 ${noteSize}px 'Noto Sans CJK SC', 'PingFang SC', sans-serif`;
     ctx.fillText(opts.note, w / 2, bandH + (h - bandH) * 0.87);
   }
   const tex = new CanvasTexture(canvas);

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
@@ -149,9 +150,25 @@ class Handler(BaseHTTPRequestHandler):
             self._send(500, {"outcome": "degraded", "reason": str(exc)})
 
 
+def warmup() -> None:
+    """启动预热色度管线（018 P2-5）：首次 `import colour-science` + CIE 匹配函数
+    初始化在冷机可超过 gateway 的请求超时，导致 `/optics/flame-colors` 首请求 503。
+    后台线程预跑一次与请求完全相同的计算（元素 → 发射色），不改变任何数值。"""
+    try:
+        if not colorimetry.available():
+            return
+        db = colorimetry.load_flame_lines()
+        for sym in db.get("elements", {}):
+            colorimetry.emission_color([sym], db=db)
+        colorimetry.load_spectra()
+    except Exception:  # noqa: BLE001 - 预热失败不阻塞服务，请求路径仍如实报错
+        pass
+
+
 def serve(host: str | None = None, port: int = 8765) -> None:
     host = host or os.environ.get("HOST", "127.0.0.1")
     server = ThreadingHTTPServer((host, port), Handler)
+    threading.Thread(target=warmup, name="solver-warmup", daemon=True).start()
     print(f"[solver-worker] HTTP listening on http://{host}:{port}")
     try:
         server.serve_forever()

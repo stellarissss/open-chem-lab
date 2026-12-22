@@ -18,7 +18,9 @@ import {
   type ContentsEntry, type NucleationState, type PrecipitateEntry, type PrecipitateSpec,
   type SolidEntry, type SolidSpec,
 } from "./benchSolids";
-import { cakeThicknessMm, wetFraction, wetCakeColor, colorLiteral } from "./cakePhysics";
+import {
+  cakeThicknessMm, wetFraction, wetCakeColor, colorLiteral, FUNNEL_CONE_AREA_MM2, thicknessHoldUpFactor,
+} from "./cakePhysics";
 export type { PrecipitateEntry, PrecipitateSpec, SolidSpec } from "./benchSolids";
 
 import { transformVisual } from "./phenomenaVisual";
@@ -188,6 +190,8 @@ export interface ApparatusOption {
     lens_diameter_mm?: number;
     focal_length_mm?: number;
     magnification?: number;
+    /** 漏斗滤纸锥面有效过滤面积 mm²（018 滤饼厚度派生，来源同 funnel_60mm 卡） */
+    filter_cone_area_mm2?: number;
   };
 }
 
@@ -221,7 +225,7 @@ export interface BenchItem {
   /** 溶液体积 mL（已溶部分；未溶固体不占溶液体积，堆积见 solids） */
   volume_mL: number;
   temperature_K: number;
-  contents: Array<{ compound_id: string; concentration_mol_L: number; volume_L: number }>;
+  contents: Array<{ compound_id: string; concentration_mol_L: number; volume_L: number; phase?: "aqueous" | "organic" }>;
   /** 未溶固体（spec-010）：加进去没溶掉的那部分，质量与粒径来自事实层 */
   solids: SolidEntry[];
   /**
@@ -520,6 +524,9 @@ export interface LabState {
   } | null;
 
   panelByContainer: Record<string, PanelData>;
+  /** 乳化带静置恢复记忆（018，P1-1）：求解只给搅拌时的初始厚度与恢复时间 τ，
+   *  停搅拌后由前端时钟按 exp(−t/τ) 渐隐，不给求解器塞状态。 */
+  emulsionById: Record<string, { h0: number; tauS: number; mm: number }>;
   /** 各容器最近一次求解出口原文（快照汇编要用原值，不能拿面板视图糊上去） */
   speciationById: Record<string, SolutionSpeciation>;
   selectedPanel: PanelData | null;
@@ -562,6 +569,11 @@ export interface LabState {
   depositHeldSolid: (targetId: string) => Promise<void>;
   /** 溶解演化一步：传质 → 溶解度上限 → 过饱和析出，全部按真实 dt 积分。 */
   dissolveTick: (dtS: number) => void;
+  /**
+   * 乳化带静置恢复一步（018，P1-1）：停搅拌后按求解派生的 τ 指数衰变
+   * `h(t) = h0·exp(−t/τ)`；搅拌中保持初始厚度。真实 dt 驱动，暂停闸门停即停。
+   */
+  emulsionTick: (dtS: number) => void;
   /** 按住滴管：空管吸液 / 有液滴出（mode 由管里有没有液决定，不设模式开关）。 */
   dropperStart: (toolId: string) => void;
   /** 滴管按压推进：吸液充盈 与 挤出空气→落滴 都按真实 dt 积分。 */
@@ -1619,16 +1631,29 @@ export function detectConnectNearby(
  * 0.1 L HCl 倒进 0.25 L 水里后 Σ V = 0.45 L，求解器按 0.45 L 归一，浓度偏低 22%
  * ——体积记账一旦和摩尔记账脱钩，读数就会系统性偏低，且不报错。
  */
-function mergeContents(base: BenchItem["contents"], moved: BenchItem["contents"]): BenchItem["contents"] {
-  const map = new Map<string, { n: number; v: number }>();
+function mergeContents(
+  base: BenchItem["contents"], moved: BenchItem["contents"],
+  compoundPhysics?: LabState["compoundPhysics"],
+): BenchItem["contents"] {
+  const phaseOf = (c: BenchItem["contents"][number]): "aqueous" | "organic" => {
+    if (c.phase) return c.phase;
+    const imm = compoundPhysics?.[c.compound_id]?.immiscible_with;
+    return Array.isArray(imm) && imm.includes("water") ? "organic" : "aqueous";
+  };
+  // 018：按 (compound_id, 相) 合并——同一物质在水相与油相里不是同一份账；
+  // 只按 compound_id 合并会把分层信息抹平（倒出的上层油回来变回「水溶液」）。
+  const map = new Map<string, { compound_id: string; phase: "aqueous" | "organic"; n: number; v: number }>();
   for (const c of [...base, ...moved]) {
-    const e = map.get(c.compound_id) ?? { n: 0, v: 0 };
+    const ph = phaseOf(c);
+    const key = `${c.compound_id}|${ph}`;
+    const e = map.get(key) ?? { compound_id: c.compound_id, phase: ph, n: 0, v: 0 };
     e.n += c.concentration_mol_L * c.volume_L;
     e.v += c.volume_L;
-    map.set(c.compound_id, e);
+    map.set(key, e);
   }
-  return [...map].map(([compound_id, e]) => ({
-    compound_id,
+  return [...map.values()].map((e) => ({
+    compound_id: e.compound_id,
+    phase: e.phase,
     volume_L: e.v,
     concentration_mol_L: e.v > 1e-12 ? e.n / e.v : 0,
   }));
@@ -1679,7 +1704,9 @@ function selectPourSlice(
   ordered.sort((a, b) => a.rho - b.rho); // 轻在上，先出
 
   // 密度差不足 → 单相：退化成等比例（避免把均匀水溶液拆成先后两股）
-  const maxGap = ordered.length > 1 ? ordered[ordered.length - 1].rho - ordered[0].rho : 0;
+  const lightest = ordered[0];
+  const heaviest = ordered[ordered.length - 1];
+  const maxGap = ordered.length > 1 && lightest && heaviest ? heaviest.rho - lightest.rho : 0;
   const movedVol = new Array(contents.length).fill(0) as number[];
   let remainingL = transferredL;
   if (maxGap <= 0.05) {
@@ -1690,20 +1717,20 @@ function selectPourSlice(
       if (remainingL <= 1e-12) break;
       const take = Math.min(remainingL, g.vol);
       const ratio = g.vol > 1e-12 ? take / g.vol : 0;
-      for (const i of g.entries) movedVol[i] = contents[i].volume_L * ratio;
+      for (const i of g.entries) movedVol[i] = (contents[i]?.volume_L ?? 0) * ratio;
       remainingL -= take;
     }
   }
   const moved: BenchItem["contents"] = [];
   const left: BenchItem["contents"] = [];
   contents.forEach((c, i) => {
-    const mv = movedVol[i];
+    const mv = movedVol[i] ?? 0;
     if (mv > 1e-12) moved.push({ ...c, volume_L: mv });
     const rest = c.volume_L - mv;
     if (rest > 1e-12) left.push({ ...c, volume_L: rest });
   });
-  const aqueousTotal = contents.reduce((s, c, i) => s + (phaseOf(c) === "aqueous" ? c.volume_L : 0), 0);
-  const aqueousMoved = contents.reduce((s, c, i) => s + (phaseOf(c) === "aqueous" ? movedVol[i] : 0), 0);
+  const aqueousTotal = contents.reduce((s, c) => s + (phaseOf(c) === "aqueous" ? c.volume_L : 0), 0);
+  const aqueousMoved = contents.reduce((s, c, i) => s + (phaseOf(c) === "aqueous" ? (movedVol[i] ?? 0) : 0), 0);
   const aqueousFraction = aqueousTotal > 1e-12 ? aqueousMoved / aqueousTotal : 0;
   return { moved, left, aqueousFraction };
 }
@@ -1773,7 +1800,50 @@ function mergePrecipitates(
 
 export function visualOf(item: BenchItem) {
   const panel = useLab.getState().panelByContainer[item.instance_id];
-  return panel?.phenomena?.length ? transformVisual(panel.phenomena) : null;
+  if (!panel?.phenomena?.length) return null;
+  const vis = transformVisual(panel.phenomena);
+  // 018 P1-1：求解给的是搅拌中的初始乳化带厚度 h0 与恢复时间 τ（recovery_s）。
+  // 停搅拌后由前端时钟按 exp(−t/τ) 渐隐；无记忆条目（已衰减完/清台）即无乳化带。
+  // 注意：停搅拌后的下一次常规求解不带 emulsion 字段（无 stir 输入），此时
+  // 仍须沿用记忆里的衰减值，否则乳化带会在那次求解瞬间消失。
+  const e = useLab.getState().emulsionById[item.instance_id];
+  if (e && vis.layers.length >= 2) {
+    vis.emulsion_mm = Math.max(0, e.mm);
+    vis.recovery_s = e.tauS;
+  } else if (vis.recovery_s && vis.recovery_s > 0) {
+    vis.emulsion_mm = 0;
+  }
+  return vis;
+}
+
+/**
+ * 求解指令到达时同步乳化带记忆（018，P1-1）。
+ * - 本次请求带搅拌输入且有 >1 液相 → 以指令的 emulsion_mm / recovery_s 重新记入，满厚度；
+ * - 本次无搅拌但仍有分层 → 保留正在衰减的旧记忆（不在下一次常规求解时瞬间抹掉）；
+ * - 单相/无分层 → 清掉（乳化带不再存在）。
+ */
+export function syncEmulsionFromDirectives(
+  containerId: string, directives: PhenomenonDirective[], stirred: boolean,
+): void {
+  const sep = directives.find((d) => d.type === "phase_separation") as
+    { physics?: Record<string, unknown> } | undefined;
+  const physics = sep?.physics;
+  const layers = Array.isArray(physics?.layers) ? physics!.layers as unknown[] : [];
+  const h0 = typeof physics?.emulsion_mm === "number" ? physics.emulsion_mm : 0;
+  const tauS = typeof physics?.recovery_s === "number" ? physics.recovery_s : 0;
+  useLab.setState((s) => {
+    const cur = s.emulsionById[containerId];
+    if (!sep || layers.length < 2) {
+      if (!cur) return s;
+      const next = { ...s.emulsionById };
+      delete next[containerId];
+      return { emulsionById: next };
+    }
+    if (stirred && h0 > 0 && tauS > 0) {
+      return { emulsionById: { ...s.emulsionById, [containerId]: { h0, tauS, mm: h0 } } };
+    }
+    return s;
+  });
 }
 
 /** WS 单例（StrictMode 双挂载防护）。 */
@@ -1862,7 +1932,7 @@ export const useLab = create<LabState>((set, get) => ({
   pourSourceId: null, pourTargetId: null, drag: null, heating: null, heatings: [],
   heldSolid: null, scoopHold: null, stirring: null, dropperHold: null,
   snapshot: null, snapshotBusy: false,
-  panelByContainer: {}, speciationById: {}, selectedPanel: null, temperatureHistory: {}, pendingHeatJ: {}, bathHeatJ: {},
+  panelByContainer: {}, speciationById: {}, selectedPanel: null, temperatureHistory: {}, pendingHeatJ: {}, bathHeatJ: {}, emulsionById: {},
   loading: false, error: null, opCount: 0,
   debris: [],
   notice: null,
@@ -2012,7 +2082,13 @@ export const useLab = create<LabState>((set, get) => ({
         label: reagent.label, formula: reagent.formula, hazard: reagent.hazard,
         x_mm: spot.x_mm, z_mm: spot.z_mm, tilt_deg: 0, volume_mL: shape.capacity_mL,
         temperature_K: ENV_TEMPERATURE_K,
-        contents: [{ compound_id: reagent.compound_id, concentration_mol_L: reagent.concentration_mol_L, volume_L: shape.capacity_mL / 1000 }],
+        contents: [{
+          compound_id: reagent.compound_id,
+          concentration_mol_L: reagent.concentration_mol_L,
+          volume_L: shape.capacity_mL / 1000,
+          // 018：瓶装液体按卡上 immiscible_with 定相（与水不互溶 → organic），倒出/合并时保留分层身份
+          phase: (get().compoundPhysics[reagent.compound_id]?.immiscible_with ?? []).includes("water") ? "organic" as const : "aqueous" as const,
+        }],
         solids: [],
         reagent,
       };
@@ -2425,7 +2501,7 @@ export const useLab = create<LabState>((set, get) => ({
               ...it,
               temperature_K: mixedTF,
               volume_mL: it.volume_mL + moved,
-              contents: mergeContents(it.contents, movedLiquid),
+              contents: mergeContents(it.contents, movedLiquid, get().compoundPhysics),
               // 悬浮固体跟着液体一起落在纸上，等着被截留
               solids: [...it.solids, ...movedSolids],
               precipitates: mergePrecipitates(it.precipitates, precip.moved),
@@ -2506,7 +2582,7 @@ export const useLab = create<LabState>((set, get) => ({
             ...it,
             temperature_K: mixedT,
             volume_mL: it.volume_mL + transferred,
-            contents: mergeContents(it.contents, moved),
+            contents: mergeContents(it.contents, moved, get().compoundPhysics),
             // 悬浮的晶体随液流走到新容器（沉底的留在原处）
             solids: movedSolids.length > 0 ? [...it.solids, ...movedSolids] : it.solids,
             // 悬浮的沉淀随液流走：倒进另一只烧杯，浑浊也跟着过去（不会「固相留在原瓶」）
@@ -2636,22 +2712,33 @@ export const useLab = create<LabState>((set, get) => ({
         })),
       ]) ?? f.cake_color ?? null;
       const cakeG = f.cake_g + keptG + precipKeptG;
+      // 滤饼比阻要认**全部**截留物：早先只算未溶固体的 d32，纯沉淀的滤饼拿到 d32=0，
+      // 比阻被算成无限大——4 h 只滤过 12 mL。沉淀只有 d50，按 d50 参与加权（同一粒径口径近似）。
+      const d32Next = keptG + precipKeptG > 0
+        ? (kept.reduce((s, x) => s + x.mass_g * x.d32_mm, 0)
+           + precipKept.reduce((s, x) => s + x.mol * (x.molar_mass_g_mol ?? 0) * x.d50_mm, 0))
+          / (keptG + precipKeptG)
+        : f.d32_mm;
+      // 018 P2-2：ρ_bulk 优先级：固相卡 bulk_density_g_ml → 0.55·ρ_crystal（湿饼堆密度
+      // 近似，D-017-04 / CREDITS 标注待实测）→ 1.27 g/mL 兜底（典型硅酸盐粉体堆密度
+      // 1.2–1.4 的中值；仅用于厚度显示派生，不进任何质量/收率账）。
+      const rhoCrystal = get().compoundPhysics[kept[0]?.compound_id ?? ""]?.crystal_density_g_ml ?? null;
+      const rhoBulk = get().solids.find((sd) => sd.compound_id === kept[0]?.compound_id)?.bulk_density_g_ml
+        ?? (rhoCrystal ? 0.55 * rhoCrystal : 1.27);
+      const coneArea = get().apparatus.find((a) => a.apparatus_id === "funnel_60mm")
+        ?.physics?.filter_cone_area_mm2 ?? FUNNEL_CONE_AREA_MM2;
+      const thickness = cakeThicknessMm(cakeG, rhoBulk, coneArea);
       // ── 持液与洗涤（014 置换语义 / 016 验收 6）───────────────────────────
       // 滤饼空隙里的液体不是「一加清水就换掉」：它是一个混合池，本拍通过的空隙体积份额
       // 决定持液与本体液混合多少。C_new = C_old + (C_bulk − C_old)·(1 − e^{−pass/V_hold})。
       // 这个式子在两种情形下都自洽：本体液仍是母液 → 浓度不变（没在洗）；
       // 本体液是清水 → 按床体积指数变清，2 倍床体积后剩 13.5 %（下降 86.5 %）。
       // 原来每拍把持液重设成本体液，等于「洗涤一步到位」，2 倍床体积的验收条件根本不存在。
-      const holdVolTotal = Math.min(it.volume_mL * 0.6, cakeG * HOLDUP_ML_PER_G);
+      // 018 P2-6：持液量不是常数 mL/g——厚饼排液路径长（达西 τ ∝ H），残余母液更多；
+      // 因子来自 Kozeny–Carman 渗透率 + 重力排液（cakePhysics.thicknessHoldUpFactor）。
+      const holdUpPerG = HOLDUP_ML_PER_G * thicknessHoldUpFactor(thickness, d32Next);
+      const holdVolTotal = Math.min(it.volume_mL * 0.6, cakeG * holdUpPerG);
       const newHold = washHoldUp(f.holdUp ?? [], holdVolTotal, it.contents, pass);
-      // 018：滤饼厚度（派生量）与湿干两态色。ρ_bulk 优先取固相卡堆密度，否则 0.55·ρ_crystal；
-      // 母液色取持液溶质的事实层 solution_color（有色字面量），无色母液不染饼。
-      const rhoCrystal = get().compoundPhysics[kept[0]?.compound_id ?? ""]?.crystal_density_g_ml ?? null;
-      const rhoBulk = get().solids.find((sd) => sd.compound_id === kept[0]?.compound_id)?.bulk_density_g_ml
-        ?? (rhoCrystal ? 0.55 * rhoCrystal : 1.27);
-      const coneArea = get().apparatus.find((a) => a.apparatus_id === "funnel_60mm")
-        ?.physics?.filter_cone_area_mm2 ?? 5654.9;
-      const thickness = cakeThicknessMm(cakeG, rhoBulk, coneArea);
       const wWet = wetFraction(holdVolTotal, cakeG, rhoBulk);
       const reagentColor = new Map(get().reagents.map((r) => [r.compound_id, r.solution_color] as const));
       const motherHex = newHold.map((h) => colorLiteral(reagentColor.get(h.compound_id) ?? null))
@@ -2666,13 +2753,7 @@ export const useLab = create<LabState>((set, get) => ({
         cakeColorWet: cakeWet,
         cakeThicknessMm: thickness,
         wetFraction: wWet,
-        // 滤饼比阻要认**全部**截留物：早先只算未溶固体的 d32，纯沉淀的滤饼拿到 d32=0，
-        // 比阻被算成无限大——4 h 只滤过 12 mL。沉淀只有 d50，按 d50 参与加权（同一粒径口径近似）。
-        d32_mm: keptG + precipKeptG > 0
-          ? (kept.reduce((s, x) => s + x.mass_g * x.d32_mm, 0)
-             + precipKept.reduce((s, x) => s + x.mol * (x.molar_mass_g_mol ?? 0) * x.d50_mm, 0))
-            / (keptG + precipKeptG)
-          : f.d32_mm,
+        d32_mm: d32Next,
         bottleId: bottle.instance_id,
         precipKept, precipThrough, precipKeptG, crystalKeptG: keptCrystalG,
         cakeColor: cakeWet, // 显示湿饼色；干饼基准在 cakeColorDry
@@ -2706,7 +2787,10 @@ export const useLab = create<LabState>((set, get) => ({
               d32_mm: p.d32_mm,
               ...(p.cakeColorDry ? { cake_color_dry: p.cakeColorDry } : {}),
               // 显示色取湿饼色（有母液染色时）；无湿色则沿用固相混色
-              ...((p.cakeColorWet ?? p.cakeColor) ? { cake_color: p.cakeColorWet ?? p.cakeColor } : {}),
+              ...((() => {
+                const wetColor = p.cakeColorWet ?? p.cakeColor;
+                return wetColor ? { cake_color: wetColor } : {};
+              })()),
               // 018：厚度/持液权重由 filterTick 派生，写回 filter 的对外字段（snake_case）。
               // plan 内部为 camelCase，上一轮写回读错字段名导致读数恒为 0。
               cake_thickness_mm: p.cakeThicknessMm,
@@ -2723,7 +2807,7 @@ export const useLab = create<LabState>((set, get) => ({
           return {
             ...it,
             volume_mL: it.volume_mL + asBottle.pass,
-            contents: mergeContents(it.contents, asBottle.liquid),
+            contents: mergeContents(it.contents, asBottle.liquid, get().compoundPhysics),
             // 穿过去的细颗粒随滤液进瓶——滤液不会「绝对清澈」，这是真的
             solids: [...it.solids, ...asBottle.through],
             precipitates: [
@@ -2897,6 +2981,29 @@ export const useLab = create<LabState>((set, get) => ({
       target_instance_id: targetId,
       payload: { mass_g: heldSolid.mass_g, compound_id: heldSolid.compound_id },
     });
+  },
+
+  emulsionTick: (dtS) => {
+    if (!(dtS > 0)) return;
+    const { emulsionById, stirring } = get();
+    const ids = Object.keys(emulsionById);
+    if (ids.length === 0) return;
+    let changed = false;
+    const next = { ...emulsionById };
+    for (const id of ids) {
+      const e = emulsionById[id];
+      if (!e) continue;
+      const on = stirring?.vesselId === id && Math.abs(stirring.rateRadS) > 0;
+      if (on) {
+        if (e.mm !== e.h0) { next[id] = { ...e, mm: e.h0 }; changed = true; }
+        continue;
+      }
+      if (!(e.tauS > 0)) { delete next[id]; changed = true; continue; }
+      const mm = e.mm * Math.exp(-dtS / e.tauS);
+      if (mm < 0.01) { delete next[id]; changed = true; }
+      else if (Math.abs(mm - e.mm) > 1e-9) { next[id] = { ...e, mm }; changed = true; }
+    }
+    if (changed) set({ emulsionById: next });
   },
 
   dissolveTick: (dtS) => {
@@ -3152,7 +3259,7 @@ export const useLab = create<LabState>((set, get) => ({
             return {
               ...it,
               volume_mL: it.volume_mL + movedL,
-              contents: mergeContents(it.contents, moved),
+              contents: mergeContents(it.contents, moved, get().compoundPhysics),
               // 密度随液体走：同一支滴管先吸水再吸饱和盐水，滴体积会变（Tate 定律里 ρ 在分母）
               solution_density_g_ml: host.solution_density_g_ml ?? WATER_DENSITY_G_ML,
             };
@@ -3183,7 +3290,7 @@ export const useLab = create<LabState>((set, get) => ({
       const split = splitAliquot(toolContents, toolVolume, hold.dropVolumeMl);
       toolContents = split.kept;
       toolVolume = Math.max(0, toolVolume - split.movedL);
-      hostContents = mergeContents(hostContents, split.moved);
+      hostContents = mergeContents(hostContents, split.moved, get().compoundPhysics);
       hostVolume += split.movedL;
       emitted += split.movedL;
       drops += 1;
@@ -3262,6 +3369,7 @@ export const useLab = create<LabState>((set, get) => ({
       if (!Number.isFinite(d.temperature_K)) throw new Error("热演化返回缺少 temperature_K");
       const panel = fromSpeciation(d.speciation);
       panel.phenomena = d.directives;
+      syncEmulsionFromDirectives(vesselId, d.directives, false);
       set((s) => {
         const cur = s.items.find((it) => it.instance_id === vesselId);
         // 组成已变：温度照收（那笔热是真实发生过的），但组成与现象作废——
@@ -3483,6 +3591,7 @@ export const useLab = create<LabState>((set, get) => ({
       }
       const panel = fromSpeciation(d.speciation);
       panel.phenomena = d.directives;
+      syncEmulsionFromDirectives(vessel.instance_id, d.directives, false);
 
       // ── 相变落地（016 返修）──────────────────────────────────────────────
       // 求解器在相变点上把温度钉住、把本拍余能灌进潜热，然后回传「哪些固体熔了多少」。
@@ -3600,7 +3709,7 @@ export const useLab = create<LabState>((set, get) => ({
     metalFlame.clear();
     set({
       items: [], panelByContainer: {}, speciationById: {}, selectedPanel: null,
-      temperatureHistory: {}, pendingHeatJ: {}, bathHeatJ: {}, snapshot: null,
+      temperatureHistory: {}, pendingHeatJ: {}, bathHeatJ: {}, emulsionById: {}, snapshot: null,
       nearby: null, error: null, heating: null, heatings: [], stirring: null, heldSolid: null, scoopHold: null,
       dropperHold: null,
       mode: "idle", drag: null,
@@ -4405,6 +4514,7 @@ function openStateSocket(): void {
         if (msg.type === "container_state" && msg.container_id && msg.speciation) {
           const panel = fromSpeciation(msg.speciation);
           panel.phenomena = msg.directives ?? [];
+          syncEmulsionFromDirectives(msg.container_id, panel.phenomena, false);
           useLab.setState((s) => ({
             panelByContainer: { ...s.panelByContainer, [msg.container_id!]: panel },
             speciationById: { ...s.speciationById, [msg.container_id!]: msg.speciation! },
@@ -4448,6 +4558,7 @@ export async function solveContainer(containerId: string): Promise<void> {
   const stirring = useLab.getState().stirring;
   const stirringOn = (id: string) => stirring?.vesselId === id && Math.abs(stirring.rateRadS) > 0;
   const stirringRate = (id: string) => (stirringOn(id) ? stirring!.rateRadS : 0);
+  const stirred = stirringOn(containerId);
   useLab.setState({ loading: true, error: null });
   // 容器里已有的固相随请求回传：求解器据此从元素总量里扣除已沉淀部分、并允许回溶。
   // 不回传 → 沉淀量会被重复计算；回传但不扣元素 → 析出量翻倍（两种都是静默的守恒破坏）。
@@ -4468,7 +4579,7 @@ export async function solveContainer(containerId: string): Promise<void> {
         path_mm: pathMmOf(target),
         // 018：搅拌输入（真实手势转速 ω，非固定档位）供乳化带物理派生；无搅拌则清晰界面。
         // 搅拌半径 20 mm 是棒在杯内偏离轴心的距离（见 dragTo 搅拌分支），浸入 50 mm 为液柱量级。
-        ...(stirringOn(target.instance_id)
+        ...(stirred
           ? { stir: {
               omega_rad_s: Math.abs(stirringRate(target.instance_id)),
               radius_mm: 20, immersion_mm: 50, volume_mL: target.volume_mL,
@@ -4481,6 +4592,7 @@ export async function solveContainer(containerId: string): Promise<void> {
     const spec = state.speciation;
     const panel = fromSpeciation(spec);
     panel.phenomena = state.directives;
+    syncEmulsionFromDirectives(containerId, state.directives, stirred);
 
     // 固相记账：溶液体积随析出/回溶变化，固相列表以求解器为准（前端不重算 mol）。
     const applied = applyPrecipitates(

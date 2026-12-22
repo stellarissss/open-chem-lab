@@ -209,6 +209,27 @@ GATES: list[dict[str, Any]] = [
         "selfcheck": "ast_paradigm_tsmorph_selfcheck", "script": "tests/gates/ast_paradigm_tsmorph.mjs",
         "protects": ["涌现", "诚实计算"],
     },
+    # -------- 018 液-液通用物理 / 滤饼排液（P2-7 注册）--------
+    {
+        "id": "gate-immiscible-physics", "name": "液-液分层与乳化通用物理", "family": "B", "wave": "W2",
+        "oracle": "O2", "grade": "key",
+        "dims": {"scope": "atomic", "trigger": "triggered", "nature": "dynamic",
+                 "autonomy": "automated", "temporal": "none"},
+        "rationale": "分层/乳化恢复必须由密度、折射率、表面张力、搅拌功率等通用物性公式派生（非石蜡油特判）；"
+                     "含 log 归一/Stokes 域/恢复时间单调/换液体对仍成立等可失败断言",
+        "selfcheck": "immiscible_selfcheck", "script": "tests/immiscible/test.py",
+        "protects": ["涌现", "数值正确", "诚实计算"],
+    },
+    {
+        "id": "gate-cake-physics", "name": "滤饼厚度与排液持液物理", "family": "B", "wave": "W2",
+        "oracle": "O2", "grade": "key",
+        "dims": {"scope": "atomic", "trigger": "triggered", "nature": "dynamic",
+                 "autonomy": "automated", "temporal": "none"},
+        "rationale": "滤饼厚度由质量/堆密度/锥面面积派生，持液由达西排液特征时间与厚度相关因子给出（非三档拍脑袋）；"
+                     "门禁以 tsx 跑与前端同源的 TS 实现，断言可失败",
+        "selfcheck": "cake_physics_selfcheck", "script": "tests/gates/cake_physics_gate.py",
+        "protects": ["数值正确", "诚实计算", "观感"],
+    },
 ]
 
 

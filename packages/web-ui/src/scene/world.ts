@@ -111,9 +111,12 @@ export const REAGENT_CATEGORIES = [
 
 export type ReagentCategoryKey = (typeof REAGENT_CATEGORIES)[number]["key"];
 
-/** 由物化 ruleset 的试剂条目推断分类（按物质族与用途，非按颜色）。 */
-export function categoryOfReagent(compoundId: string): ReagentCategoryKey {
-  const id = compoundId.toLowerCase();
+/** 由物化 ruleset 的试剂条目推断分类（优先读事实字段 solvent，缺省按物质族与用途，不按颜色）。 */
+export function categoryOfReagent(
+  input: string | { compound_id: string; solvent?: boolean },
+): ReagentCategoryKey {
+  const id = (typeof input === "string" ? input : input.compound_id).toLowerCase();
+  if (typeof input !== "string" && input.solvent === true) return "solvent";
   if (id === "water" || id.includes("ethanol") || id.includes("acetone")) return "solvent";
   if (id.includes("phenolphthalein") || id.includes("methyl_orange") || id.includes("indicator")) return "indicator";
   if (id.startsWith("naoh") || id.startsWith("koh") || id.includes("ammonia") || id.includes("hydroxide")) return "base";
