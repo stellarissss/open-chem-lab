@@ -187,6 +187,7 @@ export default function BenchScene() {
         hazard: r.hazard,
         solutionColor: r.solution_color,
         solvent: r.solvent,
+        category: r.category,
         concentrationMolL: r.concentration_mol_L,
       }));
     const stage = new LabStage(rootRef.current, {

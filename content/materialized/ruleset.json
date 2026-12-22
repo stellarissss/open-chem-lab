@@ -52,7 +52,8 @@
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）"
+        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）",
+        "category": "acid"
       },
       "source": {
         "kind": "authoritative_db",
@@ -113,7 +114,8 @@
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 铝体系两性，2026-12-06）"
+        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 铝体系两性，2026-12-06）",
+        "category": "salt"
       },
       "source": {
         "kind": "authoritative_db",
@@ -243,7 +245,8 @@
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）"
+        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）",
+        "category": "base"
       },
       "source": {
         "kind": "authoritative_db",
@@ -332,7 +335,8 @@
       "playable": true,
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 氯化铵"
+        "source": "实验室常规 0.1 mol/L 氯化铵",
+        "category": "salt"
       }
     },
     {
@@ -455,7 +459,8 @@
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 现配溶液（25 °C 溶解度约 33 g/100 mL，0.1 M 远未饱和）"
+        "source": "实验室常规 0.1 mol/L 现配溶液（25 °C 溶解度约 33 g/100 mL，0.1 M 远未饱和）",
+        "category": "acid"
       },
       "source": {
         "kind": "literature",
@@ -589,7 +594,8 @@
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）"
+        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）",
+        "category": "salt"
       },
       "source": {
         "kind": "authoritative_db",
@@ -721,7 +727,8 @@
         "concentration_mol_L": 1.0,
         "solvent": true,
         "applicability": "纯液体试剂：倒入即作为独立 organic 相，不进水相求解、不参与 pH/活度；密度大于水，沉在水相之下",
-        "source": "苯甲酸苄酯试剂瓶标称规格（纯液体）"
+        "source": "苯甲酸苄酯试剂瓶标称规格（纯液体）",
+        "category": "solvent"
       },
       "source": {
         "kind": "authoritative_db",
@@ -855,7 +862,8 @@
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）"
+        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）",
+        "category": "salt"
       },
       "source": {
         "kind": "authoritative_db",
@@ -1112,7 +1120,8 @@
       "playable": true,
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 氯化铜；选氯盐而非硝酸盐：实测硝酸根会在平衡模型里把 S(-2) 氧化成 SO4²⁻，使 CuS 做不出来（真实动力学上沉淀远快于该氧化，模型不含动力学）"
+        "source": "实验室常规 0.1 mol/L 氯化铜；选氯盐而非硝酸盐：实测硝酸根会在平衡模型里把 S(-2) 氧化成 SO4²⁻，使 CuS 做不出来（真实动力学上沉淀远快于该氧化，模型不含动力学）",
+        "category": "salt"
       }
     },
     {
@@ -1416,7 +1425,8 @@
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）"
+        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）",
+        "category": "salt"
       },
       "source": {
         "kind": "authoritative_db",
@@ -1482,7 +1492,8 @@
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 试剂规格；盐酸酸化抑制水解（本卡按纯水体系建模，pH 由 Fe²⁺ 水解给出）"
+        "source": "实验室常规 0.1 mol/L 试剂规格；盐酸酸化抑制水解（本卡按纯水体系建模，pH 由 Fe²⁺ 水解给出）",
+        "category": "salt"
       },
       "source": {
         "kind": "authoritative_db",
@@ -1551,7 +1562,8 @@
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）"
+        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）",
+        "category": "acid"
       },
       "source": {
         "kind": "authoritative_db",
@@ -1620,7 +1632,8 @@
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）"
+        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）",
+        "category": "acid"
       },
       "source": {
         "kind": "authoritative_db",
@@ -1838,7 +1851,8 @@
       "playable": true,
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 硫酸亚铁（临用新配，加铁屑防氧化）"
+        "source": "实验室常规 0.1 mol/L 硫酸亚铁（临用新配，加铁屑防氧化）",
+        "category": "salt"
       }
     },
     {
@@ -1947,7 +1961,8 @@
         "concentration_mol_L": 1.0,
         "solvent": true,
         "applicability": "纯液体试剂：倒入即作为独立 organic 相，不进水相求解、不参与 pH/活度；密度小于水，浮在水相之上",
-        "source": "煤油试剂瓶标称规格（纯液体）"
+        "source": "煤油试剂瓶标称规格（纯液体）",
+        "category": "solvent"
       },
       "source": {
         "kind": "authoritative_db",
@@ -2016,7 +2031,8 @@
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）"
+        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）",
+        "category": "base"
       },
       "source": {
         "kind": "authoritative_db",
@@ -2184,7 +2200,8 @@
       "playable": true,
       "reagent_solution": {
         "concentration_mol_L": 0.05,
-        "source": "实验室常规 0.05 mol/L 硝酸铅（剧毒，仅瓶装取用）"
+        "source": "实验室常规 0.05 mol/L 硝酸铅（剧毒，仅瓶装取用）",
+        "category": "salt"
       }
     },
     {
@@ -2227,7 +2244,8 @@
         "concentration_mol_L": 1.0,
         "solvent": true,
         "applicability": "纯液体试剂：倒入即作为独立 organic 相，不进水相求解、不参与 pH/活度",
-        "source": "石蜡油试剂瓶标称规格（纯液体）"
+        "source": "石蜡油试剂瓶标称规格（纯液体）",
+        "category": "solvent"
       },
       "source": {
         "kind": "authoritative_db",
@@ -2351,7 +2369,8 @@
       "reagent_solution": {
         "concentration_mol_L": 0.001,
         "applicability": "酸碱指示剂，痕量滴加，不参与稀区平衡求解",
-        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）"
+        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）",
+        "category": "indicator"
       },
       "source": {
         "kind": "literature",
@@ -2420,7 +2439,8 @@
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）"
+        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）",
+        "category": "base"
       },
       "source": {
         "kind": "authoritative_db",
@@ -2592,7 +2612,8 @@
       "playable": true,
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 硫酸镍"
+        "source": "实验室常规 0.1 mol/L 硫酸镍",
+        "category": "salt"
       }
     },
     {
@@ -2633,7 +2654,8 @@
       "reagent_solution": {
         "concentration_mol_L": 0.001,
         "applicability": "酸碱指示剂，痕量滴加，不参与稀区平衡求解",
-        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）"
+        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）",
+        "category": "indicator"
       },
       "source": {
         "kind": "literature",
@@ -2892,7 +2914,8 @@
       "playable": true,
       "reagent_solution": {
         "concentration_mol_L": 0.05,
-        "source": "实验室常规 0.05 mol/L 重铬酸钾标准液"
+        "source": "实验室常规 0.05 mol/L 重铬酸钾标准液",
+        "category": "salt"
       }
     },
     {
@@ -2962,7 +2985,8 @@
       "playable": true,
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 碘化钾"
+        "source": "实验室常规 0.1 mol/L 碘化钾",
+        "category": "salt"
       }
     },
     {
@@ -3271,7 +3295,8 @@
       "playable": true,
       "reagent_solution": {
         "concentration_mol_L": 0.02,
-        "source": "实验室常规 0.02 mol/L 滴定用 KMnO₄（与 0.1 M 草酸/亚铁标定配套）。45 mm 光程下 A(540)≈216，肉眼是近黑深紫——这是真实观感；要看清紫红色需稀释到 ~1 mmol/L（A≈10）以下。"
+        "source": "实验室常规 0.02 mol/L 滴定用 KMnO₄（与 0.1 M 草酸/亚铁标定配套）。45 mm 光程下 A(540)≈216，肉眼是近黑深紫——这是真实观感；要看清紫红色需稀释到 ~1 mmol/L（A≈10）以下。",
+        "category": "salt"
       }
     },
     {
@@ -3437,7 +3462,8 @@
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）"
+        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）",
+        "category": "salt"
       },
       "source": {
         "kind": "authoritative_db",
@@ -3683,7 +3709,8 @@
       "playable": true,
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 碳酸氢钠"
+        "source": "实验室常规 0.1 mol/L 碳酸氢钠",
+        "category": "salt"
       }
     },
     {
@@ -4002,7 +4029,8 @@
       "playable": true,
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 氟化钠（塑料瓶，腐蚀玻璃）"
+        "source": "实验室常规 0.1 mol/L 氟化钠（塑料瓶，腐蚀玻璃）",
+        "category": "salt"
       }
     },
     {
@@ -4098,7 +4126,8 @@
       },
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）"
+        "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）",
+        "category": "salt"
       },
       "source": {
         "kind": "authoritative_db",
@@ -4182,7 +4211,8 @@
       "playable": true,
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 硫化钠（新配，通风柜内取用）"
+        "source": "实验室常规 0.1 mol/L 硫化钠（新配，通风柜内取用）",
+        "category": "salt"
       }
     },
     {
@@ -4382,7 +4412,8 @@
         "concentration_mol_L": 1.0,
         "solvent": true,
         "applicability": "纯液体试剂：倒入即作为独立 organic 相，不进水相求解、不参与 pH/活度；密度小于水，浮在水相之上",
-        "source": "大豆油试剂瓶标称规格（纯液体）"
+        "source": "大豆油试剂瓶标称规格（纯液体）",
+        "category": "solvent"
       },
       "source": {
         "kind": "authoritative_db",
@@ -4451,7 +4482,8 @@
         "concentration_mol_L": 18.4,
         "hazard": true,
         "applicability": "浓硫酸 98%，浓区体系：不进稀区平衡，走热效应/飞溅后果写实路径",
-        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）"
+        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）",
+        "category": "acid"
       },
       "source": {
         "kind": "authoritative_db",
@@ -4510,7 +4542,8 @@
         "concentration_mol_L": 1.0,
         "solvent": true,
         "applicability": "溶剂型：浓度仅参考，求解按溶剂特例（体积归一/中性点）处理",
-        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）"
+        "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）",
+        "category": "solvent"
       },
       "source": {
         "kind": "authoritative_db",
@@ -4664,7 +4697,8 @@
       "playable": true,
       "reagent_solution": {
         "concentration_mol_L": 0.1,
-        "source": "实验室常规 0.1 mol/L 硫酸锌"
+        "source": "实验室常规 0.1 mol/L 硫酸锌",
+        "category": "salt"
       }
     },
     {
@@ -7633,5 +7667,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "2ccae7fd7933406d86851467c9c1d3f6ae0a52e30545fc57767e100f7b730595"
+  "ruleset_sha256": "3271516036c390be9b89b70c28cb06e2331238b85b68abd8091507d9d4744bb0"
 }

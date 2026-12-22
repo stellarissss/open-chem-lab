@@ -302,7 +302,9 @@ def phase_separation_directive(speciation: dict[str, Any],
         imm = card_props.get("immiscible_with") or []
         phase = "organic" if "water" in imm else "aqueous"
         item = dict(c)
-        item["phase"] = c.get("phase") or phase
+        # 事实层是唯一真理源（D-018-07 / N4）：相始终由卡上 immiscible_with 派生，
+        # 不采用前端传入的 phase，避免前端传错静默污染分层。
+        item["phase"] = phase
         enriched.append(item)
 
     layers = immiscible.separate_phases(enriched, props)
@@ -320,11 +322,18 @@ def phase_separation_directive(speciation: dict[str, Any],
         vol_ml = float(stir.get("volume_mL") or 0) or sum(
             float(l.get("volume_mL") or 0) for l in layers)
         column_mm = float(path_mm or 0) or _DEFAULT_COLUMN_MM
-        # 取连续相（密度最大层）作乳化物理输入；界面张力由 separate_phases 挂在相邻下层，
-        # 缺省才用表面张力/通用水油近似——全程无「石蜡油」特判。
-        cont = max(layers, key=lambda l: float(l.get("density_g_ml") or 0))
-        # 界面张力挂在相邻下层（= 密度较大的连续相层）；缺省才退回表面张力/通用水油近似。
+        # 连续相按**体积分数最大层**判定（N2，Ostwald 乳状液法则：体积占优相成为连续相）。
+        # 原实现取「密度最大层」，当少量重相（如 5 mL 苯甲酸苄酯沉在 100 mL 水底）时
+        # 会把 5% 的分散相误判为连续相 → τ 偏高近 2 倍。体积判据对任意液体对通用。
+        cont_idx = max(range(len(layers)),
+                       key=lambda i: float(layers[i].get("volume_mL") or 0))
+        cont = layers[cont_idx]
+        # 界面张力挂在相邻下层（separate_phases 对每对 (upper, lower) 挂到 lower）：
+        # 连续相上方的界面存在 cont 上，下方的界面存在 layers[cont_idx+1] 上；
+        # 取与连续相相邻的界面张力，缺省才退回表面张力/通用近似，全程无「石蜡油」特判。
         gamma = float(cont.get("interface_gamma_mN_m")
+                      or (layers[cont_idx + 1].get("interface_gamma_mN_m")
+                          if cont_idx + 1 < len(layers) else None)
                       or layers[0].get("interface_gamma_mN_m")
                       or cont.get("surface_tension_mN_m") or _DEFAULT_GAMMA_MN_M)
         rho_c = float(cont.get("density_g_ml") or _DEFAULT_RHO_G_ML)
@@ -344,10 +353,11 @@ def phase_separation_directive(speciation: dict[str, Any],
         mu_c = mu_num / mu_vol if mu_vol > 0 else _DEFAULT_WATER_MU_MPA_S
         eps = immiscible.stir_dissipation_W_per_kg(omega, rod_r, immersion, vol_ml, rho_c, mu_c)
         d32 = immiscible.hinze_d32_mm(eps, gamma, rho_c)
-        # 密度差取相邻两层实际密度（通用派生），不再写死某物质密度——
+        # 密度差取与连续相相邻的实际两层密度（通用派生），不再写死某物质密度——
         # 换任意液体对都由卡上密度算，遵守涌现主义红线。
-        drho = abs(float(layers[0].get("density_g_ml") or rho_c)
-                   - float(layers[1].get("density_g_ml") or rho_c))
+        neighbor = layers[cont_idx - 1] if cont_idx > 0 else layers[cont_idx + 1]
+        drho = abs(float(cont.get("density_g_ml") or rho_c)
+                   - float(neighbor.get("density_g_ml") or rho_c))
         tau = immiscible.emulsion_recovery_s(eps, gamma, rho_c, drho, column_mm, mu_c)
         if d32 is not None:
             physics["emulsion_d32_mm"] = round(d32, 5)

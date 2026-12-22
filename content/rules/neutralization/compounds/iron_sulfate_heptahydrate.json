@@ -59,6 +59,7 @@
   "playable": true,
   "reagent_solution": {
     "concentration_mol_L": 0.1,
-    "source": "实验室常规 0.1 mol/L 硫酸亚铁（临用新配，加铁屑防氧化）"
+    "source": "实验室常规 0.1 mol/L 硫酸亚铁（临用新配，加铁屑防氧化）",
+    "category": "salt"
   }
 }

@@ -68,6 +68,7 @@
   "playable": true,
   "reagent_solution": {
     "concentration_mol_L": 0.02,
-    "source": "实验室常规 0.02 mol/L 滴定用 KMnO₄（与 0.1 M 草酸/亚铁标定配套）。45 mm 光程下 A(540)≈216，肉眼是近黑深紫——这是真实观感；要看清紫红色需稀释到 ~1 mmol/L（A≈10）以下。"
+    "source": "实验室常规 0.02 mol/L 滴定用 KMnO₄（与 0.1 M 草酸/亚铁标定配套）。45 mm 光程下 A(540)≈216，肉眼是近黑深紫——这是真实观感；要看清紫红色需稀释到 ~1 mmol/L（A≈10）以下。",
+    "category": "salt"
   }
 }

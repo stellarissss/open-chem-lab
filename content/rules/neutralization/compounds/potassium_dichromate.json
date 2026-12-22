@@ -73,6 +73,7 @@
   "playable": true,
   "reagent_solution": {
     "concentration_mol_L": 0.05,
-    "source": "实验室常规 0.05 mol/L 重铬酸钾标准液"
+    "source": "实验室常规 0.05 mol/L 重铬酸钾标准液",
+    "category": "salt"
   }
 }

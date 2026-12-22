@@ -64,6 +64,7 @@
   "playable": true,
   "reagent_solution": {
     "concentration_mol_L": 0.1,
-    "source": "实验室常规 0.1 mol/L 氟化钠（塑料瓶，腐蚀玻璃）"
+    "source": "实验室常规 0.1 mol/L 氟化钠（塑料瓶，腐蚀玻璃）",
+    "category": "salt"
   }
 }

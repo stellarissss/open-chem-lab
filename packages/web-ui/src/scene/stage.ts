@@ -1134,7 +1134,7 @@ export class LabStage {
       .map((r) => ({
         compound_id: r.compound_id, label: r.label, formula: r.formula,
         hazard: r.hazard, solutionColor: r.solution_color,
-        solvent: r.solvent, concentrationMolL: r.concentration_mol_L,
+        solvent: r.solvent, category: r.category, concentrationMolL: r.concentration_mol_L,
       }));
     this.bench.group.remove(this.bench.favoriteGroup);
     const next = buildFavoritesGroup(list);
@@ -1232,7 +1232,7 @@ export class LabStage {
       if (!rt) {
         const shape = shapeOf(item);
         const rCat = item.kind === "reagent_bottle" && item.reagent
-          ? categoryOfReagent({ compound_id: item.reagent.compound_id, solvent: item.reagent.solvent })
+          ? categoryOfReagent({ compound_id: item.reagent.compound_id, solvent: item.reagent.solvent, category: item.reagent.category })
           : null;
         const vessel = new VesselObject({
           id: item.instance_id,

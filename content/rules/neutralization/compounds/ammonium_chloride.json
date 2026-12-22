@@ -63,6 +63,7 @@
   "playable": true,
   "reagent_solution": {
     "concentration_mol_L": 0.1,
-    "source": "实验室常规 0.1 mol/L 氯化铵"
+    "source": "实验室常规 0.1 mol/L 氯化铵",
+    "category": "salt"
   }
 }

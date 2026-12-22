@@ -17,10 +17,14 @@
     "refractive_index": 1.467,
     "surface_tension_mN_m": 31.0,
     "viscosity_mPa_s": 170.0,
-    "immiscible_with": ["water"]
+    "immiscible_with": [
+      "water"
+    ]
   },
   "safety": {
-    "ghs_codes": ["H304"],
+    "ghs_codes": [
+      "H304"
+    ],
     "signal_word": "danger",
     "hazard_notes": "吞咽并进入呼吸道可能致命（H304）；闪点 200–235 ℃，可燃液体。本片只做不相溶相与分层，不做油浴加热。"
   },
@@ -34,7 +38,8 @@
     "concentration_mol_L": 1.0,
     "solvent": true,
     "applicability": "纯液体试剂：倒入即作为独立 organic 相，不进水相求解、不参与 pH/活度",
-    "source": "石蜡油试剂瓶标称规格（纯液体）"
+    "source": "石蜡油试剂瓶标称规格（纯液体）",
+    "category": "solvent"
   },
   "source": {
     "kind": "authoritative_db",

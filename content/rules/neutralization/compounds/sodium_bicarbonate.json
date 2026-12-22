@@ -51,6 +51,7 @@
   "playable": true,
   "reagent_solution": {
     "concentration_mol_L": 0.1,
-    "source": "实验室常规 0.1 mol/L 碳酸氢钠"
+    "source": "实验室常规 0.1 mol/L 碳酸氢钠",
+    "category": "salt"
   }
 }

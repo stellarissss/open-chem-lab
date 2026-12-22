@@ -49,6 +49,7 @@ SN_RE_UPPER = 1000.0             # 关联式适用上限 Re（层流/过渡区�
 TURBULENT_RE_MIN = 1e4           # 搅拌功率数进入湍流平台的最小 Re（Hall 2018）
 STIR_LAMINAR_KP = 60.0           # 层流功率数 Np = K_p/Re 的桨式常数 K_p（Hall 2018）
 ML_PER_M3 = 1e6                  # mL→m³ 量纲换算（1 m³ = 1e6 mL）
+ORG_VOLUME_MAJORITY = 0.5        # 互溶族内有机相体积占比过半 → 该族标 organic（几何多数判据，非化学事实）
 
 
 def _num(v: Any) -> float | None:
@@ -218,49 +219,54 @@ def emulsion_recovery_s(epsilon_W_kg: float, gamma_mN_m: float,
     return column_height_mm / v
 
 
-def separate_phases(contents: Iterable[dict[str, Any]],
-                    compound_props: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
-    """从 contents[] 按相分组派生液相分层（[上→下]，密度升序）。
+def _immiscible_pair(cid_a: str, cid_b: str,
+                     compound_props: dict[str, dict[str, Any]]) -> bool:
+    """事实层互不相溶声明（对称）：任一方 `immiscible_with` 列出对方即判不互溶。
 
-    判定（通用，不写物质对）：
-      - 每个 content 的 phase 缺省 aqueous；
-      - 同相合并体积，取该相物质的密度/折射率/表面张力（按体积加权）；
-      - ≥2 相且相邻相密度差 > 0.05 g/mL → 分层；否则单相（长度 1）；
-      - 界面张力按 Antonow 近似，附在下层上供渲染算弯月面/菲涅尔。
-    返回 [] 表示无液相（contents 为空或无液体物性）——无源不画。
+    不写物质名；煤油与苯甲酸苄酯彼此未声明不互溶 → 互溶（合成一个有机相），
+    各自声明 `immiscible_with:["water"]` → 与水不互溶（各自与水成界面）。
     """
-    groups: dict[str, dict[str, Any]] = {}
-    for c in contents:
-        cid = str(c.get("compound_id", ""))
-        props = compound_props.get(cid, {})
-        # 只有声明了液体物性（密度）的 content 才参与分层；溶质（盐/酸）不是独立液相。
-        rho = _num(props.get("density_g_ml"))
-        if rho is None:
-            continue
-        kind = str(c.get("phase") or "aqueous")
-        vol = float(c.get("volume_L") or 0.0) * 1000.0  # L → mL
-        if vol <= 0:
-            continue
-        g = groups.setdefault(kind, {"kind": kind, "volume_mL": 0.0, "rho_w": 0.0,
-                                     "n_w": 0.0, "gamma_w": 0.0, "have_n": True, "have_gamma": True})
+    ia = (compound_props.get(cid_a) or {}).get("immiscible_with") or []
+    ib = (compound_props.get(cid_b) or {}).get("immiscible_with") or []
+    return cid_b in ia or cid_a in ib
+
+
+def _aggregate_group(members: list[tuple[str, dict[str, Any], float, bool, str]]) -> dict[str, Any]:
+    """把互溶族内若干液体按体积加权聚合成一相（物性体积加权、kind 由有机体积占比定）。"""
+    g: dict[str, Any] = {"volume_mL": 0.0, "rho_w": 0.0, "n_w": 0.0, "gamma_w": 0.0,
+                         "org_vol": 0.0, "have_n": True, "have_gamma": True}
+    for _cid, props, vol, organic, _phase in members:
         g["volume_mL"] += vol
-        g["rho_w"] += rho * vol
+        g["rho_w"] += float(props.get("density_g_ml") or 0.0) * vol
         n = _num(props.get("refractive_index"))
         gamma = _num(props.get("surface_tension_mN_m"))
         g["have_n"] = g["have_n"] and n is not None
         g["have_gamma"] = g["have_gamma"] and gamma is not None
         g["n_w"] += (n or 0.0) * vol
         g["gamma_w"] += (gamma or 0.0) * vol
+        if organic:
+            g["org_vol"] += vol
+    v = g["volume_mL"]
+    g["kind"] = "organic" if g["org_vol"] > ORG_VOLUME_MAJORITY * v else "aqueous"
+    g["density_g_ml"] = g["rho_w"] / v
+    return g
 
-    if not groups:
-        return []
+
+def _finalize_layers(groups: list[dict[str, Any]], merge_close: bool) -> list[dict[str, Any]]:
+    """把聚合好的相族排 [上→下]（密度升序）、挂界面物理。
+
+    `merge_close=True` 是旧兼容口径（无 `immiscible_with` 声明时按 Δρ 阈值合并回单相）；
+    事实层已声明不互溶的族之间**不做**密度差合并——不互溶是热力学判据，
+    密度差只决定沉降速度（Stokes 恢复时间），不决定「是否分层」：
+    煤油+苯甲酸苄酯混合有机相 ρ≈0.959 与水 1.00 差 0.041 仍会分层，只是慢。
+    """
     layers: list[dict[str, Any]] = []
-    for g in groups.values():
+    for g in groups:
         v = g["volume_mL"]
         layer: dict[str, Any] = {
             "kind": g["kind"],
             "volume_mL": round(v, 6),
-            "density_g_ml": round(g["rho_w"] / v, 5),
+            "density_g_ml": round(g["density_g_ml"], 5),
         }
         if g["have_n"]:
             layer["refractive_index"] = round(g["n_w"] / v, 5)
@@ -274,11 +280,10 @@ def separate_phases(contents: Iterable[dict[str, Any]],
     if len(layers) < 2:
         return layers  # 单相：长度 1，不产 interface
 
-    # 相邻相密度差不足 → 不分层（合并回单相视图，物理上不会形成稳定界面）
     for i in range(len(layers) - 1):
         upper, lower = layers[i], layers[i + 1]
         drho = abs(lower["density_g_ml"] - upper["density_g_ml"])
-        if drho <= DENSITY_GAP_MIN_G_ML:
+        if merge_close and drho <= DENSITY_GAP_MIN_G_ML:
             return [{"kind": "aqueous", "volume_mL": round(sum(x["volume_mL"] for x in layers), 6),
                      "density_g_ml": round(sum(x["density_g_ml"] * x["volume_mL"] for x in layers)
                                            / sum(x["volume_mL"] for x in layers), 5)}]
@@ -293,3 +298,70 @@ def separate_phases(contents: Iterable[dict[str, Any]],
         if n_u is not None and n_l is not None:
             lower["fresnel_reflectance"] = round(fresnel_reflectance(n_u, n_l), 6)
     return layers
+
+
+def separate_phases(contents: Iterable[dict[str, Any]],
+                    compound_props: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """从 contents[] 按**互不相溶等价类**派生液相分层（[上→下]，密度升序）。
+
+    判定（通用，不写物质对，N1）：
+      1. 事实层 `immiscible_with` 声明两两不互溶关系（对称）；
+      2. 彼此**未**声明不互溶的液体视为互溶 → 合并为一相，物性按体积加权
+         （煤油与苯甲酸苄酯互溶 → 一个有机相；液体石蜡与大豆油同理）；
+      3. 声明不互溶的液体必须分属不同相。按 cid 排序后贪心分族（顺序无关），
+         同族内两两互溶，族间至少存在一条不互溶声明支撑；
+      4. 相族按密度升序排 [上→下]；族间界面张力按 Antonow 近似、毛细长度、
+         Fresnel 反射率都挂在下层供渲染算弯月面/菲涅尔。
+      5. 兼容分支：若 facts 层完全无 `immiscible_with` 声明（旧蜕变用例），
+         退回按 `phase` 分组 + Δρ>0.05 判据，保证旧契约不破。
+    返回 [] 表示无液相（contents 为空或无液体物性）——无源不画。
+    """
+    liqs: list[tuple[str, dict[str, Any], float, bool, str]] = []
+    any_declared = False
+    for c in contents:
+        cid = str(c.get("compound_id", ""))
+        props = compound_props.get(cid, {})
+        # 只有声明了液体物性（密度）的 content 才参与分层；溶质（盐/酸）不是独立液相。
+        rho = _num(props.get("density_g_ml"))
+        vol = float(c.get("volume_L") or 0.0) * 1000.0  # L → mL
+        if rho is None or vol <= 0:
+            continue
+        imm = props.get("immiscible_with") or []
+        any_declared = any_declared or bool(imm)
+        organic = "water" in imm
+        liqs.append((cid, props, vol, organic, str(c.get("phase") or "aqueous")))
+
+    if not liqs:
+        return []
+
+    if any_declared:
+        # 事实层互溶族：按 cid 排序（与倒液顺序无关），贪心把「与族内全员互溶」的并入
+        families: list[list[tuple[str, dict[str, Any], float, bool, str]]] = []
+        for item in sorted(liqs, key=lambda x: x[0]):
+            for fam in families:
+                if all(not _immiscible_pair(item[0], m[0], compound_props) for m in fam):
+                    fam.append(item)
+                    break
+            else:
+                families.append([item])
+        return _finalize_layers([_aggregate_group(f) for f in families], merge_close=False)
+
+    # 兼容分支：无 immiscible_with 声明的旧输入，按 phase 分组 + Δρ 阈值
+    groups: dict[str, dict[str, Any]] = {}
+    for cid, props, vol, _organic, phase in liqs:
+        kind = phase
+        g = groups.setdefault(kind, {"kind": kind, "volume_mL": 0.0, "rho_w": 0.0,
+                                     "n_w": 0.0, "gamma_w": 0.0, "org_vol": 0.0,
+                                     "have_n": True, "have_gamma": True})
+        g["volume_mL"] += vol
+        g["rho_w"] += float(props.get("density_g_ml") or 0.0) * vol
+        n = _num(props.get("refractive_index"))
+        gamma = _num(props.get("surface_tension_mN_m"))
+        g["have_n"] = g["have_n"] and n is not None
+        g["have_gamma"] = g["have_gamma"] and gamma is not None
+        g["n_w"] += (n or 0.0) * vol
+        g["gamma_w"] += (gamma or 0.0) * vol
+        g["org_vol"] += vol if kind == "organic" else 0.0
+    for g in groups.values():
+        g["density_g_ml"] = g["rho_w"] / g["volume_mL"]
+    return _finalize_layers(list(groups.values()), merge_close=True)

@@ -116,6 +116,33 @@ diesel_gly = im.separate_phases(
 ok(len(diesel_gly) == 2, "柴油+甘油照样分两层（规则通用，未写石蜡油）")
 ok(diesel_gly[0]["density_g_ml"] < diesel_gly[1]["density_g_ml"], "柴油在上、甘油在下")
 
+print("8. N1 事实层互溶族：互溶的两有机相合并，与水成两层（非二值塌缩）")
+PROPS_IMM = {
+    "water": {"density_g_ml": 1.0, "refractive_index": 1.333, "surface_tension_mN_m": 72.75,
+              "immiscible_with": []},
+    "kerosene": {"density_g_ml": 0.80, "refractive_index": 1.436, "surface_tension_mN_m": 27.5,
+                 "immiscible_with": ["water"]},
+    "benzyl_benzoate": {"density_g_ml": 1.118, "refractive_index": 1.568, "surface_tension_mN_m": 45.95,
+                        "immiscible_with": ["water"]},
+}
+tri = im.separate_phases(
+    [{"compound_id": "kerosene", "volume_L": 0.03},
+     {"compound_id": "water", "volume_L": 0.06},
+     {"compound_id": "benzyl_benzoate", "volume_L": 0.03}], PROPS_IMM)
+ok(len(tri) == 2 and tri[0]["kind"] == "organic" and tri[1]["kind"] == "aqueous",
+   "煤油+苯甲酸苄酯互溶合成一有机相在上，水在下（不塌缩为单层 aqueous）")
+ok(abs(tri[0]["density_g_ml"] - 0.959) < 1e-3 and tri[0]["volume_mL"] == 60.0,
+   "混合有机相体积加权密度 0.959 / 60 mL")
+ok(tri[1].get("interface_gamma_mN_m", 0) > 0 and tri[1].get("capillary_length_mm", 0) > 0,
+   "Δρ=0.041 仍分层且界面物理齐全（热力学不互溶优先于密度差阈值）")
+# 顺序无关（蜕变不变量）
+tri_rev = im.separate_phases(
+    [{"compound_id": "benzyl_benzoate", "volume_L": 0.03},
+     {"compound_id": "water", "volume_L": 0.06},
+     {"compound_id": "kerosene", "volume_L": 0.03}], PROPS_IMM)
+ok([x["kind"] for x in tri_rev] == [x["kind"] for x in tri],
+   "倒液顺序改变不影响分层结果（按 cid 排序建族）")
+
 if SELFCHECK:
     # 可证伪自检：注入两个已知缺陷，断言上面的判定必须能判红。
     probe_errors: list[str] = []
@@ -134,11 +161,28 @@ if SELFCHECK:
     # 缺陷 C：把恢复时间写死为常数——「τ 随 ω/ρc 变化」断言必须识破
     if not (tau_heavy != tau_light):
         probe_errors.append("恢复时间写死缺陷未被识别")
+    # 缺陷 D：三液体同杯塌缩为单层 aqueous（旧二值相分组）——「2 层」断言必须识破
+    if len(tri) != 2 or tri[0]["kind"] != "organic":
+        probe_errors.append("三液体同杯互溶族塌缩缺陷未被识别")
+    # 真三层涌现：若事实层声明两油彼此也不互溶，则必须产出 3 层（证明不是写死 2 层）
+    props_three = {}
+    for k, v in PROPS_IMM.items():
+        v2 = dict(v)
+        if k in ("kerosene", "benzyl_benzoate"):
+            v2["immiscible_with"] = list(v.get("immiscible_with") or []) + [
+                "benzyl_benzoate" if k == "kerosene" else "kerosene"]
+        props_three[k] = v2
+    three = im.separate_phases(
+        [{"compound_id": "kerosene", "volume_L": 0.03},
+         {"compound_id": "water", "volume_L": 0.06},
+         {"compound_id": "benzyl_benzoate", "volume_L": 0.03}], props_three)
+    if len(three) != 3:
+        probe_errors.append("事实层声明两两不互溶时未能涌现三层（分族被写死）")
 
     if probe_errors:
         print(f"[immiscible] 可证伪自检 FAIL：{'；'.join(probe_errors)}")
         raise SystemExit(1)
-    print("[immiscible] 可证伪自检通过：相序反转/连续相密度失效/写死秒数三类缺陷均被判定识破")
+    print("[immiscible] 可证伪自检通过：相序反转/连续相密度失效/写死秒数/互溶族塌缩四类缺陷均被判定识破，且三层可涌现")
     raise SystemExit(0)
 
 print()
@@ -147,4 +191,4 @@ if errors:
     for e in errors:
         print("  -", e)
     raise SystemExit(1)
-print("PASS：液-液通用物理 7 组断言全绿")
+print("PASS：液-液通用物理 8 组断言全绿")

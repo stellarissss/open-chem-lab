@@ -37,7 +37,8 @@
   "reagent_solution": {
     "concentration_mol_L": 0.001,
     "applicability": "酸碱指示剂，痕量滴加，不参与稀区平衡求解",
-    "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）"
+    "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）",
+    "category": "indicator"
   },
   "source": {
     "kind": "literature",

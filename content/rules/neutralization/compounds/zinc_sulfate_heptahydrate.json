@@ -61,6 +61,7 @@
   "playable": true,
   "reagent_solution": {
     "concentration_mol_L": 0.1,
-    "source": "实验室常规 0.1 mol/L 硫酸锌"
+    "source": "实验室常规 0.1 mol/L 硫酸锌",
+    "category": "salt"
   }
 }

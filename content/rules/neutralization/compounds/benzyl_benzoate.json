@@ -39,7 +39,8 @@
     "concentration_mol_L": 1.0,
     "solvent": true,
     "applicability": "纯液体试剂：倒入即作为独立 organic 相，不进水相求解、不参与 pH/活度；密度大于水，沉在水相之下",
-    "source": "苯甲酸苄酯试剂瓶标称规格（纯液体）"
+    "source": "苯甲酸苄酯试剂瓶标称规格（纯液体）",
+    "category": "solvent"
   },
   "source": {
     "kind": "authoritative_db",

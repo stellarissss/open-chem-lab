@@ -104,6 +104,8 @@ function loadBenchCatalog(): BenchCatalog {
         hazard: rs.hazard ?? false,
         hazard_notes: safety.hazard_notes ?? null,
         solvent: rs.solvent ?? false,
+        // 018 返修 N5：类别来自事实层签核字段，前端不再按 compound_id 字符串猜测
+        category: (rs.category as string | undefined) ?? null,
         applicability: rs.applicability ?? null,
         solution_color: (c.presentation as { solution_color?: string } | undefined)?.solution_color ?? null,
       };

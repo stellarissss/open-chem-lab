@@ -42,7 +42,8 @@
   },
   "reagent_solution": {
     "concentration_mol_L": 0.1,
-    "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）"
+    "source": "实验室常规 0.1 mol/L 试剂规格；用户签核（014 沉淀体系，2026-12-05）",
+    "category": "salt"
   },
   "source": {
     "kind": "authoritative_db",

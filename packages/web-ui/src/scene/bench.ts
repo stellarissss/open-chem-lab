@@ -21,7 +21,7 @@ import {
   buildGlass, glassHighlightBand, reagentBottleAcid, reagentBottleBase, reagentBottleDropper, reagentBottleSalt, wallBand,
   type ReagentBottleShape,
 } from "./profiles";
-import { BENCH, categoryOfReagent, FAVORITE_SLOTS } from "./world";
+import { BENCH, categoryOfReagent, FAVORITE_SLOTS, REAGENT_CATEGORIES } from "./world";
 
 export interface ShelfReagent {
   compound_id: string;
@@ -29,8 +29,9 @@ export interface ShelfReagent {
   formula: string;
   hazard: boolean;
   solutionColor: string | null;
-  /** 试剂类别来源：事实层 reagent_solution.solvent（真溶剂 → 溶剂格），不再靠 id 猜测 */
+  /** 事实层 reagent_solution 字段（类别/溶剂标记/标称浓度），不再靠 id 猜测 */
   solvent?: boolean;
+  category?: string | null;
   concentrationMolL?: number;
 }
 
@@ -287,9 +288,8 @@ export function buildFavoritesGroup(reagents: ShelfReagent[]): {
     const z = BENCH.upright.z;
     bottles.push({ id: r.compound_id, x: slot.x, y: slot.y, z });
 
-    const cat = categoryOfReagent({ compound_id: r.compound_id, solvent: r.solvent });
+    const cat = categoryOfReagent({ compound_id: r.compound_id, solvent: r.solvent, category: r.category });
     const color = CATEGORY_COLOR[cat];
-    const catLabel: Record<string, string> = { acid: "酸", base: "碱", salt: "盐", indicator: "指示剂", solvent: "溶剂" };
     const shape: ReagentBottleShape =
       cat === "acid" ? reagentBottleAcid()
         : cat === "base" ? reagentBottleBase()
@@ -371,7 +371,7 @@ export function buildFavoritesGroup(reagents: ShelfReagent[]): {
     const bandBottom = shape.labelBottomMm;
     const bandH = bandTop - bandBottom;
     const labelTex = labelTexture(r.label, r.formula, r.hazard, {
-      categoryColor: color, categoryLabel: catLabel[cat],
+      categoryColor: color, categoryLabel: REAGENT_CATEGORIES.find((c) => c.key === cat)?.label,
       // 浓度行来自试剂事实（原先对所有瓶写死 0.1 mol/L，水/油被错标）
       note: r.solvent ? "纯液体" : `${r.concentrationMolL ?? 0.1} mol/L`,
       compact: true, aspect: arcMm / bandH,

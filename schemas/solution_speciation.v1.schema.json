@@ -36,8 +36,8 @@
       }
     },
     "ph": {
-      "type": "number",
-      "description": "pH 值（求解结果）"
+      "type": ["number", "null"],
+      "description": "pH 值（求解结果）；纯非水液相（无水相、如纯煤油/纯苯甲酸苄酯）不存在 pH，为 null——不伪造 7.0"
     },
     "outcome": {
       "$ref": "#/$defs/SolveOutcome",

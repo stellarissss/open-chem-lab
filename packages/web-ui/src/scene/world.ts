@@ -111,20 +111,16 @@ export const REAGENT_CATEGORIES = [
 
 export type ReagentCategoryKey = (typeof REAGENT_CATEGORIES)[number]["key"];
 
-/** 由物化 ruleset 的试剂条目推断分类（优先读事实字段 solvent，缺省按物质族与用途，不按颜色）。 */
+/** 试剂分类只读事实层 reagent_solution.category（N5）；不再按 compound_id 字符串猜测。
+ *  缺省 category 时按 solvent 事实字段兜底，再无则诚实归「盐」格，绝不臆造分类。 */
 export function categoryOfReagent(
-  input: string | { compound_id: string; solvent?: boolean },
+  input: string | { compound_id: string; solvent?: boolean; category?: string | null },
 ): ReagentCategoryKey {
-  const id = (typeof input === "string" ? input : input.compound_id).toLowerCase();
-  if (typeof input !== "string" && input.solvent === true) return "solvent";
-  if (id === "water" || id.includes("ethanol") || id.includes("acetone")) return "solvent";
-  if (id.includes("phenolphthalein") || id.includes("methyl_orange") || id.includes("indicator")) return "indicator";
-  if (id.startsWith("naoh") || id.startsWith("koh") || id.includes("ammonia") || id.includes("hydroxide")) return "base";
-  if (id.includes("chloride") || id.includes("sulfate") || id.includes("nitrate") || id.includes("carbonate")) {
-    // 钠/钾盐溶液归盐格；酸碱本身已在上面分流
-    if (!id.startsWith("hcl") && !id.startsWith("hno3") && !id.startsWith("h2so4")) return "salt";
+  if (typeof input !== "string") {
+    const c = input.category;
+    if (REAGENT_CATEGORIES.some((k) => k.key === c)) return c as ReagentCategoryKey;
+    if (input.solvent === true) return "solvent";
   }
-  if (id.startsWith("hcl") || id.startsWith("hno3") || id.startsWith("h2so4") || id.includes("acid")) return "acid";
   return "salt";
 }
 

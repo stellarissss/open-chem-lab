@@ -58,6 +58,7 @@
   "playable": true,
   "reagent_solution": {
     "concentration_mol_L": 0.1,
-    "source": "实验室常规 0.1 mol/L 硫化钠（新配，通风柜内取用）"
+    "source": "实验室常规 0.1 mol/L 硫化钠（新配，通风柜内取用）",
+    "category": "salt"
   }
 }

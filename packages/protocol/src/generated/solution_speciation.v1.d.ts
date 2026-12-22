@@ -18,9 +18,9 @@ export interface SolutionSpeciation {
    */
   species: SpeciesConcentration[];
   /**
-   * pH 值（求解结果）
+   * pH 值（求解结果）；纯非水液相（无水相、如纯煤油/纯苯甲酸苄酯）不存在 pH，为 null——不伪造 7.0
    */
-  ph: number;
+  ph: number | null;
   /**
    * 求解出口语义：区分已求解、条件外无变化与诚实降级，避免把数值失败表述为科学结论
    */

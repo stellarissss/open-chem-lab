@@ -60,6 +60,7 @@
   "playable": true,
   "reagent_solution": {
     "concentration_mol_L": 0.1,
-    "source": "实验室常规 0.1 mol/L 氯化铜；选氯盐而非硝酸盐：实测硝酸根会在平衡模型里把 S(-2) 氧化成 SO4²⁻，使 CuS 做不出来（真实动力学上沉淀远快于该氧化，模型不含动力学）"
+    "source": "实验室常规 0.1 mol/L 氯化铜；选氯盐而非硝酸盐：实测硝酸根会在平衡模型里把 S(-2) 氧化成 SO4²⁻，使 CuS 做不出来（真实动力学上沉淀远快于该氧化，模型不含动力学）",
+    "category": "salt"
   }
 }

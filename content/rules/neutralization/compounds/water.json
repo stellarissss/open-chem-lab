@@ -33,7 +33,8 @@
     "concentration_mol_L": 1.0,
     "solvent": true,
     "applicability": "溶剂型：浓度仅参考，求解按溶剂特例（体积归一/中性点）处理",
-    "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）"
+    "source": "实验室常规试剂瓶标称规格；用户签核（008 从旧 UI 硬编码 REAGENTS 迁入事实层，2026-11-28）",
+    "category": "solvent"
   },
   "source": {
     "kind": "authoritative_db",

@@ -157,6 +157,7 @@
 | 大豆油 物性 | ρ=0.917 g/mL @25 ℃、n20/D=1.4743、μ=50.09 mPa·s @25 ℃、γ=27.6 mN/m @30 ℃、平均摩尔质量 ≈880 g/mol（三油酸甘油酯量级估算） | ChemicalBook CB2703220；中国药典大豆油（相对密度 0.916–0.922、折光率 1.472–1.476）；化救通物性条目（黏度/表面张力）；CAS 8001-22-7 |
 | 滤饼排液常数（018 返修） | `CAKE_KC_COEFF=180`、`CAKE_POROSITY=0.4`、`CAKE_WATER_VISCOSITY_PA_S=1.002e-3`、`CAKE_WATER_DENSITY_KG_M3=1000`、`CAKE_GRAVITY_M_S2=9.81`、`CAKE_DRAIN_OBS_S=0.25`、`CAKE_RETENTION_GAIN=0.5` | Kozeny–Carman 标准常数 180（Carman 1937）；孔隙率 0.4 为细滤饼典型值；水黏度/密度 CRC Handbook（20 ℃）；`t_obs=0.25 s` 为装置物理拍（与 `BenchScene` 驱动同源）；`GAIN=0.5` 为模型取值（持液随厚度增幅上界 1.5×，只进表现层权重 `w`，不进化学账） |
 | 粉体堆密度兜底 `1.27` | 1.27 g/mL（仅当 `cake_g` 无法给出厚度时，`lab.ts filterTick` 显示派生兜底） | 典型硅酸盐粉体堆密度 1.2–1.4 g/mL 中值（工程经验区间），只影响厚度显示，不进任何化学断言 |
+| 互溶族与连续相判据（018 第三轮返修 N1/N2） | `ORG_VOLUME_MAJORITY=0.5`（族内有机体积占比过半标 organic）；互不相溶等价类按 `immiscible_with` 建族；连续相取体积分数最大层 | 苯甲酸苄酯「与油类混溶 / Miscible with ... oils」（ChemicalBook CB00134955；Merck Index 14,1127）→ 煤油与苯甲酸苄酯合成一有机相（体积加权 ρ≈0.959），故三液体同杯真实为两相而非三层；Ostwald 乳状液法则（体积占优相成连续相）；`0.5` 为几何多数判据，非化学事实 |
 
 ## 10.5 运行时与构建直接依赖（spec-015 阶段 F 补登）
 

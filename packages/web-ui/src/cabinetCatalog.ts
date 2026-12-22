@@ -92,7 +92,7 @@ export function buildEntries(
   reagents: ReagentOption[], solids: SolidSpec[], apparatus: ApparatusOption[],
 ): CabinetEntry[] {
   const rs: CabinetEntry[] = reagents.map((r) => {
-    const category = categoryOfReagent({ compound_id: r.compound_id, solvent: r.solvent });
+    const category = categoryOfReagent({ compound_id: r.compound_id, solvent: r.solvent, category: r.category });
     const catLabel = REAGENT_CATEGORIES.find((c) => c.key === category)?.label ?? "其他";
     return {
       kind: "reagent", key: r.compound_id, type: "reagent", name: r.label,

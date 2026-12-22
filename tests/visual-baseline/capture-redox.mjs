@@ -109,7 +109,7 @@ const evidence = async (id) => lab((cid) => {
   };
   return {
     volume_mL: +(st.items.find((i) => i.instance_id === cid)?.volume_mL ?? 0).toFixed(1),
-    ph: sp?.ph === undefined ? null : +sp.ph.toFixed(3),
+    ph: typeof sp?.ph === "number" ? +sp.ph.toFixed(3) : null,
     mn_mM: conc('MnO4-'), mn2_mM: conc('Mn+2'),
     i2_mM: conc('I2'), i_mM: conc('I-'),
     fe3_mM: conc('Fe+3'), fe2_mM: conc('Fe+2'),

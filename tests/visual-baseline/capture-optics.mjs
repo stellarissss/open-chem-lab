@@ -93,7 +93,7 @@ const evidence = async (id) => lab((cid) => {
   const item = st.items.find((i) => i.instance_id === cid);
   return {
     volume_mL: +(item?.volume_mL ?? 0).toFixed(1),
-    ph: sp?.ph === undefined ? null : +sp.ph.toFixed(2),
+    ph: typeof sp?.ph === "number" ? +sp.ph.toFixed(2) : null,
     outcome: sp?.outcome ?? null,
     cu_species: (sp?.species ?? []).filter((s) => /Cu|Fe|Mn/.test(s.species_id))
       .map((s) => `${s.species_id} ${(s.concentration_mol_L * 1000).toFixed(2)} mM`),

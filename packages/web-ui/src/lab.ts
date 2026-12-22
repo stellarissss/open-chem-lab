@@ -93,7 +93,9 @@ export interface RedoxRow {
 export function fromSpeciation(spec: SolutionSpeciation): PanelData {
   return {
     containerId: spec.container_id,
-    ph: spec.ph,
+    // 纯非水液相（无水相）契约出口 ph=null → PanelData 用 NaN 表示「无 pH」，
+    // 所有 Number.isFinite 守卫（快照表/pH 计/物种面板/选择条）自动隐藏，绝不显示 7.00（N3）。
+    ph: typeof spec.ph === "number" ? spec.ph : Number.NaN,
     ionicStrength: spec.ionic_strength,
     temperatureK: spec.temperature_K,
     densityGml: spec.density_g_ml,
@@ -141,6 +143,8 @@ export interface ReagentOption {
   /** 一句危险性说明（GHS notes，详情卡用） */
   hazard_notes?: string | null;
   solvent: boolean;
+  /** 事实层签核的试剂类别（酸/碱/盐/指示剂/溶剂）；前端分类只读此字段 */
+  category?: string | null;
   applicability: string | null;
   solution_color: string | null;
 }

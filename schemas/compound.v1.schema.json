@@ -801,7 +801,8 @@
       "description": "试剂瓶标签浓度（008）：玩家从试剂架取用的瓶装溶液初始条件，非求解结果——故不违反诚实计算红线，但须来源锚定并经用户签核。仅可瓶装可玩物质填写；纯水等溶剂型物质以 solvent 标记、浓度仅作参考。",
       "required": [
         "concentration_mol_L",
-        "source"
+        "source",
+        "category"
       ],
       "properties": {
         "concentration_mol_L": {
@@ -827,6 +828,17 @@
           "type": "string",
           "minLength": 1,
           "description": "浓度来源：实验室常规试剂规格 + 用户签核日期"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "acid",
+            "base",
+            "salt",
+            "indicator",
+            "solvent"
+          ],
+          "description": "试剂分格类别（事实层唯一真理源：酸/碱/盐/指示剂/溶剂）；前端 categoryOfReagent 只读本字段，不再按 compound_id 字符串猜测"
         }
       }
     },

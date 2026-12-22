@@ -28,7 +28,8 @@
   },
   "reagent_solution": {
     "concentration_mol_L": 0.1,
-    "source": "实验室常规 0.1 mol/L 现配溶液（25 °C 溶解度约 33 g/100 mL，0.1 M 远未饱和）"
+    "source": "实验室常规 0.1 mol/L 现配溶液（25 °C 溶解度约 33 g/100 mL，0.1 M 远未饱和）",
+    "category": "acid"
   },
   "source": {
     "kind": "literature",

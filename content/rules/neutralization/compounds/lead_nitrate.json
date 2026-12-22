@@ -69,6 +69,7 @@
   "playable": true,
   "reagent_solution": {
     "concentration_mol_L": 0.05,
-    "source": "实验室常规 0.05 mol/L 硝酸铅（剧毒，仅瓶装取用）"
+    "source": "实验室常规 0.05 mol/L 硝酸铅（剧毒，仅瓶装取用）",
+    "category": "salt"
   }
 }

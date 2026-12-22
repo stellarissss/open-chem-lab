@@ -40,7 +40,8 @@
   },
   "reagent_solution": {
     "concentration_mol_L": 0.1,
-    "source": "实验室常规 0.1 mol/L 试剂规格；盐酸酸化抑制水解（本卡按纯水体系建模，pH 由 Fe²⁺ 水解给出）"
+    "source": "实验室常规 0.1 mol/L 试剂规格；盐酸酸化抑制水解（本卡按纯水体系建模，pH 由 Fe²⁺ 水解给出）",
+    "category": "salt"
   },
   "source": {
     "kind": "authoritative_db",

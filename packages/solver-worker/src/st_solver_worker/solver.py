@@ -363,7 +363,7 @@ def solve_pure_water(temp_C: float, root: Path | None = None) -> SolutionSnapsho
 
 def _empty_outcome(container_id: str, ruleset_version: str, outcome: str,
                    confidence: float | None = None, reason: str = "",
-                   ph: float = 7.0, ionic_strength: float = 0.0) -> dict[str, Any]:
+                   ph: float | None = 7.0, ionic_strength: float = 0.0) -> dict[str, Any]:
     result: dict[str, Any] = {
         "schema_version": "st.solution_speciation.v1",
         "speciation_id": hashlib.sha256(
@@ -1240,9 +1240,10 @@ def solve(system: dict[str, Any], ruleset: dict[str, Any] | None = None,
         if inert_liq_rows:
             # 纯油相（没有任何水相体积）：水相平衡不适用，但油相在场这件事必须如实说。
             detail = "；".join(f"{r['compound_id']} {r['volume_mL']} mL" for r in inert_liq_rows)
-            # 无水相：不伪造水相 pH/离子强度（_empty_outcome 的默认值仅为契约占位）。
+            # 无水相：非水液体不存在 pH，出口 ph=null（契约允许 nullable），绝不伪造 7.0（N3）。
             out = _empty_outcome(container_id, ruleset_version, "no_significant_change",
-                                 reason=f"inert liquids only (no aqueous phase): {detail}")
+                                 reason=f"inert liquids only (no aqueous phase): {detail}",
+                                 ph=None, ionic_strength=0.0)
             out["inert_liquids"] = inert_liq_rows
             if inert_rows:
                 out["inert_solids"] = inert_rows

@@ -43,7 +43,8 @@ for (const file of readdirSync(COMPOUND_DIR).filter((f) => f.endsWith(".json")))
     reagents.push({
       ...common,
       concentration_mol_L: d.reagent_solution.concentration_mol_L,
-      solvent: d.compound_id === "water",
+      solvent: Boolean(d.reagent_solution?.solvent),
+      category: d.reagent_solution?.category ?? null,
       applicability: d.presentation?.notes ?? null,
     });
   } else {

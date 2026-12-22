@@ -110,6 +110,10 @@
 | [`D-018-10`](immiscible.md#D-018-10) | 瓶签宽度自适应，类别与注记全部来自事实层 |
 | [`D-018-11`](immiscible.md#D-018-11) | 器材刻度只来自卡上 `graduations`，叠印行不画字 |
 | [`D-018-12`](immiscible.md#D-018-12) | 视觉门禁并入可读性/几何检查，并拒绝把带缺陷图写成基线 |
+| [`D-018-13`](immiscible.md#D-018-13) | 分层按互不相溶等价类建族，不按二值相标签 |
+| [`D-018-14`](immiscible.md#D-018-14) | 连续相按体积分数最大层判定 |
+| [`D-018-15`](immiscible.md#D-018-15) | 无水相不伪造 pH |
+| [`D-018-16`](immiscible.md#D-018-16) | 试剂类别是结构化事实字段 |
 
 ## docs/decisions/measurement.md
 
