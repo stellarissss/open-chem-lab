@@ -1,0 +1,52 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "clay_triangle",
+  "names": {
+    "zh": "泥三角",
+    "en": "Clay triangle"
+  },
+  "type": "clay_triangle",
+  "max_temp_K": 1773.15,
+  "sealable": false,
+  "physics": {
+    "thermal_shock_sensitive": false,
+    "empty_mass_g": 35,
+    "material": "other",
+    "notes": "铁丝套陶瓷管泥三角：架在三脚架上直接托坩埚，承受本生灯明火灼烧"
+  },
+  "render": {
+    "height_mm": 25,
+    "width_mm": 90,
+    "baseline_frac": 0.95,
+    "mouth_frac": 0.1,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-23",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-23",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准实验室器材规格；物性来源见 physics/thermal_bath.json"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-23",
+    "ai_crosscheck": "019 器材规格与物性按多权威源交叉签核，驱动程序化几何与通用热账"
+  },
+  "rule_revision": 1
+}

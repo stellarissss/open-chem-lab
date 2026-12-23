@@ -1,0 +1,280 @@
+{
+  "schema_version": "st.thermal_constants.v1",
+  "constants_id": "thermal_bath",
+  "description": "019 通用热浴耦合、蒸气压驱动干燥与热分解物理常数（物理层，与化学事实层分列；全部多源交叉签核，不写死介质换热系数或现象温度）",
+  "constants": {
+    "paraffin_oil_cp_J_per_gK": {
+      "value": 1.88,
+      "units": "J/(g·K)",
+      "condition": "液体石蜡/矿物油 20 °C、常压；Holman Table A-4 未用机油实测值，交叉 Engineering ToolBox 石蜡 2.13、矿物油 1.67 与矿物油经验式 (1.69+0.0034t)·d^-0.5（d=0.86 → 1.82）",
+      "source": {
+        "kind": "literature",
+        "ref": "J. P. Holman, Heat Transfer, Table A-4（unused engine oil, 20 °C, 1.880 kJ/(kg·K)）；交叉 Engineering ToolBox Specific Heat of Common Liquids（paraffin 2.13 / mineral oil 1.67）与 Perry 类矿物油关联式",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "water_conductivity_W_per_mK": {
+      "value": 0.607,
+      "units": "W/(m·K)",
+      "condition": "液态水 20 °C、常压",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook / IAPWS 水导热系数 0.607 W/(m·K) @20 °C",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "water_expansion_per_K": {
+      "value": 0.000207,
+      "units": "1/K",
+      "condition": "液态水 20 °C 体膨胀系数（自然对流 Ra 输入）",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook 水 20 °C 体膨胀系数 β≈2.07×10⁻⁴ K⁻¹",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "water_viscosity_mPa_s": {
+      "value": 1.002,
+      "units": "mPa·s",
+      "condition": "液态水 20 °C 动力黏度（自然对流 Ra 与 Pr 输入）",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook / IAPWS 水 20 °C 黏度 1.002 mPa·s",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "water_density_g_ml": {
+      "value": 0.9982,
+      "units": "g/mL",
+      "condition": "液态水 20 °C 密度（浴液质量与 Ra 输入）",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook / IAPWS 水 20 °C 密度 0.9982 g/mL",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "stainless_steel_cp_J_per_gK": {
+      "value": 0.50,
+      "units": "J/(g·K)",
+      "condition": "304 不锈钢 20 °C 比热（浴槽/马弗炉金属壳体蓄热项）",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook / ASM Metals Handbook：AISI 304 不锈钢 20 °C Cp≈0.50 J/(g·K)",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "polypropylene_cp_J_per_gK": {
+      "value": 1.90,
+      "units": "J/(g·K)",
+      "condition": "聚丙烯（PP）20 °C 比热（冰浴盆壳体蓄热项）",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook / MatWeb：Polypropylene homopolymer Cp≈1.90 J/(g·K) @20 °C",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "cast_iron_cp_J_per_gK": {
+      "value": 0.46,
+      "units": "J/(g·K)",
+      "condition": "灰铸铁 20 °C 比热（马弗炉炉体蓄热项）",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook / ASM Metals Handbook：灰铸铁 Cp≈0.46 J/(g·K) @20 °C",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "porcelain_cp_J_per_gK": {
+      "value": 0.85,
+      "units": "J/(g·K)",
+      "condition": "瓷坩埚 20 °C 比热（灼烧热容项）",
+      "source": {
+        "kind": "literature",
+        "ref": "CRC Handbook / Cardarelli Materials Handbook：陶瓷/瓷 Cp≈0.85 J/(g·K)",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "stefan_boltzmann_W_per_m2K4": {
+      "value": 5.670374419e-08,
+      "units": "W/(m²·K⁴)",
+      "condition": "Stefan–Boltzmann 常数（马弗炉炉膛高温辐射换热，SI 精确定义值）",
+      "source": {
+        "kind": "official_doc",
+        "ref": "BIPM SI Brochure / CODATA 2018 精确定义 σ=5.670374419×10⁻⁸ W/(m²·K⁴)",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "paraffin_oil_conductivity_W_per_mK": {
+      "value": 0.14,
+      "units": "W/(m·K)",
+      "condition": "液体石蜡/矿物油 20 °C；矿物油典型 0.12–0.16",
+      "source": {
+        "kind": "literature",
+        "ref": "Perry's Chemical Engineers' Handbook / CRC 矿物油导热系数量级 0.14 W/(m·K) @20 °C",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "paraffin_oil_expansion_per_K": {
+      "value": 0.0007,
+      "units": "1/K",
+      "condition": "矿物油 20 °C 体膨胀系数量级（0.6–0.8×10⁻³ K⁻¹）",
+      "source": {
+        "kind": "literature",
+        "ref": "Perry's Chemical Engineers' Handbook 石油馏分体膨胀系数典型值",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "quartz_sand_cp_J_per_gK": {
+      "value": 0.753,
+      "units": "J/(g·K)",
+      "condition": "干石英砂 20 °C；交叉 ChemicalBook 石英晶体 Cp=0.74 J/(g·K) @25 °C",
+      "source": {
+        "kind": "literature",
+        "ref": "F. Cardarelli, Materials Handbook: A Concise Desktop Reference, Springer 2018（dry quartz sand 753 J/(kg·K)）；ChemicalBook CAS 14808-60-7（0.74 J/(g·K)）",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "quartz_sand_conductivity_W_per_mK": {
+      "value": 0.30,
+      "units": "W/(m·K)",
+      "condition": "松散干石英砂填充床有效导热（20 °C，堆积密度约 1.4 g/mL）；晶体本征 6.485 W/(m·K) 不可直接用于颗粒床",
+      "source": {
+        "kind": "literature",
+        "ref": "颗粒介质有效导热手册值（干石英砂填充床 0.15–0.5 W/(m·K)，取中位 0.30）；低介电常数颗粒堆积床导热受接触热阻控制",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "quartz_sand_bulk_density_g_ml": {
+      "value": 1.4,
+      "units": "g/mL",
+      "condition": "干石英砂堆积密度（ChemicalBook 1400 kg/m³）",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "ChemicalBook CAS 14808-60-7 石英砂堆积密度 1400 kg/m³",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "air_conductivity_W_per_mK": {
+      "value": 0.0257,
+      "units": "W/(m·K)",
+      "condition": "干空气 20 °C、常压",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook 干空气 20 °C 导热系数 0.0257 W/(m·K)",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "air_expansion_per_K": {
+      "value": 0.003411,
+      "units": "1/K",
+      "condition": "理想气体 20 °C 体膨胀系数 1/293.15 K",
+      "source": {
+        "kind": "computed",
+        "ref": "理想气体状态方程 β=1/T，T=293.15 K",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "gravity_m_per_s2": {
+      "value": 9.80665,
+      "units": "m/s²",
+      "condition": "标准重力加速度（SI 约定值，Ra 浮升力项）",
+      "source": {
+        "kind": "official_doc",
+        "ref": "BIPM SI Brochure / ISO 80000-3 标准重力加速度 9.80665 m/s²",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "water_vapor_diffusivity_m2_s": {
+      "value": 2.4e-05,
+      "units": "m²/s",
+      "condition": "水蒸气在 25 °C、1 atm 空气中的分子扩散系数（干燥传质 Sh 关联式输入）",
+      "source": {
+        "kind": "literature",
+        "ref": "CRC Handbook / Perry's：H₂O–air 25 °C 扩散系数 ≈2.4×10⁻⁵ m²/s",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "water_vapor_antoine": {
+      "convention": "NIST/CRC mmHg-°C: log10(P_mmHg) = A - B/(T_C + C)",
+      "A": 8.07131,
+      "B": 1730.63,
+      "C": 233.426,
+      "valid_T_C": [1, 100],
+      "self_check": "P=760mmHg -> T_bp≈100.0°C；25°C -> 23.76 mmHg ≈3.17 kPa",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "NIST Chemistry WebBook, Water, Antoine Equation Parameters (mmHg/°C, 1-100°C)",
+        "endpoint": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Mask=4&Type=ANTOINE",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "ambient_vapor_partial_pressure_kPa": {
+      "value": 1.17,
+      "units": "kPa",
+      "condition": "25 °C、50 % 相对湿度下环境水汽分压（0.5 × 3.17 kPa）；干燥净传质驱动力 p_sat(T)−p_vapor 的参考态",
+      "source": {
+        "kind": "computed",
+        "ref": "由 NIST 水 25 °C 饱和蒸气压 3.17 kPa × 50 % RH 派生",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "calcium_carbonate_decomposition_log10_p_eq": {
+      "convention": "log10(p_eq[atm]) = A - B/T[K] + C（方解石煅烧平衡分解压，敞口空气中 p_CO2≈4e-4 atm）",
+      "A": 7.079,
+      "B": 8308.0,
+      "C": 0.0,
+      "valid_T_C": [500, 1000],
+      "self_check": "T=1171K(898°C) -> p_eq≈0.96 atm≈1 atm；T=873K(600°C) -> p_eq≈3.6e-3 atm",
+      "source": {
+        "kind": "literature",
+        "ref": "CaCO3(s)=CaO(s)+CO2(g) 煅烧平衡压经典关联式（Baker 1962 / Hills 1968；ΔH°298=+178 kJ/mol 交叉 ACS Omega 2022 / Oxford CaL 综述；898–910°C@1atm 交叉科普中国与 crc 物性）",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "calcium_carbonate_decomposition_enthalpy_kJ_per_mol": {
+      "value": 178.0,
+      "units": "kJ/mol",
+      "condition": "298 K 标准反应焓（CaCO₃→CaO+CO₂），分解吸热进同一能量账",
+      "source": {
+        "kind": "literature",
+        "ref": "ACS Sustainable Chem. Eng. 2018 / ACS Omega 2022 / Oxford CaL 综述：ΔH°298=+178 kJ/mol",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "calcium_carbonate_activation_energy_kJ_per_mol": {
+      "value": 180.0,
+      "units": "kJ/mol",
+      "condition": "表面化学反应控制的表观活化能（CaCO₃ 煅烧，160–200 kJ/mol 区间中位）",
+      "source": {
+        "kind": "literature",
+        "ref": "ACS Sustainable Chem. Eng. 2018, Table：CaCO₃ 分解 Ea≈180 kJ/mol（CaL 动力学综述）",
+        "snapshot_date": "2026-12-23"
+      }
+    },
+    "calcium_carbonate_rate_prefactor_per_s": {
+      "value": 1160.0,
+      "units": "1/s",
+      "condition": "与 Ea=180 kJ/mol 配套的表面反应速率前因子（ACS 文献 Table 3）",
+      "source": {
+        "kind": "literature",
+        "ref": "ACS Sustainable Chem. Eng. 2018, Table 2：a₂=1160 1/s, E₂=180 kJ/mol",
+        "snapshot_date": "2026-12-23"
+      }
+    }
+  },
+  "source": {
+    "kind": "literature",
+    "ref": "Holman Heat Transfer / Incropera Fundamentals of Heat and Mass Transfer / CRC Handbook / Cardarelli Materials Handbook / NIST Chemistry WebBook / ACS CaL 文献交叉签核",
+    "snapshot_date": "2026-12-23"
+  },
+  "confidence": {
+    "level": "crosschecked",
+    "note": "019 物性多源交叉签核：石蜡油 cp 1.88（Holman 实测，交叉 ToolBox 与经验式）；换热系数由 Nu(Ra,Pr) 物性派生不写死介质常数；分解平衡压与动力学常数逐条带来源"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-23",
+    "ai_crosscheck": "跨权威源交叉：cp 1.88/1.82/2.13/1.67；石英砂 0.753 vs 0.74；CaCO₃ 898–910°C@1atm 与 log10 p_eq=7.079−8308/T 自检一致；ΔH°298=+178 kJ/mol 三源一致"
+  },
+  "rule_revision": 1
+}

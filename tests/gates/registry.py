@@ -230,6 +230,19 @@ GATES: list[dict[str, Any]] = [
         "selfcheck": "cake_physics_selfcheck", "script": "tests/gates/cake_physics_gate.py",
         "protects": ["数值正确", "诚实计算", "观感"],
     },
+    # -------- 019 通用热浴 / 干燥 / 分解物理（P2-7 注册）--------
+    # REASON: 019 新增 A/B/C 通用物理门禁，含双缺陷可证伪自检；不修改既有门禁阈值或白名单。
+    {
+        "id": "gate-thermal-bath", "name": "通用热浴耦合、干燥与分解物理", "family": "B", "wave": "W2",
+        "oracle": "O2", "grade": "key",
+        "dims": {"scope": "atomic", "trigger": "triggered", "nature": "dynamic",
+                 "autonomy": "automated", "temporal": "none"},
+        "rationale": "浴—容器换热系数由 Nu(Ra,Pr) 与物性派生，干燥失水由蒸气压传质通量驱动、恒重由连续称量差涌现，"
+                     "热分解由平衡分解压与 Arrhenius 动力学共驱且产气反作用于顶空分压；门禁以 tsx 跑与前端同源的 TS 实现，"
+                     "含换物性蜕变、守恒与自抑制等可失败断言",
+        "selfcheck": "thermal_bath_selfcheck", "script": "tests/gates/thermal_bath_gate.py",
+        "protects": ["涌现", "数值正确", "诚实计算"],
+    },
 ]
 
 

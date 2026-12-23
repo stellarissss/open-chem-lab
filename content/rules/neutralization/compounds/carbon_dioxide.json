@@ -1,0 +1,48 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "carbon_dioxide",
+  "names": {
+    "zh": "二氧化碳",
+    "en": "carbon dioxide",
+    "common": "CO₂"
+  },
+  "formula": "CO2",
+  "cas_number": "124-38-9",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 44.009,
+    "reference_temp_K": 298.15,
+    "phase": "gas",
+    "solubility": "常温常压无色气体；大气本底约 420 ppm，密闭容器内累积分压反作用于碳酸盐分解平衡"
+  },
+  "safety": {
+    "ghs_codes": [],
+    "signal_word": "none",
+    "hazard_notes": "高浓度置换氧气导致窒息；本品仅作分解产气与顶空气相记账"
+  },
+  "presentation": {
+    "appearance": "无色气体",
+    "color_source": "colorless"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook 90th（CO₂ 摩尔质量 44.009 g/mol）；NOAA 全球大气本底 CO₂ ≈420 ppm",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "CRC 90th / NOAA 2026",
+    "snapshot_date": "2026-12-23",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "热分解气相产物；摩尔质量进顶空气体账（p_CO2 = n_CO2·R·T/V）与平衡分解压自抑制"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-23",
+    "ai_crosscheck": "100.09(CaCO3) − 56.077(CaO) = 44.013 ≈ 44.009(CO2)，计量闭合"
+  },
+  "rule_revision": 1,
+  "playable": true
+}

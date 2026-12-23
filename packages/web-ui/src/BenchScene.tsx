@@ -122,8 +122,12 @@ export default function BenchScene() {
     ? s.joints.find((x) => x.host_id === selectedId)?.joint_id ?? null : null));
   const selGuestJointId = useLab((s) => (selectedId
     ? s.joints.find((j) => j.guest_id === selectedId)?.joint_id ?? null : null));
-  const selIsBalance = useLab((s) => (selectedId
-    ? s.items.find((i) => i.instance_id === selectedId)?.apparatus_id === "electronic_balance" : false));
+  const selIsBalance = useLab((s) => {
+    const it = selectedId ? s.items.find((i) => i.instance_id === selectedId) : undefined;
+    if (!it) return false;
+    const ap = s.apparatus.find((a) => a.apparatus_id === it.apparatus_id);
+    return it.apparatus_id === "electronic_balance" || Boolean(ap?.physics?.draft_shield);
+  });
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<LabStage | null>(null);
@@ -393,7 +397,8 @@ export default function BenchScene() {
           el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translate(0, -50%)`;
         }
         const panel = st.selectedPanel;
-        const isBalance = sel?.apparatus_id === "electronic_balance";
+        const isBalance = Boolean(sel && (sel.apparatus_id === "electronic_balance"
+          || st.apparatus.find((a) => a.apparatus_id === sel.apparatus_id)?.physics?.draft_shield));
         const bal = sel && isBalance ? balanceReadingOf(sel, st.items, st.solids) : null;
         // 016：晶体与投料粉末分开读——「晶体 12.4 g · 收率 78%」是提纯链的落点，
         // 投料粉末仍读「未溶」，两者混成一个数会让玩家以为粉末也能当中产物。
@@ -410,7 +415,7 @@ export default function BenchScene() {
         const reagentG = sel
           ? sel.solids.filter((x) => x.origin !== "crystal").reduce((n, x) => n + x.mass_g, 0) : 0;
         const key = sel
-          ? `${sel.instance_id}|${sel.label}|${usageHintOf(sel) ?? ""}|${(sel.volume_mL ?? 0).toFixed(1)}|${Number.isFinite(panel?.ph) ? panel!.ph!.toFixed(2) : "-"}|${(sel.temperature_K ?? 0).toFixed(1)}|${bal ? bal.reading_g : ""}|${cy?.crystal_g.toFixed(2) ?? ""}|${cy?.yield_frac.toFixed(3) ?? ""}|${cy?.charge_g.toFixed(2) ?? ""}|${reagentG.toFixed(2)}|${sel.filter?.cake_g ?? ""}|${sel.filter?.crystal_g ?? ""}`
+          ? `${sel.instance_id}|${sel.label}|${usageHintOf(sel) ?? ""}|${(sel.volume_mL ?? 0).toFixed(1)}|${Number.isFinite(panel?.ph) ? panel!.ph!.toFixed(2) : "-"}|${(sel.temperature_K ?? 0).toFixed(1)}|${bal ? bal.reading_g : ""}|${cy?.crystal_g.toFixed(2) ?? ""}|${cy?.yield_frac.toFixed(3) ?? ""}|${cy?.charge_g.toFixed(2) ?? ""}|${reagentG.toFixed(2)}|${sel.filter?.cake_g ?? ""}|${sel.filter?.crystal_g ?? ""}|${sel.dry_state?.removable_water_g.toFixed(4) ?? ""}|${sel.dry_state?.constant_weight ?? ""}|${sel.dry_state?.in_desiccator ?? ""}|${sel.decomposition?.extent_mol.toFixed(6) ?? ""}|${sel.furnace_temperature_K?.toFixed(0) ?? ""}|${sel.furnace_of?.furnace_id ?? ""}`
           : "";
         if (key !== lastKey) {
           lastKey = key;
@@ -421,7 +426,9 @@ export default function BenchScene() {
             meta: isBalance && bal
               ? (bal.reading_g === null
                 ? `超量程 EEEE（量程 ${bal.capacity_g} g）`
-                : `${bal.reading_g.toFixed(2)} g${sel.tare_g ? " · 已去皮" : ""}`)
+                : `${bal.reading_g.toFixed(bal.resolution_g < 0.001 ? 4 : 2)} g${sel.tare_g ? " · 已去皮" : ""}`)
+              : sel.apparatus_id === "muffle_furnace"
+                ? `炉膛 ${Math.round((sel.furnace_temperature_K ?? 298.15) - 273.15)} °C${sel.lit ? " · 通电" : ""}`
               : sel.apparatus_id === "funnel_60mm" && (sel.filter?.cake_g ?? 0) > 1e-3
                 // 漏斗是通道不是容器（D-011-24）：它该读的是**滤饼**，不是「剩多少毫升」。
                 // 晶体截留量单独给（016），玩家才看得出「滤出来的是晶体」而不是一坨渣。
@@ -444,7 +451,17 @@ export default function BenchScene() {
                       ? ` · 收率 ${(cy.yield_frac * 100).toFixed(0)}%（投料 ${cy.charge_g.toFixed(2)} g）`
                       : (frac ? ` · 已析出 ${(frac.fraction_frac * 100).toFixed(0)}%` : ""))
                   : "")
-                + (reagentG > 1e-6 ? ` · 未溶 ${reagentG.toFixed(2)} g` : ""),
+                + (reagentG > 1e-6 ? ` · 未溶 ${reagentG.toFixed(2)} g` : "")
+                + (sel.dry_state
+                  ? ` · 可失水 ${sel.dry_state.removable_water_g.toFixed(3)} g`
+                    + (sel.dry_state.in_desiccator ? " · 干燥器内" : "")
+                    + (sel.dry_state.constant_weight ? " · 已达恒重"
+                      : sel.dry_state.weighings_g.length > 0 ? ` · 称量 ${sel.dry_state.weighings_g.length} 次` : "")
+                  : "")
+                + (sel.decomposition
+                  ? ` · 已分解 ${(sel.decomposition.extent_mol * 1000).toFixed(1)} mmol · CO₂ ${(sel.decomposition.gas_co2_mol * 1000).toFixed(1)} mmol`
+                  : "")
+                + (sel.furnace_of ? " · 炉膛内" : ""),
           } : null);
         }
       }
@@ -485,6 +502,14 @@ export default function BenchScene() {
       st.igniteSplint(st.nearby.sourceId, st.nearby.targetId);
     } else if (st.nearby.kind === "ember") {
       st.testEmber(st.nearby.sourceId, st.nearby.targetId);
+    } else if (st.nearby.kind === "weigh") {
+      st.weighSample(st.nearby.targetId, st.nearby.sourceId);
+    } else if (st.nearby.kind === "shield") {
+      st.toggleDraftShield(st.nearby.sourceId);
+    } else if (st.nearby.kind === "desiccator") {
+      st.placeInDesiccator(st.nearby.sourceId, st.nearby.targetId);
+    } else if (st.nearby.kind === "furnace") {
+      st.loadFurnace(st.nearby.sourceId, st.nearby.targetId);
     } else st.beginPour(st.nearby.sourceId, st.nearby.targetId);
   }, []);
 
@@ -507,8 +532,40 @@ export default function BenchScene() {
    */
   const nearbySpec = (n: NearbyAction): { icon: ReactNode; label: string; title: string; cls: string } => {
     switch (n.kind) {
-      case "heat":
-        return { icon: ICON_HEAT, label: "点火", title: "点火：持续加热，温度实时演化", cls: "nearby-action--heat" };
+      case "heat": {
+        const src = useLab.getState().items.find((i) => i.instance_id === n.sourceId);
+        const selfHeat = n.sourceId === n.targetId;
+        return {
+          icon: ICON_HEAT,
+          label: selfHeat ? (src?.lit ? "断电" : "通电") : (src?.lit ? "熄火" : "点火"),
+          title: selfHeat
+            ? "接通电源：浴温/炉温由加热功率、散热与浸湿面积按能量守恒逐拍演化，不是恒温器"
+            : "点火：持续加热，温度实时演化",
+          cls: "nearby-action--heat",
+        };
+      }
+      case "weigh":
+        return {
+          icon: ICON_ADD, label: "称量", cls: "",
+          title: "0.5 mg 分度读数：连续两次差 <0.3 mg 即恒重；热坩埚直接称会受上升气流托举而偏低",
+        };
+      case "shield": {
+        const bal = useLab.getState().items.find((i) => i.instance_id === n.sourceId);
+        return {
+          icon: ICON_CONNECT, label: bal?.draft_shield_open ? "关防风罩" : "开防风罩", cls: "",
+          title: "防风罩：关上抑制热气流对称量盘面的托举，读数才稳",
+        };
+      }
+      case "desiccator":
+        return {
+          icon: ICON_SINK, label: "入干燥器", cls: "",
+          title: "在硅胶干燥器内冷却并继续失水；热坩埚直接入内会因热震损坏器壁",
+        };
+      case "furnace":
+        return {
+          icon: ICON_HEAT, label: "装炉", cls: "nearby-action--heat",
+          title: "放入马弗炉炉膛灼烧：炉温由功率与散热演化，冷坩埚遇红热炉膛会热震开裂",
+        };
       case "add_solid":
         return { icon: ICON_ADD, label: "加入", title: "把这勺固体加进容器（未溶部分会沉底）", cls: "" };
       case "connect":

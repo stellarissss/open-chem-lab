@@ -45,6 +45,10 @@ interface BenchCatalog {
   endpoints: unknown[];
   /** 全化合物摩尔质量/密度（产物换算体积份额用） */
   compound_physics: Record<string, unknown>;
+  /** 物理层常数卡（019 通用热浴/干燥/分解：前端只消费签核值，不另存一份） */
+  physics_constants: Record<string, unknown>;
+  /** 019 热分解规则（compound_id → thermal_decomposition，来自事实层签核卡） */
+  decomposition_rules: Record<string, unknown>;
 }
 let benchCatalogCache: BenchCatalog | null = null;
 
@@ -83,6 +87,7 @@ function loadBenchCatalog(): BenchCatalog {
     compounds?: Array<Record<string, unknown>>;
     apparatus?: unknown[];
     reaction_rules?: Array<Record<string, unknown>>;
+    physics_constants?: unknown[];
   };
   const compounds = ruleset.compounds ?? [];
   const phaseDiagrams = loadPhaseDiagrams();
@@ -116,7 +121,9 @@ function loadBenchCatalog(): BenchCatalog {
       const props = c.properties as Record<string, unknown> | undefined;
       // 沉淀产物（014）：phase=solid 但 precipitate=true，是平衡解出来的固相，
       // 不是玩家能从试剂架舀取的干燥试剂——把它列进固体栏会让「氯化银」凭空出现在柜子里。
-      return c.playable === true && props?.phase === "solid" && props?.precipitate !== true;
+      // 例外由事实层显式签核 solid_reagent（如碳酸钙既是沉淀相，也是常备煅烧固体试剂）。
+      return c.playable === true && props?.phase === "solid"
+        && (props?.precipitate !== true || c.solid_reagent === true);
     })
     .map((c) => {
       const p = c.properties as Record<string, unknown>;
@@ -225,6 +232,14 @@ function loadBenchCatalog(): BenchCatalog {
     apparatus: ruleset.apparatus ?? [],
     endpoints,
     compound_physics,
+    decomposition_rules: Object.fromEntries(
+      compounds.filter((c) => c.thermal_decomposition)
+        .map((c) => [String(c.compound_id), c.thermal_decomposition]),
+    ),
+    physics_constants: Object.fromEntries(
+      ((ruleset.physics_constants ?? []) as { constants_id: string; constants: Record<string, unknown> }[])
+        .map((card) => [card.constants_id, card.constants]),
+    ),
   };
   return benchCatalogCache;
 }

@@ -776,8 +776,11 @@ export function gasJar250(): LatheShape {
  * 冰浴要装得下整只 250 mL 烧杯并让液面淹到杯身（h/R ≈ 1.07）。
  * 形状错了，玩家看到的是「杯底泡在一只浅碟里」，冰浴这件事就读不出来。
  */
-export function iceBath(): LatheShape {
-  const R = 70, H = 75, base = 4.0, wall = 3.0;
+/** 019 通用热浴盆剖面：口径/高度/壁厚/容量由器材卡派生，冰浴只是其中一组规格。 */
+export function bathProfile(
+  widthMm = 140, heightMm = 75, capacityMl = 1000, wallMm = 3.0,
+): LatheShape {
+  const R = widthMm / 2, H = heightMm, base = Math.max(2.5, wallMm + 1), wall = wallMm;
   const Ri = R - wall;
   // 盆不是漏斗：底要平、壁要接近竖直。早先指数取 1.15，剖面几乎是直线，
   // 渲染出来像一只马天尼杯（而不是"能坐进烧杯的盆"）。
@@ -814,8 +817,41 @@ export function iceBath(): LatheShape {
     width_mm: R * 2,
     wall_mm: wall,
     baseThickness_mm: base,
-    capacity_mL: 1000,
+    capacity_mL: capacityMl,
     mouthRadius_mm: Ri,
+  } as LatheShape;
+}
+
+/** 冰浴盆（016）：φ140×75 mm、1 L，通用浴剖面的一个规格。 */
+export function iceBath(): LatheShape {
+  return bathProfile(140, 75, 1000, 3.0);
+}
+
+/** 019 瓷坩埚：φ40×35 mm、30 mL，壁厚 2 mm，外壁略外扩便于夹取。 */
+export function crucibleProfile(): LatheShape {
+  const R = 20, H = 35, base = 3.0, wall = 2.0;
+  const Ri = R - wall;
+  const shell: Array<[number, number]> = [[0, base]];
+  for (let i = 1; i <= 10; i++) {
+    const t = i / 10;
+    shell.push([Ri * t, base + (H - 6 - base) * t ** 1.4]);
+  }
+  shell.push([R + 1.0, H - 1.2], [R + 0.4, H]);
+  const outer: Array<[number, number]> = [[0, 0]];
+  for (let i = 1; i <= 10; i++) {
+    const t = i / 10;
+    outer.push([R * t, (H - 2) * t ** 1.2]);
+  }
+  const cavity: Array<[number, number]> = [[0, base]];
+  for (let i = 1; i <= 10; i++) {
+    const t = i / 10;
+    cavity.push([Ri * t, base + (H - 6 - base) * t ** 1.4]);
+  }
+  cavity.push([Ri + 0.3, H]);
+  return {
+    kind: "lathe", shell, cavity, outer,
+    height_mm: H, width_mm: R * 2, wall_mm: wall,
+    baseThickness_mm: base, capacity_mL: 30, mouthRadius_mm: Ri,
   } as LatheShape;
 }
 
@@ -893,8 +929,19 @@ export function watchGlass(): LatheShape {
 }
 
 /** 试剂卡 → 形状（唯一入口；未知器材按容量回退到最接近的器型）。 */
-export function shapeFor(apparatusId: string, capacityMl?: number): VesselShape {
+export function shapeFor(
+  apparatusId: string, capacityMl?: number,
+  card?: { render?: { width_mm?: number; height_mm?: number }; physics?: { wall_thickness_mm?: number } },
+): VesselShape {
   switch (apparatusId) {
+    case "water_bath":
+    case "oil_bath":
+    case "sand_bath":
+      return bathProfile(
+        card?.render?.width_mm ?? 180, card?.render?.height_mm ?? 110,
+        capacityMl ?? 1000, card?.physics?.wall_thickness_mm ?? 2.0,
+      );
+    case "crucible": return crucibleProfile();
     case "beaker_250ml": return beaker250();
     case "graduated_cylinder_100ml": return cylinder100();
     case "reagent_bottle": return reagentBottle250();

@@ -24,6 +24,7 @@ export interface ToolCard {
   wall_thickness_mm?: number;
   resolution_g?: number;
   capacity_g?: number;
+  pan_height_mm?: number;
   capacity_mL?: number;
   spoon_volume_mL?: number;
   tip_outer_mm?: number;
@@ -31,7 +32,7 @@ export interface ToolCard {
 }
 
 /** 数显面板贴图（读数由状态驱动；EEEE 是真实天平的超量程表现，不是错误码伪装）。 */
-function displayTexture(text: string, opts: { w?: number; h?: number; fg?: string } = {}): CanvasTexture {
+export function displayTexture(text: string, opts: { w?: number; h?: number; fg?: string } = {}): CanvasTexture {
   const W = 256;
   const H = 96;
   const canvas = document.createElement("canvas");

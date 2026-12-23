@@ -1,6 +1,6 @@
-# spec-019 · 通用热浴耦合与干燥灼烧（粗稿 · 范围已裁决）
+# spec-019 · 通用热浴耦合与干燥灼烧
 
-> **状态**：粗稿（2026-12-22，范围与关键口径已裁决；待补全 A–E 拆解与可判定验收后开工）。
+> 范围与关键口径已裁决（2026-12-22）；A–E 拆解与可判定验收在本文件内补全。
 > **上游**：018 交付滤饼两态与液-液分层，把「容器坐在任意热浴里换热」登记为 019 第一件事（`D-017-07`）；016 的冰浴为特例实现；坩埚/干燥器/恒重称量随 018「不做」清单单独立项；Cu/Zn 固液置换由 `spec-017` 登记 019；分液漏斗与萃取分配属 020。
 > **核心精神**：浴不是给某一个器材写的降温/升温开关，而是「容器—换热介质」的通用耦合；温度、质量、失水、分解全部由能量守恒、传热系数与反应计量派生，不为某物质写死温度或时间。
 
@@ -69,9 +69,32 @@
 3. **天平精度**：0.01 g → 0.5 mg 若直接改现有天平，会改变 010 的称量读数与黄金截图；新增独立器材成本更低但占台面。
 4. **跨越三个域**：热浴（热）+ 恒重（称量）+ 分解（反应计量）在同一片内分 A→B→C 三段增量交付，每段独立可验，避免上层耦合。
 
-## 八、档案（开工前必读）
+## 八、档案
 
-- 路线图：`docs/02-Roadmap.md` §六
-- 上游裁决：`docs/decisions/solid-form.md` `D-017-06/07`；`docs/specs/spec-018-滤饼两态与液液分层.md`「不做」；`docs/specs/spec-017-氧化还原电对世界模型.md`「未做」
-- 顾问清单：`docs/specs/2026-12-16-顾问审查清单.md` §3.2
-- 实现落点：`packages/web-ui/src/lab.ts`（`bath_of`/`tickHeat`/`bathHeatJ`）、`content/rules/neutralization/apparatus/ice_bath.json`
+| 参考 | 用途 |
+|---|---|
+| `docs/01-Architecture.md` §七 路由表 | 热演化 / 称量 / 新增器材 / 视觉 / 门禁的必读映射 |
+| `docs/02-Roadmap.md` §六 | 切片位置与 018 交付边界 |
+| `docs/03-DocDD-Process.md` §零、§2.1、§2.3 | 六步闭环、开工五步与回写三样 |
+| `docs/arch/physics.md` §一、§二 | 刚体支撑与热演化 / 相变潜热能量账 |
+| `docs/arch/entities.md` §5.1 | `apparatus` / `compound` / `thermal_constants` / `bench_world` 契约 |
+| `docs/decisions/solid-form.md` `D-017-06/07` | 液-液最小源与油浴耦合登记 019 |
+| `docs/decisions/measurement.md` `D-010-03/05` | 溶解热同账、天平毛重与去皮 |
+| `docs/decisions/immiscible.md` `D-018-13` | 互溶族分层口径 |
+| `docs/04-Visual-Spec.md` §三、§十、§十二 | 器材几何、视觉验收基线、操作手感原则 |
+| `docs/arch/gates.md` §一、§二 | 门禁清单与元体系 |
+| `content/rules/neutralization/physics/thermal.json` | 物理常数单一事实源 |
+| `content/rules/neutralization/apparatus/ice_bath.json` | 现有冰浴特例器材卡 |
+| `content/rules/neutralization/compounds/liquid_paraffin.json` | 石蜡油物性（cp 待签核补齐） |
+
+## 九、任务拆解
+
+1. **A · 通用热浴耦合**：浴的实体契约与热账泛化 → 器材卡/物性签核 → 坐浴/离浴与换热系数派生 → 蜕变验证。
+2. **B · 干燥与恒重**：坩埚/泥三角/干燥器/分析天平 → 湿饼与水合物失水传质 → 连续称量差恒重判定 → 独立可验。
+3. **C · 灼烧与分解**：热分解计量规则与事实层签核 → 失重与气体守恒 → 与 B 共享称量底座 → 独立可验。
+4. **视觉与门禁**：新增器材几何/材质/缩略图 → 黄金截图真实链路产出并入双锁 → 补门禁与可证伪自检。
+5. **回写**：`AGENTS.md` 焦点、`02` 切片状态、下一切片 spec 粗稿。
+
+## 状态
+
+已完成（封存）

@@ -23,10 +23,12 @@ import { PourStream } from "./pour";
 import { levelForVolume, shapeFor } from "./profiles";
 import { Physics2D } from "./physics2d";
 import {
-  BUBBLE_RATE_TTL_MS, bubbleRate, bubbleRateAt, metalFlame, outletBubble, reactionBubble,
+  BUBBLE_RATE_TTL_MS, bathLiquidColorOf, bubbleRate, bubbleRateAt,
+  metalFlame, outletBubble, reactionBubble,
   reactionBubbleAt, TROUGH_CLEARANCE_MM,
 } from "../lab";
 import { ApparatusObject, isApparatusType } from "./apparatus";
+import { isBathApparatus } from "../thermal019";
 import {
   BalanceObject, DropperObject, JarObject, MagnifierObject, PhMeterObject, RodObject, SpatulaObject,
   SplintObject, ThermometerObject, type ToolCard, type ToolObjectLike,
@@ -564,6 +566,7 @@ export class LabStage {
       wall_thickness_mm: ap.physics?.wall_thickness_mm,
       resolution_g: ap.physics?.resolution_g,
       capacity_g: ap.physics?.capacity_g,
+      pan_height_mm: ap.physics?.pan_height_mm,
       capacity_mL: ap.capacity_mL,
       spoon_volume_mL: ap.physics?.spoon_volume_mL,
       tip_outer_mm: ap.physics?.tip_outer_mm,
@@ -594,6 +597,9 @@ export class LabStage {
         filter_area_mm2: ap?.physics?.filter_area_mm2,
         cloth_area_mm2: ap?.physics?.cloth_area_mm2,
         stopper_hold_kPa: ap?.physics?.stopper_hold_kPa,
+        bath_medium: ap?.physics?.bath_medium,
+        bath_color: ap?.physics?.bath_medium ? bathLiquidColorOf(String(ap.physics.bath_medium)) : undefined,
+        liquid_top_frac: (ap?.render as { liquid_top_frac?: number } | undefined)?.liquid_top_frac,
       });
     }
     const card = this.toolCard(apparatusId);
@@ -1221,6 +1227,22 @@ export class LabStage {
               ? state.items.find((i) => i.instance_id === item.mounted_on) : undefined;
             tool.setWet(Boolean(host && (host.volume_mL > 0.2
               || (host.filter?.filtrate_mL ?? 0) > 0)));
+          }
+          // 019 分析天平：防风罩开合 + 0.0005 g 数显（含热漂移）
+          if (item.apparatus_id === "analytical_balance") {
+            tool.setDraftShield(Boolean(item.draft_shield_open));
+            const { reading_g } = balanceReadingOf(item, state.items, state.solids);
+            tool.setDigitalReading(reading_g === null ? "EEEE" : reading_g.toFixed(4), reading_g === null);
+          }
+          // 019 马弗炉：炉温读数 + 观察窗黑体色阶
+          if (item.apparatus_id === "muffle_furnace") {
+            const T = item.furnace_temperature_K ?? 298.15;
+            tool.setFurnaceGlow(T);
+            tool.setDigitalReading(`${Math.round(T - 273.15)} ℃`);
+          }
+          // 019 通用热浴：浴温读数（自身能量账派生，非恒温器设定值）
+          if (isBathApparatus(state.apparatus.find((a) => a.apparatus_id === item.apparatus_id))) {
+            tool.setDigitalReading(`${Math.round((item.temperature_K ?? 298.15) - 273.15)} ℃`);
           }
         }
         this.applyToolState(tool, item);

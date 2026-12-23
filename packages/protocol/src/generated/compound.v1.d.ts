@@ -60,6 +60,7 @@ export interface Compound {
   safety?: Safety;
   presentation: Presentation;
   reagent_solution?: ReagentSolution;
+  thermal_decomposition?: ThermalDecomposition;
   source: Source1;
   confidence: Confidence;
   review: Review;
@@ -71,6 +72,10 @@ export interface Compound {
    * 凡入库物质必须可玩（01 第二节）；非 verified 不得置 true
    */
   playable: true;
+  /**
+   * 同为沉淀产物、但实验室常备干燥固体试剂（如碳酸钙粉末），经签核后可出现在固体试剂架供舀取；缺省 false
+   */
+  solid_reagent?: boolean;
 }
 export interface BilingualName {
   /**
@@ -578,6 +583,47 @@ export interface ReagentSolution {
    * 浓度来源：实验室常规试剂规格 + 用户签核日期
    */
   source: string;
+  /**
+   * 试剂分格类别（事实层唯一真理源：酸/碱/盐/指示剂/溶剂）；前端 categoryOfReagent 只读本字段，不再按 compound_id 字符串猜测
+   */
+  category: "acid" | "base" | "salt" | "indicator" | "solvent";
+}
+/**
+ * 019 热分解事实层：平衡分解压 + Arrhenius 表面反应动力学，气体产物进顶空账并反作用于平衡压；无此字段的物质不参与热分解（未签核不进热账）
+ */
+export interface ThermalDecomposition {
+  /**
+   * 分解固相产物 compound_id
+   */
+  product_solid: string;
+  /**
+   * 分解气相产物 compound_id
+   */
+  gas_product: string;
+  /**
+   * 每 mol 反应物放出的气体摩尔数
+   */
+  gas_mol_per_mol: number;
+  log10_p_eq: {
+    A: number;
+    B: number;
+    C: number;
+    convention: string;
+    /**
+     * @minItems 2
+     * @maxItems 2
+     */
+    valid_T_C?: [number, number];
+    self_check?: string;
+  };
+  /**
+   * 标准分解反应焓 kJ/mol（吸热进同一能量账）
+   */
+  enthalpy_kJ_per_mol: number;
+  activation_energy_kJ_per_mol: number;
+  rate_prefactor_per_s: number;
+  source: Source1;
+  confidence?: Confidence;
 }
 export interface Confidence {
   /**

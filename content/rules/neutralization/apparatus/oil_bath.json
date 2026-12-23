@@ -1,0 +1,78 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "oil_bath",
+  "names": {
+    "zh": "油浴锅",
+    "en": "Oil bath"
+  },
+  "type": "bath",
+  "capacity_mL": 1000,
+  "max_temp_K": 523.15,
+  "sealable": false,
+  "physics": {
+    "wall_thickness_mm": 2.0,
+    "thermal_shock_sensitive": false,
+    "max_pressure_kPa": 101.3,
+    "empty_mass_g": 1600,
+    "material": "stainless_steel",
+    "thermal_shock_limit_K": 400,
+    "bath_medium": "oil",
+    "bath_cp_J_per_gK": 1.88,
+    "bath_density_g_ml": 0.86,
+    "bath_conductivity_W_per_mK": 0.14,
+    "bath_viscosity_mPa_s": 170.0,
+    "bath_expansion_per_K": 0.0007,
+    "bath_fill_mL": 700,
+    "notes": "1000 mL 不锈钢电热油浴锅（常备 700 mL 液体石蜡）；cp=1.88 J/(g·K) 多源签核；高黏度使自然对流 Nu 显著低于水浴；超过闪点按真实后果冒烟/起火，不阻止"
+  },
+  "heating": {
+    "power_W": 800,
+    "kind": "oil_bath",
+    "applicability": "电热油浴：液体石蜡闪点 200–235 ℃，超过闪点产生冒烟与起火后果",
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-23",
+      "sha256": null
+    }
+  },
+  "render": {
+    "height_mm": 115,
+    "width_mm": 180,
+    "baseline_frac": 0.96,
+    "mouth_frac": 0.08,
+    "liquid_top_frac": 0.28,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-23",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-23",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准实验室器材规格；物性来源见 physics/thermal_bath.json"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-23",
+    "ai_crosscheck": "019 器材规格与物性按多权威源交叉签核，驱动程序化几何与通用热账"
+  },
+  "rule_revision": 1
+}

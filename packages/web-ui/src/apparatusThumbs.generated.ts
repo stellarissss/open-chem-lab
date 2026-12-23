@@ -5,11 +5,15 @@
  * 而不是显示一个 404 的空框（空框看起来像加载失败，不像「这件没画图」）。
  */
 export const APPARATUS_THUMB_IDS: readonly string[] = [
+  "analytical_balance",
   "beaker_250ml",
   "bunsen_burner",
+  "clay_triangle",
   "cleaning_cloth",
   "cross_clamp",
+  "crucible",
   "crystallizing_dish_90mm",
+  "desiccator",
   "digital_thermometer",
   "dropper",
   "electronic_balance",
@@ -26,6 +30,8 @@ export const APPARATUS_THUMB_IDS: readonly string[] = [
   "ice_bath",
   "iron_ring",
   "magnifier_50mm",
+  "muffle_furnace",
+  "oil_bath",
   "ph_meter_pen",
   "pneumatic_trough",
   "reagent_bottle",
@@ -34,11 +40,13 @@ export const APPARATUS_THUMB_IDS: readonly string[] = [
   "rubber_stopper_19_26",
   "rubber_stopper_24_29",
   "rubber_tubing",
+  "sand_bath",
   "soap_bottle",
   "spatula",
   "stirring_rod",
   "tripod_stand",
   "watch_glass_90mm",
+  "water_bath",
   "wire_gauze",
   "wooden_splint"
 ];

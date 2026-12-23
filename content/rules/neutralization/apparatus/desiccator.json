@@ -1,0 +1,56 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "desiccator",
+  "names": {
+    "zh": "干燥器",
+    "en": "Desiccator"
+  },
+  "type": "desiccator",
+  "capacity_mL": 1000,
+  "max_temp_K": 333.15,
+  "sealable": true,
+  "physics": {
+    "wall_thickness_mm": 4.0,
+    "thermal_shock_sensitive": true,
+    "thermal_shock_limit_K": 60,
+    "empty_mass_g": 1200,
+    "material": "soda_lime",
+    "desiccant": "silica_gel",
+    "notes": "φ200 mm 玻璃干燥器，底部硅胶干燥剂维持低水汽分压；灼烧/干燥后的热坩埚放此处冷却至室温再称量，热坩埚直接入内会损坏器壁"
+  },
+  "render": {
+    "height_mm": 220,
+    "width_mm": 200,
+    "baseline_frac": 0.98,
+    "mouth_frac": 0.05,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-23",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-23",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准实验室器材规格；物性来源见 physics/thermal_bath.json"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-23",
+    "ai_crosscheck": "019 器材规格与物性按多权威源交叉签核，驱动程序化几何与通用热账"
+  },
+  "rule_revision": 1
+}

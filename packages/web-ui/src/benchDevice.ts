@@ -77,6 +77,9 @@ export interface VesselDevice {
   stopper_mass_g: number;
   /** 器皿自重 g（干烧热容用；火焰只作用于底部受热区，见 dryWallStepC） */
   empty_mass_g: number;
+  /** 器材卡签核的应变点/热震极限（瓷坩埚等耐热材质优先于玻璃表，避免套用玻璃应变点） */
+  strain_point_K?: number;
+  thermal_shock_limit_K?: number;
   /**
    * 导气出口（011 集气/水封）：接了导管的容器不是密封容器，气从管口走。
    * `backPressurePa` 是管口上方水柱的静压——插进水里就得先把水顶开才冒泡。
@@ -170,6 +173,8 @@ export function createVesselDevice(params: {
   empty_mass_g?: number;
   /** 加热功率 W（缺省 0；干烧时由热源卡给） */
   power_W?: number;
+  strain_point_K?: number;
+  thermal_shock_limit_K?: number;
 }): VesselDevice {
   const head = headspaceMl(params.capacity_mL, params.liquid_mL, params.temperature_K);
   // n = pV/RT，用 101.325 kPa、298.15 K 的空气
@@ -194,6 +199,8 @@ export function createVesselDevice(params: {
     stopper_area_mm2: stopperAreaMm2(params.stopper_top_mm ?? 24),
     stopper_mass_g: params.stopper_mass_g ?? 12,
     empty_mass_g: params.empty_mass_g ?? 95,
+    strain_point_K: params.strain_point_K,
+    thermal_shock_limit_K: params.thermal_shock_limit_K,
   };
 }
 
@@ -491,11 +498,15 @@ export function stepDevice(state: DeviceState, dtS: number): void {
 
     /* 5. 损伤与热震 */
     const mat = GLASS[v.material];
+    const strainPointC = v.strain_point_K !== undefined
+      ? v.strain_point_K - 273.15 : mat.strainPointC;
     v.damage = damageStep({
-      damage: v.damage, innerC, strainPointC: mat.strainPointC, dtS,
+      damage: v.damage, innerC, strainPointC, dtS,
     });
     const dT = effectiveDeltaTK(innerC, v.contact_c);
-    const shocked = hasLiquid && thermalShockCrack(dT, mat);
+    const shocked = hasLiquid && thermalShockCrack(dT, {
+      ...mat, shockLimitK: v.thermal_shock_limit_K ?? mat.shockLimitK,
+    });
     if (v.status === "intact" && (v.damage >= 1 || shocked)) {
       v.status = "cracked";
       v.crack_age_s = 0;

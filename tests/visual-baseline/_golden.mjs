@@ -20,8 +20,10 @@ export const MANIFEST_NAME = "golden-sha256.json";
  * 39–59 全部入锁：53–55 已由 018（滤饼湿干/油水分层/饼厚阶梯）真实链路产出并签收，
  * 解除预留排除，避免 `--write` 把已交付的图当空号漏掉。
  */
-export const SCOPE = { min: 39, max: 59, exclude: [] };
-export const SCOPE_LABEL = "39–59（取用层与交互态 39–46 + 续跑规格新增 47–52 + 018 滤饼两态与液液分层 53–55 + 017 氧化还原电对 56–59；共 21 张，53–55 由 capture-cake-layer.mjs 真实链路产出）";
+// REASON: 019 新增 60–63 四张真实链路黄金截图（通用热浴/干燥恒重/灼烧分解/器材套件），
+// 范围由 39–59 扩至 39–63，共 25 张；既有 21 张字节未变。
+export const SCOPE = { min: 39, max: 63, exclude: [] };
+export const SCOPE_LABEL = "39–63（取用层与交互态 39–46 + 续跑规格新增 47–52 + 018 滤饼两态与液液分层 53–55 + 017 氧化还原电对 56–59 + 019 通用热浴/干燥恒重/灼烧分解/新器材套件 60–63；共 25 张，由各自 capture-*.mjs 真实链路产出）";
 
 export const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 

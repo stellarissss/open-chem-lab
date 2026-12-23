@@ -1,0 +1,78 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "sand_bath",
+  "names": {
+    "zh": "沙浴锅",
+    "en": "Sand bath"
+  },
+  "type": "bath",
+  "capacity_mL": 1200,
+  "max_temp_K": 873.15,
+  "sealable": false,
+  "physics": {
+    "wall_thickness_mm": 2.0,
+    "thermal_shock_sensitive": false,
+    "max_pressure_kPa": 101.3,
+    "empty_mass_g": 1800,
+    "material": "stainless_steel",
+    "thermal_shock_limit_K": 600,
+    "bath_medium": "sand",
+    "bath_cp_J_per_gK": 0.753,
+    "bath_density_g_ml": 1.4,
+    "bath_conductivity_W_per_mK": 0.3,
+    "bath_viscosity_mPa_s": 1.0,
+    "bath_expansion_per_K": 0.0003,
+    "bath_fill_mL": 900,
+    "notes": "1200 mL 干石英砂填充床（堆积密度 1.4 g/mL、有效导热 0.30 W/(m·K)）；固体填充床无自然对流，换热按有效导热与浸没深度派生，不适用黏度项"
+  },
+  "heating": {
+    "power_W": 1000,
+    "kind": "sand_bath",
+    "applicability": "电热沙浴：干石英砂无对流、升温慢但可达高温，用于避免明火",
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-23",
+      "sha256": null
+    }
+  },
+  "render": {
+    "height_mm": 100,
+    "width_mm": 190,
+    "baseline_frac": 0.96,
+    "mouth_frac": 0.1,
+    "liquid_top_frac": 0.3,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-23",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-23",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准实验室器材规格；物性来源见 physics/thermal_bath.json"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-23",
+    "ai_crosscheck": "019 器材规格与物性按多权威源交叉签核，驱动程序化几何与通用热账"
+  },
+  "rule_revision": 1
+}

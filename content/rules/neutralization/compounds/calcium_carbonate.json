@@ -20,6 +20,7 @@
     },
     "log_k": -8.475,
     "crystal_density_g_ml": 2.71,
+    "bulk_density_g_ml": 0.95,
     "d50_mm": 0.008,
     "insoluble": true,
     "solubility_note": "难溶相：溶解度由相平衡 log K 给出，不以 g/100 g 水曲线判定（D-014-02 双判据）。常温水溶液中析出稳定相方解石；40 °C 以上文石成核（见 aragonite 卡）",
@@ -52,6 +53,31 @@
     "solid_color": "#f3f2ec",
     "color_source": "colorless"
   },
+  "thermal_decomposition": {
+    "product_solid": "calcium_oxide",
+    "gas_product": "carbon_dioxide",
+    "gas_mol_per_mol": 1,
+    "log10_p_eq": {
+      "convention": "log10(p_eq[atm]) = A - B/T[K] + C（方解石煅烧平衡分解压）",
+      "A": 7.079,
+      "B": 8308.0,
+      "C": 0.0,
+      "valid_T_C": [500, 1000],
+      "self_check": "T=1171K(898°C) -> p_eq≈0.96 atm≈1 atm；T=873K(600°C) -> p_eq≈3.6e-3 atm"
+    },
+    "enthalpy_kJ_per_mol": 178.0,
+    "activation_energy_kJ_per_mol": 180.0,
+    "rate_prefactor_per_s": 1160.0,
+    "source": {
+      "kind": "literature",
+      "ref": "Baker 1962 / Hills 1968 煅烧平衡压关联式；ΔH°298=+178 kJ/mol 与 Ea=180 kJ/mol, k0=1160 1/s 取自 ACS Sustainable Chem. Eng. 2018 Table 2；898–910°C@1atm 多源交叉",
+      "snapshot_date": "2026-12-23"
+    },
+    "confidence": {
+      "level": "crosschecked",
+      "note": "平衡分解压、反应焓与表面反应动力学分别签核；CO₂ 分压进顶空账反作用于 p_eq，不为现象写死温度或秒数"
+    }
+  },
   "source": {
     "kind": "authoritative_db",
     "ref": "USGS PHREEQC minteq.dat.snapshot PHASES: Calcite / CaCO3 = Ca+2 + CO3-2 / log_k -8.475",
@@ -63,7 +89,7 @@
   },
   "confidence": {
     "level": "verified",
-    "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；d50 为沉淀聚集体典型粒径（过滤与沉降输入，表现层参数）；方解石晶粒 5–15 µm；开放体系遇酸按 1:1 释放 CO2"
+    "note": "相名、反应式与 log K 逐字取自主库 PHASES 段；d50 为沉淀聚集体典型粒径（过滤与沉降输入，表现层参数）；方解石晶粒 5–15 µm；开放体系遇酸按 1:1 释放 CO2；固体试剂级堆积密度 0.95 g/mL 由 Omya Hydrocarb 75 T-FO (1.0) 与 Omyacarb 1-MH (0.95) 两份 TDS 按 ISO 787-11 交叉签核"
   },
   "review": {
     "status": "signed_off",
@@ -71,6 +97,7 @@
     "date": "2026-12-05",
     "ai_crosscheck": null
   },
-  "rule_revision": 1,
-  "playable": true
+  "rule_revision": 4,
+  "playable": true,
+  "solid_reagent": true
 }

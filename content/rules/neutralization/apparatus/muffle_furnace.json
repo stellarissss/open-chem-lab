@@ -1,0 +1,69 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "muffle_furnace",
+  "names": {
+    "zh": "马弗炉",
+    "en": "Muffle furnace"
+  },
+  "type": "muffle_furnace",
+  "capacity_mL": 2000,
+  "max_temp_K": 1473.15,
+  "sealable": false,
+  "physics": {
+    "wall_thickness_mm": 40.0,
+    "thermal_shock_sensitive": false,
+    "empty_mass_g": 18000,
+    "material": "cast_iron",
+    "thermal_shock_limit_K": 600,
+    "notes": "实验室箱式马弗炉（最高 1200 ℃、有效炉膛 2 L）；用于 CaCO₃ 高温灼烧分解（p_CO2=1 atm 平衡分解温度 898–910 ℃）与恒重炽灼；炉门敞开散热，炉膛温度由功率与散热能量守恒派生"
+  },
+  "heating": {
+    "power_W": 2000,
+    "kind": "muffle_furnace",
+    "applicability": "高温电阻炉；仅对置于炉膛内的坩埚按浸没面积与辐射/对流换热供热，炉膛自身温度由能量账演化",
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-23",
+      "sha256": null
+    }
+  },
+  "render": {
+    "height_mm": 260,
+    "width_mm": 260,
+    "baseline_frac": 0.98,
+    "mouth_frac": 0.18,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-23",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-23",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准实验室器材规格；物性来源见 physics/thermal_bath.json"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-23",
+    "ai_crosscheck": "019 器材规格与物性按多权威源交叉签核，驱动程序化几何与通用热账"
+  },
+  "rule_revision": 1
+}

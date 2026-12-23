@@ -11,7 +11,7 @@ export interface Apparatus {
   apparatus_id: string;
   names: BilingualName;
   /**
-   * 器材类别（010 扩：天平/药匙/温度计/pH 计/广口瓶/细颈瓶；011 扩：铁架台/十字夹/铁圈/三脚架/石棉网/漏斗/滤纸/胶塞/玻璃导管/橡胶管/集气瓶/水槽/毛玻璃片/肥皂水瓶/抹布）
+   * 器材类别（010 扩：天平/药匙/温度计/pH 计/广口瓶/细颈瓶；011 扩：铁架台/十字夹/铁圈/三脚架/石棉网/漏斗/滤纸/胶塞/玻璃导管/橡胶管/集气瓶/水槽/毛玻璃片/肥皂水瓶/抹布；019 扩：通用浴/坩埚/泥三角/干燥器/分析天平/马弗炉）
    */
   type:
     | "beaker"
@@ -53,7 +53,13 @@ export interface Apparatus {
     | "splint"
     | "other"
     | "watch_glass"
-    | "magnifier";
+    | "magnifier"
+    | "bath"
+    | "crucible"
+    | "clay_triangle"
+    | "desiccator"
+    | "analytical_balance"
+    | "muffle_furnace";
   /**
    * 容量 mL，驱动物理容量约束
    */
@@ -246,6 +252,46 @@ export interface Physics {
    * 放大镜倍率（=250/f，几何光学，非 UI 缩放）
    */
   magnification?: number;
+  /**
+   * 通用浴的换热介质（019：坐浴换热系数由该介质物性与温差派生，不写死介质 h）
+   */
+  bath_medium?: "ice" | "water" | "oil" | "sand";
+  /**
+   * 浴介质比热容 J/(g·K)（多权威源交叉签核，019）
+   */
+  bath_cp_J_per_gK?: number;
+  /**
+   * 浴介质密度 g/mL（019 自然对流 Ra 与浴热容输入）
+   */
+  bath_density_g_ml?: number;
+  /**
+   * 浴介质导热系数 W/(m·K)（019 自然对流 Nu 与沙浴有效导热输入）
+   */
+  bath_conductivity_W_per_mK?: number;
+  /**
+   * 浴介质动力黏度 mPa·s（019 自然对流 Pr 输入）
+   */
+  bath_viscosity_mPa_s?: number;
+  /**
+   * 浴介质体膨胀系数 1/K（019 自然对流 Ra 输入）
+   */
+  bath_expansion_per_K?: number;
+  /**
+   * 常备浴介质的装填体积 mL（操作起点、非绕过求解的结论）
+   */
+  bath_fill_mL?: number;
+  /**
+   * 分析天平防风罩（019：未关防风罩产生可观察读数漂移与热对流误差）
+   */
+  draft_shield?: boolean;
+  /**
+   * 天平托盘盘面离台面高度 mm（容器落位与读数几何同源）
+   */
+  pan_height_mm?: number;
+  /**
+   * 干燥器干燥剂（019：维持低水汽分压，驱动冷却期继续失水）
+   */
+  desiccant?: string;
 }
 /**
  * 正立面渲染尺寸锚点：真实外形尺寸 mm（容量/SVG 比例联合校准）+ SVG 液位锚点，驱动台面真实比例与液面/倾倒物理
@@ -294,9 +340,9 @@ export interface Heating {
    */
   power_W: number;
   /**
-   * 热源类型：明火/电热/水浴/油浴
+   * 热源类型：明火/电热/水浴/油浴/沙浴/马弗炉
    */
-  kind?: "flame" | "electric" | "water_bath" | "oil_bath";
+  kind?: "flame" | "electric" | "water_bath" | "oil_bath" | "sand_bath" | "muffle_furnace";
   /**
    * 适用范围与限制（如明火禁用于易燃物）
    */

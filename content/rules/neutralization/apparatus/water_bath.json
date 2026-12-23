@@ -1,0 +1,78 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "water_bath",
+  "names": {
+    "zh": "水浴锅",
+    "en": "Water bath"
+  },
+  "type": "bath",
+  "capacity_mL": 1000,
+  "max_temp_K": 373.15,
+  "sealable": false,
+  "physics": {
+    "wall_thickness_mm": 2.0,
+    "thermal_shock_sensitive": false,
+    "max_pressure_kPa": 101.3,
+    "empty_mass_g": 1500,
+    "material": "stainless_steel",
+    "thermal_shock_limit_K": 400,
+    "bath_medium": "water",
+    "bath_cp_J_per_gK": 4.184,
+    "bath_density_g_ml": 1.0,
+    "bath_conductivity_W_per_mK": 0.607,
+    "bath_viscosity_mPa_s": 1.0,
+    "bath_expansion_per_K": 0.000207,
+    "bath_fill_mL": 700,
+    "notes": "1000 mL 不锈钢电热恒温水浴锅（常备 700 mL 水）；浴自身有热容与温度账，按 Nu(Ra,Pr) 与浸湿面积向坐入容器传热，沸腾温度由 Antoine 气压方程给"
+  },
+  "heating": {
+    "power_W": 600,
+    "kind": "electric",
+    "applicability": "电热浴槽：以标称功率加热浴液，浴温由能量守恒派生，非恒温器；水浴上限为沸点",
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-23",
+      "sha256": null
+    }
+  },
+  "render": {
+    "height_mm": 110,
+    "width_mm": 180,
+    "baseline_frac": 0.96,
+    "mouth_frac": 0.08,
+    "liquid_top_frac": 0.28,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-23",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-23",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准实验室器材规格；物性来源见 physics/thermal_bath.json"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-23",
+    "ai_crosscheck": "019 器材规格与物性按多权威源交叉签核，驱动程序化几何与通用热账"
+  },
+  "rule_revision": 1
+}

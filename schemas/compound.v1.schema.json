@@ -63,6 +63,9 @@
     "reagent_solution": {
       "$ref": "#/$defs/ReagentSolution"
     },
+    "thermal_decomposition": {
+      "$ref": "#/$defs/ThermalDecomposition"
+    },
     "source": {
       "$ref": "#/$defs/Source"
     },
@@ -82,6 +85,10 @@
       "type": "boolean",
       "const": true,
       "description": "凡入库物质必须可玩（01 第二节）；非 verified 不得置 true"
+    },
+    "solid_reagent": {
+      "type": "boolean",
+      "description": "同为沉淀产物、但实验室常备干燥固体试剂（如碳酸钙粉末），经签核后可出现在固体试剂架供舀取；缺省 false"
     }
   },
   "$defs": {
@@ -794,6 +801,39 @@
           }
         }
       ]
+    },
+    "ThermalDecomposition": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "019 热分解事实层：平衡分解压 + Arrhenius 表面反应动力学，气体产物进顶空账并反作用于平衡压；无此字段的物质不参与热分解（未签核不进热账）",
+      "required": [
+        "product_solid", "gas_product", "gas_mol_per_mol",
+        "log10_p_eq", "enthalpy_kJ_per_mol", "activation_energy_kJ_per_mol",
+        "rate_prefactor_per_s", "source"
+      ],
+      "properties": {
+        "product_solid": { "type": "string", "minLength": 1, "description": "分解固相产物 compound_id" },
+        "gas_product": { "type": "string", "minLength": 1, "description": "分解气相产物 compound_id" },
+        "gas_mol_per_mol": { "type": "number", "exclusiveMinimum": 0, "description": "每 mol 反应物放出的气体摩尔数" },
+        "log10_p_eq": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["A", "B", "C", "convention"],
+          "properties": {
+            "A": { "type": "number" },
+            "B": { "type": "number" },
+            "C": { "type": "number" },
+            "convention": { "type": "string" },
+            "valid_T_C": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            "self_check": { "type": "string" }
+          }
+        },
+        "enthalpy_kJ_per_mol": { "type": "number", "description": "标准分解反应焓 kJ/mol（吸热进同一能量账）" },
+        "activation_energy_kJ_per_mol": { "type": "number", "exclusiveMinimum": 0 },
+        "rate_prefactor_per_s": { "type": "number", "exclusiveMinimum": 0 },
+        "source": { "$ref": "#/$defs/Source" },
+        "confidence": { "$ref": "#/$defs/Confidence" }
+      }
     },
     "ReagentSolution": {
       "type": "object",

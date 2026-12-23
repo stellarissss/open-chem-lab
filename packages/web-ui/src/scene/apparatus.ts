@@ -11,11 +11,12 @@
 import {
   BoxGeometry, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide,
   Group, LatheGeometry, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
-  MeshStandardMaterial, PlaneGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3, CatmullRomCurve3,
+  MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, TorusGeometry, TubeGeometry,
+  Vector2, Vector3, CatmullRomCurve3,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { glassMaterial, metalMaterial } from "./materials";
-import { ToolBase, type ToolCard } from "./tools";
+import { displayTexture, ToolBase, type ToolCard } from "./tools";
 
 /** 器材卡里装置类需要的字段。 */
 export interface ApparatusCard extends ToolCard {
@@ -36,6 +37,10 @@ export interface ApparatusCard extends ToolCard {
   cloth_area_mm2?: number;
   stopper_hold_kPa?: number;
   empty_mass_g?: number;
+  /** 019 热浴介质与外观（外观色来自 lab.ts bathLiquidColorOf，单一事实源）。 */
+  bath_medium?: string;
+  bath_color?: [number, number, number, number];
+  liquid_top_frac?: number;
 }
 
 const IRON = "#4a4f52";
@@ -502,6 +507,10 @@ export class ApparatusObject extends ToolBase {
   private readonly wetMats: MeshPhysicalMaterial[] = [];
   /** 滤饼（011 过滤 / 014 沉淀截留）：贴在锥斗内壁的一层固相 */
   private cake: Mesh | null = null;
+  /** 019：分析天平防风罩门 / 炉膛观察窗 / 数显材质 */
+  private shieldDoor: Group | null = null;
+  private furnaceWindow: Mesh | null = null;
+  private balanceDisplay: MeshBasicMaterial | null = null;
 
   constructor(id: string, apparatusId: string, card: ApparatusCard) {
     super(id, apparatusId);
@@ -637,6 +646,229 @@ export class ApparatusObject extends ToolBase {
     this.waterSurface!.position.y = this.funnelBaseY + h + 0.15;
   }
 
+  /* ────────────────────── 019 热浴 / 干燥 / 灼烧套件 ────────────────────── */
+
+  /** 泥三角：铁丝弯成等边三角形，三边套陶瓷管，架起坩埚受明火。 */
+  private buildClayTriangle(card: ApparatusCard): Group {
+    const g = new Group();
+    const side = (card.width_mm ?? 90) / Math.sqrt(3);
+    const y = (card.height_mm ?? 25) - 2;
+    const R = side / Math.sqrt(3);
+    const corners = [
+      new Vector3(0, y, -R),
+      new Vector3(-side / 2, y, R / 2),
+      new Vector3(side / 2, y, R / 2),
+    ];
+    const wireMat = metalMaterial("#4e5255", 0.55);
+    const clayMat = new MeshStandardMaterial({ color: new Color("#d9d1bd"), roughness: 0.92, metalness: 0.02 });
+    for (let i = 0; i < 3; i++) {
+      const a = corners[i]!, b = corners[(i + 1) % 3]!;
+      const dir = new Vector3().subVectors(b, a);
+      const len = dir.length();
+      const mid = new Vector3().addVectors(a, b).multiplyScalar(0.5);
+      const quat = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), dir.clone().normalize());
+      const wire = new Mesh(new CylinderGeometry(0.9, 0.9, len, 8), wireMat);
+      wire.position.copy(mid); wire.quaternion.copy(quat); g.add(wire);
+      // 每边套三段陶瓷管，露出金属弯角（真实泥三角的构造）
+      for (const frac of [-0.30, 0, 0.30]) {
+        const tube = new Mesh(new CylinderGeometry(2.6, 2.6, len * 0.26, 10), clayMat);
+        tube.position.copy(mid).addScaledVector(dir, frac);
+        tube.quaternion.copy(quat); g.add(tube);
+      }
+    }
+    // 三只弯脚落到台面（高度来自卡 render.height_mm）
+    for (const c of corners) {
+      const leg = new Mesh(new CylinderGeometry(0.9, 0.9, y, 8), wireMat);
+      leg.position.set(c.x, y / 2, c.z); g.add(leg);
+    }
+    return g;
+  }
+
+  /** 干燥器：φ200 磨口玻璃钟罩 + 底层硅胶干燥剂 + 圆顶盖与顶钮。 */
+  private buildDesiccator(card: ApparatusCard): Group {
+    const g = new Group();
+    const R = (card.width_mm ?? 200) / 2;
+    const H = card.height_mm ?? 220;
+    const glass = glassMaterial({ tint: "#dce9e6", thickness: 4 });
+    const bodyH = H * 0.68;
+    const body = new Mesh(new CylinderGeometry(R * 0.96, R * 0.92, bodyH, 40, 1, true), glass);
+    body.position.y = bodyH / 2; g.add(body);
+    const base = new Mesh(new CylinderGeometry(R * 0.92, R * 0.94, 10, 40),
+      glassMaterial({ tint: "#d4e2df", thickness: 6 }));
+    base.position.y = 5; g.add(base);
+    // 硅胶干燥剂层：浅蓝颗粒铺在底部（不是纯装饰，对应卡上 desiccant=silica_gel）
+    const gelMat = new MeshStandardMaterial({ color: new Color("#8fb9d4"), roughness: 0.85 });
+    for (let i = 0; i < 28; i++) {
+      const ang = i * 2.399963;
+      const rad = Math.sqrt(i / 28) * R * 0.78;
+      const bead = new Mesh(new SphereGeometry(3.0 + (i % 3) * 0.5, 8, 6), gelMat);
+      bead.position.set(Math.cos(ang) * rad, 12 + (i % 2) * 2, Math.sin(ang) * rad);
+      g.add(bead);
+    }
+    // 中部搁板（坩埚放在瓷板上，不直接压在干燥剂上）
+    const shelf = new Mesh(new CylinderGeometry(R * 0.84, R * 0.84, 3, 36),
+      new MeshStandardMaterial({ color: new Color("#e7e3d8"), roughness: 0.9 }));
+    shelf.position.y = bodyH * 0.42; g.add(shelf);
+    const rim = new Mesh(new TorusGeometry(R * 0.96, 3, 8, 48), glassMaterial({ tint: "#e6f1ee", thickness: 6 }));
+    rim.rotation.x = Math.PI / 2; rim.position.y = bodyH; g.add(rim);
+    // 磨口盖：圆顶 + 顶钮
+    const lid = new Mesh(new SphereGeometry(R * 0.96, 36, 16, 0, Math.PI * 2, 0, Math.PI * 0.45), glass);
+    lid.position.y = bodyH; lid.scale.y = (H - bodyH) / (R * 0.96); g.add(lid);
+    const knob = new Mesh(new CylinderGeometry(9, 12, 16, 16), glassMaterial({ tint: "#ddeae7", thickness: 5 }));
+    knob.position.y = H - 4; g.add(knob);
+    return g;
+  }
+
+  /** 019 分析天平：0.5 mg 数显 + 秤盘 + 可开合玻璃防风罩。 */
+  private buildAnalyticalBalance(card: ApparatusCard): Group {
+    const g = new Group();
+    const W = card.width_mm ?? 220;
+    const H = card.height_mm ?? 320;
+    const panY = (card as ApparatusCard & { pan_height_mm?: number }).pan_height_mm ?? 95;
+    const D = Math.min(240, W * 0.8);
+    const body = castIron(W, 52, D);
+    body.position.y = 26; g.add(body);
+    // 数显窗（4 位小数，0.0005 g 分度）
+    const dispMat = new MeshBasicMaterial({ map: displayTexture("0.0000", { fg: "#8ef0c0" }), toneMapped: false });
+    this.balanceDisplay = dispMat;
+    const disp = new Mesh(new PlaneGeometry(88, 26), dispMat);
+    disp.position.set(-W / 2 + 58, 28, D / 2 + 0.8); g.add(disp);
+    const key = new Mesh(new BoxGeometry(18, 7, 2), metalMaterial("#9aa3a8", 0.3));
+    key.position.set(W / 2 - 42, 28, D / 2 + 1); g.add(key);
+    // 秤盘（盘面高度 = 卡 pan_height_mm，与 supportYOf 同源）
+    const pan = new Mesh(new CylinderGeometry(44, 44, 4, 36), metalMaterial("#c6ccd0", 0.28));
+    pan.position.y = panY - 2; g.add(pan);
+    const stem = new Mesh(new CylinderGeometry(8, 10, panY - 52, 14), metalMaterial("#8e969b", 0.4));
+    stem.position.y = 52 + (panY - 52) / 2; g.add(stem);
+    // 防风罩：左右后三面固定玻璃 + 顶盖；前门可开合
+    const shield = glassMaterial({ tint: "#eef6f8", thickness: 3 });
+    const cageH = H - panY - 12;
+    const cageW = W * 0.76;
+    const cageD = D * 0.72;
+    const back = new Mesh(new PlaneGeometry(cageW, cageH), shield);
+    back.position.set(0, panY + cageH / 2, -cageD / 2); g.add(back);
+    for (const sx of [-1, 1]) {
+      const side = new Mesh(new PlaneGeometry(cageD, cageH), shield);
+      side.rotation.y = Math.PI / 2;
+      side.position.set(sx * cageW / 2, panY + cageH / 2, 0); g.add(side);
+    }
+    const top = new Mesh(new PlaneGeometry(cageW, cageD), shield);
+    top.rotation.x = Math.PI / 2; top.position.y = panY + cageH; g.add(top);
+    // 前门：关时遮住前面，开时绕左边旋开（真实防风罩）
+    const door = new Group();
+    const doorMesh = new Mesh(new PlaneGeometry(cageW, cageH), glassMaterial({ tint: "#eef6f8", thickness: 3 }));
+    doorMesh.position.set(cageW / 2, panY + cageH / 2, cageD / 2);
+    door.add(doorMesh);
+    door.position.set(-cageW / 2, 0, 0);
+    g.add(door);
+    this.shieldDoor = door;
+    return g;
+  }
+
+  /** 019 通用热浴槽：不锈钢半开槽体 + 介质液面 + 温控数显（介质色由卡派生）。 */
+  private buildBath(card: ApparatusCard): Group {
+    const g = new Group();
+    const W = card.width_mm ?? 180;
+    const H = card.height_mm ?? 110;
+    const R = W / 2;
+    const wall = card.wall_thickness_mm ?? 2;
+    const fillFrac = card.liquid_top_frac ?? 0.28;
+    const fillH = Math.max(6, H * fillFrac);
+    const steel = new MeshStandardMaterial({ color: new Color("#c3cbcf"), roughness: 0.28, metalness: 0.55, side: DoubleSide });
+    // 后半圈槽壁：前方敞开，坐进浴里的烧杯可见（2.5D 正立面剖面）
+    const back = new Mesh(new CylinderGeometry(R, R * 0.97, H, 48, 1, true, Math.PI / 2, Math.PI), steel);
+    back.position.y = H / 2; g.add(back);
+    const bottom = new Mesh(new CylinderGeometry(R * 0.97, R * 0.95, 4, 48), steel);
+    bottom.position.y = 2; g.add(bottom);
+    // 前沿低唇：给出「盆」的圆形前缘，高度只到介质面上方一点，不挡烧杯
+    const lipH = Math.max(12, Math.min(22, fillH + 6));
+    const lip = new Mesh(new CylinderGeometry(R, R * 0.99, lipH, 48, 1, true, -Math.PI / 2, Math.PI), steel);
+    lip.position.y = lipH / 2; g.add(lip);
+    const [r, gr, b, a] = card.bath_color ?? [198, 226, 240, 0.30];
+    const liquidMat = new MeshPhysicalMaterial({
+      color: new Color(`rgb(${r},${gr},${b})`), roughness: card.bath_medium === "sand" ? 0.95 : 0.12,
+      metalness: 0, transparent: true, opacity: a, depthWrite: false, side: DoubleSide,
+    });
+    const innerR = R - wall - 1;
+    const body = new Mesh(new CylinderGeometry(innerR, innerR * 0.97, fillH, 48, 1, true, Math.PI / 2, Math.PI), liquidMat);
+    body.position.y = fillH / 2 + 3; body.renderOrder = 2; g.add(body);
+    const surface = new Mesh(new CircleGeometry(innerR, 48), liquidMat);
+    surface.rotation.x = -Math.PI / 2; surface.position.y = fillH + 3;
+    surface.renderOrder = 2; g.add(surface);
+    // 干石英砂是颗粒填充床：确定性撒一层浅色颗粒（不是液体波纹）
+    if (card.bath_medium === "sand") {
+      const grainMat = new MeshStandardMaterial({ color: new Color("#c9b489"), roughness: 0.96 });
+      for (let i = 0; i < 48; i++) {
+        const phi = (i * 2.399963) % (Math.PI * 2);
+        const rad = innerR * Math.sqrt((i + 0.5) / 48);
+        const grain = new Mesh(new SphereGeometry(1.1 + (i % 3) * 0.35, 6, 4), grainMat);
+        grain.position.set(Math.sin(phi) * rad, fillH + 3.4, Math.cos(phi) * rad);
+        g.add(grain);
+      }
+    }
+    // 前下方温控数显（读数来自浴自身能量账，不是恒温器设定值）
+    const panel = new Mesh(new RoundedBoxGeometry(74, 24, 3, 2, 2), metalMaterial("#3d4347", 0.5));
+    // 面板放在前唇之外，避免圆形前缘遮住中央数字
+    panel.position.set(0, 12, R + 2); g.add(panel);
+    const dispMat = new MeshBasicMaterial({ map: displayTexture(" 25 ℃", { fg: "#8ef0c0" }), toneMapped: false });
+    this.balanceDisplay = dispMat;
+    const disp = new Mesh(new PlaneGeometry(62, 18), dispMat);
+    disp.position.set(0, 12, R + 3.8); g.add(disp);
+    return g;
+  }
+
+  /** 019 瓷坩埚：乳白釉面旋转体 + 外翻唇 + 口沿蓝釉环（灼烧/称量用）。 */
+  private buildCrucible(card: ApparatusCard): Group {
+    const g = new Group();
+    const H = card.height_mm ?? 35;
+    const R = (card.width_mm ?? 40) / 2;
+    const wall = card.wall_thickness_mm ?? 2;
+    const pts = [
+      new Vector2(0, 0), new Vector2(R * 0.62, 0), new Vector2(R * 0.68, 2),
+      new Vector2(R * 0.94, H - 3), new Vector2(R, H), new Vector2(R - wall * 0.4, H),
+      new Vector2(R * 0.88 - wall, H - 3), new Vector2(R * 0.62 - wall, 3), new Vector2(0, 3),
+    ];
+    const porcelain = new MeshPhysicalMaterial({
+      color: new Color("#f1eee6"), roughness: 0.24, metalness: 0, clearcoat: 0.35,
+      clearcoatRoughness: 0.12, side: DoubleSide,
+    });
+    const body = new Mesh(new LatheGeometry(pts, 36), porcelain);
+    g.add(body);
+    const ring = new Mesh(new TorusGeometry(R * 0.95, 0.6, 6, 36),
+      new MeshStandardMaterial({ color: new Color("#4a7c9b"), roughness: 0.3 }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = H - 5; g.add(ring);
+    return g;
+  }
+
+  /** 019 马弗炉：铸铁箱体 + 耐火炉膛观察窗（高温按炉温发红）+ 温控数显。 */
+  private buildMuffleFurnace(card: ApparatusCard): Group {
+    const g = new Group();
+    const W = card.width_mm ?? 260;
+    const H = card.height_mm ?? 260;
+    const D = W * 0.85;
+    const shell = castIron(W, H * 0.86, D);
+    shell.position.y = H * 0.43; g.add(shell);
+    // 顶部温控面板
+    const ctrl = new Mesh(new RoundedBoxGeometry(W * 0.96, 24, D * 0.94, 2, 3),
+      metalMaterial("#3d4347", 0.5));
+    ctrl.position.y = H * 0.86 + 12; g.add(ctrl);
+    const dispMat = new MeshBasicMaterial({ map: displayTexture("  25 ℃", { fg: "#8ef0c0" }), toneMapped: false });
+    this.balanceDisplay = dispMat;
+    const disp = new Mesh(new PlaneGeometry(86, 18), dispMat);
+    disp.position.set(-W / 2 + 56, H * 0.86 + 12, D * 0.47 + 0.6); g.add(disp);
+    // 炉门：略深的面板 + 耐火观察窗 + 把手
+    const door = new Mesh(new RoundedBoxGeometry(W * 0.66, H * 0.52, 8, 2, 2),
+      metalMaterial("#5c6266", 0.52));
+    door.position.set(0, H * 0.44, D / 2 + 4); g.add(door);
+    this.furnaceWindow = new Mesh(new PlaneGeometry(W * 0.34, H * 0.26),
+      new MeshBasicMaterial({ color: new Color("#181414"), toneMapped: false }));
+    this.furnaceWindow.position.set(0, H * 0.44, D / 2 + 8.6); g.add(this.furnaceWindow);
+    const handle = new Mesh(new CylinderGeometry(4, 4, 70, 10), metalMaterial("#b8bec2", 0.3));
+    handle.rotation.z = Math.PI / 2;
+    handle.position.set(W * 0.25, H * 0.44, D / 2 + 12); g.add(handle);
+    return g;
+  }
+
   private build(apparatusId: string): Group {
     const card = this.card;
     switch (card.type) {
@@ -681,6 +913,12 @@ export class ApparatusObject extends ToolBase {
       case "glass_plate": return buildGlassPlate(card);
       case "soap_bottle": return buildSoapBottle(card);
       case "cleaning_cloth": return buildCloth(card);
+      case "clay_triangle": return this.buildClayTriangle(card);
+      case "desiccator": return this.buildDesiccator(card);
+      case "analytical_balance": return this.buildAnalyticalBalance(card);
+      case "muffle_furnace": return this.buildMuffleFurnace(card);
+      case "bath": return this.buildBath(card);
+      case "crucible": return this.buildCrucible(card);
       default: return new Group();
     }
   }
@@ -788,6 +1026,37 @@ export class ApparatusObject extends ToolBase {
     void this.stopperPose;
     return this.stopperPose;
   }
+
+  /** 019 分析天平防风罩开合（开时门向外旋开，读数漂移可见）。 */
+  setDraftShield(open: boolean): void {
+    if (!this.shieldDoor) return;
+    const want = open ? -Math.PI * 0.55 : 0;
+    if (Math.abs(this.shieldDoor.rotation.y - want) < 1e-3) return;
+    this.shieldDoor.rotation.y = want;
+  }
+
+  /** 019 数显（分析天平 0.0005 g / 马弗炉炉温 ℃）。 */
+  setDigitalReading(text: string, warn = false): void {
+    if (!this.balanceDisplay) return;
+    const prev = this.balanceDisplay.userData.text as string | undefined;
+    if (prev === text) return;
+    this.balanceDisplay.userData.text = text;
+    const old = this.balanceDisplay.map;
+    this.balanceDisplay.map = displayTexture(text, { fg: warn ? "#ff8a66" : "#8ef0c0" });
+    this.balanceDisplay.needsUpdate = true;
+    old?.dispose();
+  }
+
+  /** 019 炉膛观察窗颜色：由炉温按黑体辐射色阶派生，不写死「几度变红」。 */
+  setFurnaceGlow(temperature_K: number): void {
+    if (!this.furnaceWindow) return;
+    const mat = this.furnaceWindow.material as MeshBasicMaterial;
+    const t = Math.max(0, Math.min(1, (temperature_K - 600) / 850));
+    const r = Math.round(24 + 231 * t);
+    const g = Math.round(20 + 148 * t ** 2.2);
+    const b = Math.round(20 + 46 * t ** 3.5);
+    mat.color.setRGB(r / 255, g / 255, b / 255);
+  }
 }
 
 /** 这些 `type` 走装置路径；容器（flask/gas_jar）与工具（天平/药匙…）各有专线。 */
@@ -795,6 +1064,8 @@ export const APPARATUS_TYPES = new Set([
   "retort_stand", "clamp", "iron_ring", "tripod", "wire_gauze", "funnel", "filter_paper",
   "stopper", "glass_tube", "rubber_tubing", "pneumatic_trough", "glass_plate",
   "soap_bottle", "cleaning_cloth",
+  "clay_triangle", "desiccator", "analytical_balance", "muffle_furnace",
+  "bath", "crucible",
 ]);
 
 export function isApparatusType(type: string | undefined): boolean {

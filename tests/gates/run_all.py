@@ -40,6 +40,7 @@ FORMAL_SCRIPTS = [
     "tests/gates/visual_gate.py",  # W3 观感门禁（感知指纹，零人工）
     "tests/immiscible/test.py",  # 018 液-液分层/乳化通用物理
     "tests/gates/cake_physics_gate.py",  # 018 滤饼厚度/排液持液（tsx 跑同源 TS）
+    "tests/gates/thermal_bath_gate.py",  # 019 通用热浴/干燥/分解（tsx 跑同源 TS）
 ]
 
 

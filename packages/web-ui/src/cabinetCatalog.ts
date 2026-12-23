@@ -44,8 +44,9 @@ export const APPARATUS_GROUPS = [
   { key: "support", label: "支架夹持", types: ["retort_stand", "stand", "clamp", "iron_ring", "tripod", "wire_gauze"] },
   { key: "seal", label: "连接密封", types: ["stopper", "glass_tube", "tube", "rubber_tubing"] },
   { key: "heat", label: "加热", types: ["burner", "hot_plate"] },
-  { key: "measure", label: "测量读数", types: ["balance", "thermometer", "ph_meter"] },
-  { key: "tool", label: "工具耗材", types: ["spatula", "stirrer", "dropper", "filter_paper", "soap_bottle", "cleaning_cloth", "splint", "magnifier", "ice_bath"] },
+  { key: "bath", label: "热浴与灼烧", types: ["bath", "ice_bath", "muffle_furnace", "crucible", "clay_triangle", "desiccator"] },
+  { key: "measure", label: "测量读数", types: ["balance", "analytical_balance", "thermometer", "ph_meter"] },
+  { key: "tool", label: "工具耗材", types: ["spatula", "stirrer", "dropper", "filter_paper", "soap_bottle", "cleaning_cloth", "splint", "magnifier"] },
 ] as const;
 
 export function apparatusGroupOf(type: string): { key: string; label: string } {

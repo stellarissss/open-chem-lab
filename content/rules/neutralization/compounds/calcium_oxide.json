@@ -1,0 +1,58 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "calcium_oxide",
+  "names": {
+    "zh": "氧化钙（生石灰）",
+    "en": "calcium oxide",
+    "common": "生石灰"
+  },
+  "formula": "CaO",
+  "cas_number": "1305-78-8",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 56.077,
+    "density_g_ml": 3.34,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "crystal_density_g_ml": 3.34,
+    "bulk_density_g_ml": 1.2,
+    "d32_mm": 0.05,
+    "angle_of_repose_deg": 34,
+    "solubility": "遇水剧烈放热生成 Ca(OH)₂；不作为溶解曲线物质参与溶液平衡",
+    "diffusivity_m2_s": 1e-09,
+    "diffusivity_note": "固相产物，不参与溶解传质",
+    "insoluble": true,
+    "solubility_note": "CaO 与水反应而非简单溶解；灼烧产物质量按 CaCO₃ 分解计量守恒记账"
+  },
+  "safety": {
+    "ghs_codes": ["H314", "H315"],
+    "signal_word": "danger",
+    "hazard_notes": "遇水剧烈放热并生成强碱氢氧化钙，灼伤皮肤与眼；灼烧后热生石灰不可徒手接触"
+  },
+  "presentation": {
+    "appearance": "白色至灰白色块状/粉末（灼烧产物）",
+    "solid_color": "#eceae0",
+    "color_source": "colorless"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook 90th（CaO 摩尔质量 56.077 g/mol、密度 3.34 g/cm³）；PubChem CAS 1305-78-8（GHS）",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "CRC 90th / PubChem 2026",
+    "snapshot_date": "2026-12-23",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "作为 CaCO₃ 热分解计量的固相产物入库；摩尔质量与分解焓独立签核，质量守恒按 100.09 → 56.077 + 44.009 对账"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-23",
+    "ai_crosscheck": "019 热分解计量产物；CRC 摩尔质量与 CaCO₃ 卡 p_eq/ΔH 交叉一致"
+  },
+  "rule_revision": 1,
+  "playable": true
+}

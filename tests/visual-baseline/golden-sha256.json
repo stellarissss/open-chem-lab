@@ -1,9 +1,9 @@
 {
   "schema": "st.golden-sha256.v1",
-  "scope": "39–59（取用层与交互态 39–46 + 续跑规格新增 47–52 + 018 滤饼两态与液液分层 53–55 + 017 氧化还原电对 56–59；共 21 张，53–55 由 capture-cake-layer.mjs 真实链路产出）",
+  "scope": "39–63（取用层与交互态 39–46 + 续跑规格新增 47–52 + 018 滤饼两态与液液分层 53–55 + 017 氧化还原电对 56–59 + 019 通用热浴/干燥恒重/灼烧分解/新器材套件 60–63；共 25 张，由各自 capture-*.mjs 真实链路产出）",
   "compare": "逐文件 sha256(bytes) + 字节数；文件缺失、少 1 字节、改 1 字节都判红",
   "refresh": "xvfb-run -a node tests/visual-baseline/capture-return.mjs && xvfb-run -a node tests/visual-baseline/capture-redox.mjs && node tests/visual-baseline/lock-golden.mjs --write",
-  "locked_at": "2026-12-22",
+  "locked_at": "2026-12-23",
   "artifacts": {
     "39-empty-bench.png": {
       "sha256": "40b924c2dd203d28083a06fcc2c982481bcc530d326e53270c912ff9b717d0e7",
@@ -130,6 +130,22 @@
       "bytes": 602909,
       "bitStable": false,
       "note": "电势尺标签修复后重拍；连跑感知距离 jitter（dhash=0/色相 0.0008）但字节差 87 B，哈希偶发不同，按抖动口径 bitStable=false"
+    },
+    "60-thermal-baths.png": {
+      "sha256": "6d0910730b2782457e35c75596a058e100211d506699afbcd2929b214c53da62",
+      "bytes": 657899
+    },
+    "61-drying-constant-weight.png": {
+      "sha256": "477a82bb3943782148523b6791962a2a39f1e0cd6a991e6ef21997928652015d",
+      "bytes": 629646
+    },
+    "62-muffle-decomposition.png": {
+      "sha256": "9bbea3c51f952708ab5fe355f02f40e791cf986922fb24013009cddea0283311",
+      "bytes": 517759
+    },
+    "63-apparatus-suite.png": {
+      "sha256": "920a8af5d9d98df003e0b18714cd81c23b9fb43e4116accab350068946028c7c",
+      "bytes": 474617
     }
   }
 }
