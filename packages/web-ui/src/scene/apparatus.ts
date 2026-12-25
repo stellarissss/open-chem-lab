@@ -42,6 +42,24 @@ export interface ApparatusCard extends ToolCard {
   bath_medium?: string;
   bath_color?: [number, number, number, number];
   liquid_top_frac?: number;
+  perforated_plate_height_frac?: number;
+  jaw_opening_mm?: number;
+  lid?: {
+    enabled?: boolean;
+    lid_mass_g?: number;
+    lid_height_mm?: number;
+    closed_gap_mm?: number;
+    ajar_gap_mm?: number;
+    open_gap_mm?: number;
+    ref_gap_mm?: number;
+    slide_mm?: number;
+  };
+  door?: {
+    enabled?: boolean;
+    opening_width_mm?: number;
+    opening_height_mm?: number;
+    closed_leak_frac?: number;
+  };
 }
 
 const IRON = "#4a4f52";
@@ -529,6 +547,10 @@ export class ApparatusObject extends ToolBase {
   private balanceDisplay: MeshBasicMaterial | null = null;
   private gelMat: MeshStandardMaterial | null = null;
   private bathEffects: { bubbles: Group; steam: Group; smoke: Group; flame: Group } | null = null;
+  /** 坩埚盖（三档连续缝隙）/ 干燥器磨口滑盖 */
+  private crucibleLid: Group | null = null;
+  private desiccatorLid: Group | null = null;
+  private desiccatorSlideMm = 165;
 
   constructor(id: string, apparatusId: string, card: ApparatusCard) {
     super(id, apparatusId);
@@ -772,11 +794,15 @@ export class ApparatusObject extends ToolBase {
       new MeshPhysicalMaterial({ color: new Color("#f6f2e2"), roughness: 0.08,
         transparent: true, opacity: 0.65 }));
     grease.rotation.x = Math.PI / 2; grease.position.y = bodyH + 2; g.add(grease);
-    // 磨口盖：圆顶 + 顶钮
+    // 磨口滑盖：圆顶 + 顶钮，可水平滑开（开合状态进入水汽分压与硅胶湿气账）
+    const lidGroup = new Group();
     const lid = new Mesh(new SphereGeometry(R * 0.96, 36, 16, 0, Math.PI * 2, 0, Math.PI * 0.45), glass);
-    lid.position.y = bodyH; lid.scale.y = (H - bodyH) / (R * 0.96); g.add(lid);
+    lid.position.y = bodyH; lid.scale.y = (H - bodyH) / (R * 0.96); lidGroup.add(lid);
     const knob = new Mesh(new CylinderGeometry(9, 12, 16, 16), glassMaterial({ tint: "#ddeae7", thickness: 5 }));
-    knob.position.y = H - 4; g.add(knob);
+    knob.position.y = H - 4; lidGroup.add(knob);
+    this.desiccatorLid = lidGroup;
+    this.desiccatorSlideMm = card.lid?.slide_mm ?? 165;
+    g.add(lidGroup);
     return g;
   }
 
@@ -1041,6 +1067,51 @@ export class ApparatusObject extends ToolBase {
     const ring = new Mesh(new TorusGeometry(R * 0.95, 0.55, 8, 48),
       coatedSurface({ kind: "enamel", color: "#4a7c9b", roughness: 0.18, metalness: 0.05, clearcoat: 0.9, normalScale: 0.02 }));
     ring.rotation.x = Math.PI / 2; ring.position.y = H - 5; g.add(ring);
+    // 同窑瓷盖：浅拱顶 + 圆钮，姿态由连续缝隙量驱动（闭 / 留缝 / 开）
+    const lidGroup = new Group();
+    const lidPts = [
+      new Vector2(0, 3.2), new Vector2(R * 0.45, 3.0), new Vector2(R * 0.86, 1.6),
+      new Vector2(R * 0.98, 0), new Vector2(R * 0.98, -1.6), new Vector2(R * 0.80, -1.6),
+      new Vector2(R * 0.40, 0.6), new Vector2(0, 0.8),
+    ];
+    lidGroup.add(new Mesh(new LatheGeometry(lidPts, 40), porcelain));
+    const knob = new Mesh(new CylinderGeometry(3, 4, 3.5, 14), porcelain);
+    knob.position.y = 4.6; lidGroup.add(knob);
+    lidGroup.position.y = H - 0.4;
+    this.crucibleLid = lidGroup;
+    g.add(lidGroup);
+    return g;
+  }
+
+  /** 019 坩埚钳：280 mm 不锈钢交叉双柄 + 铆钉 + 弯爪 + 滚花防滑握套。 */
+  private buildCrucibleTongs(card: ApparatusCard): Group {
+    const g = new Group();
+    const L = card.width_mm ?? 280;
+    const steel = surfaceMaterial({ kind: "brushed-steel", color: "#aeb6bb", roughness: 0.28, metalness: 0.90 });
+    const grip = surfaceMaterial({ kind: "rubber", color: "#4b4b48", roughness: 0.78, metalness: 0.02,
+      detail: "knurl", normalScale: 0.10 });
+    const arm = (sign: number) => {
+      const curve = new CatmullRomCurve3([
+        new Vector3(-L * 0.48, 9, sign * 4),
+        new Vector3(-L * 0.18, 11, sign * 2.5),
+        new Vector3(0, 7, 0),
+        new Vector3(L * 0.30, 13, -sign * 2),
+        new Vector3(L * 0.44, 16, -sign * 8),
+        new Vector3(L * 0.49, 11, -sign * 12),
+      ]);
+      g.add(new Mesh(new TubeGeometry(curve, 40, 2.2, 10, false), steel));
+      // 滚花橡胶握套
+      const sleeve = new CatmullRomCurve3([
+        new Vector3(-L * 0.47, 9, sign * 4),
+        new Vector3(-L * 0.34, 10, sign * 3.4),
+        new Vector3(-L * 0.22, 11, sign * 2.8),
+      ]);
+      g.add(new Mesh(new TubeGeometry(sleeve, 14, 3.1, 10, false), grip));
+    };
+    arm(1); arm(-1);
+    const rivet = new Mesh(new CylinderGeometry(3.4, 3.4, 5, 14),
+      surfaceMaterial({ kind: "turned-metal", color: "#8e989d", roughness: 0.22, metalness: 0.92 }));
+    rivet.rotation.x = Math.PI / 2; rivet.position.set(0, 7, 0); g.add(rivet);
     return g;
   }
 
@@ -1223,6 +1294,7 @@ export class ApparatusObject extends ToolBase {
       case "muffle_furnace": return this.buildMuffleFurnace(card);
       case "bath": return this.buildBath(card);
       case "crucible": return this.buildCrucible(card);
+      case "crucible_tongs": return this.buildCrucibleTongs(card);
       default: return new Group();
     }
   }
@@ -1351,6 +1423,24 @@ export class ApparatusObject extends ToolBase {
     old?.dispose();
   }
 
+  /** 坩埚盖三档连续缝隙：闭 / 留缝 / 开，几何姿态与气体交换账同源。 */
+  setCrucibleLidGap(gapMm: number): void {
+    if (!this.crucibleLid) return;
+    const R = (this.card.width_mm ?? 40) / 2;
+    const H = this.card.height_mm ?? 35;
+    const gap = Math.max(0, gapMm);
+    const x = gap >= 30 ? R * 1.55 : gap * 0.9;
+    const y = gap >= 30 ? 2 : H - 0.4 + gap * 0.15;
+    this.crucibleLid.position.set(x, y, 0);
+    this.crucibleLid.rotation.z = gap >= 30 ? -0.08 : 0;
+  }
+
+  /** 干燥器磨口滑盖开合：水平滑开，开合状态进入水汽分压与硅胶湿气账。 */
+  setDesiccatorLidOpen(open: boolean): void {
+    if (!this.desiccatorLid) return;
+    this.desiccatorLid.position.x = open ? this.desiccatorSlideMm : 0;
+  }
+
   /** 019 炉门开合（铰链在左侧）：开门取坩埚，炉膛纵深与耐火砖可见。 */
   setFurnaceDoorOpen(open: boolean): void {
     if (!this.furnaceDoor) return;
@@ -1444,7 +1534,7 @@ export const APPARATUS_TYPES = new Set([
   "stopper", "glass_tube", "rubber_tubing", "pneumatic_trough", "glass_plate",
   "soap_bottle", "cleaning_cloth",
   "clay_triangle", "desiccator", "analytical_balance", "muffle_furnace",
-  "bath", "crucible",
+  "bath", "crucible", "crucible_tongs",
 ]);
 
 export function isApparatusType(type: string | undefined): boolean {

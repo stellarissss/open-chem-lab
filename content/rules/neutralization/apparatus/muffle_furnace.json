@@ -16,7 +16,13 @@
     "empty_mass_g": 18000,
     "material": "cast_iron",
     "thermal_shock_limit_K": 600,
-    "notes": "实验室箱式马弗炉（最高 1200 ℃、有效炉膛 2 L）；用于 CaCO₃ 高温灼烧分解（p_CO2=1 atm 平衡分解温度 898–910 ℃）与恒重炽灼；炉门敞开散热，炉膛温度由功率与散热能量守恒派生"
+    "door": {
+      "enabled": true,
+      "opening_width_mm": 150,
+      "opening_height_mm": 130,
+      "closed_leak_frac": 0.02
+    },
+    "notes": "实验室箱式马弗炉（最高 1200 ℃、有效炉膛 2 L）；用于 CaCO₃ 高温灼烧分解（p_CO2=1 atm 平衡分解温度 898–910 ℃）与恒重炽灼；铰链炉门开合进入能量账，装取时开门、灼烧时关门保温，开门时炉口按空腔发射率辐射与对流散热，炉膛温度由功率与散热能量守恒派生"
   },
   "heating": {
     "power_W": 2000,
@@ -66,5 +72,5 @@
     "date": "2026-12-23",
     "ai_crosscheck": "019 器材规格与物性按多权威源交叉签核，驱动程序化几何与通用热账"
   },
-  "rule_revision": 1
+  "rule_revision": 2
 }

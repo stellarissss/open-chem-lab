@@ -61,6 +61,14 @@ export interface ThermalBathConstants {
   stefan_boltzmann_W_per_m2K4?: { value: number };
   bath_surface_emissivity?: { value: number };
   oil_flame_heat_to_bath_fraction?: { value: number };
+  air_co2_partial_pressure_atm?: { value: number };
+  calcium_oxide_hydration_log10_p_eq?: { A: number; B: number; C: number };
+  co2_air_diffusivity_m2_s?: { value: number };
+  furnace_cavity_emissivity?: { value: number };
+  dropper_rinse_residual_mL?: { value: number };
+  surface_tension_water_N_m?: { value: number };
+  weber_splash_crit?: { value: number };
+  glass_rod_guide_velocity_factor?: { value: number };
   air_density_kg_per_m3?: { value: number };
   air_viscosity_Pa_s?: { value: number };
   air_cp_J_per_kgK?: { value: number };
@@ -395,6 +403,174 @@ export function constantWeightReached(weighings_g: readonly number[], threshold_
   const prev = weighings_g[weighings_g.length - 2];
   if (last === undefined || prev === undefined || !Number.isFinite(last) || !Number.isFinite(prev)) return false;
   return Math.abs(last - prev) * 1000 < threshold_mg;
+}
+
+/* ── 盖缝气体交换 / 灼烧产物回吸 / 倾倒飞溅（全部由几何 + 事实层常数连续派生） ── */
+
+export type LidState = "open" | "ajar" | "closed";
+
+export interface LidGeometry {
+  closed_gap_mm?: number;
+  ajar_gap_mm?: number;
+  open_gap_mm?: number;
+  ref_gap_mm?: number;
+}
+
+/** 三档操作姿态 → 连续盖缝宽度 mm（姿态离散，物理量连续）。 */
+export function lidGapMmOf(state: LidState, lid: LidGeometry | undefined): number {
+  const gap = state === "closed"
+    ? (lid?.closed_gap_mm ?? 0.2)
+    : state === "ajar"
+      ? (lid?.ajar_gap_mm ?? 2.0)
+      : (lid?.open_gap_mm ?? 40.0);
+  return Math.max(0, gap);
+}
+
+/**
+ * 盖缝气体交换系数（0..1）：环缝面积 / (敞口面积 + 参考环缝面积)。
+ * 瓷盖非磨口，闭合仍留 0.2 mm 配合缝；留缝与敞开均按同一几何连续计算，
+ * 不给三档各写一套速率常数。
+ */
+export function lidExchangeFractionOf(
+  gap_mm: number, radius_mm: number, ref_gap_mm = 10,
+): number {
+  if (gap_mm <= 0 || radius_mm <= 0) return 0;
+  const rim = 2 * Math.PI * radius_mm * Math.min(gap_mm, ref_gap_mm * 4);
+  const full = Math.PI * radius_mm * radius_mm + 2 * Math.PI * radius_mm * ref_gap_mm;
+  return Math.max(0, Math.min(1, rim / full));
+}
+
+export interface CaoReabsorptionArgs {
+  /** 当前可回吸的 CaO 质量 g（物料账硬边界）。 */
+  cao_mass_g: number;
+  temperature_K: number;
+  /** 盖缝宽度 mm（由 lidGapMmOf 派生）。 */
+  gap_mm: number;
+  /** 坩埚口半径 mm（几何派生交换面积）。 */
+  radius_mm: number;
+  /** 环境水汽分压 kPa（敞口取 RH 派生，干燥器由湿气账派生）。 */
+  ambient_vapor_pressure_kPa: number;
+  /** 环境 CO₂ 分压 atm（事实层 air_co2_partial_pressure_atm）。 */
+  ambient_co2_atm?: number;
+  /** CaCO₃ 平衡分解压关联式（同一平衡常数驱动逆反应碳酸化）。 */
+  calcium_carbonate_log10_p_eq: { A: number; B: number; C: number };
+  dt_s: number;
+  constants: ThermalBathConstants;
+}
+
+export interface CaoReabsorptionResult {
+  /** 吸水生成 Ca(OH)₂ 消耗的 H₂O 质量 g。 */
+  hydration_water_g: number;
+  /** 吸 CO₂ 生成 CaCO₃ 消耗的 CO₂ 质量 g。 */
+  carbonation_co2_g: number;
+  /** 消耗 CaO 质量 g（≤ cao_mass_g）。 */
+  cao_consumed_g: number;
+  /** 生成 Ca(OH)₂ 质量 g（= 消耗 CaO + 吸收 H₂O）。 */
+  hydroxide_g: number;
+  /** 生成 CaCO₃ 质量 g（= 消耗 CaO + 吸收 CO₂）。 */
+  carbonate_g: number;
+  /** 盖缝气体交换系数。 */
+  exchange_fraction: number;
+}
+
+const M_CAO_G_PER_MOL = 56.077;
+const M_H2O_G_PER_MOL = 18.01528;
+const M_CO2_G_PER_MOL = 44.009;
+// 产物摩尔质量严格由反应物相加，保证浮点意义下的质量守恒
+const M_CAOH2_G_PER_MOL = M_CAO_G_PER_MOL + M_H2O_G_PER_MOL;
+const M_CACO3_G_PER_MOL = M_CAO_G_PER_MOL + M_CO2_G_PER_MOL;
+
+/**
+ * CaO 敞口/留缝回吸（CaO+H₂O→Ca(OH)₂、CaO+CO₂→CaCO₃）：
+ * 摩尔通量 ṅ = D·A_gap·Δp/(R·T·L)，Δp 由环境分压与各自签核平衡压之差给出；
+ * A_gap 由盖缝宽度连续派生，物料账硬上限为当前 CaO 质量。
+ * 同一个 CaCO₃ 平衡分解压同时驱动 019 高温分解与其逆过程常温碳酸化。
+ */
+export function caoReabsorptionStep(args: CaoReabsorptionArgs): CaoReabsorptionResult {
+  const empty: CaoReabsorptionResult = {
+    hydration_water_g: 0, carbonation_co2_g: 0, cao_consumed_g: 0,
+    hydroxide_g: 0, carbonate_g: 0,
+    exchange_fraction: lidExchangeFractionOf(args.gap_mm, args.radius_mm, 10),
+  };
+  if (args.dt_s <= 0 || args.cao_mass_g <= 0 || args.temperature_K <= 0 || args.radius_mm <= 0) return empty;
+  const c = args.constants;
+  const refGap = 10;
+  const f = lidExchangeFractionOf(args.gap_mm, args.radius_mm, refGap);
+  if (f <= 0) return { ...empty, exchange_fraction: 0 };
+  const radiusM = args.radius_mm / 1000;
+  const areaM2 = f * Math.PI * radiusM * radiusM;
+  const lengthM = Math.max(0.005, radiusM);
+  const denom = GAS_CONSTANT_J_PER_MOLK * args.temperature_K * lengthM;
+
+  // 水合：Ca(OH)₂ ⇌ CaO + H₂O(g) 的平衡水汽压
+  const hyd = c.calcium_oxide_hydration_log10_p_eq;
+  let nHydMol = 0;
+  if (hyd) {
+    const pEqKPa = 10 ** (hyd.A - hyd.B / args.temperature_K + hyd.C) * STANDARD_ATMOSPHERE_KPA;
+    const dPPa = (args.ambient_vapor_pressure_kPa - pEqKPa) * 1000;
+    if (dPPa > 0) {
+      const dH2O = c.water_vapor_diffusivity_m2_s.value;
+      nHydMol = Math.max(0, dH2O * areaM2 * dPPa / denom * args.dt_s);
+    }
+  }
+  // 碳酸化：CaCO₃ ⇌ CaO + CO₂(g) 的逆反应
+  const pEqCo2Atm = decompositionEquilibriumPressureAtm(args.temperature_K,
+    { log10_p_eq: args.calcium_carbonate_log10_p_eq });
+  const pAmbCo2Atm = args.ambient_co2_atm ?? c.air_co2_partial_pressure_atm?.value ?? AMBIENT_CO2_PARTIAL_PRESSURE_ATM;
+  let nCarbMol = 0;
+  if (c.co2_air_diffusivity_m2_s) {
+    const dPPa = (pAmbCo2Atm - pEqCo2Atm) * STANDARD_ATMOSPHERE_KPA * 1000;
+    if (dPPa > 0) {
+      nCarbMol = Math.max(0, c.co2_air_diffusivity_m2_s.value * areaM2 * dPPa / denom * args.dt_s);
+    }
+  }
+  // CaO 池共享，先满足水合再碳酸化；硬边界保证质量守恒
+  const caoMol = args.cao_mass_g / M_CAO_G_PER_MOL;
+  const nH = Math.min(nHydMol, caoMol);
+  const nC = Math.min(nCarbMol, Math.max(0, caoMol - nH));
+  return {
+    hydration_water_g: nH * M_H2O_G_PER_MOL,
+    carbonation_co2_g: nC * M_CO2_G_PER_MOL,
+    cao_consumed_g: (nH + nC) * M_CAO_G_PER_MOL,
+    hydroxide_g: nH * M_CAOH2_G_PER_MOL,
+    carbonate_g: nC * M_CACO3_G_PER_MOL,
+    exchange_fraction: f,
+  };
+}
+
+export interface PourSplashArgs {
+  /** 本拍倾倒体积流率 mL/s（由 integratePour 的倾角积分给出）。 */
+  flow_mL_s: number;
+  /** 出流口内径 mm（由几何派生）。 */
+  mouth_diameter_mm: number;
+  /** 是否经玻璃棒引流。 */
+  guided_by_rod: boolean;
+  /** 液体密度 g/mL。 */
+  density_g_ml: number;
+  constants: ThermalBathConstants;
+}
+
+/**
+ * 倾倒飞溅比例：We = ρv²d/σ 超过签核临界 Weber 数即发生射流破碎，
+ * 超出量连续映射为飞溅比例；玻璃棒引流以沿棒膜流速度折减 v，从而抑制飞溅。
+ * 飞溅体积从目标转入台面液渍，不凭空消失。
+ */
+export function pourSplashFractionOf(args: PourSplashArgs): number {
+  if (args.flow_mL_s <= 0 || args.mouth_diameter_mm <= 0 || args.density_g_ml <= 0) return 0;
+  const dM = args.mouth_diameter_mm / 1000;
+  const areaM2 = Math.PI * (dM / 2) ** 2;
+  const qM3S = args.flow_mL_s * 1e-6;
+  const vFree = qM3S / areaM2;
+  const guide = args.guided_by_rod
+    ? (args.constants.glass_rod_guide_velocity_factor?.value ?? 0.35)
+    : 1;
+  const v = vFree * guide;
+  const sigma = args.constants.surface_tension_water_N_m?.value ?? 0.072;
+  const weCrit = args.constants.weber_splash_crit?.value ?? 8;
+  const we = (args.density_g_ml * 1000) * v * v * dM / sigma;
+  if (we <= weCrit) return 0;
+  // 超出临界 Weber 数后连续增长，上限 0.35（大部分液体仍进入目标，极端猛倒才大面积洒出）
+  return Math.min(0.35, 0.35 * (1 - Math.exp(-(we - weCrit) / (weCrit * 3))));
 }
 
 export interface BathSelfArgs {

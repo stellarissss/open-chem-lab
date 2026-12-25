@@ -3,8 +3,8 @@
   "scope": "39–63（取用层与交互态 39–46 + 续跑规格新增 47–52 + 018 滤饼两态与液液分层 53–55 + 017 氧化还原电对 56–59 + 019 通用热浴/干燥恒重/灼烧分解/新器材套件 60–63；共 25 张，由各自 capture-*.mjs 真实链路产出）",
   "artifacts": {
     "39-empty-bench.png": {
-      "sha256": "6b21da345f2a871a3daaea5edbbaa7ba127ae4727f10acb31fc5888aa958f36c",
-      "bytes": 693309,
+      "sha256": "9ab775d22affb4a02d7d240596821b5e9ea1c939f9f615afa0a48899328b241b",
+      "bytes": 693393,
       "dhash": 9490669514118441675,
       "color": {
         "hue": [
@@ -21,16 +21,16 @@
           0.0,
           0.0
         ],
-        "lum": 195.87,
-        "sat": 0.08196,
-        "edge": 0.10159,
+        "lum": 195.86,
+        "sat": 0.08198,
+        "edge": 0.10175,
         "samples": 6300
       },
       "bitStable": true
     },
     "40-cab-apparatus.png": {
-      "sha256": "a9844282f1cc528cb22f41169176233c9031a4ba06d0235a7247f267d5834486",
-      "bytes": 448892,
+      "sha256": "5acfba04fcf34792987d54ba9aa6dc995fb1a7c8e7e4406317904efe15bdb286",
+      "bytes": 449067,
       "dhash": 9490669514115777541,
       "color": {
         "hue": [
@@ -47,16 +47,16 @@
           0.0,
           0.0
         ],
-        "lum": 213.79,
-        "sat": 0.06227,
-        "edge": 0.12794,
+        "lum": 213.78,
+        "sat": 0.06229,
+        "edge": 0.1281,
         "samples": 6300
       },
       "bitStable": true
     },
     "41-cab-reagents.png": {
-      "sha256": "abbe37343ad4658d2eb10bd1c41fa4d5dc3e28464c032083869c2a1dad7eea4a",
-      "bytes": 444297,
+      "sha256": "c02ee5313f9909d2ced9ab05ba8ef14417ab299e83bb932a9eaa41cff7551fee",
+      "bytes": 444388,
       "dhash": 9490669514115777026,
       "color": {
         "hue": [
@@ -73,16 +73,16 @@
           0.0,
           0.0
         ],
-        "lum": 212.11,
-        "sat": 0.06187,
-        "edge": 0.13921,
+        "lum": 212.1,
+        "sat": 0.06188,
+        "edge": 0.13937,
         "samples": 6300
       },
       "bitStable": true
     },
     "42-favorite-shelf.png": {
-      "sha256": "ddd2f417959ea204a91f1f3082c4938d2e25ba0d52944220ef52d468343a048e",
-      "bytes": 513274,
+      "sha256": "fcbeb85d2c80b08f311ce12eb9cedfec070511f566c287eee06da1134332e5ec",
+      "bytes": 513351,
       "dhash": 586038190714586373,
       "color": {
         "hue": [
@@ -99,16 +99,16 @@
           0.0,
           0.0
         ],
-        "lum": 192.71,
-        "sat": 0.10571,
-        "edge": 0.18508,
+        "lum": 192.7,
+        "sat": 0.10573,
+        "edge": 0.18524,
         "samples": 6300
       },
       "bitStable": true
     },
     "43-selected.png": {
-      "sha256": "4657c4ac26dc2d09370c37b9636df844d9c2a201f5c829258299f656ff582d6d",
-      "bytes": 551987,
+      "sha256": "dfa7b556beeeb1da713ccd40dfb8033a1a74b5a1f813a18d1c2000da037147b3",
+      "bytes": 552054,
       "dhash": 19502321756096085,
       "color": {
         "hue": [
@@ -125,21 +125,21 @@
           0.0,
           0.0
         ],
-        "lum": 194.72,
-        "sat": 0.06749,
-        "edge": 0.04937,
+        "lum": 194.71,
+        "sat": 0.0675,
+        "edge": 0.04952,
         "samples": 6300
       },
       "bitStable": true
     },
     "44-tipped.png": {
-      "sha256": "b074f0adea6e9cb1ecfbf537b93c2431a27ab1954d5b242f50d3e1e04cd9198c",
-      "bytes": 662513,
+      "sha256": "35c9ce6bfcd4f383f7633d6f049a558efd4775a50c40da6b55999ace94ad28be",
+      "bytes": 661792,
       "dhash": 9676014324569420,
       "color": {
         "hue": [
-          0.01467,
-          0.98468,
+          0.01468,
+          0.98467,
           0.0,
           0.0,
           0.0,
@@ -151,16 +151,16 @@
           0.0,
           0.0
         ],
-        "lum": 192.0,
-        "sat": 0.07739,
-        "edge": 0.06619,
+        "lum": 192.01,
+        "sat": 0.07743,
+        "edge": 0.06635,
         "samples": 6300
       },
       "bitStable": false
     },
     "45-collision.png": {
-      "sha256": "d33c989bff47f94a251f17540576f7926ee5626ed9d85fc72d91fb36dbbd1781",
-      "bytes": 671075,
+      "sha256": "41e04a0920b81e6dcc2946875397675a26f11587d56ee45f98f10d422a72a581",
+      "bytes": 671291,
       "dhash": 1763754972096085,
       "color": {
         "hue": [
@@ -178,23 +178,23 @@
           0.0
         ],
         "lum": 193.2,
-        "sat": 0.07082,
-        "edge": 0.06333,
+        "sat": 0.07084,
+        "edge": 0.06302,
         "samples": 6300
       },
       "bitStable": false
     },
     "46-readings.png": {
-      "sha256": "a4a6748d5b01ddccf93e77fb9fc4d46568367dc9e891f5533e588007e4397098",
-      "bytes": 620930,
+      "sha256": "af5cbafbeae2689a18f60bcde7d73b0bcf611bfd2d27061485a4b87dff7adfd9",
+      "bytes": 621020,
       "dhash": 4661600003718200073,
       "color": {
         "hue": [
           0.00616,
-          0.98876,
+          0.98912,
           0.0,
           0.0,
-          0.00072,
+          0.00036,
           0.00326,
           0.00109,
           0.0,
@@ -203,16 +203,16 @@
           0.0,
           0.0
         ],
-        "lum": 189.4,
+        "lum": 189.39,
         "sat": 0.08589,
-        "edge": 0.15238,
+        "edge": 0.15254,
         "samples": 6300
       },
       "bitStable": true
     },
     "47-material-baseline.png": {
-      "sha256": "6b21da345f2a871a3daaea5edbbaa7ba127ae4727f10acb31fc5888aa958f36c",
-      "bytes": 693309,
+      "sha256": "9ab775d22affb4a02d7d240596821b5e9ea1c939f9f615afa0a48899328b241b",
+      "bytes": 693393,
       "dhash": 9490669514118441675,
       "color": {
         "hue": [
@@ -229,16 +229,16 @@
           0.0,
           0.0
         ],
-        "lum": 195.87,
-        "sat": 0.08196,
-        "edge": 0.10159,
+        "lum": 195.86,
+        "sat": 0.08198,
+        "edge": 0.10175,
         "samples": 6300
       },
       "bitStable": true
     },
     "48-selected-default-zoom.png": {
-      "sha256": "606f8b606359ff31e193ddef19bb2a5366dddf5dab884594eabefc5194229798",
-      "bytes": 708325,
+      "sha256": "e5d9e471c26f2abefc59ec1ee5190aae2040a196e2c6787779dbabaeb8a1ef7e",
+      "bytes": 708415,
       "dhash": 9490669514118441675,
       "color": {
         "hue": [
@@ -255,16 +255,16 @@
           0.0,
           0.0
         ],
-        "lum": 195.36,
-        "sat": 0.08279,
-        "edge": 0.10857,
+        "lum": 195.35,
+        "sat": 0.0828,
+        "edge": 0.10873,
         "samples": 6300
       },
       "bitStable": true
     },
     "49-glass-contrast.png": {
-      "sha256": "a62ab8a1ff6e92891d40ee9ff46ef73c55423b56677b9d006523cb486d6d0d32",
-      "bytes": 604337,
+      "sha256": "5287a3d2238ca30adea25ec515bf7b44f483ddbdec4866377e0f82890ac64b89",
+      "bytes": 604402,
       "dhash": 4802810279987882,
       "color": {
         "hue": [
@@ -282,15 +282,15 @@
           0.0
         ],
         "lum": 195.17,
-        "sat": 0.06611,
-        "edge": 0.07397,
+        "sat": 0.06613,
+        "edge": 0.07413,
         "samples": 6300
       },
       "bitStable": true
     },
     "50-hud-clean.png": {
-      "sha256": "6b21da345f2a871a3daaea5edbbaa7ba127ae4727f10acb31fc5888aa958f36c",
-      "bytes": 693309,
+      "sha256": "9ab775d22affb4a02d7d240596821b5e9ea1c939f9f615afa0a48899328b241b",
+      "bytes": 693393,
       "dhash": 9490669514118441675,
       "color": {
         "hue": [
@@ -307,16 +307,16 @@
           0.0,
           0.0
         ],
-        "lum": 195.87,
-        "sat": 0.08196,
-        "edge": 0.10159,
+        "lum": 195.86,
+        "sat": 0.08198,
+        "edge": 0.10175,
         "samples": 6300
       },
       "bitStable": true
     },
     "51-thumb-recognizable.png": {
-      "sha256": "f89ea5fc4ab68cef9b6653d1340b7ad48f432f4a0eaef0f27e9605be013b9c9a",
-      "bytes": 435838,
+      "sha256": "b6ea33f981d3a4928ab02eb79bf62e1a406933056476b1193325ce1366c912c3",
+      "bytes": 435942,
       "dhash": 9490669514115777665,
       "color": {
         "hue": [
@@ -333,16 +333,16 @@
           0.0,
           0.0
         ],
-        "lum": 213.74,
-        "sat": 0.06347,
-        "edge": 0.12175,
+        "lum": 213.73,
+        "sat": 0.06348,
+        "edge": 0.1219,
         "samples": 6300
       },
       "bitStable": true
     },
     "52-shelf-variety.png": {
-      "sha256": "283c581c4912d95d9136d364b8aaeb8d874feeaae41ae669cbb79c93f674ddac",
-      "bytes": 514853,
+      "sha256": "6fed16e174235b5fc4e581aba89a689ec8065d3a6399e9d55d9c0fc3e04f0cb0",
+      "bytes": 514924,
       "dhash": 586038190714586373,
       "color": {
         "hue": [
@@ -359,9 +359,9 @@
           0.0,
           0.0
         ],
-        "lum": 192.81,
-        "sat": 0.10481,
-        "edge": 0.18492,
+        "lum": 192.8,
+        "sat": 0.10482,
+        "edge": 0.18508,
         "samples": 6300
       },
       "bitStable": true
@@ -549,8 +549,8 @@
       "bitStable": false
     },
     "60-thermal-baths.png": {
-      "sha256": "4afdc7283f825cb93d690526d22fb924a6aad7bebae5169b652c4a39e39d61b4",
-      "bytes": 792682,
+      "sha256": "10ab0f25defc8a9c1b9b8b9dac7df9fe6d135170872150d4477edc5df74a5add",
+      "bytes": 792673,
       "dhash": 620124851636675849,
       "color": {
         "hue": [
@@ -567,9 +567,9 @@
           0.0,
           0.0
         ],
-        "lum": 181.27,
-        "sat": 0.10006,
-        "edge": 0.16381,
+        "lum": 181.28,
+        "sat": 0.10004,
+        "edge": 0.16397,
         "samples": 6300
       },
       "bitStable": true
@@ -627,27 +627,27 @@
       "bitStable": true
     },
     "63-apparatus-suite.png": {
-      "sha256": "8e05014266eacfc4a50c76a1151f7d7ce49d36bc243702929625eee9744955db",
-      "bytes": 659717,
+      "sha256": "876d27bfcdd1f9cb7937c69cc0b298ab3acb0694985b49d752276d277dc3e22f",
+      "bytes": 662561,
       "dhash": 9418914186343591124,
       "color": {
         "hue": [
-          0.01065,
-          0.9818,
+          0.01066,
+          0.98179,
           0.0,
           0.00044,
           0.0,
           0.00311,
-          0.00399,
+          0.004,
           0.0,
           0.0,
           0.0,
           0.0,
           0.0
         ],
-        "lum": 186.24,
+        "lum": 186.21,
         "sat": 0.0894,
-        "edge": 0.15444,
+        "edge": 0.1546,
         "samples": 6300
       },
       "bitStable": true

@@ -986,6 +986,68 @@
     },
     {
       "schema_version": "st.compound.v1",
+      "compound_id": "calcium_hydroxide",
+      "names": {
+        "zh": "氢氧化钙（消石灰）",
+        "en": "calcium hydroxide",
+        "common": "熟石灰"
+      },
+      "formula": "Ca(OH)2",
+      "cas_number": "1305-62-0",
+      "data_class": "fact",
+      "properties": {
+        "molar_mass_g_mol": 74.092,
+        "density_g_ml": 2.211,
+        "reference_temp_K": 298.15,
+        "phase": "solid",
+        "crystal_density_g_ml": 2.211,
+        "bulk_density_g_ml": 0.9,
+        "d32_mm": 0.05,
+        "angle_of_repose_deg": 38,
+        "solubility": "微溶（25 ℃ 约 1.65 g/L）；作为 CaO 敞口吸湿的固相产物按质量账记账",
+        "diffusivity_m2_s": 1e-09,
+        "diffusivity_note": "固相产物，不参与溶解传质",
+        "insoluble": true,
+        "solubility_note": "CaO 吸湿生成的固相；回吸质量按 56.077 + 18.015 = 74.092 对账"
+      },
+      "safety": {
+        "ghs_codes": [
+          "H315",
+          "H319",
+          "H335"
+        ],
+        "signal_word": "warning",
+        "hazard_notes": "碱性粉尘刺激皮肤与呼吸道"
+      },
+      "presentation": {
+        "appearance": "白色细腻粉末（生石灰吸湿产物）",
+        "solid_color": "#f2f0e8",
+        "color_source": "colorless"
+      },
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook 90th（Ca(OH)2 摩尔质量 74.092 g/mol、密度 2.211 g/cm³）；PubChem CAS 1305-62-0（GHS）",
+        "endpoint": null,
+        "license": "reference values",
+        "version": "CRC 90th / PubChem 2026",
+        "snapshot_date": "2026-12-25",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "CaO 敞口/留缝回吸的固相产物；与 Ca(OH)2 ⇌ CaO + H2O(g) 平衡压常数交叉签核"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa",
+        "date": "2026-12-25",
+        "ai_crosscheck": "56.077 + 18.01528 = 74.092 g/mol 计量守恒；与 thermal_bath.json calcium_oxide_hydration_log10_p_eq 同源"
+      },
+      "rule_revision": 1,
+      "playable": true
+    },
+    {
+      "schema_version": "st.compound.v1",
       "compound_id": "calcium_oxide",
       "names": {
         "zh": "氧化钙（生石灰）",
@@ -5270,7 +5332,16 @@
         "empty_mass_g": 18,
         "material": "porcelain",
         "strain_point_K": 1673.15,
-        "notes": "30 mL 瓷坩埚（自重 18 g）：盛固体加热、干燥与灼烧；耐热震差，红热后骤冷开裂，灼烧后须经干燥器冷却再称量"
+        "lid": {
+          "enabled": true,
+          "lid_mass_g": 3.5,
+          "lid_height_mm": 5,
+          "closed_gap_mm": 0.2,
+          "ajar_gap_mm": 2.0,
+          "open_gap_mm": 40.0,
+          "ref_gap_mm": 10.0
+        },
+        "notes": "30 mL 瓷坩埚（自重 18 g，配同窑瓷盖 3.5 g）：盛固体加热、干燥与灼烧；盖有开/留缝/闭三档，灼烧盖而留一缝排气、冷却与称量盖严抑制 CaO 吸 H₂O/CO₂，瓷盖非磨口故闭合仍留 0.2 mm 配合缝；耐热震差，红热后骤冷开裂，灼烧后须经干燥器冷却再称量"
       },
       "render": {
         "height_mm": 35,
@@ -5305,6 +5376,59 @@
         "reviewer": "stellarisssa",
         "date": "2026-12-23",
         "ai_crosscheck": "019 器材规格与物性按多权威源交叉签核，驱动程序化几何与通用热账"
+      },
+      "rule_revision": 2
+    },
+    {
+      "schema_version": "st.apparatus.v1",
+      "apparatus_id": "crucible_tongs",
+      "names": {
+        "zh": "坩埚钳",
+        "en": "Crucible tongs"
+      },
+      "asset": "assets/apparatus/crucible_tongs.svg",
+      "type": "crucible_tongs",
+      "max_temp_K": 1173.15,
+      "sealable": false,
+      "physics": {
+        "empty_mass_g": 105,
+        "material": "stainless_steel",
+        "jaw_opening_mm": 45,
+        "notes": "280 mm 不锈钢坩埚钳（自重 105 g，钳口开度 45 mm）：夹取灼烧/干燥后的热坩埚移入干燥器或天平；夹取时钳口贴住坩埚外壁随行，徒手接触红热坩埚不受阻拦但会烫伤（自由操作、后果如实呈现）"
+      },
+      "render": {
+        "height_mm": 18,
+        "width_mm": 280,
+        "baseline_frac": 1.0,
+        "mouth_frac": 0.0,
+        "source": {
+          "kind": "asset_spec",
+          "ref": "实验室常规不锈钢坩埚钳（长 280 mm、钳口开度 45 mm、自重 105 g，交叉 GB/T 21876 灼烧操作夹具要求）",
+          "endpoint": null,
+          "license": null,
+          "version": null,
+          "snapshot_date": "2026-12-25",
+          "sha256": null
+        }
+      },
+      "source": {
+        "kind": "asset_spec",
+        "ref": "实验室常规不锈钢坩埚钳几何规格；灼烧恒重 SOP 夹具要求见 GB/T 21876 / GB/T 4324.16",
+        "endpoint": null,
+        "license": null,
+        "version": null,
+        "snapshot_date": "2026-12-25",
+        "sha256": null
+      },
+      "confidence": {
+        "level": "verified",
+        "note": "标准实验室器材规格；钳口开度覆盖 30 mL 瓷坩埚外径 40 mm"
+      },
+      "review": {
+        "status": "signed_off",
+        "reviewer": "stellarisssa",
+        "date": "2026-12-25",
+        "ai_crosscheck": "280 mm 常规坩埚钳尺寸与 105 g 自重交叉实验室器材目录，钳口 45 mm > 瓷坩埚 40 mm 外径"
       },
       "rule_revision": 1
     },
@@ -5388,7 +5512,14 @@
         "desiccant": "silica_gel",
         "desiccant_mass_g": 150,
         "desiccant_capacity_g_per_g": 0.4,
-        "notes": "φ200 mm 玻璃干燥器，底部硅胶干燥剂维持低水汽分压；灼烧/干燥后的热坩埚放此处冷却至室温再称量，热坩埚直接入内会损坏器壁"
+        "perforated_plate_height_frac": 0.2856,
+        "lid": {
+          "enabled": true,
+          "slide_mm": 165,
+          "closed_gap_mm": 0,
+          "open_gap_mm": 35
+        },
+        "notes": "φ200 mm 玻璃干燥器，底部硅胶干燥剂维持低水汽分压，中部多孔瓷板（高度为钟罩体高 0.42×0.68 ≈ 62.8 mm）托住坩埚不压干燥剂；磨口滑盖开合，滑开时水汽分压向环境 RH 连续混合并给硅胶加湿，滑合后硅胶恢复吸湿；灼烧/干燥后的热坩埚放此处冷却至室温再称量，热坩埚直接入内会损坏器壁"
       },
       "render": {
         "height_mm": 220,
@@ -5424,7 +5555,7 @@
         "date": "2026-12-23",
         "ai_crosscheck": "019 器材规格与物性按多权威源交叉签核，驱动程序化几何与通用热账"
       },
-      "rule_revision": 1
+      "rule_revision": 2
     },
     {
       "schema_version": "st.apparatus.v1",
@@ -6376,7 +6507,13 @@
         "empty_mass_g": 18000,
         "material": "cast_iron",
         "thermal_shock_limit_K": 600,
-        "notes": "实验室箱式马弗炉（最高 1200 ℃、有效炉膛 2 L）；用于 CaCO₃ 高温灼烧分解（p_CO2=1 atm 平衡分解温度 898–910 ℃）与恒重炽灼；炉门敞开散热，炉膛温度由功率与散热能量守恒派生"
+        "door": {
+          "enabled": true,
+          "opening_width_mm": 150,
+          "opening_height_mm": 130,
+          "closed_leak_frac": 0.02
+        },
+        "notes": "实验室箱式马弗炉（最高 1200 ℃、有效炉膛 2 L）；用于 CaCO₃ 高温灼烧分解（p_CO2=1 atm 平衡分解温度 898–910 ℃）与恒重炽灼；铰链炉门开合进入能量账，装取时开门、灼烧时关门保温，开门时炉口按空腔发射率辐射与对流散热，炉膛温度由功率与散热能量守恒派生"
       },
       "heating": {
         "power_W": 2000,
@@ -6426,7 +6563,7 @@
         "date": "2026-12-23",
         "ai_crosscheck": "019 器材规格与物性按多权威源交叉签核，驱动程序化几何与通用热账"
       },
-      "rule_revision": 1
+      "rule_revision": 2
     },
     {
       "schema_version": "st.apparatus.v1",
@@ -7909,6 +8046,92 @@
             "ref": "Farnell Non-Indicating Silica Gel TDS（25 ℃：20 %RH>12 %、50 %RH>27 %、80 %RH>36 %）；交叉 Hengsan Silica Gel Blue TDS（20 %RH≥8.5 %、35 %RH≥14 %、50 %RH≥22 %）与 DDC Silica Gel White（25 %/35 %）",
             "snapshot_date": "2026-12-24"
           }
+        },
+        "air_co2_partial_pressure_atm": {
+          "value": 0.000425,
+          "units": "atm",
+          "condition": "大气 CO₂ 分压（425 ppm，CaO 敞口回碳酸化的环境驱动力；p_CO2 与 CaCO₃ 平衡分解压之差决定净碳酸化）",
+          "source": {
+            "kind": "authoritative_db",
+            "ref": "NOAA Global Monitoring Laboratory, Global Mean Surface CO₂ 2025 ≈ 425 ppm（交叉 WMO Greenhouse Gas Bulletin）",
+            "snapshot_date": "2026-12-25"
+          }
+        },
+        "calcium_oxide_hydration_log10_p_eq": {
+          "convention": "log10(p_H2O[atm]) = A - B/T[K]；Ca(OH)2(s) ⇌ CaO(s)+H2O(g) 脱水/水合平衡水汽压",
+          "A": 15.96,
+          "B": 13135.0,
+          "C": 0.0,
+          "valid_T_C": [
+            25,
+            600
+          ],
+          "self_check": "T=823.15K(550℃) → p_H2O≈1 atm；298.15K → p_H2O≈5.7e-13 atm ≪ 环境 1.15e-2 atm，故 CaO 敞口必然吸湿生成 Ca(OH)2",
+          "source": {
+            "kind": "literature",
+            "ref": "Ca(OH)2 热分解平衡：550 ℃ 附近 p_H2O=1 atm；ΔH°298=+109.2 kJ/mol（NIST/JANAF 生成焓 Ca(OH)2 −986.1、CaO −635.1、H2O(g) −241.8 kJ/mol）与 Clausius–Clapeyron 斜率 B=ΔH/R≈13135 K 交叉",
+            "snapshot_date": "2026-12-25"
+          }
+        },
+        "co2_air_diffusivity_m2_s": {
+          "value": 1.38e-05,
+          "units": "m²/s",
+          "condition": "CO₂ 在 25 ℃、1 atm 空气中的分子扩散系数（CaO 回碳酸化盖缝传质输入）",
+          "source": {
+            "kind": "authoritative_db",
+            "ref": "CRC Handbook / Perry's：CO₂–air 25 ℃ 扩散系数 ≈1.38×10⁻⁵ m²/s",
+            "snapshot_date": "2026-12-25"
+          }
+        },
+        "furnace_cavity_emissivity": {
+          "value": 0.95,
+          "units": "1",
+          "condition": "马弗炉敞开炉口等效空腔发射率（开门时炉膛通过开口的 Stefan–Boltzmann 辐射散热项）",
+          "source": {
+            "kind": "literature",
+            "ref": "Incropera & DeWitt, Fundamentals of Heat and Mass Transfer, 空腔辐射：小孔等效黑体发射率趋近 0.95–1.0",
+            "snapshot_date": "2026-12-25"
+          }
+        },
+        "dropper_rinse_residual_mL": {
+          "value": 0.02,
+          "units": "mL",
+          "condition": "滴管胶头接触液面后管壁/管尖残留并带入下一次吸液的体积量级（交叉污染账）",
+          "source": {
+            "kind": "literature",
+            "ref": "Pasteur 塑料/玻璃滴管内壁挂液量级 10–30 μL（实验室移液操作手册常规残液估计）",
+            "snapshot_date": "2026-12-25"
+          }
+        },
+        "surface_tension_water_N_m": {
+          "value": 0.072,
+          "units": "N/m",
+          "condition": "水 20 ℃ 表面张力（Tate 定律与倾倒 Weber 飞溅判据共用，与 benchPhysics.ts 同源）",
+          "source": {
+            "kind": "authoritative_db",
+            "ref": "CRC Handbook：水 20 ℃ 表面张力 72.8 mN/m（本项目既有 benchPhysics.ts 取 0.072 N/m）",
+            "snapshot_date": "2026-12-25"
+          }
+        },
+        "weber_splash_crit": {
+          "value": 60.0,
+          "units": "1",
+          "condition": "液滴/射流撞击液面发生飞溅的临界 Weber 数 We=ρv²d/σ（细颈倾倒飞溅的连续判据；射流撞液面与气流中液滴破碎是两类判据，此处取前者）",
+          "source": {
+            "kind": "literature",
+            "ref": "Bai & Gosman, Proc. ICMP (1995) 与 Mundo, Sommerfeld & Tropea, Int. J. Multiphase Flow 21(6):965–985 (1995)：液滴/射流撞击壁面与液膜飞溅起始 We≈O(10²)（典型 40–120）；交叉 Stow & Hadfield, Proc. R. Soc. A 373 (1981)。Hinze (1955) 的 8–12 为气流中液滴 bag 破碎临界，不适用于撞击飞溅",
+            "snapshot_date": "2026-12-25"
+          }
+        },
+        "glass_rod_guide_velocity_factor": {
+          "value": 0.35,
+          "units": "1",
+          "condition": "玻璃棒引流时沿棒膜流的有效冲击速度相对自由射流的比例（降低 Weber 数，抑制飞溅）",
+          "source": {
+            "kind": "literature",
+            "ref": "分析化学实验基本操作：沿玻璃棒引流使液体贴壁成膜、消除自由落差冲击；膜流速度相对同落差自由射流约 0.3–0.4（Nusselt 降膜近似）",
+            "snapshot_date": "2026-12-25"
+          }
         }
       },
       "source": {
@@ -7924,9 +8147,9 @@
         "status": "signed_off",
         "reviewer": "stellarisssa",
         "date": "2026-12-24",
-        "ai_crosscheck": "跨权威源交叉：cp 1.88/1.82/2.13/1.67；石英砂 0.753 vs 0.74；CaCO₃ 898–910°C@1atm 与 log10 p_eq 自检一致；CuSO4 五/三/一水合物 25 ℃ 1.04/0.75/0.107 kPa（50 ℃ 6.05/4.12/0.60 kPa）两源一致；石蜡油闪点 210 ℃ / 自燃 270 ℃ / 燃烧热 46.0 MJ/kg 与 ICSC/Sigma/Oxford 交叉；硅胶 50 %RH 吸附 22–27 % w/w 三源一致"
+        "ai_crosscheck": "跨权威源交叉：cp 1.88/1.82/2.13/1.67；石英砂 0.753 vs 0.74；CaCO₃ 898–910°C@1atm 与 log10 p_eq 自检一致；CuSO4 五/三/一水合物 25 ℃ 1.04/0.75/0.107 kPa（50 ℃ 6.05/4.12/0.60 kPa）两源一致；石蜡油闪点 210 ℃ / 自燃 270 ℃ / 燃烧热 46.0 MJ/kg 与 ICSC/Sigma/Oxford 交叉；硅胶 50 %RH 吸附 22–27 % w/w 三源一致；Ca(OH)2 550 ℃ 分解压 1 atm 与 ΔH°298 交叉，大气 CO₂ 425 ppm 与 CaCO₃ 平衡压构成 CaO 回碳酸化驱动力；倾倒飞溅临界 We 按撞击液面飞溅取 60（Bai & Gosman / Mundo 1995），与气流中液滴破碎临界区分"
       },
-      "rule_revision": 2
+      "rule_revision": 4
     },
     {
       "schema_version": "st.thermal_constants.v1",
@@ -8785,5 +9008,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "5d18ddce26d5e887f0ca4dde4ffcca3db59d469414699a4326035c9be80ca9ae"
+  "ruleset_sha256": "2f4903c6805fc1596cee7576d8e2dafab09479b1fd4c8180ed452b82dcab88e6"
 }

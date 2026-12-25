@@ -67,12 +67,14 @@ const at = (id: string) => useLab.getState().items.find((i) => i.instance_id ===
 const apOf = (id: string) => apparatus.find((a: any) => a.apparatus_id === at(id)?.apparatus_id) as any;
 const mk = (id: string, apparatus_id: string, x_mm: number, z_mm: number, extra: any = {}): any => {
   const ap: any = apparatus.find((a: any) => a.apparatus_id === apparatus_id);
-  const isTool = ["desiccator", "muffle_furnace", "analytical_balance", "bath", "clay_triangle"].includes(ap?.type);
+  const isTool = ["desiccator", "muffle_furnace", "analytical_balance", "bath", "clay_triangle",
+    "crucible_tongs", "stirrer", "dropper"].includes(ap?.type);
   const isHeater = ["burner", "hot_plate"].includes(ap?.type);
   const isBath = ap?.type === "bath";
+  const isBottle = ap?.type === "reagent_bottle";
   return {
     instance_id: id, apparatus_id,
-    kind: isHeater ? "heater" : isTool ? "tool" : "vessel",
+    kind: isHeater ? "heater" : isTool ? "tool" : isBottle ? "reagent_bottle" : "vessel",
     label: ap?.names?.zh ?? apparatus_id,
     x_mm, z_mm, tilt_deg: 0, volume_mL: isBath ? (ap.physics?.bath_fill_mL ?? 350) : 0,
     temperature_K: 298.15, contents: [], solids: [], damage: 0,
@@ -223,6 +225,154 @@ const check = (id: string, cond: boolean, detail = "") => {
   check("I9 油浴达自燃点起火并消耗介质",
     r.burning === true && r.burned_g > 0 && r.medium_mass_g_after < 700 * ap.physics.bath_density_g_ml,
     `burning=${r.burning} burned_g=${r.burned_g.toFixed(4)}`);
+}
+
+/* ---------- 10 · 坩埚盖三档 / 干燥器滑盖 / 炉门 / 瓶塞 均为可操作状态量 ---------- */
+{
+  const c = mk("c1", "crucible", 0, 40, {
+    crucible_lid_state: "open", crucible_lid_gap_mm: 40,
+    dry_state: { removable_water_g: 0, weighings_g: [], constant_weight: false, in_desiccator: false },
+  });
+  reset([c]);
+  useLab.getState().cycleCrucibleLid("c1");
+  const ajar = { s: at("c1").crucible_lid_state, gap: at("c1").crucible_lid_gap_mm };
+  useLab.getState().cycleCrucibleLid("c1");
+  const closed = { s: at("c1").crucible_lid_state, gap: at("c1").crucible_lid_gap_mm };
+  useLab.getState().cycleCrucibleLid("c1");
+  const opened = { s: at("c1").crucible_lid_state, gap: at("c1").crucible_lid_gap_mm };
+  const lidOps = operations.filter((o) => o.op_type === "crucible_lid").length;
+  check("I10 瓷坩埚盖开/留缝/闭三档循环且缝隙连续派生",
+    ajar.s === "ajar" && closed.s === "closed" && opened.s === "open"
+      && opened.gap > ajar.gap && ajar.gap > closed.gap && closed.gap > 0 && lidOps === 3,
+    `${opened.s}:${opened.gap} → ${ajar.s}:${ajar.gap} → ${closed.s}:${closed.gap} → ${opened.s}:${opened.gap} mm`);
+}
+
+/* ---------- 11 · 干燥器滑盖：放样先滑开、敞开吸湿、滑合密封 ---------- */
+{
+  const des = mk("d1", "desiccator", 220, 40);
+  const c = mk("c1", "crucible", 220, 40, {
+    dry_state: { removable_water_g: 0, weighings_g: [], constant_weight: false, in_desiccator: false },
+  });
+  reset([des, c]);
+  useLab.getState().placeInDesiccator("c1", "d1");
+  const lidOpenOnPlace = at("d1").desiccator_lid_open === true;
+  const w0 = at("d1").desiccant_state.water_g as number;
+  for (let i = 0; i < 60; i++) useLab.getState().deviceTick(5);
+  const wOpen = at("d1").desiccant_state.water_g as number;
+  useLab.getState().toggleDesiccatorLid("d1");
+  const lidClosed = at("d1").desiccator_lid_open === false;
+  for (let i = 0; i < 60; i++) useLab.getState().deviceTick(5);
+  const wClosed = at("d1").desiccant_state.water_g as number;
+  check("I11 干燥器滑盖：放样先滑开、敞开时硅胶按环境 RH 吸湿、滑合后停止",
+    lidOpenOnPlace && wOpen > w0 + 1e-4 && lidClosed && (wClosed - wOpen) < (wOpen - w0) * 0.05,
+    `开=${lidOpenOnPlace} 硅胶 ${w0.toFixed(4)} → ${wOpen.toFixed(4)} → ${wClosed.toFixed(4)} g`);
+}
+
+/* ---------- 12 · 马弗炉炉门开合进入散热能量账 ---------- */
+{
+  const fOpen = mk("f1", "muffle_furnace", 0, 40, { furnace_door_open: true });
+  const fClosed = mk("f2", "muffle_furnace", 300, 40, { furnace_door_open: false });
+  reset([fOpen, fClosed]);
+  await useLab.getState().toggleHeat("f1", "f1");
+  await useLab.getState().toggleHeat("f2", "f2");
+  for (let i = 0; i < 240; i++) await useLab.getState().tickHeat(5);
+  const tOpen = at("f1").furnace_temperature_K as number;
+  const tClosed = at("f2").furnace_temperature_K as number;
+  check("I12 马弗炉炉门敞开按炉口辐射+对流散热，炉温低于关门保温",
+    tClosed > tOpen + 5,
+    `开门 ${tOpen.toFixed(1)} K < 关门 ${tClosed.toFixed(1)} K`);
+}
+
+/* ---------- 13 · 试剂瓶塞开合：敞口蒸发进物料账，盖回即停 ---------- */
+{
+  const bottle = mk("r1", "reagent_bottle", 0, 40, {
+    volume_mL: 100, cap_open: false,
+    contents: [{ compound_id: "sodium_chloride", concentration_mol_L: 1, volume_L: 0.1, phase: "aqueous" }],
+  });
+  reset([bottle]);
+  const v0 = at("r1").volume_mL as number;
+  for (let i = 0; i < 60; i++) useLab.getState().deviceTick(5);
+  const vSealed = at("r1").volume_mL as number;
+  useLab.getState().toggleBottleCap("r1");
+  for (let i = 0; i < 60; i++) useLab.getState().deviceTick(5);
+  const vOpen = at("r1").volume_mL as number;
+  check("I13 试剂瓶塞盖回不蒸发、拔开后敞口蒸发进物料账",
+    Math.abs(vSealed - v0) < 1e-9 && vOpen < vSealed - 1e-4,
+    `${v0} → 盖合 ${vSealed} → 敞口 ${vOpen.toFixed(5)} mL`);
+}
+
+/* ---------- 14 · 倾倒飞溅（Weber 判据）与玻璃棒引流抑制 ---------- */
+{
+  const contents = [{ compound_id: "sodium_chloride", concentration_mol_L: 1, volume_L: 0.1, phase: "aqueous" }];
+  const run = async (guided: boolean) => {
+    const cyl = mk("v1", "graduated_cylinder_100ml", 0, 40, { volume_mL: 100, contents: [...contents] });
+    const cup = mk("v2", "beaker_250ml", 120, 40);
+    const rod = guided ? mk("r1", "stirring_rod", 60, 40) : null;
+    reset(rod ? [cyl, cup, rod] : [cyl, cup]);
+    useLab.getState().beginPour("v1", "v2");
+    useLab.getState().setPourTilt(80);
+    for (let i = 0; i < 300 && at("v1").volume_mL > 80; i++) useLab.getState().pourTick(0.02);
+    useLab.getState().setPourTilt(0);
+    await useLab.getState().endPour();
+    return {
+      left: at("v1").volume_mL as number, got: at("v2").volume_mL as number,
+      spilled: (at("v1").spilled_mL ?? 0) as number,
+    };
+  };
+  const free = await run(false);
+  const guided = await run(true);
+  const massFree = Math.abs(free.left + free.got + free.spilled - 100);
+  check("I14 细颈猛倒按 Weber 数飞溅并进 spilled_mL（守恒），玻璃棒引流抑制飞溅",
+    free.spilled > 0.2 && guided.spilled < free.spilled * 0.5 && massFree < 1e-6,
+    `自由 ${free.spilled.toFixed(3)} mL / 引流 ${guided.spilled.toFixed(3)} mL；${free.left.toFixed(2)}+${free.got.toFixed(2)}+${free.spilled.toFixed(2)} mL`);
+}
+
+/* ---------- 15 · 坩埚钳夹取与随行（拖钳带坩埚、拖坩埚钳随行） ---------- */
+{
+  const tongs = mk("t1", "crucible_tongs", -200, 40);
+  const c = mk("c1", "crucible", -160, 40);
+  reset([tongs, c]);
+  useLab.getState().toggleTongsGrip("t1", "c1");
+  const gripped = at("t1").tongs_of === "c1";
+  useLab.getState().startDrag("t1");
+  useLab.getState().dragTo(200, 40);
+  useLab.getState().endDrag();
+  const cx = at("c1").x_mm as number, tx = at("t1").x_mm as number;
+  // 拖坩埚时钳子随行
+  useLab.getState().startDrag("c1");
+  useLab.getState().dragTo(-100, 40);
+  useLab.getState().endDrag();
+  const cx2 = at("c1").x_mm as number, tx2 = at("t1").x_mm as number;
+  check("I15 坩埚钳夹取后与容器双向随行（拖钳带坩埚、拖坩埚钳跟随）",
+    gripped && Math.abs((cx - tx) - 40) < 1e-6 && cx > 200
+      && Math.abs((cx2 - tx2) - (-28)) < 1e-6 && cx2 < cx2 + 1 && cx2 < cx - 200,
+    `夹 ${cx.toFixed(0)}/${tx.toFixed(0)} → 拖坩埚后 ${cx2.toFixed(0)}/${tx2.toFixed(0)} mm`);
+}
+
+/* ---------- 16 · 滴管胶头接触液面 → 残液交叉污染进下一杯 ---------- */
+{
+  const full = mk("v1", "beaker_250ml", 0, 40, {
+    volume_mL: 250,
+    contents: [{ compound_id: "sodium_chloride", concentration_mol_L: 1, volume_L: 0.25, phase: "aqueous" }],
+  });
+  const dropper = mk("d1", "dropper", 0, 40);
+  const target = mk("v2", "beaker_250ml", 200, 40);
+  reset([full, dropper, target]);
+  useLab.getState().dropperStart("d1");
+  const contam = at("d1").dropper_contamination;
+  for (let i = 0; i < 30; i++) useLab.getState().dropperTick(0.1);
+  await useLab.getState().dropperEnd();
+  // 移到第二只空杯上方滴出
+  useLab.setState((s) => ({
+    items: s.items.map((it) => it.instance_id === "d1" ? { ...it, x_mm: 200, z_mm: 40 } : it),
+  }));
+  useLab.getState().dropperStart("d1");
+  for (let i = 0; i < 200; i++) useLab.getState().dropperTick(0.1);
+  await useLab.getState().dropperEnd();
+  const gotNa = at("v2").contents.some((c: any) => c.compound_id === "sodium_chloride");
+  check("I16 滴管接触液面沾走残液，随后滴入另一杯带入交叉污染（物料账守恒）",
+    Boolean(contam) && contam.volume_mL > 0 && at("v2").volume_mL > 0.5 && gotNa,
+    `contam=${contam?.volume_mL} mL；第二杯 ${at("v2").volume_mL.toFixed(2)} mL 含 NaCl=${gotNa}`);
 }
 
 console.log(`\n[thermal019-integration] PASS：${passed} 项断言（台面级状态机 + 交互纯函数）`);

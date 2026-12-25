@@ -11,7 +11,7 @@ export interface Apparatus {
   apparatus_id: string;
   names: BilingualName;
   /**
-   * 器材类别（010 扩：天平/药匙/温度计/pH 计/广口瓶/细颈瓶；011 扩：铁架台/十字夹/铁圈/三脚架/石棉网/漏斗/滤纸/胶塞/玻璃导管/橡胶管/集气瓶/水槽/毛玻璃片/肥皂水瓶/抹布；019 扩：通用浴/坩埚/泥三角/干燥器/分析天平/马弗炉）
+   * 器材类别（010 扩：天平/药匙/温度计/pH 计/广口瓶/细颈瓶；011 扩：铁架台/十字夹/铁圈/三脚架/石棉网/漏斗/滤纸/胶塞/玻璃导管/橡胶管/集气瓶/水槽/毛玻璃片/肥皂水瓶/抹布；019 扩：通用浴/坩埚/泥三角/干燥器/分析天平/马弗炉/坩埚钳）
    */
   type:
     | "beaker"
@@ -59,7 +59,8 @@ export interface Apparatus {
     | "clay_triangle"
     | "desiccator"
     | "analytical_balance"
-    | "muffle_furnace";
+    | "muffle_furnace"
+    | "crucible_tongs";
   /**
    * 容量 mL，驱动物理容量约束
    */
@@ -308,6 +309,36 @@ export interface Physics {
    * 油浴介质自燃温度 K（达到即起火，燃烧放热进同一能量账）
    */
   autoignition_K?: number;
+  /**
+   * 干燥器多孔瓷板支撑高度占器材总高比例（容器落位与几何同源）
+   */
+  perforated_plate_height_frac?: number;
+  /**
+   * 坩埚钳钳口最大开度 mm（夹具几何）
+   */
+  jaw_opening_mm?: number;
+  /**
+   * 可开合盖/滑盖几何与姿态参数；气体交换由连续缝隙量派生，不写死现象速率
+   */
+  lid?: {
+    enabled: boolean;
+    lid_mass_g?: number;
+    lid_height_mm?: number;
+    closed_gap_mm?: number;
+    ajar_gap_mm?: number;
+    open_gap_mm?: number;
+    ref_gap_mm?: number;
+    slide_mm?: number;
+  };
+  /**
+   * 马弗炉铰链门开口几何（开门散热进能量账）
+   */
+  door?: {
+    enabled: boolean;
+    opening_width_mm?: number;
+    opening_height_mm?: number;
+    closed_leak_frac?: number;
+  };
 }
 /**
  * 正立面渲染尺寸锚点：真实外形尺寸 mm（容量/SVG 比例联合校准）+ SVG 液位锚点，驱动台面真实比例与液面/倾倒物理

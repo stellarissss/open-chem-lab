@@ -1,0 +1,58 @@
+{
+  "schema_version": "st.compound.v1",
+  "compound_id": "calcium_hydroxide",
+  "names": {
+    "zh": "氢氧化钙（消石灰）",
+    "en": "calcium hydroxide",
+    "common": "熟石灰"
+  },
+  "formula": "Ca(OH)2",
+  "cas_number": "1305-62-0",
+  "data_class": "fact",
+  "properties": {
+    "molar_mass_g_mol": 74.092,
+    "density_g_ml": 2.211,
+    "reference_temp_K": 298.15,
+    "phase": "solid",
+    "crystal_density_g_ml": 2.211,
+    "bulk_density_g_ml": 0.9,
+    "d32_mm": 0.05,
+    "angle_of_repose_deg": 38,
+    "solubility": "微溶（25 ℃ 约 1.65 g/L）；作为 CaO 敞口吸湿的固相产物按质量账记账",
+    "diffusivity_m2_s": 1e-09,
+    "diffusivity_note": "固相产物，不参与溶解传质",
+    "insoluble": true,
+    "solubility_note": "CaO 吸湿生成的固相；回吸质量按 56.077 + 18.015 = 74.092 对账"
+  },
+  "safety": {
+    "ghs_codes": ["H315", "H319", "H335"],
+    "signal_word": "warning",
+    "hazard_notes": "碱性粉尘刺激皮肤与呼吸道"
+  },
+  "presentation": {
+    "appearance": "白色细腻粉末（生石灰吸湿产物）",
+    "solid_color": "#f2f0e8",
+    "color_source": "colorless"
+  },
+  "source": {
+    "kind": "authoritative_db",
+    "ref": "CRC Handbook 90th（Ca(OH)2 摩尔质量 74.092 g/mol、密度 2.211 g/cm³）；PubChem CAS 1305-62-0（GHS）",
+    "endpoint": null,
+    "license": "reference values",
+    "version": "CRC 90th / PubChem 2026",
+    "snapshot_date": "2026-12-25",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "CaO 敞口/留缝回吸的固相产物；与 Ca(OH)2 ⇌ CaO + H2O(g) 平衡压常数交叉签核"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-25",
+    "ai_crosscheck": "56.077 + 18.01528 = 74.092 g/mol 计量守恒；与 thermal_bath.json calcium_oxide_hydration_log10_p_eq 同源"
+  },
+  "rule_revision": 1,
+  "playable": true
+}

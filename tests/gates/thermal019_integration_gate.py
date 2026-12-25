@@ -5,10 +5,15 @@
 与 `thermal019.ts` / `thermalBath.ts` 纯函数层，断言写在
 `tests/thermal-bath/integration.test.mts`。本壳只做调度与透传退出码，不改数值。
 
-可证伪自检（`--selfcheck`）依次注入三处已知缺陷并证明同一断言集必然判红：
+可证伪自检（`--selfcheck`）依次注入八处已知缺陷并证明同一断言集必然判红：
   1. 恢复「空容器跳过」前置检查 → 空烧杯坐热浴不升温（P0-2）；
   2. `powerOf` 恒返回 0 → 通电事件功率与器材卡不一致（P0-5）；
-  3. `grabOffsetOf` 置零 → 起拖锚点补偿失效（P1-1）。
+  3. `grabOffsetOf` 置零 → 起拖锚点补偿失效（P1-1）；
+  4. 坩埚盖缝隙写死 40 mm → 三档连续缝隙断言失效；
+  5. 炉门散热系数置零 → 开关炉门炉温对照失效；
+  6. 玻璃棒引流判定恒假 → Weber 飞溅抑制断言失效；
+  7. 滴管接触液面不沾残液 → 交叉污染断言失效；
+  8. 干燥器滑盖敞开不吸湿 → 硅胶湿气账断言失效。
 
 用法：
   python3 tests/gates/thermal019_integration_gate.py
@@ -60,6 +65,21 @@ def selfcheck() -> int:
         ("起拖 grabOffset 置零", THERM,
          "return item && pointerBench\n    ? { x: item.x_mm - pointerBench.x, z: item.z_mm - pointerBench.z }\n    : { x: 0, z: 0 };",
          "return { x: 0, z: 0 };"),
+        ("坩埚盖缝隙写死", LAB,
+         "const gap_mm = lidGapMmOf(next, ap?.physics?.lid);",
+         "const gap_mm = 40;"),
+        ("炉门散热不计入", LAB,
+         "const doorW = b.furnace_door_open",
+         "const doorW = false && b.furnace_door_open"),
+        ("玻璃棒引流失效", LAB,
+         'const rodNear = items.some((it) => it.apparatus_id === "stirring_rod"',
+         'const rodNear = false && items.some((it) => it.apparatus_id === "stirring_rod"'),
+        ("滴管不沾残液", LAB,
+         "if (touchedLiquid && host.volume_mL > residualMl && host.contents.length > 0) {",
+         "if (false && touchedLiquid && host.volume_mL > residualMl && host.contents.length > 0) {"),
+        ("滑盖敞开不吸湿", LAB,
+         "if (!des.desiccator_lid_open || !des.desiccant_state) continue;",
+         "if (!des.desiccator_lid_open || !des.desiccant_state || true) continue;"),
     ]
     caught: list[str] = []
     for label, path, old, new in mutations:

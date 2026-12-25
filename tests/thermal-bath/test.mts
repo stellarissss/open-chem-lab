@@ -10,10 +10,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  bathEnergyStep, bathHeatTransferCoeff, bathSelfEnergyStep, constantWeightReached,
-  decompositionEquilibriumPressureAtm, decompositionStep, dryingMassLossG,
+  bathEnergyStep, bathHeatTransferCoeff, bathSelfEnergyStep, caoReabsorptionStep,
+  constantWeightReached, decompositionEquilibriumPressureAtm, decompositionStep,
+  dryingMassLossG, lidExchangeFractionOf, lidGapMmOf, pourSplashFractionOf,
   waterVaporPressureKPa, type BathMediumProps, type DecompositionRule, type ThermalBathConstants,
 } from "../../packages/web-ui/src/thermalBath.ts";
+import {
+  desiccatorAmbientUptakeG, desiccatorVaporPressureKPa, furnaceDoorOpenLossW,
+  type ThermalItem,
+} from "../../packages/web-ui/src/thermal019.ts";
 
 const ROOT = new URL("../..", import.meta.url).pathname;
 const ruleset = JSON.parse(readFileSync(`${ROOT}content/materialized/ruleset.json`, "utf8"));
@@ -181,6 +186,63 @@ const decompCold = decompositionStep({
   remaining_mol: 0.01, dt_s: 100, rule: RULE,
 });
 near(decompCold.extent_mol, 0, 0, "低温远低于平衡分解压时不分解");
+
+// ---------- D · 盖缝交换 / CaO 回吸 / 滑盖湿气 / 炉门散热 / 倾倒飞溅 ----------
+const lid = apOf("crucible").lid as {
+  closed_gap_mm: number; ajar_gap_mm: number; open_gap_mm: number; ref_gap_mm: number;
+};
+const gapClosed = lidGapMmOf("closed", lid);
+const gapAjar = lidGapMmOf("ajar", lid);
+const gapOpen = lidGapMmOf("open", lid);
+ok(gapClosed < gapAjar && gapAjar < gapOpen, "瓷盖三档连续缝隙单调递增");
+const fClosed = lidExchangeFractionOf(gapClosed, 20, lid.ref_gap_mm);
+const fAjar = lidExchangeFractionOf(gapAjar, 20, lid.ref_gap_mm);
+const fOpen = lidExchangeFractionOf(gapOpen, 20, lid.ref_gap_mm);
+ok(fClosed > 0 && fClosed < fAjar && fAjar < fOpen && fOpen <= 1,
+  "盖缝气体交换系数由环缝面积连续派生，闭合仍留配合缝");
+const reabsArgs = {
+  cao_mass_g: 1, temperature_K: 298.15, radius_mm: 20,
+  ambient_vapor_pressure_kPa: C.ambient_vapor_partial_pressure_kPa.value,
+  calcium_carbonate_log10_p_eq: C.calcium_carbonate_decomposition_log10_p_eq,
+  dt_s: 60, constants: C,
+};
+const rOpen = caoReabsorptionStep({ ...reabsArgs, gap_mm: gapOpen });
+const rAjar = caoReabsorptionStep({ ...reabsArgs, gap_mm: gapAjar });
+const rClosed = caoReabsorptionStep({ ...reabsArgs, gap_mm: gapClosed });
+ok(rOpen.cao_consumed_g > rAjar.cao_consumed_g && rAjar.cao_consumed_g > rClosed.cao_consumed_g,
+  "CaO 回吸随盖缝单调下降（敞口>留缝>盖严）");
+near(rOpen.hydroxide_g + rOpen.carbonate_g,
+  rOpen.cao_consumed_g + rOpen.hydration_water_g + rOpen.carbonation_co2_g, 1e-9,
+  "CaO 回吸质量守恒（消耗 CaO + 吸收 H₂O/CO₂ = 生成 Ca(OH)₂/CaCO₃）");
+const rHot = caoReabsorptionStep({ ...reabsArgs, gap_mm: gapOpen, temperature_K: 1173.15 });
+near(rHot.cao_consumed_g, 0, 0, "灼烧高温下 Ca(OH)₂/CaCO₃ 平衡压高于环境，回吸自然截止");
+const desItem = {
+  instance_id: "des", apparatus_id: "desiccator", x_mm: 0, z_mm: 0,
+  desiccant_state: { water_g: 0, capacity_g: 60, silica_g: 150 },
+} as ThermalItem & { desiccator_lid_open?: boolean };
+const pSealed = desiccatorVaporPressureKPa(desItem, 298.15, C, 0);
+const pOpen = desiccatorVaporPressureKPa(desItem, 298.15, C, 1);
+ok(pOpen > pSealed && Math.abs(pOpen - C.ambient_vapor_partial_pressure_kPa.value) < 1e-9,
+  "干燥器滑盖敞开时水汽分压连续混合至环境 RH");
+const uptake = desiccatorAmbientUptakeG(desItem, 60, C, 1);
+ok(uptake > 0 && uptake < 0.1, "滑盖敞开时硅胶按环境 RH 加湿且速率受扩散限制");
+const lossClosed = furnaceDoorOpenLossW(1173.15, 298.15, 150, 130, C);
+const lossCool = furnaceDoorOpenLossW(400, 298.15, 150, 130, C);
+ok(lossClosed > 1000 && lossClosed > lossCool, "马弗炉开门散热按空腔辐射 + 对流随炉温单调上升");
+const splashFast = pourSplashFractionOf({
+  flow_mL_s: 45, mouth_diameter_mm: 8, guided_by_rod: false,
+  density_g_ml: 1, constants: C,
+});
+const splashGuided = pourSplashFractionOf({
+  flow_mL_s: 45, mouth_diameter_mm: 8, guided_by_rod: true,
+  density_g_ml: 1, constants: C,
+});
+const splashSlow = pourSplashFractionOf({
+  flow_mL_s: 1, mouth_diameter_mm: 60, guided_by_rod: false,
+  density_g_ml: 1, constants: C,
+});
+ok(splashFast > 0 && splashGuided < splashFast && splashSlow === 0,
+  "细颈猛倒按 Weber 数飞溅，玻璃棒引流抑制飞溅，宽口慢倒不飞溅");
 
 if (selfcheck) {
   // 注入已知缺陷：把油浴 cp 改成与卡上相同却令 Ra 恒定 → 必须检出蜕变失效

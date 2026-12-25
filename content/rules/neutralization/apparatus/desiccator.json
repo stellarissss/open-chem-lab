@@ -18,8 +18,15 @@
     "material": "soda_lime",
     "desiccant": "silica_gel",
     "desiccant_mass_g": 150,
-    "desiccant_capacity_g_per_g": 0.40,
-    "notes": "φ200 mm 玻璃干燥器，底部硅胶干燥剂维持低水汽分压；灼烧/干燥后的热坩埚放此处冷却至室温再称量，热坩埚直接入内会损坏器壁"
+    "desiccant_capacity_g_per_g": 0.4,
+    "perforated_plate_height_frac": 0.2856,
+    "lid": {
+      "enabled": true,
+      "slide_mm": 165,
+      "closed_gap_mm": 0,
+      "open_gap_mm": 35
+    },
+    "notes": "φ200 mm 玻璃干燥器，底部硅胶干燥剂维持低水汽分压，中部多孔瓷板（高度为钟罩体高 0.42×0.68 ≈ 62.8 mm）托住坩埚不压干燥剂；磨口滑盖开合，滑开时水汽分压向环境 RH 连续混合并给硅胶加湿，滑合后硅胶恢复吸湿；灼烧/干燥后的热坩埚放此处冷却至室温再称量，热坩埚直接入内会损坏器壁"
   },
   "render": {
     "height_mm": 220,
@@ -55,5 +62,5 @@
     "date": "2026-12-23",
     "ai_crosscheck": "019 器材规格与物性按多权威源交叉签核，驱动程序化几何与通用热账"
   },
-  "rule_revision": 1
+  "rule_revision": 2
 }

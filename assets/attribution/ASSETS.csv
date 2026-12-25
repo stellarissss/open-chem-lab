@@ -13,6 +13,7 @@ ocl_cleaning_cloth,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序
 tkz_column,aihua/tikz-chemlab + pst-labo,https://ctan.org/pkg/tikz-chemlab,Aihua Wang; D.Girou; C.Jorssen; M.Luque; H.Voss,LPPL-1.3c (generated output only),no,Generated from tikz-chemlab v1.0.0 (LPPL-1.3c); original pst-labo by D.Girou; C.Jorssen; M.Luque; H.Voss; compiled output only,apparatus/column
 ocl_cross_clamp,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；无第三方素材）,apparatus/cross_clamp
 stc_crucible,ST Crucible 自绘,https://github.com/stellarissss/open-chem-lab,ST Crucible contributors,CC0-1.0,no,程序化生成（tools/gen-apparatus-svg.py 线稿缩略图，纯 path；同源 3D 缩略图由主场景离屏渲染）,apparatus/crucible
+stc_crucible_tongs,ST Crucible 自绘,https://github.com/stellarissss/open-chem-lab,ST Crucible contributors,CC0-1.0,no,本项目自绘 64×64 纯 path 线稿缩略图；同源 3D 缩略图由主场景离屏渲染,apparatus/crucible_tongs
 ocl_crystallizing_dish_90mm,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；无第三方素材）,apparatus/crystallizing_dish_90mm
 stc_desiccator,ST Crucible 自绘,https://github.com/stellarissss/open-chem-lab,ST Crucible contributors,CC0-1.0,no,程序化生成（tools/gen-apparatus-svg.py 线稿缩略图，纯 path；同源 3D 缩略图由主场景离屏渲染）,apparatus/desiccator
 ocl_digital_thermometer,open-chem-lab,,ST Crucible project,CC0-1.0,no,本项目程序化生成（tools/gen-apparatus-svg.py 图标化重绘缩略图：64×64 图标画布、描边 1.9、纯 path 无线稿比例压缩；无第三方素材）,apparatus/digital_thermometer

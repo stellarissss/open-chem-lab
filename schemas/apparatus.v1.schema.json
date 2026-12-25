@@ -75,9 +75,10 @@
         "clay_triangle",
         "desiccator",
         "analytical_balance",
-        "muffle_furnace"
+        "muffle_furnace",
+        "crucible_tongs"
       ],
-      "description": "器材类别（010 扩：天平/药匙/温度计/pH 计/广口瓶/细颈瓶；011 扩：铁架台/十字夹/铁圈/三脚架/石棉网/漏斗/滤纸/胶塞/玻璃导管/橡胶管/集气瓶/水槽/毛玻璃片/肥皂水瓶/抹布；019 扩：通用浴/坩埚/泥三角/干燥器/分析天平/马弗炉）"
+      "description": "器材类别（010 扩：天平/药匙/温度计/pH 计/广口瓶/细颈瓶；011 扩：铁架台/十字夹/铁圈/三脚架/石棉网/漏斗/滤纸/胶塞/玻璃导管/橡胶管/集气瓶/水槽/毛玻璃片/肥皂水瓶/抹布；019 扩：通用浴/坩埚/泥三角/干燥器/分析天平/马弗炉/坩埚钳）"
     },
     "capacity_mL": {
       "type": "number",
@@ -416,6 +417,45 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "油浴介质自燃温度 K（达到即起火，燃烧放热进同一能量账）"
+        },
+        "perforated_plate_height_frac": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1,
+          "description": "干燥器多孔瓷板支撑高度占器材总高比例（容器落位与几何同源）"
+        },
+        "jaw_opening_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "坩埚钳钳口最大开度 mm（夹具几何）"
+        },
+        "lid": {
+          "type": "object",
+          "description": "可开合盖/滑盖几何与姿态参数；气体交换由连续缝隙量派生，不写死现象速率",
+          "additionalProperties": false,
+          "required": ["enabled"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "lid_mass_g": { "type": "number", "exclusiveMinimum": 0 },
+            "lid_height_mm": { "type": "number", "exclusiveMinimum": 0 },
+            "closed_gap_mm": { "type": "number", "minimum": 0 },
+            "ajar_gap_mm": { "type": "number", "exclusiveMinimum": 0 },
+            "open_gap_mm": { "type": "number", "exclusiveMinimum": 0 },
+            "ref_gap_mm": { "type": "number", "exclusiveMinimum": 0 },
+            "slide_mm": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "door": {
+          "type": "object",
+          "description": "马弗炉铰链门开口几何（开门散热进能量账）",
+          "additionalProperties": false,
+          "required": ["enabled"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "opening_width_mm": { "type": "number", "exclusiveMinimum": 0 },
+            "opening_height_mm": { "type": "number", "exclusiveMinimum": 0 },
+            "closed_leak_frac": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
         }
       }
     },

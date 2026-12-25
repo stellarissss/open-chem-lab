@@ -510,6 +510,16 @@ export default function BenchScene() {
       st.placeInDesiccator(st.nearby.sourceId, st.nearby.targetId);
     } else if (st.nearby.kind === "furnace") {
       st.loadFurnace(st.nearby.sourceId, st.nearby.targetId);
+    } else if (st.nearby.kind === "crucible_lid") {
+      st.cycleCrucibleLid(st.nearby.sourceId);
+    } else if (st.nearby.kind === "desiccator_lid") {
+      st.toggleDesiccatorLid(st.nearby.sourceId);
+    } else if (st.nearby.kind === "furnace_door") {
+      st.toggleFurnaceDoor(st.nearby.sourceId);
+    } else if (st.nearby.kind === "bottle_cap") {
+      st.toggleBottleCap(st.nearby.sourceId);
+    } else if (st.nearby.kind === "tongs") {
+      st.toggleTongsGrip(st.nearby.sourceId, st.nearby.targetId);
     } else st.beginPour(st.nearby.sourceId, st.nearby.targetId);
   }, []);
 
@@ -566,6 +576,43 @@ export default function BenchScene() {
           icon: ICON_HEAT, label: "装炉", cls: "nearby-action--heat",
           title: "放入马弗炉炉膛灼烧：炉温由功率与散热演化，冷坩埚遇红热炉膛会热震开裂",
         };
+      case "crucible_lid": {
+        const c = useLab.getState().items.find((i) => i.instance_id === n.sourceId);
+        const label = c?.crucible_lid_state === "open" ? "盖上留缝"
+          : c?.crucible_lid_state === "ajar" ? "盖严坩埚" : "揭开坩埚盖";
+        return {
+          icon: ICON_CONNECT, label, cls: "",
+          title: "瓷盖三档：灼烧留缝排气，冷却与称量盖严抑制生石灰吸 H₂O/CO₂；缝隙宽度连续决定气体交换",
+        };
+      }
+      case "desiccator_lid": {
+        const d = useLab.getState().items.find((i) => i.instance_id === n.sourceId);
+        return {
+          icon: ICON_CONNECT, label: d?.desiccator_lid_open ? "滑合干燥器盖" : "滑开干燥器盖", cls: "",
+          title: "滑开时水汽分压向环境 RH 混合、硅胶被环境加湿；滑合后恢复低水汽分压",
+        };
+      }
+      case "furnace_door": {
+        const f = useLab.getState().items.find((i) => i.instance_id === n.sourceId);
+        return {
+          icon: ICON_CONNECT, label: f?.furnace_door_open ? "关炉门保温" : "开炉门", cls: "",
+          title: "炉门敞开时炉口按空腔发射率辐射与对流散热，忘关门炉温上不去",
+        };
+      }
+      case "bottle_cap": {
+        const b = useLab.getState().items.find((i) => i.instance_id === n.sourceId);
+        return {
+          icon: ICON_CONNECT, label: b?.cap_open ? "盖回瓶塞" : "拔开瓶塞", cls: "",
+          title: "敞口后按蒸气压自然蒸发或吸湿；盖回即停止",
+        };
+      }
+      case "tongs": {
+        const tongs = useLab.getState().items.find((i) => i.instance_id === n.sourceId);
+        return {
+          icon: ICON_CONNECT, label: tongs?.tongs_of ? "松开坩埚" : "夹取坩埚", cls: "",
+          title: "坩埚钳夹住热坩埚移入干燥器或天平；夹具可选，徒手接触红热坩埚不受阻拦",
+        };
+      }
       case "add_solid":
         return { icon: ICON_ADD, label: "加入", title: "把这勺固体加进容器（未溶部分会沉底）", cls: "" };
       case "connect":

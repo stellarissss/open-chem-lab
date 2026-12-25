@@ -41,6 +41,24 @@ export interface ThermalApparatus {
     flash_point_K?: number;
     autoignition_K?: number;
     thermal_shock_limit_K?: number;
+    perforated_plate_height_frac?: number;
+    jaw_opening_mm?: number;
+    lid?: {
+      enabled?: boolean;
+      lid_mass_g?: number;
+      lid_height_mm?: number;
+      closed_gap_mm?: number;
+      ajar_gap_mm?: number;
+      open_gap_mm?: number;
+      ref_gap_mm?: number;
+      slide_mm?: number;
+    };
+    door?: {
+      enabled?: boolean;
+      opening_width_mm?: number;
+      opening_height_mm?: number;
+      closed_leak_frac?: number;
+    };
   };
   render?: { height_mm?: number; width_mm?: number };
   heating?: { power_W?: number; kind?: string };
@@ -81,6 +99,15 @@ export interface ThermalItem {
   /** 019 分析天平防风罩是否关闭；马弗炉炉膛温度 */
   draft_shield_open?: boolean;
   furnace_temperature_K?: number;
+  /** 干燥器磨口滑盖开合（0=合、1=全滑开，连续派生水汽分压与硅胶加湿） */
+  desiccator_lid_open?: boolean;
+  /** 马弗炉铰链门开合（进入散热能量账） */
+  furnace_door_open?: boolean;
+  /** 坩埚盖开/留缝/闭三档与派生连续缝隙 mm */
+  crucible_lid_state?: "open" | "ajar" | "closed";
+  crucible_lid_gap_mm?: number;
+  /** 试剂瓶塞是否拔开（敞口蒸发/吸湿） */
+  cap_open?: boolean;
 }
 
 const BATH_TYPES = new Set(["bath", "ice_bath"]);
@@ -190,16 +217,74 @@ export interface DryingStepResult {
   constant_weight: boolean;
 }
 
-/** 干燥器内水汽分压：由硅胶含水量沿事实层吸附等温线反推；无湿气账时取新鲜硅胶下限。 */
+/** 干燥器内水汽分压：由硅胶含水量沿事实层吸附等温线反推；滑盖开合时向环境 RH 连续混合。 */
 export function desiccatorVaporPressureKPa(
   desiccator: ThermalItem | undefined, temperature_K: number, constants: ThermalBathConstants,
+  lid_open_frac = desiccator?.desiccator_lid_open ? 1 : 0,
 ): number {
   const ambient = constants.ambient_vapor_partial_pressure_kPa.value;
-  if (!desiccator?.desiccant_state) return DESICCATOR_VAPOR_PRESSURE_KPA;
+  const sealed = !desiccator?.desiccant_state
+    ? DESICCATOR_VAPOR_PRESSURE_KPA
+    : (desiccator.desiccant_state.capacity_g > 0
+      && desiccator.desiccant_state.water_g >= desiccator.desiccant_state.capacity_g)
+        ? ambient
+        : Math.max(DESICCATOR_VAPOR_PRESSURE_KPA,
+          silicaGelVaporPressureKPa(
+            desiccator.desiccant_state.water_g, desiccator.desiccant_state.silica_g,
+            temperature_K, constants, ambient));
+  const f = Math.max(0, Math.min(1, lid_open_frac));
+  return sealed + f * (ambient - sealed);
+}
+
+/**
+ * 干燥器滑盖敞开时硅胶从环境吸收的水汽 g（进硅胶湿气账）。
+ * 平衡含水量由事实层吸附等温线二分反解，吸收速率由开口面积与水蒸气扩散系数派生。
+ */
+export function desiccatorAmbientUptakeG(
+  desiccator: ThermalItem, dt_s: number, constants: ThermalBathConstants,
+  lid_open_frac = 0, opening_diameter_mm = 200,
+): number {
+  const f = Math.max(0, Math.min(1, lid_open_frac));
   const d = desiccator.desiccant_state;
-  if (d.capacity_g > 0 && d.water_g >= d.capacity_g) return ambient;
-  return Math.max(DESICCATOR_VAPOR_PRESSURE_KPA,
-    silicaGelVaporPressureKPa(d.water_g, d.silica_g, temperature_K, constants, ambient));
+  if (!d || f <= 0 || dt_s <= 0 || d.capacity_g <= 0 || d.silica_g <= 0) return 0;
+  const ambient = constants.ambient_vapor_partial_pressure_kPa.value;
+  const T = desiccator.temperature_K ?? 298.15;
+  // 二分反解等温线：使 p(w*) = 环境分压的硅胶含水量
+  let lo = d.water_g, hi = d.capacity_g;
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2;
+    if (silicaGelVaporPressureKPa(mid, d.silica_g, T, constants, ambient) < ambient) lo = mid;
+    else hi = mid;
+  }
+  const gapG = Math.max(0, lo - d.water_g);
+  if (gapG <= 1e-9) return 0;
+  // 开口几何来自器材卡（钟罩外径），有效扩散面积按圆口 0.85 占位；特征长度取口径
+  const diameterM = Math.max(0.01, opening_diameter_mm / 1000);
+  const areaM2 = f * diameterM * diameterM * 0.85;
+  const lengthM = diameterM;
+  const rhoVaporGPerM3 = ambient * 1000 / (VAPOR_GAS_CONSTANT_J_PER_KGK * T) * 1000;
+  const k_m = constants.water_vapor_diffusivity_m2_s.value / lengthM;
+  return Math.min(gapG, k_m * areaM2 * rhoVaporGPerM3 * dt_s);
+}
+
+/**
+ * 马弗炉铰链门敞开时的额外散热功率 W（叠加在炉体外壳散热之上）：
+ * 炉口按空腔发射率走 Stefan–Boltzmann 辐射 + 空气自然对流。
+ */
+export function furnaceDoorOpenLossW(
+  temperature_K: number, ambient_temperature_K: number,
+  opening_width_mm: number, opening_height_mm: number,
+  constants: ThermalBathConstants,
+): number {
+  const areaM2 = (opening_width_mm / 1000) * (opening_height_mm / 1000);
+  const dT = temperature_K - ambient_temperature_K;
+  if (areaM2 <= 0 || dT <= 0) return 0;
+  const sigma = constants.stefan_boltzmann_W_per_m2K4?.value ?? 5.670374419e-8;
+  const eps = constants.furnace_cavity_emissivity?.value ?? 0.95;
+  const radiationW = eps * sigma * areaM2
+    * (temperature_K ** 4 - ambient_temperature_K ** 4);
+  const convectionW = airConvectionCoeff(dT, Math.sqrt(areaM2), constants) * areaM2 * dT;
+  return radiationW + convectionW;
 }
 
 /** 干燥器建立湿气账（硅胶质量与饱和容量来自器材卡与事实层等温线）。 */

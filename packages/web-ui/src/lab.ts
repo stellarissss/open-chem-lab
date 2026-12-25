@@ -24,19 +24,22 @@ import {
 export type { PrecipitateEntry, PrecipitateSpec, SolidSpec } from "./benchSolids";
 
 import { EMPTY_VISUAL, transformVisual } from "./phenomenaVisual";
+import { levelForVolume } from "./scene/profiles";
 import {
   airConvectionCoeff, bathExchangeHOf, bathMediumOf, bathPropsOf, bathSelfStep,
   co2PartialPressureAtm, decompositionTick,
   furnaceLoadStep,
-  clampNearbyAnchorY, desiccatorVaporPressureKPa, dryingStep, ensureDesiccantState,
+  clampNearbyAnchorY, desiccatorAmbientUptakeG, desiccatorVaporPressureKPa, dryingStep,
+  ensureDesiccantState, furnaceDoorOpenLossW,
   hotLoadBalanceDriftG, isAnalyticalBalance, isBathApparatus,
   isBathItem, isCrucible, isDesiccator, isMuffleFurnace, reconcileContainment,
   selectNearbyAction, wettedGeometryOf,
   type ContainmentGeometry, type NearbyCandidate, type ThermalApparatus, type ThermalItem,
 } from "./thermal019";
 import {
-  AMBIENT_CO2_PARTIAL_PRESSURE_ATM, constantWeightReached,
-  type DecompositionRule, type ThermalBathConstants,
+  AMBIENT_CO2_PARTIAL_PRESSURE_ATM, caoReabsorptionStep, constantWeightReached,
+  dryingMassLossG, lidGapMmOf, pourSplashFractionOf,
+  type DecompositionRule, type LidState, type ThermalBathConstants,
 } from "./thermalBath";
 import {
   BOROSILICATE_3_3, P_ATM_PA, R_J_PER_MOL_K, SODA_LIME, damageStep, dryWallStepC, emberTest,
@@ -222,6 +225,25 @@ export interface ApparatusOption {
     bath_viscosity_mPa_s?: number;
     bath_expansion_per_K?: number;
     bath_fill_mL?: number;
+    /** 019 盖/门/瓷板/钳口几何（开合状态与物理账同源） */
+    perforated_plate_height_frac?: number;
+    jaw_opening_mm?: number;
+    lid?: {
+      enabled?: boolean;
+      lid_mass_g?: number;
+      lid_height_mm?: number;
+      closed_gap_mm?: number;
+      ajar_gap_mm?: number;
+      open_gap_mm?: number;
+      ref_gap_mm?: number;
+      slide_mm?: number;
+    };
+    door?: {
+      enabled?: boolean;
+      opening_width_mm?: number;
+      opening_height_mm?: number;
+      closed_leak_frac?: number;
+    };
   };
 }
 
@@ -404,6 +426,20 @@ export interface BenchItem {
   /** 019 坩埚置于马弗炉炉膛内（位置即关系，与 bath_of 对称）。 */
   furnace_of?: { furnace_id: string; at_ms: number };
   furnace_temperature_K?: number;
+  /** 干燥器磨口滑盖开合 / 马弗炉铰链门开合，均进入物理账 */
+  desiccator_lid_open?: boolean;
+  furnace_door_open?: boolean;
+  /** 坩埚盖开/留缝/闭三档 + 连续缝隙 mm（决定 CaO 回吸与热损） */
+  crucible_lid_state?: LidState;
+  crucible_lid_gap_mm?: number;
+  /** 试剂瓶塞是否拔开（敞口蒸发/吸湿） */
+  cap_open?: boolean;
+  /** 滴管管壁/胶头沾附残液（交叉污染账，体积与组成守恒） */
+  dropper_contamination?: { volume_mL: number; contents: ContentsEntry[] };
+  /** 坩埚钳夹住的容器实例 ID */
+  tongs_of?: string;
+  /** 倾倒飞溅累计体积 mL（进入台面液渍，不凭空消失） */
+  spilled_mL?: number;
   /**
    * 投料账（016，`D-016-14`）：这个容器从开台以来**累计放进了多少无水物**。
    * 收率的分母读它，析出量不读它——两个数各有独立来源，才能互相对账。
@@ -474,7 +510,8 @@ export interface NearbyAction {
   sourceId: string;
   targetId: string;
   kind: "pour" | "heat" | "add_solid" | "connect" | "submerge" | "lift" | "ignite" | "ember"
-    | "weigh" | "shield" | "desiccator" | "furnace";
+    | "weigh" | "shield" | "desiccator" | "furnace"
+    | "crucible_lid" | "desiccator_lid" | "furnace_door" | "bottle_cap" | "tongs";
   /** connect 时的接合类型（由端口矩阵决定；其余动作无此字段） */
   joint?: JointKind;
   /** 场景世界坐标（mm），HUD 浮标定位用。 */
@@ -636,6 +673,16 @@ export interface LabState {
   /** 019 把热坩埚放入干燥器冷却（低水汽分压继续失水，防热震）。 */
   placeInDesiccator: (itemId: string, desiccatorId: string) => void;
   loadFurnace: (itemId: string, furnaceId: string) => void;
+  /** 坩埚盖开/留缝/闭三档循环；缝隙量连续派生气体交换与 CaO 回吸。 */
+  cycleCrucibleLid: (itemId: string) => void;
+  /** 干燥器磨口滑盖开合（进入水汽分压与硅胶湿气账）。 */
+  toggleDesiccatorLid: (desiccatorId: string) => void;
+  /** 马弗炉铰链门开合（进入炉口辐射/对流散热账）。 */
+  toggleFurnaceDoor: (furnaceId: string) => void;
+  /** 试剂瓶塞拔开/盖回（敞口蒸发与吸湿）。 */
+  toggleBottleCap: (bottleId: string) => void;
+  /** 坩埚钳夹取/松开（夹具可自由使用，不阻断徒手操作）。 */
+  toggleTongsGrip: (tongsId: string, itemId?: string) => void;
   /** 药匙从广口瓶取粉：fillRatio 由「按住蓄积」的时长给出（0–1）。 */
   scoopSolid: (jarId: string, fillRatio: number) => Promise<number>;
   /** 把勺里的粉倒进目标容器（未溶，进 solids）。 */
@@ -801,6 +848,7 @@ const ACID_IDS = new Set(["hcl", "hno3", "sulfuric_acid_conc", "acetic_acid"]);
 export const TOOL_TYPES = new Set([
   "balance", "analytical_balance", "desiccator", "clay_triangle", "bath", "muffle_furnace",
   "spatula", "stirrer", "thermometer", "ph_meter", "dropper", "splint", "magnifier",
+  "crucible_tongs",
 ]);
 /** 019：浴槽与马弗炉自带电源与独立热账，走装置几何（不归入本生灯类 heater）。 */
 const HEATER_TYPES = new Set(["burner", "hot_plate"]);
@@ -1355,6 +1403,15 @@ export function supportYOf(item: BenchItem, items: BenchItem[]): number {
     const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === balance.apparatus_id);
     return ap?.physics?.pan_height_mm ?? ap?.render?.height_mm ?? 60; // 盘面高度与卡同源
   }
+  // 干燥器内多孔瓷板支撑：坩埚落在板上，不陷进底部硅胶层（高度与几何同源）
+  const des = item.dry_state?.in_desiccator
+    ? items.find((it) => it.instance_id === item.dry_state!.desiccator_id)
+    : undefined;
+  if (des) {
+    const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === des.apparatus_id);
+    const frac = ap?.physics?.perforated_plate_height_frac ?? 0.2856;
+    return (ap?.render?.height_mm ?? 220) * frac + 1.75; // 瓷板厚 3.5 mm，顶面 +1.75
+  }
   const burner = items.find((it) => it.kind === "heater"
     && f.x0 < it.x_mm + 36 && f.x1 > it.x_mm - 36
     && f.z0 < it.z_mm + 36 && f.z1 > it.z_mm - 36);
@@ -1839,6 +1896,34 @@ function nearbyCandidatesOf(
       x_mm: it.x_mm, y_mm: clampNearbyAnchorY((ap?.render?.height_mm ?? 110) + 36), z_mm: it.z_mm,
     });
   }
+  // 真实开合与夹具动作：选中对应器材时浮标浮现，优先级低于空间主操作（装炉/入干燥器/称量）
+  for (const it of items) {
+    if (selectedId !== it.instance_id || isBroken(it)) continue;
+    const ap = apparatus.find((a) => a.apparatus_id === it.apparatus_id);
+    if (!ap) continue;
+    const h = ap.render?.height_mm ?? 100;
+    // 浮标挂在**实际顶部**之上：坩埚/试剂瓶可能坐在瓷板、天平盘或浴里，
+    // 只加自身高度会把浮标压进器身中部，挡住直接拾取拖动。
+    const top = supportYOf(it, items) + h;
+    if (isCrucible(ap)) {
+      out.push({ sourceId: it.instance_id, targetId: it.instance_id, kind: "crucible_lid",
+        priority: 30, x_mm: it.x_mm, y_mm: clampNearbyAnchorY(top + 34), z_mm: it.z_mm });
+    } else if (isDesiccator(ap)) {
+      out.push({ sourceId: it.instance_id, targetId: it.instance_id, kind: "desiccator_lid",
+        priority: 30, x_mm: it.x_mm, y_mm: clampNearbyAnchorY(top + 34), z_mm: it.z_mm });
+    } else if (isMuffleFurnace(ap)) {
+      out.push({ sourceId: it.instance_id, targetId: it.instance_id, kind: "furnace_door",
+        priority: 30, x_mm: it.x_mm, y_mm: clampNearbyAnchorY(top + 34), z_mm: it.z_mm });
+    } else if (it.kind === "reagent_bottle") {
+      out.push({ sourceId: it.instance_id, targetId: it.instance_id, kind: "bottle_cap",
+        priority: 10, x_mm: it.x_mm, y_mm: clampNearbyAnchorY(top + 30), z_mm: it.z_mm });
+    } else if (ap.type === "crucible_tongs") {
+      const near = items.find((c) => isCrucible(apparatus.find((a) => a.apparatus_id === c.apparatus_id))
+        && Math.hypot(c.x_mm - it.x_mm, c.z_mm - it.z_mm) < 150);
+      out.push({ sourceId: it.instance_id, targetId: near?.instance_id ?? it.instance_id, kind: "tongs",
+        priority: 35, x_mm: it.x_mm, y_mm: clampNearbyAnchorY(top + 36), z_mm: it.z_mm });
+    }
+  }
   const connect = detectConnectNearby(items, [...apparatus], joints as Parameters<typeof detectConnectNearby>[2]);
   if (connect) out.push({ ...connect, priority: 50 });
   const heating = detectHeatingNearby(items);
@@ -2250,8 +2335,8 @@ function advance019(dtS: number, dev: DeviceState): void {
             return { ...s, mass_g: Math.max(0, s.mass_g - take) };
           }).filter((s) => s.mass_g > 1e-9);
         }
-        // 密闭干燥器：失水进硅胶湿气账，水汽不凭空消失
-        if (hostDes) {
+        // 滑盖闭合时失水进硅胶湿气账；滑盖敞开时水汽逸散入室内空气，不进硅胶
+        if (hostDes && !hostDes.desiccator_lid_open) {
           const ds = ensureDesiccantState(hostDes as ThermalItem & BenchItem, st.apparatus);
           if (ds) desiccantDelta.set(hostDes.instance_id, (desiccantDelta.get(hostDes.instance_id) ?? 0) + lost);
         }
@@ -2305,9 +2390,69 @@ function advance019(dtS: number, dev: DeviceState): void {
         }
       }
     }
+    // CaO 敞口/留缝回吸：CaO+H₂O→Ca(OH)₂、CaO+CO₂→CaCO₃，
+    // 由盖缝面积、签核平衡压与气体扩散系数派生；盖严抑制、恒重因质量变化自动失效
+    const caoIdx = item.solids.findIndex((s) => s.compound_id === "calcium_oxide" && s.mass_g > 1e-9);
+    if (caoIdx >= 0 && !isBroken(item)) {
+      const itemAp = st.apparatus.find((a) => a.apparatus_id === item.apparatus_id);
+      const hostDes = st.items.find((d) => d.instance_id === item.dry_state?.desiccator_id);
+      const inFurnace = st.items.find((f) => f.instance_id === item.furnace_of?.furnace_id);
+      let gap = item.crucible_lid_gap_mm
+        ?? lidGapMmOf(item.crucible_lid_state ?? "open", itemAp?.physics?.lid);
+      if (inFurnace && !inFurnace.furnace_door_open) gap = 0;
+      else if (hostDes && !hostDes.desiccator_lid_open) gap = Math.min(gap, 0.2);
+      const pEnv = hostDes
+        ? desiccatorVaporPressureKPa(hostDes as ThermalItem & BenchItem,
+          item.temperature_K ?? ENV_TEMPERATURE_K, constants)
+        : constants.ambient_vapor_partial_pressure_kPa.value;
+      const reabs = caoReabsorptionStep({
+        cao_mass_g: item.solids[caoIdx]!.mass_g,
+        temperature_K: item.temperature_K ?? ENV_TEMPERATURE_K,
+        gap_mm: gap,
+        radius_mm: Math.max(5, (itemAp?.render?.width_mm ?? 40) / 2),
+        ambient_vapor_pressure_kPa: pEnv,
+        calcium_carbonate_log10_p_eq: constants.calcium_carbonate_decomposition_log10_p_eq,
+        dt_s: dtS, constants,
+      });
+      if (reabs.cao_consumed_g > 1e-12) {
+        const solids = item.solids.map((s) => ({ ...s }));
+        solids[caoIdx]!.mass_g = Math.max(0, solids[caoIdx]!.mass_g - reabs.cao_consumed_g);
+        const addSolid = (id: string, massG: number) => {
+          const idx = solids.findIndex((s) => s.compound_id === id);
+          if (idx >= 0) solids[idx]!.mass_g += massG;
+          else solids.push({ compound_id: id, mass_g: massG, d32_mm: 0.05 });
+        };
+        if (reabs.hydroxide_g > 0) addSolid("calcium_hydroxide", reabs.hydroxide_g);
+        if (reabs.carbonate_g > 0) addSolid("calcium_carbonate", reabs.carbonate_g);
+        patch = {
+          ...patch, solids: solids.filter((s) => s.mass_g > 1e-9),
+          ...(item.dry_state ? { dry_state: { ...item.dry_state, constant_weight: false } } : {}),
+        };
+        changed = true;
+      }
+    }
+    // 试剂瓶塞拔开后按 Antoine 蒸气压自然蒸发/吸湿（盖回即停，不写固定蒸发秒数）
+    if (item.cap_open && item.kind === "reagent_bottle" && item.volume_mL > 1e-4) {
+      const ap = st.apparatus.find((a) => a.apparatus_id === item.apparatus_id);
+      const rM = Math.max(3, (ap?.physics?.neck_inner_mm ?? 20) / 2) / 1000;
+      const T = item.temperature_K ?? ENV_TEMPERATURE_K;
+      const lossG = dryingMassLossG({
+        surface_temperature_K: T, ambient_temperature_K: ENV_TEMPERATURE_K,
+        wet_area_m2: Math.PI * rM * rM, characteristic_length_m: rM * 2,
+        ambient_vapor_pressure_kPa: constants.ambient_vapor_partial_pressure_kPa.value,
+        removable_water_g: item.volume_mL * WATER_DENSITY_G_ML,
+        dt_s: dtS, constants,
+      });
+      if (lossG > 1e-9) {
+        const left = Math.max(0, item.volume_mL - lossG / WATER_DENSITY_G_ML);
+        patch = { ...patch, volume_mL: left,
+          contents: scaleContents(item.contents, left / item.volume_mL) };
+        changed = true;
+      }
+    }
     if (changed) patches.set(item.instance_id, patch);
   }
-  // 干燥器湿气账：失水始终进硅胶，物料守恒使水汽分压随饱和度上升、干燥能力衰减
+  // 干燥器湿气账：盖合时失水进硅胶；滑盖敞开时硅胶按环境 RH 反向吸湿
   for (const [id, water] of desiccantDelta) {
     const des = st.items.find((i) => i.instance_id === id);
     if (!des) continue;
@@ -2315,6 +2460,16 @@ function advance019(dtS: number, dev: DeviceState): void {
     if (!ds) continue;
     patches.set(id, { ...(patches.get(id) ?? {}),
       desiccant_state: { ...ds, water_g: ds.water_g + water } });
+  }
+  for (const des of st.items) {
+    if (!des.desiccator_lid_open || !des.desiccant_state) continue;
+    const desAp = st.apparatus.find((a) => a.apparatus_id === des.apparatus_id);
+    const uptake = desiccatorAmbientUptakeG(
+      des as ThermalItem & BenchItem, dtS, constants, 1, desAp?.render?.width_mm ?? 200);
+    if (uptake > 1e-9) {
+      patches.set(des.instance_id, { ...(patches.get(des.instance_id) ?? {}),
+        desiccant_state: { ...des.desiccant_state, water_g: des.desiccant_state.water_g + uptake } });
+    }
   }
   if (patches.size > 0 || heatDelta.size > 0) {
     useLab.setState((s) => ({
@@ -2580,6 +2735,13 @@ export const useLab = create<LabState>((set, get) => ({
         // 019：分析天平防风罩默认敞开（真实操作就是要手动关罩）；马弗炉炉膛从室温起
         draft_shield_open: isAnalyticalBalance(ap) ? true : undefined,
         furnace_temperature_K: isMuffleFurnace(ap) ? ENV_TEMPERATURE_K : undefined,
+        // 真实操作起点：干燥器滑盖闭合、炉门关闭、坩埚盖敞开、试剂瓶塞盖回
+        desiccator_lid_open: isDesiccator(ap) ? false : undefined,
+        furnace_door_open: isMuffleFurnace(ap) ? false : undefined,
+        crucible_lid_state: isCrucible(ap) ? "open" : undefined,
+        crucible_lid_gap_mm: isCrucible(ap)
+          ? lidGapMmOf("open", ap.physics?.lid) : undefined,
+        cap_open: (ap.type === "reagent_bottle" || ap.type === "reagent_jar") ? false : undefined,
         desiccant_state: isDesiccator(ap) ? ensureDesiccantState(
           { instance_id: "pending", apparatus_id: ap.apparatus_id, kind: "tool",
             x_mm: 0, z_mm: 0 } as ThermalItem & BenchItem, get().apparatus) : undefined,
@@ -2662,8 +2824,29 @@ export const useLab = create<LabState>((set, get) => ({
       if (bath) { x = bath.x_mm; z = bath.z_mm; }
     }
     const moved = { ...item, x_mm: x, z_mm: z };
+    // 坩埚钳夹住容器后是夹持关系：钳口与器物本就重叠，且拖动任一方另一方随行。
+    const heldId = item.apparatus_id === "crucible_tongs" ? item.tongs_of : undefined;
+    const holdingId = items.find((it) => it.apparatus_id === "crucible_tongs"
+      && it.tongs_of === item.instance_id)?.instance_id;
+    const companion: { id: string; x_mm: number; z_mm: number } | null = (() => {
+      if (heldId) {
+        const held = items.find((it) => it.instance_id === heldId);
+        if (!held) return null;
+        const ox = held.x_mm - item.x_mm;
+        const oz = held.z_mm - item.z_mm;
+        const halfW = shapeOf(held).width_mm / 2;
+        return {
+          id: held.instance_id,
+          x_mm: Math.max(PLACE.xMin + halfW, Math.min(PLACE.xMax - halfW, x + ox)),
+          z_mm: Math.max(PLACE.zMin + 20, Math.min(PLACE.zMax - 20, z + oz)),
+        };
+      }
+      if (holdingId) return { id: holdingId, x_mm: x + 28, z_mm: z };
+      return null;
+    })();
     const clash = items.some((it) => {
       if (it.instance_id === item.instance_id) return false;
+      if (it.instance_id === companion?.id) return false; // 夹持对随行，不按占地判冲突
       const heaterVessel = (item.kind === "heater" && it.kind !== "heater")
         || (item.kind !== "heater" && it.kind === "heater");
       if (heaterVessel) return false; // 容器与本生灯允许上下关系（灯在下、容器在上）
@@ -2716,7 +2899,13 @@ export const useLab = create<LabState>((set, get) => ({
     }
     set({
       drag: { ...drag, x_mm: x, z_mm: z, valid: true },
-      items: items.map((it) => it.instance_id === item.instance_id ? { ...it, x_mm: x, z_mm: z } : it),
+      items: items.map((it) => {
+        if (it.instance_id === item.instance_id) return { ...it, x_mm: x, z_mm: z };
+        if (companion && it.instance_id === companion.id) {
+          return { ...it, x_mm: companion.x_mm, z_mm: companion.z_mm };
+        }
+        return it;
+      }),
     });
 
     // 玻璃棒在容器口内划圈 = 搅拌：转速 ω = v/r（r 为棒在杯内偏离轴心的半径 20 mm），
@@ -2804,9 +2993,11 @@ export const useLab = create<LabState>((set, get) => ({
     // 统一由 reconcileContainment 按坐标重算，杜绝手工清字段造成的 furnace_of / in_desiccator 残留。
     const appForEnd = st.apparatus;
     set({ items: reconcileContainment(get().items, appForEnd, containmentGeometryOf(appForEnd)) as BenchItem[] });
-    // 直接把热坩埚拖进干燥器与点击「放入冷却」是同一非法操作，后果必须一致（不阻止，按真实热震开裂）
-    const moved = get().items.find((i) => i.instance_id === draggedId);
-    if (moved?.dry_state?.in_desiccator) {
+    // 直接把热坩埚拖进干燥器（含用坩埚钳夹着送入）与点击「放入冷却」是同一非法操作，后果必须一致（不阻止，按真实热震开裂）
+    const tongsCarried = get().items.find((i) => i.instance_id === draggedId)?.tongs_of;
+    for (const cid of [draggedId, ...(tongsCarried ? [tongsCarried] : [])]) {
+      const moved = get().items.find((i) => i.instance_id === cid);
+      if (!moved?.dry_state?.in_desiccator) continue;
       const des = get().items.find((d) => d.instance_id === moved.dry_state!.desiccator_id);
       const desAp = appForEnd.find((a) => a.apparatus_id === des?.apparatus_id);
       const limit = desAp?.physics?.thermal_shock_limit_K ?? 60;
@@ -2900,9 +3091,13 @@ export const useLab = create<LabState>((set, get) => ({
     pourStartVolumeMl = target?.apparatus_id === "pneumatic_trough"
       ? (target.water_mL ?? 0)
       : bottle ? bottle.volume_mL : (target?.volume_mL ?? 0);
+    // 倾倒前必须拔开磨口塞：这一下由操作自然完成，盖回则由玩家自行决定
     set({
       mode: "pouring", pourSourceId: sourceId, pourTargetId: targetId,
       nearby: null, selectedId: sourceId, error: null,
+      items: source?.kind === "reagent_bottle" && !source.cap_open
+        ? items.map((it) => it.instance_id === sourceId ? { ...it, cap_open: true } : it)
+        : items,
     });
   },
 
@@ -3017,9 +3212,24 @@ export const useLab = create<LabState>((set, get) => ({
     const flowCapMl = gelled ? 0.15 * dtS : Number.POSITIVE_INFINITY;
     const transferred = Math.min(flow.transferred_mL, src.volume_mL, room, flowCapMl);
     if (transferred <= 1e-4) return;
+    // 细颈猛倒的射流破碎飞溅：We=ρv²d/σ 连续判据，玻璃棒引流降低有效冲击速度。
+    // 飞溅体积记入台面 spilled_mL，不凭空消失。
+    const consts = get().physicsConstants;
+    const srcAp = get().apparatus.find((a) => a.apparatus_id === src.apparatus_id);
+    const rodNear = items.some((it) => it.apparatus_id === "stirring_rod"
+      && Math.hypot(it.x_mm - (src.x_mm + dst.x_mm) / 2, it.z_mm - (src.z_mm + dst.z_mm) / 2) < 80);
+    const splashFrac = consts ? pourSplashFractionOf({
+      flow_mL_s: transferred / dtS,
+      mouth_diameter_mm: srcAp?.physics?.neck_inner_mm ?? shapeOf(src).mouthRadius_mm * 2,
+      guided_by_rod: rodNear,
+      density_g_ml: src.solution_density_g_ml ?? WATER_DENSITY_G_ML,
+      constants: consts,
+    }) : 0;
+    const splash_mL = transferred * splashFrac;
+    const intoDst = Math.max(0, transferred - splash_mL);
     // 018：选液前置——上层先出。倒出的各相体积由物性派生；charge/晶体/沉淀按倒出的
     // 水相比例削减（倒纯油相不动水相账），相序只在选液这一步判一次，不重复进各分支。
-    const slice = selectPourSlice(src.contents, get().compoundPhysics, transferred);
+    const slice = selectPourSlice(src.contents, get().compoundPhysics, intoDst);
     const ratio = slice.aqueousFraction;
     // 悬浮的晶体随液流走、沉底的留在原容器；未溶试剂（reagent）按 016 口径留在杯底。
     // 凝胶态整杯冻结：晶体与孔隙液都不参与倾倒，只有极少量母液从表面渗出。
@@ -3038,14 +3248,15 @@ export const useLab = create<LabState>((set, get) => ({
     const remaining = slice.left;
     const srcVolume = Math.max(0, src.volume_mL - transferred);
     const precip = splitPrecipitates(src.precipitates, ratio);
+    const captureFrac = transferred > 0 ? intoDst / transferred : 0;
     // 投料账随液体转移（016，D-016-14）：倒走的溶质不再属于源容器，
     // 否则「倒掉一半母液」之后收率还按全量算，账立刻不平。
     const movedCharge = (src.charge ?? [])
-      .map((c) => ({ ...c, anhydrous_g: c.anhydrous_g * ratio }))
+      .map((c) => ({ ...c, anhydrous_g: c.anhydrous_g * ratio * captureFrac }))
       .filter((c) => c.anhydrous_g > 1e-9);
     // 混合温度：热水倒进冷水，水就是温的——这条不做，热过滤与重结晶都无从谈起。
     const mixedT = mixTemperatureK(
-      src.temperature_K, itemLoadMassG(src, get().solids) * ratio,
+      src.temperature_K, itemLoadMassG(src, get().solids) * ratio * captureFrac,
       dst.temperature_K, itemLoadMassG(dst, get().solids),
     );
     set({
@@ -3057,21 +3268,27 @@ export const useLab = create<LabState>((set, get) => ({
             contents: srcVolume > 1e-3 ? remaining : [],
             solids: leftSolids,
             charge: scaleCharge(it.charge, 1 - ratio),
+            spilled_mL: (it.spilled_mL ?? 0) + splash_mL,
+            splash_at_ms: splash_mL > 1e-4 ? Date.now() : it.splash_at_ms,
           };
         }
         if (it.instance_id === dst.instance_id) {
+          if (intoDst <= 1e-4) return it;
           if (it.apparatus_id === "pneumatic_trough") {
-            return { ...it, water_mL: (it.water_mL ?? 0) + transferred };
+            return { ...it, water_mL: (it.water_mL ?? 0) + intoDst };
           }
           return {
             ...it,
             temperature_K: mixedT,
-            volume_mL: it.volume_mL + transferred,
+            volume_mL: it.volume_mL + intoDst,
             contents: mergeContents(it.contents, moved, get().compoundPhysics),
-            // 悬浮的晶体随液流走到新容器（沉底的留在原处）
-            solids: movedSolids.length > 0 ? [...it.solids, ...movedSolids] : it.solids,
+            // 悬浮的晶体随液流走到新容器（沉底的留在原处）；飞溅部分留不到目标里
+            solids: movedSolids.length > 0
+              ? [...it.solids, ...movedSolids.map((s) => ({ ...s, mass_g: s.mass_g * captureFrac }))]
+              : it.solids,
             // 悬浮的沉淀随液流走：倒进另一只烧杯，浑浊也跟着过去（不会「固相留在原瓶」）
-            precipitates: mergePrecipitates(it.precipitates, precip.moved),
+            precipitates: mergePrecipitates(it.precipitates,
+              precip.moved.map((p) => ({ ...p, mol: p.mol * captureFrac }))),
             charge: mergeCharge(it.charge, movedCharge),
           };
         }
@@ -3472,8 +3689,12 @@ export const useLab = create<LabState>((set, get) => ({
           },
         };
       }
-      if (it.instance_id === desiccatorId && thermalShock) {
-        return { ...it, damage: Math.min(1, (it.damage ?? 0) + 0.5), status: "cracked" as const };
+      if (it.instance_id === desiccatorId) {
+        // 放入坩埚必须先滑开磨口盖；之后玩家可滑合密封，忘记滑合则硅胶被环境加湿
+        return {
+          ...it, desiccator_lid_open: true,
+          ...(thermalShock ? { damage: Math.min(1, (it.damage ?? 0) + 0.5), status: "cracked" as const } : {}),
+        };
       }
       return it;
     });
@@ -3507,6 +3728,8 @@ export const useLab = create<LabState>((set, get) => ({
           ...(thermalShock ? { damage: Math.min(1, (it.damage ?? 0) + 0.6), status: "cracked" as const } : {}),
         };
       }
+      // 装取必须打开铰链门；灼烧阶段玩家须关门保温，否则炉口辐射+对流散热使炉温上不去
+      if (it.instance_id === furnaceId) return { ...it, furnace_door_open: true };
       return it;
     });
     set({
@@ -3516,6 +3739,83 @@ export const useLab = create<LabState>((set, get) => ({
     void get().reportOp("furnace_load", {
       source_instance_id: itemId, target_instance_id: furnaceId,
       payload: { furnace_temperature_K: furnaceT, thermal_shock: thermalShock },
+    });
+  },
+
+  /** 坩埚盖三档循环：开 → 留缝 → 闭，缝隙宽度由器材卡派生并进入气体交换账。 */
+  cycleCrucibleLid: (itemId) => {
+    const st = get();
+    const item = st.items.find((i) => i.instance_id === itemId);
+    if (!item || isBroken(item)) return;
+    const ap = st.apparatus.find((a) => a.apparatus_id === item.apparatus_id);
+    if (!isCrucible(ap)) return;
+    const order: LidState[] = ["open", "ajar", "closed"];
+    const next = order[(order.indexOf(item.crucible_lid_state ?? "open") + 1) % order.length]!;
+    const gap_mm = lidGapMmOf(next, ap?.physics?.lid);
+    set({
+      items: st.items.map((it) => it.instance_id === itemId
+        ? { ...it, crucible_lid_state: next, crucible_lid_gap_mm: gap_mm } : it),
+    });
+    void get().reportOp("crucible_lid", {
+      target_instance_id: itemId, payload: { state: next, gap_mm },
+    });
+  },
+
+  /** 干燥器滑盖开合：滑开时水汽分压向环境 RH 混合，硅胶被环境加湿。 */
+  toggleDesiccatorLid: (desiccatorId) => {
+    const st = get();
+    const des = st.items.find((i) => i.instance_id === desiccatorId);
+    if (!des) return;
+    const ap = st.apparatus.find((a) => a.apparatus_id === des.apparatus_id);
+    if (!isDesiccator(ap)) return;
+    const open = !des.desiccator_lid_open;
+    set({ items: st.items.map((it) => it.instance_id === desiccatorId
+      ? { ...it, desiccator_lid_open: open } : it) });
+    void get().reportOp("desiccator_lid", {
+      target_instance_id: desiccatorId, payload: { open },
+    });
+  },
+
+  /** 马弗炉铰链门开合：开门时炉口辐射与对流散热进入能量账。 */
+  toggleFurnaceDoor: (furnaceId) => {
+    const st = get();
+    const f = st.items.find((i) => i.instance_id === furnaceId);
+    if (!f) return;
+    const ap = st.apparatus.find((a) => a.apparatus_id === f.apparatus_id);
+    if (!isMuffleFurnace(ap)) return;
+    const open = !f.furnace_door_open;
+    set({ items: st.items.map((it) => it.instance_id === furnaceId
+      ? { ...it, furnace_door_open: open } : it) });
+    void get().reportOp("furnace_door", {
+      target_instance_id: furnaceId, payload: { open },
+    });
+  },
+
+  /** 试剂瓶塞拔开/盖回：敞口时按 Antoine 蒸气压蒸发/吸湿，盖回后停止。 */
+  toggleBottleCap: (bottleId) => {
+    const st = get();
+    const b = st.items.find((i) => i.instance_id === bottleId);
+    if (!b || b.kind !== "reagent_bottle") return;
+    const open = !b.cap_open;
+    set({ items: st.items.map((it) => it.instance_id === bottleId
+      ? { ...it, cap_open: open } : it) });
+    void get().reportOp("bottle_cap", {
+      target_instance_id: bottleId, payload: { open },
+    });
+  },
+
+  /** 坩埚钳夹取/松开：夹具可选使用，不阻断徒手操作。 */
+  toggleTongsGrip: (tongsId, itemId) => {
+    const st = get();
+    const tongs = st.items.find((i) => i.instance_id === tongsId);
+    if (!tongs || tongs.apparatus_id !== "crucible_tongs") return;
+    const grip = itemId && itemId !== tongs.tongs_of ? itemId : undefined;
+    if (grip && !st.items.some((i) => i.instance_id === grip && !isBroken(i))) return;
+    set({ items: st.items.map((it) => it.instance_id === tongsId
+      ? { ...it, tongs_of: grip } : it) });
+    void get().reportOp("tongs_grip", {
+      source_instance_id: tongsId, target_instance_id: grip ?? tongs.tongs_of,
+      payload: { gripping: Boolean(grip) },
     });
   },
 
@@ -3837,6 +4137,22 @@ export const useLab = create<LabState>((set, get) => ({
     const vDrop = tateDropVolumeMl(
       card?.physics?.tip_outer_mm ?? 1.2, SURFACE_TENSION_WATER_N_M, rho,
     );
+    // 吸液时管尖没入液面；滴液时悬在杯口不沾液面。接触液面即沾走一份残液（物料守恒），
+    // 下一次滴出/吸液时随管内液体带出（交叉污染）。
+    const residualMl = get().physicsConstants?.dropper_rinse_residual_mL?.value ?? 0.02;
+    const liquidSurfaceY = supportYOf(host, items) + levelForVolume(shapeOf(host), host.volume_mL);
+    const touchedLiquid = mode === "suck"
+      || toolBaseYOf(tool, items) <= liquidSurfaceY + 1;
+    if (touchedLiquid && host.volume_mL > residualMl && host.contents.length > 0) {
+      const slice = splitAliquot(host.contents, host.volume_mL, residualMl);
+      set({
+        items: items.map((it) => it.instance_id === host.instance_id
+          ? { ...it, volume_mL: Math.max(0, it.volume_mL - slice.movedL), contents: slice.kept }
+          : it.instance_id === toolId
+            ? { ...it, dropper_contamination: { volume_mL: slice.movedL, contents: slice.moved } }
+            : it),
+      });
+    }
     set({
       dropperHold: {
         toolId, mode, squeeze_mL: 0, drops: 0, dropVolumeMl: vDrop,
@@ -3866,13 +4182,27 @@ export const useLab = create<LabState>((set, get) => ({
       const take = Math.min(rate * dtS, capacity - tool.volume_mL, host.volume_mL);
       if (take <= 1e-9) return;
       const { kept, moved, movedL } = splitAliquot(host.contents, host.volume_mL, take);
+      // 管壁残液/胶头沾液随下一次吸液进入管内：交叉污染进物料账，不凭空消失
+      const contam = tool.dropper_contamination;
+      const carryMl = contam && contam.contents.length > 0
+        ? Math.min(contam.volume_mL, Math.max(0, capacity - tool.volume_mL - take))
+        : 0;
+      const carry = carryMl > 1e-9 && contam
+        ? splitAliquot(contam.contents, contam.volume_mL, carryMl) : null;
+      const carryLeft = carry && contam
+        ? (contam.volume_mL - carry.movedL > 1e-9
+          ? { volume_mL: contam.volume_mL - carry.movedL, contents: carry.kept } : undefined)
+        : contam;
       set({
         items: items.map((it) => {
           if (it.instance_id === tool.instance_id) {
             return {
               ...it,
-              volume_mL: it.volume_mL + movedL,
-              contents: mergeContents(it.contents, moved, get().compoundPhysics),
+              volume_mL: it.volume_mL + movedL + (carry?.movedL ?? 0),
+              contents: mergeContents(
+                mergeContents(it.contents, moved, get().compoundPhysics),
+                carry?.moved ?? [], get().compoundPhysics),
+              dropper_contamination: carryLeft,
               // 密度随液体走：同一支滴管先吸水再吸饱和盐水，滴体积会变（Tate 定律里 ρ 在分母）
               solution_density_g_ml: host.solution_density_g_ml ?? WATER_DENSITY_G_ML,
             };
@@ -3931,7 +4261,20 @@ export const useLab = create<LabState>((set, get) => ({
   dropperEnd: async () => {
     const hold = get().dropperHold;
     set({ dropperHold: null });
-    if (!hold || hold.mode !== "drop" || hold.drops <= 0 || !hold.hostId) return;
+    if (!hold) return;
+    // 滴完管壁挂液按事实层残液量留作下一次交叉污染（物料账守恒）
+    if (hold.mode === "drop") {
+      const residualMl = get().physicsConstants?.dropper_rinse_residual_mL?.value ?? 0.02;
+      const tool = get().items.find((i) => i.instance_id === hold.toolId);
+      if (tool && tool.volume_mL > residualMl && tool.contents.length > 0) {
+        const slice = splitAliquot(tool.contents, tool.volume_mL, residualMl);
+        set((s) => ({ items: s.items.map((it) => it.instance_id === tool.instance_id
+          ? { ...it, volume_mL: Math.max(0, it.volume_mL - slice.movedL), contents: slice.kept,
+              dropper_contamination: { volume_mL: slice.movedL, contents: slice.moved } }
+          : it) }));
+      }
+    }
+    if (hold.mode !== "drop" || hold.drops <= 0 || !hold.hostId) return;
     // 一次按压 = 一条 dose 事件：滴数与单滴体积都入账，累计体积可被外部复算
     await get().reportOp("dose", {
       target_instance_id: hold.hostId,
@@ -4416,7 +4759,13 @@ export const useLab = create<LabState>((set, get) => ({
         const hAmb = airConvectionCoeff(Math.abs(dT), 0.26, constants);
         const area = Math.PI * ((ap.render?.width_mm ?? 260) / 2000) ** 2 * 2.4;
         const C = (ap.physics?.empty_mass_g ?? 18000) * (constants.cast_iron_cp_J_per_gK?.value ?? 0.46);
-        const net = powerW * dtS - hAmb * area * dT * dtS - (furnaceDrawJ[b.instance_id] ?? 0);
+        // 铰链门敞开：炉口按空腔发射率辐射 + 空气对流额外散热，忘关门炉温自然上不去
+        const doorW = b.furnace_door_open
+          ? furnaceDoorOpenLossW(T, ENV_TEMPERATURE_K,
+            ap.physics?.door?.opening_width_mm ?? 150,
+            ap.physics?.door?.opening_height_mm ?? 130, constants)
+          : 0;
+        const net = powerW * dtS - hAmb * area * dT * dtS - doorW * dtS - (furnaceDrawJ[b.instance_id] ?? 0);
         const nextT = Math.min(ap.max_temp_K ?? 1473.15, Math.max(ENV_TEMPERATURE_K, T + net / C));
         patches.set(b.instance_id, { furnace_temperature_K: nextT, temperature_K: nextT });
       }

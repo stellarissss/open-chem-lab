@@ -1,0 +1,53 @@
+{
+  "schema_version": "st.apparatus.v1",
+  "apparatus_id": "crucible_tongs",
+  "names": {
+    "zh": "坩埚钳",
+    "en": "Crucible tongs"
+  },
+  "asset": "assets/apparatus/crucible_tongs.svg",
+  "type": "crucible_tongs",
+  "max_temp_K": 1173.15,
+  "sealable": false,
+  "physics": {
+    "empty_mass_g": 105,
+    "material": "stainless_steel",
+    "jaw_opening_mm": 45,
+    "notes": "280 mm 不锈钢坩埚钳（自重 105 g，钳口开度 45 mm）：夹取灼烧/干燥后的热坩埚移入干燥器或天平；夹取时钳口贴住坩埚外壁随行，徒手接触红热坩埚不受阻拦但会烫伤（自由操作、后果如实呈现）"
+  },
+  "render": {
+    "height_mm": 18,
+    "width_mm": 280,
+    "baseline_frac": 1.0,
+    "mouth_frac": 0.0,
+    "source": {
+      "kind": "asset_spec",
+      "ref": "实验室常规不锈钢坩埚钳（长 280 mm、钳口开度 45 mm、自重 105 g，交叉 GB/T 21876 灼烧操作夹具要求）",
+      "endpoint": null,
+      "license": null,
+      "version": null,
+      "snapshot_date": "2026-12-25",
+      "sha256": null
+    }
+  },
+  "source": {
+    "kind": "asset_spec",
+    "ref": "实验室常规不锈钢坩埚钳几何规格；灼烧恒重 SOP 夹具要求见 GB/T 21876 / GB/T 4324.16",
+    "endpoint": null,
+    "license": null,
+    "version": null,
+    "snapshot_date": "2026-12-25",
+    "sha256": null
+  },
+  "confidence": {
+    "level": "verified",
+    "note": "标准实验室器材规格；钳口开度覆盖 30 mL 瓷坩埚外径 40 mm"
+  },
+  "review": {
+    "status": "signed_off",
+    "reviewer": "stellarisssa",
+    "date": "2026-12-25",
+    "ai_crosscheck": "280 mm 常规坩埚钳尺寸与 105 g 自重交叉实验室器材目录，钳口 45 mm > 瓷坩埚 40 mm 外径"
+  },
+  "rule_revision": 1
+}

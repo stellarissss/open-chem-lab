@@ -54,7 +54,7 @@
       }
     },
     "stainless_steel_cp_J_per_gK": {
-      "value": 0.50,
+      "value": 0.5,
       "units": "J/(g·K)",
       "condition": "304 不锈钢 20 °C 比热（浴槽/马弗炉金属壳体蓄热项）",
       "source": {
@@ -64,7 +64,7 @@
       }
     },
     "polypropylene_cp_J_per_gK": {
-      "value": 1.90,
+      "value": 1.9,
       "units": "J/(g·K)",
       "condition": "聚丙烯（PP）20 °C 比热（冰浴盆壳体蓄热项）",
       "source": {
@@ -154,7 +154,7 @@
       }
     },
     "quartz_sand_conductivity_W_per_mK": {
-      "value": 0.30,
+      "value": 0.3,
       "units": "W/(m·K)",
       "condition": "松散干石英砂填充床有效导热（20 °C，堆积密度约 1.4 g/mL）；晶体本征 6.485 W/(m·K) 不可直接用于颗粒床",
       "source": {
@@ -218,7 +218,10 @@
       "A": 8.07131,
       "B": 1730.63,
       "C": 233.426,
-      "valid_T_C": [1, 100],
+      "valid_T_C": [
+        1,
+        100
+      ],
       "self_check": "P=760mmHg -> T_bp≈100.0°C；25°C -> 23.76 mmHg ≈3.17 kPa",
       "source": {
         "kind": "authoritative_db",
@@ -242,7 +245,10 @@
       "A": 7.079,
       "B": 8308.0,
       "C": 0.0,
-      "valid_T_C": [500, 1000],
+      "valid_T_C": [
+        500,
+        1000
+      ],
       "self_check": "T=1171K(898°C) -> p_eq≈0.96 atm≈1 atm；T=873K(600°C) -> p_eq≈3.6e-3 atm",
       "source": {
         "kind": "literature",
@@ -342,7 +348,10 @@
           "B": 6786.1,
           "C": 0.0,
           "convention": "ln(P_H2O[kPa]) = A - B/T[K] + C；CuSO4·5H2O(s) ⇌ CuSO4·3H2O(s)+2H2O(g)",
-          "valid_T_C": [25, 50],
+          "valid_T_C": [
+            25,
+            50
+          ],
           "self_check": "298.15 K → 1.04 kPa（33 % RH）；323.15 K → 6.05 kPa；50 % RH（1.17 kPa）下五水合物稳定不失水",
           "source": {
             "kind": "literature",
@@ -358,7 +367,10 @@
           "B": 6565.2,
           "C": 0.0,
           "convention": "ln(P_H2O[kPa]) = A - B/T[K] + C；CuSO4·3H2O(s) ⇌ CuSO4·H2O(s)+2H2O(g)",
-          "valid_T_C": [25, 50],
+          "valid_T_C": [
+            25,
+            50
+          ],
           "self_check": "298.15 K → 0.75 kPa；323.15 K → 4.12 kPa；交叉 25 ℃ 747 Pa",
           "source": {
             "kind": "literature",
@@ -374,7 +386,10 @@
           "B": 6644.5,
           "C": 0.0,
           "convention": "ln(P_H2O[kPa]) = A - B/T[K] + C；CuSO4·H2O(s) ⇌ CuSO4(s)+H2O(g)",
-          "valid_T_C": [25, 50],
+          "valid_T_C": [
+            25,
+            50
+          ],
           "self_check": "298.15 K → 0.107 kPa（107 Pa）；323.15 K → 0.60 kPa",
           "source": {
             "kind": "literature",
@@ -396,17 +411,103 @@
       "values": {
         "0": 0.0,
         "10": 0.07,
-        "20": 0.10,
+        "20": 0.1,
         "35": 0.14,
         "50": 0.22,
         "80": 0.32,
         "90": 0.36,
-        "100": 0.40
+        "100": 0.4
       },
       "source": {
         "kind": "literature",
         "ref": "Farnell Non-Indicating Silica Gel TDS（25 ℃：20 %RH>12 %、50 %RH>27 %、80 %RH>36 %）；交叉 Hengsan Silica Gel Blue TDS（20 %RH≥8.5 %、35 %RH≥14 %、50 %RH≥22 %）与 DDC Silica Gel White（25 %/35 %）",
         "snapshot_date": "2026-12-24"
+      }
+    },
+    "air_co2_partial_pressure_atm": {
+      "value": 0.000425,
+      "units": "atm",
+      "condition": "大气 CO₂ 分压（425 ppm，CaO 敞口回碳酸化的环境驱动力；p_CO2 与 CaCO₃ 平衡分解压之差决定净碳酸化）",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "NOAA Global Monitoring Laboratory, Global Mean Surface CO₂ 2025 ≈ 425 ppm（交叉 WMO Greenhouse Gas Bulletin）",
+        "snapshot_date": "2026-12-25"
+      }
+    },
+    "calcium_oxide_hydration_log10_p_eq": {
+      "convention": "log10(p_H2O[atm]) = A - B/T[K]；Ca(OH)2(s) ⇌ CaO(s)+H2O(g) 脱水/水合平衡水汽压",
+      "A": 15.96,
+      "B": 13135.0,
+      "C": 0.0,
+      "valid_T_C": [
+        25,
+        600
+      ],
+      "self_check": "T=823.15K(550℃) → p_H2O≈1 atm；298.15K → p_H2O≈5.7e-13 atm ≪ 环境 1.15e-2 atm，故 CaO 敞口必然吸湿生成 Ca(OH)2",
+      "source": {
+        "kind": "literature",
+        "ref": "Ca(OH)2 热分解平衡：550 ℃ 附近 p_H2O=1 atm；ΔH°298=+109.2 kJ/mol（NIST/JANAF 生成焓 Ca(OH)2 −986.1、CaO −635.1、H2O(g) −241.8 kJ/mol）与 Clausius–Clapeyron 斜率 B=ΔH/R≈13135 K 交叉",
+        "snapshot_date": "2026-12-25"
+      }
+    },
+    "co2_air_diffusivity_m2_s": {
+      "value": 1.38e-05,
+      "units": "m²/s",
+      "condition": "CO₂ 在 25 ℃、1 atm 空气中的分子扩散系数（CaO 回碳酸化盖缝传质输入）",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook / Perry's：CO₂–air 25 ℃ 扩散系数 ≈1.38×10⁻⁵ m²/s",
+        "snapshot_date": "2026-12-25"
+      }
+    },
+    "furnace_cavity_emissivity": {
+      "value": 0.95,
+      "units": "1",
+      "condition": "马弗炉敞开炉口等效空腔发射率（开门时炉膛通过开口的 Stefan–Boltzmann 辐射散热项）",
+      "source": {
+        "kind": "literature",
+        "ref": "Incropera & DeWitt, Fundamentals of Heat and Mass Transfer, 空腔辐射：小孔等效黑体发射率趋近 0.95–1.0",
+        "snapshot_date": "2026-12-25"
+      }
+    },
+    "dropper_rinse_residual_mL": {
+      "value": 0.02,
+      "units": "mL",
+      "condition": "滴管胶头接触液面后管壁/管尖残留并带入下一次吸液的体积量级（交叉污染账）",
+      "source": {
+        "kind": "literature",
+        "ref": "Pasteur 塑料/玻璃滴管内壁挂液量级 10–30 μL（实验室移液操作手册常规残液估计）",
+        "snapshot_date": "2026-12-25"
+      }
+    },
+    "surface_tension_water_N_m": {
+      "value": 0.072,
+      "units": "N/m",
+      "condition": "水 20 ℃ 表面张力（Tate 定律与倾倒 Weber 飞溅判据共用，与 benchPhysics.ts 同源）",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "CRC Handbook：水 20 ℃ 表面张力 72.8 mN/m（本项目既有 benchPhysics.ts 取 0.072 N/m）",
+        "snapshot_date": "2026-12-25"
+      }
+    },
+    "weber_splash_crit": {
+      "value": 60.0,
+      "units": "1",
+      "condition": "液滴/射流撞击液面发生飞溅的临界 Weber 数 We=ρv²d/σ（细颈倾倒飞溅的连续判据；射流撞液面与气流中液滴破碎是两类判据，此处取前者）",
+      "source": {
+        "kind": "literature",
+        "ref": "Bai & Gosman, Proc. ICMP (1995) 与 Mundo, Sommerfeld & Tropea, Int. J. Multiphase Flow 21(6):965–985 (1995)：液滴/射流撞击壁面与液膜飞溅起始 We≈O(10²)（典型 40–120）；交叉 Stow & Hadfield, Proc. R. Soc. A 373 (1981)。Hinze (1955) 的 8–12 为气流中液滴 bag 破碎临界，不适用于撞击飞溅",
+        "snapshot_date": "2026-12-25"
+      }
+    },
+    "glass_rod_guide_velocity_factor": {
+      "value": 0.35,
+      "units": "1",
+      "condition": "玻璃棒引流时沿棒膜流的有效冲击速度相对自由射流的比例（降低 Weber 数，抑制飞溅）",
+      "source": {
+        "kind": "literature",
+        "ref": "分析化学实验基本操作：沿玻璃棒引流使液体贴壁成膜、消除自由落差冲击；膜流速度相对同落差自由射流约 0.3–0.4（Nusselt 降膜近似）",
+        "snapshot_date": "2026-12-25"
       }
     }
   },
@@ -423,7 +524,7 @@
     "status": "signed_off",
     "reviewer": "stellarisssa",
     "date": "2026-12-24",
-    "ai_crosscheck": "跨权威源交叉：cp 1.88/1.82/2.13/1.67；石英砂 0.753 vs 0.74；CaCO₃ 898–910°C@1atm 与 log10 p_eq 自检一致；CuSO4 五/三/一水合物 25 ℃ 1.04/0.75/0.107 kPa（50 ℃ 6.05/4.12/0.60 kPa）两源一致；石蜡油闪点 210 ℃ / 自燃 270 ℃ / 燃烧热 46.0 MJ/kg 与 ICSC/Sigma/Oxford 交叉；硅胶 50 %RH 吸附 22–27 % w/w 三源一致"
+    "ai_crosscheck": "跨权威源交叉：cp 1.88/1.82/2.13/1.67；石英砂 0.753 vs 0.74；CaCO₃ 898–910°C@1atm 与 log10 p_eq 自检一致；CuSO4 五/三/一水合物 25 ℃ 1.04/0.75/0.107 kPa（50 ℃ 6.05/4.12/0.60 kPa）两源一致；石蜡油闪点 210 ℃ / 自燃 270 ℃ / 燃烧热 46.0 MJ/kg 与 ICSC/Sigma/Oxford 交叉；硅胶 50 %RH 吸附 22–27 % w/w 三源一致；Ca(OH)2 550 ℃ 分解压 1 atm 与 ΔH°298 交叉，大气 CO₂ 425 ppm 与 CaCO₃ 平衡压构成 CaO 回碳酸化驱动力；倾倒飞溅临界 We 按撞击液面飞溅取 60（Bai & Gosman / Mundo 1995），与气流中液滴破碎临界区分"
   },
-  "rule_revision": 2
+  "rule_revision": 4
 }

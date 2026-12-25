@@ -18,7 +18,16 @@
     "empty_mass_g": 18,
     "material": "porcelain",
     "strain_point_K": 1673.15,
-    "notes": "30 mL 瓷坩埚（自重 18 g）：盛固体加热、干燥与灼烧；耐热震差，红热后骤冷开裂，灼烧后须经干燥器冷却再称量"
+    "lid": {
+      "enabled": true,
+      "lid_mass_g": 3.5,
+      "lid_height_mm": 5,
+      "closed_gap_mm": 0.2,
+      "ajar_gap_mm": 2.0,
+      "open_gap_mm": 40.0,
+      "ref_gap_mm": 10.0
+    },
+    "notes": "30 mL 瓷坩埚（自重 18 g，配同窑瓷盖 3.5 g）：盛固体加热、干燥与灼烧；盖有开/留缝/闭三档，灼烧盖而留一缝排气、冷却与称量盖严抑制 CaO 吸 H₂O/CO₂，瓷盖非磨口故闭合仍留 0.2 mm 配合缝；耐热震差，红热后骤冷开裂，灼烧后须经干燥器冷却再称量"
   },
   "render": {
     "height_mm": 35,
@@ -54,5 +63,5 @@
     "date": "2026-12-23",
     "ai_crosscheck": "019 器材规格与物性按多权威源交叉签核，驱动程序化几何与通用热账"
   },
-  "rule_revision": 1
+  "rule_revision": 2
 }

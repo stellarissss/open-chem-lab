@@ -8,12 +8,13 @@
  *   60-thermal-baths.png         水浴/油浴/沙浴同框，浴温与杯温按物性派生分化
  *   61-drying-constant-weight.png 泥三角灼烧坩埚 → 干燥器 → 0.5 mg 分析天平恒重
  *   62-muffle-decomposition.png  马弗炉膛内 CaCO₃ 热分解（失重 + CO₂ 进顶空）
- *   63-apparatus-suite.png       019 新增 8 件器材全家福
+ *   63-apparatus-suite.png       019 新增 9 件器材全家福
  *
  * 反注入纪律：全程不写 contents / solids / dry_state / decomposition / temperature_K
  * 等化学与热账字段。所有状态由 placeFromShelf / dragTo / endDrag / pourTo /
  * scoopSolid / depositHeldSolid / toggleHeat / weighSample / placeInDesiccator /
- * loadFurnace / tickHeat / deviceTick 真实链路产生；只写展示态（取景、时间定格、
+ * toggleDesiccatorLid / loadFurnace / toggleFurnaceDoor / cycleCrucibleLid /
+ * tickHeat / deviceTick 真实链路产生；只写展示态（取景、时间定格、
  * 隐藏浮标、把辅助瓶移出画面）。
  */
 import { chromium } from './_playwright.mjs';
@@ -202,6 +203,8 @@ if (want('61')) {
   const jar = await place('solid', 'copper_sulfate_pentahydrate', -480, -230);
   const scooped = await scoopInto([jar], crucible, 3.0);
   const initWater = (await stateOf(crucible)).dry?.removable_water_g ?? 0;
+  // 干燥时坩埚盖留缝（open → ajar），水汽才能排出
+  await lab((c) => window.__stLab.getState().cycleCrucibleLid(c), crucible);
   // 沙浴温和烘干（瓷坩埚热震差，300 W 明火直烧会在 1 s 内跨过 120 K 上限开裂）
   await lab((s) => window.__stLab.getState().toggleHeat(s, s), sand);
   await heatSteps([[sand, sand]], 48, 20);
@@ -209,10 +212,25 @@ if (want('61')) {
   console.log('  61 沙浴烘干', JSON.stringify({ scooped, T: hot.T, water0: initWater, water: hot.dry?.removable_water_g, status: hot.status }));
   if (!(scooped > 0.5 && hot.dry)) throw new Error('61 干燥账未建立（真实取固体失败）');
   if (!(hot.dry.removable_water_g < initWater - 0.05 && hot.T > 310)) throw new Error('61 沙浴未带来失水');
-  // 断电冷却，再移上分析天平盘称量；热坩埚直接称会受上升气流托举而偏低
+  // 断电冷却；盖合（ajar → closed），移入干燥器多孔瓷板上冷却并滑合磨口盖
   await lab((s) => window.__stLab.getState().toggleHeat(s, s), sand);
   await heatSteps([], 40, 20);
+  await lab((c) => window.__stLab.getState().cycleCrucibleLid(c), crucible);
+  await lab(([c, d]) => window.__stLab.getState().placeInDesiccator(c, d), [crucible, desiccator]);
+  await lab((d) => window.__stLab.getState().toggleDesiccatorLid(d), desiccator);
+  await tickOnly(4, 10);
+  const inDes = await stateOf(crucible);
+  const desLid = await lab((d) => {
+    const it = window.__stLab.getState().items.find((x) => x.instance_id === d);
+    return { lid_open: it?.desiccator_lid_open, gap: it?.crucible_lid_gap_mm };
+  }, desiccator);
+  console.log('  61 干燥器冷却', JSON.stringify({ in_desiccator: inDes.dry?.in_desiccator, lid_closed: desLid.lid_open === false }));
+  if (!inDes.dry?.in_desiccator) throw new Error('61 坩埚未进入干燥器');
+  if (desLid.lid_open !== false) throw new Error('61 干燥器滑盖未滑合');
+  // 滑开盖取出，移上分析天平盘称量；取后把磨口盖滑合复原
+  await lab((d) => window.__stLab.getState().toggleDesiccatorLid(d), desiccator);
   await moveTo(crucible, 60, 70);
+  await lab((d) => window.__stLab.getState().toggleDesiccatorLid(d), desiccator);
   // 称量前关防风罩（真实操作：抑制热对流漂移，读数与屏幕一致）
   await lab((b) => {
     const st = window.__stLab.getState();
@@ -228,7 +246,7 @@ if (want('61')) {
   await freeze();
   await view(1.42, 20, 145);
   await shot('61-drying-constant-weight.png');
-  void triangle; void desiccator;
+  void triangle;
 }
 
 /* ==================== 62 马弗炉灼烧分解：CaCO₃ → CaO + CO₂ ==================== */
@@ -240,9 +258,14 @@ if (want('62')) {
   const scooped = await scoopInto([jar], crucible, 4.0);
   // 冷炉装样（真实顺序：先装炉，再通电升温，避免冷坩埚骤入红热炉膛热震）
   await lab(([c, f]) => window.__stLab.getState().loadFurnace(c, f), [crucible, furnace]);
+  // 装样自动开炉门；灼烧必须关门保温（炉门散热进能量账），盖留缝排 CO₂
+  await lab((f) => window.__stLab.getState().toggleFurnaceDoor(f), furnace);
+  await lab((c) => window.__stLab.getState().cycleCrucibleLid(c), crucible);
   await lab((f) => window.__stLab.getState().toggleHeat(f, f), furnace);
   // 程序升温 10 s/拍：瓷坩埚热震上限 120 K，单拍辐射升温须低于该上限
   await heatSteps([[furnace, furnace]], 900, 10);
+  // 出炉：开铰链门可见炉膛、硅碳棒与炉内坩埚
+  await lab((f) => window.__stLab.getState().toggleFurnaceDoor(f), furnace);
   const st62 = await stateOf(crucible);
   const fn62 = await stateOf(furnace);
   console.log('  62 分解', JSON.stringify({ scooped, crucible_C: +(st62.T - 273.15).toFixed(1), furnace_C: +(fn62.furnaceT - 273.15).toFixed(1),
@@ -274,6 +297,10 @@ if (want('63')) {
     if (!iid) throw new Error('63 出库失败：' + id);
     ids.push(iid);
   }
+  // 坩埚钳 280 mm 长，横卧在前排（正立面不遮后排器身），9 件全入画
+  const tongsId = await place('apparatus', 'crucible_tongs', -300, 280);
+  if (!tongsId) throw new Error('63 出库失败：crucible_tongs');
+  ids.push(tongsId);
   const detail = await lab((list) => list.map((id) => {
     const it = window.__stLab.getState().items.find((x) => x.instance_id === id);
     return { id, ap: it?.apparatus_id, x: it?.x_mm, z: it?.z_mm, status: it?.status };

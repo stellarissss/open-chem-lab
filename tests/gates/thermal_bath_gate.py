@@ -5,10 +5,13 @@
 而被测实现与断言（thermalBath.ts）是 TypeScript、与前端同源；本壳只做调度与透传退出码，
 不做任何数值加工。
 
-可证伪自检（`--selfcheck`）注入两处已知缺陷到临时副本：
+可证伪自检（`--selfcheck`）注入五处已知缺陷到临时副本：
   1. 去掉分解的 CO2 自抑制驱动项 `1 - p_CO2/p_eq` → 密闭顶空必须判红；
-  2. 去掉自然对流 Nu 对 Ra 的依赖 → 换浴液物性蜕变断言必须判红。
-两处缺陷都必须被同一物理不变量检出，证明断言有判定力而非恒真。
+  2. 去掉自然对流 Nu 对 Ra 的依赖 → 换浴液物性蜕变断言必须判红；
+  3. 去掉 Stefan–Boltzmann 辐射散热 → 浴温收敛断言必须判红；
+  4. 盖缝环缝交换面积置零 → 盖缝 CaO 回吸断言必须判红；
+  5. 倾倒 Weber 飞溅判据置零 → 飞溅守恒断言必须判红。
+五处缺陷都必须被同一物理不变量检出，证明断言有判定力而非恒真。
 
 用法：
   python3 tests/gates/thermal_bath_gate.py
@@ -36,8 +39,9 @@ def _probe(tmp: Path) -> subprocess.CompletedProcess[str]:
     """用注入缺陷后的临时 thermalBath.ts 跑关键物理不变量探针。"""
     probe = tmp / "probe.mts"
     probe.write_text(
-        'import { bathHeatTransferCoeff, bathSelfEnergyStep, decompositionEquilibriumPressureAtm, decompositionStep } '
-        'from "./thermalBath.ts";\n'
+        'import { bathHeatTransferCoeff, bathSelfEnergyStep, caoReabsorptionStep, '
+        'decompositionEquilibriumPressureAtm, decompositionStep, lidExchangeFractionOf, '
+        'lidGapMmOf, pourSplashFractionOf } from "./thermalBath.ts";\n'
         'import { readFileSync } from "node:fs";\n'
         'const root = process.cwd() + "/";\n'
         'const rs = JSON.parse(readFileSync(root + "content/materialized/ruleset.json", "utf8"));\n'
@@ -61,6 +65,17 @@ def _probe(tmp: Path) -> subprocess.CompletedProcess[str]:
         'shell_cp_J_per_gK: 0.50, radius_m: 0.087, height_m: 0.115, heater_power_W: 800, '
         'heat_to_vessels_J: 0, dt_s: 5, constants: C });\n'
         'if (!(hot.heat_loss_radiation_J > 0)) failed.push("辐射散热");\n'
+        'const lid = ap("crucible").lid;\n'
+        'const reabs = (g: number) => caoReabsorptionStep({ cao_mass_g: 1, temperature_K: 298.15, '
+        'gap_mm: g, radius_mm: 20, ambient_vapor_pressure_kPa: C.ambient_vapor_partial_pressure_kPa.value, '
+        'calcium_carbonate_log10_p_eq: C.calcium_carbonate_decomposition_log10_p_eq, dt_s: 60, constants: C });\n'
+        'const fOpen = lidExchangeFractionOf(lidGapMmOf("open", lid), 20, lid.ref_gap_mm);\n'
+        'const fClosed = lidExchangeFractionOf(lidGapMmOf("closed", lid), 20, lid.ref_gap_mm);\n'
+        'if (!(fOpen > fClosed && reabs(lidGapMmOf("open", lid)).cao_consumed_g > '
+        'reabs(lidGapMmOf("closed", lid)).cao_consumed_g)) failed.push("盖缝回吸");\n'
+        'const sp = pourSplashFractionOf({ flow_mL_s: 45, mouth_diameter_mm: 8, guided_by_rod: false, '
+        'density_g_ml: 1, constants: C });\n'
+        'if (!(sp > 0)) failed.push("Weber 飞溅");\n'
         'if (failed.length) { console.log("DEFECT_CAUGHT:" + failed.join(",")); process.exit(1); }\n'
         'console.log("DEFECT_MISSED"); process.exit(0);\n',
         encoding="utf-8",
@@ -83,6 +98,12 @@ def selfcheck() -> int:
         ("Stefan–Boltzmann 辐射散热",
          r"const heat_loss_radiation_J = emissivity \* sigma \* area_m2",
          "const heat_loss_radiation_J = 0 * emissivity * sigma * area_m2"),
+        ("盖缝气体交换面积",
+         r"const rim = 2 \* Math\.PI \* radius_mm \* Math\.min\(gap_mm, ref_gap_mm \* 4\);",
+         "const rim = 0;"),
+        ("倾倒 Weber 飞溅判据",
+         r"const we = \(args\.density_g_ml \* 1000\) \* v \* v \* dM / sigma;",
+         "const we = 0;"),
     ]
     caught: list[str] = []
     for label, pattern, repl in mutations:

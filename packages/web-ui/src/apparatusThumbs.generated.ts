@@ -12,6 +12,7 @@ export const APPARATUS_THUMB_IDS: readonly string[] = [
   "cleaning_cloth",
   "cross_clamp",
   "crucible",
+  "crucible_tongs",
   "crystallizing_dish_90mm",
   "desiccator",
   "digital_thermometer",

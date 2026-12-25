@@ -1151,6 +1151,15 @@ export class LabStage {
             tz = hrt.lastZ;
           }
         }
+        // 坩埚钳夹住容器时钳口贴住器物随行，夹取结果在场景可见
+        if (item.tongs_of) {
+          const held = state.items.find((i) => i.instance_id === item.tongs_of);
+          if (held) {
+            tx = held.x_mm + 28;
+            ty = supportYOf(held, state.items) + 10;
+            tz = held.z_mm;
+          }
+        }
         tool.setTransform(tx, ty, tz);
         if (tool instanceof ApparatusObject) {
           // 滤纸是平的：给它加装倾角会变成「歪戴的帽子」，滤纸该躺在锥斗里
@@ -1182,17 +1191,23 @@ export class LabStage {
             const { reading_g } = balanceReadingOf(item, state.items, state.solids);
             tool.setDigitalReading(reading_g === null ? "EEEE" : reading_g.toFixed(4), reading_g === null);
           }
-          // 019 干燥器：硅胶指示色随湿气账饱和度变化（失效可见）
-          if (item.apparatus_id === "desiccator" && item.desiccant_state) {
-            const ds = item.desiccant_state;
-            tool.setDesiccantSaturation(ds.capacity_g > 0 ? ds.water_g / ds.capacity_g : 0);
+          // 019 干燥器：硅胶指示色随湿气账饱和度变化 + 磨口滑盖开合
+          if (item.apparatus_id === "desiccator") {
+            tool.setDesiccatorLidOpen(Boolean(item.desiccator_lid_open));
+            if (item.desiccant_state) {
+              const ds = item.desiccant_state;
+              tool.setDesiccantSaturation(ds.capacity_g > 0 ? ds.water_g / ds.capacity_g : 0);
+            }
           }
-          // 019 马弗炉：炉温读数 + 炉膛黑体辐射梯度；选中或炉内有载荷时开门，坩埚可见可拾取
+          // 019 坩埚盖：三档连续缝隙驱动几何姿态
+          if (item.apparatus_id === "crucible") {
+            tool.setCrucibleLidGap(item.crucible_lid_gap_mm ?? 40);
+          }
+          // 019 马弗炉：炉温读数 + 黑体辐射梯度；铰链门由玩家开合状态驱动并进入散热能量账
           if (item.apparatus_id === "muffle_furnace") {
             const T = item.furnace_temperature_K ?? 298.15;
-            const loaded = state.items.some((i) => i.furnace_of?.furnace_id === item.instance_id);
             tool.setFurnaceGlow(T);
-            tool.setFurnaceDoorOpen(state.selectedId === item.instance_id || loaded);
+            tool.setFurnaceDoorOpen(Boolean(item.furnace_door_open));
             tool.setDigitalReading(`${Math.round(T - 273.15)} ℃`);
           }
           // 019 通用热浴：浴温读数 + 沸腾/冒烟/起火相变后果（自身能量账派生）

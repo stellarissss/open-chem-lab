@@ -99,7 +99,8 @@ try {
   await pause(250);
   const before = await lab((c) => {
     const it = window.__stLab.getState().items.find((x) => x.instance_id === c);
-    return { inDes: it.dry_state?.in_desiccator, pt: window.__stStage.screenOf(it.x_mm, 75, it.z_mm) };
+    // 坩埚现落在多孔瓷板（约 62.8 mm）之上，锚点取瓷板上方 18 mm 的坩埚中部
+    return { inDes: it.dry_state?.in_desiccator, pt: window.__stStage.screenOf(it.x_mm, 80.8, it.z_mm) };
   }, cru);
   ok(before.inDes === true, "坩埚已置入干燥器");
   await p.mouse.move(before.pt.x, before.pt.y);
@@ -131,6 +132,84 @@ try {
   await p.mouse.up();
   const dx = mid.x - start.x;
   ok(Math.abs(dx - 60) <= 4, `起拖高度平面无跳位（鼠标 +60 px，屏幕位移 ${dx.toFixed(1)} px）`);
+
+  // 真实操作约束：盖三档 / 滑盖 / 炉门 / 坩埚钳 / CaO 回吸 / 事实层常数
+  const cc = await lab(() => window.__stLab.getState().physicsConstants);
+  ok(Boolean(cc.air_co2_partial_pressure_atm && cc.calcium_oxide_hydration_log10_p_eq
+    && cc.furnace_cavity_emissivity && cc.weber_splash_crit
+    && cc.glass_rod_guide_velocity_factor && cc.dropper_rinse_residual_mL),
+    "盖缝回吸 / 炉口散热 / 倾倒飞溅 / 滴管残液常数均由事实层下发");
+
+  await reset();
+  const cLid = await place("crucible", -300, 0);
+  const seq = [];
+  for (let i = 0; i < 4; i += 1) {
+    seq.push(await lab((id) => {
+      const it = window.__stLab.getState().items.find((x) => x.instance_id === id);
+      return `${it.crucible_lid_state}:${it.crucible_lid_gap_mm}`;
+    }, cLid));
+    await lab((id) => window.__stLab.getState().cycleCrucibleLid(id), cLid);
+  }
+  ok(seq.join("|") === "open:40|ajar:2|closed:0.2|open:40",
+    `瓷坩埚盖开/留缝/闭三档循环且缝隙连续派生（${seq.join(" → ")}）`);
+
+  const tongs = await place("crucible_tongs", -300, 200);
+  await lab(([t, c]) => window.__stLab.getState().toggleTongsGrip(t, c), [tongs, cLid]);
+  const grip = await lab((t) => window.__stLab.getState().items.find((x) => x.instance_id === t).tongs_of, tongs);
+  ok(grip === cLid, "坩埚钳可夹取坩埚且夹具可选不阻断徒手操作");
+
+  const des2 = await place("desiccator", 0, 0);
+  const cDes = await place("crucible", 0, 0);
+  await lab(([d, c]) => window.__stLab.getState().placeInDesiccator(c, d), [des2, cDes]);
+  const dState = await lab((d) => {
+    const it = window.__stLab.getState().items.find((x) => x.instance_id === d);
+    return it.desiccator_lid_open;
+  }, des2);
+  await lab((d) => window.__stLab.getState().toggleDesiccatorLid(d), des2);
+  const dClosed = await lab((d) => window.__stLab.getState().items.find((x) => x.instance_id === d).desiccator_lid_open, des2);
+  ok(dState === true && dClosed === false, "放入坩埚先滑开干燥器盖，玩家可滑合密封");
+  // 等一帧把新摆放/滑盖同步进场景，再做射线拾取
+  await pause(250);
+  const plate = await lab(([, c]) => {
+    const s = window.__stLab.getState();
+    const ap = s.apparatus.find((a) => a.apparatus_id === "desiccator");
+    const it = s.items.find((x) => x.instance_id === c);
+    const y = ap.render.height_mm * ap.physics.perforated_plate_height_frac + 1.75 + 18;
+    const pt = window.__stStage.screenOf(it.x_mm, y, it.z_mm);
+    return window.__stStage.debugPick(pt.x, pt.y);
+  }, [des2, cDes]);
+  ok(plate.some((h) => h.includes(`vessel:${cDes}`)),
+    "坩埚落在干燥器多孔瓷板支撑高度（不陷进硅胶层）");
+
+  const fur = await place("muffle_furnace", 300, 0);
+  const f0 = await lab((f) => window.__stLab.getState().items.find((x) => x.instance_id === f).furnace_door_open, fur);
+  await lab((f) => window.__stLab.getState().toggleFurnaceDoor(f), fur);
+  const f1 = await lab((f) => window.__stLab.getState().items.find((x) => x.instance_id === f).furnace_door_open, fur);
+  ok(f0 === false && f1 === true, "马弗炉铰链门由玩家开合并进入散热能量账");
+
+  await reset();
+  const caOpen = await place("crucible", -200, 0);
+  const caClosed = await place("crucible", 200, 0);
+  await lab(([a, c]) => {
+    window.__stLab.setState({
+      items: window.__stLab.getState().items.map((it) => {
+        if (it.instance_id !== a && it.instance_id !== c) return it;
+        return { ...it, solids: [{ compound_id: "calcium_oxide", mass_g: 1, d32_mm: 0.05 }],
+          crucible_lid_state: it.instance_id === a ? "open" : "closed",
+          crucible_lid_gap_mm: it.instance_id === a ? 40 : 0.2,
+          dry_state: { removable_water_g: 0, weighings_g: [], constant_weight: false } };
+      }),
+    });
+  }, [caOpen, caClosed]);
+  for (let i = 0; i < 30; i += 1) await lab(() => window.__stLab.getState().deviceTick(2));
+  const cao = await lab(([a, c]) => {
+    const find = (id) => window.__stLab.getState().items.find((x) => x.instance_id === id).solids;
+    const gained = (id) => (find(id).find((s) => s.compound_id === "calcium_hydroxide")?.mass_g ?? 0)
+      + (find(id).find((s) => s.compound_id === "calcium_carbonate")?.mass_g ?? 0);
+    return { open: gained(a), closed: gained(c) };
+  }, [caOpen, caClosed]);
+  ok(cao.open > cao.closed && cao.closed > 0,
+    `CaO 敞口回吸显著高于盖严（开盖 ${cao.open.toFixed(6)} g > 盖严 ${cao.closed.toFixed(6)} g）`);
 
   ok(errors.length === 0, `页面错误 ${errors.length}${errors.length ? "：" + errors.slice(0, 2).join(" | ") : ""}`);
 } catch (e) {
