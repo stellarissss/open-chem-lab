@@ -28,7 +28,7 @@ import {
   reactionBubbleAt, TROUGH_CLEARANCE_MM,
 } from "../lab";
 import { ApparatusObject, isApparatusType } from "./apparatus";
-import { isBathApparatus } from "../thermal019";
+import { grabOffsetOf, isBathApparatus } from "../thermal019";
 import {
   BalanceObject, DropperObject, JarObject, MagnifierObject, PhMeterObject, RodObject, SpatulaObject,
   SplintObject, ThermometerObject, type ToolCard, type ToolObjectLike,
@@ -279,6 +279,8 @@ export class LabStage {
   private lastStatsAt = 0;
   private lastPickAt = 0;
   private dragging = false;
+  /** 起拖锚点补偿：抓的是 elevated 器材（盘上/浴中/炉内），拖动全程补偿指针落点与台面投影之差 */
+  private grabOffset = { x: 0, z: 0 };
   private panning = false;
   private panStart = { x: 0, y: 0, panX: 0, panY: 0 };
   private hoverId: string | null = null;
@@ -1234,14 +1236,22 @@ export class LabStage {
             const { reading_g } = balanceReadingOf(item, state.items, state.solids);
             tool.setDigitalReading(reading_g === null ? "EEEE" : reading_g.toFixed(4), reading_g === null);
           }
-          // 019 马弗炉：炉温读数 + 观察窗黑体色阶
+          // 019 干燥器：硅胶指示色随湿气账饱和度变化（失效可见）
+          if (item.apparatus_id === "desiccator" && item.desiccant_state) {
+            const ds = item.desiccant_state;
+            tool.setDesiccantSaturation(ds.capacity_g > 0 ? ds.water_g / ds.capacity_g : 0);
+          }
+          // 019 马弗炉：炉温读数 + 炉膛黑体辐射梯度；选中或炉内有载荷时开门，坩埚可见可拾取
           if (item.apparatus_id === "muffle_furnace") {
             const T = item.furnace_temperature_K ?? 298.15;
+            const loaded = state.items.some((i) => i.furnace_of?.furnace_id === item.instance_id);
             tool.setFurnaceGlow(T);
+            tool.setFurnaceDoorOpen(state.selectedId === item.instance_id || loaded);
             tool.setDigitalReading(`${Math.round(T - 273.15)} ℃`);
           }
-          // 019 通用热浴：浴温读数（自身能量账派生，非恒温器设定值）
+          // 019 通用热浴：浴温读数 + 沸腾/冒烟/起火相变后果（自身能量账派生）
           if (isBathApparatus(state.apparatus.find((a) => a.apparatus_id === item.apparatus_id))) {
+            tool.setBathState(Boolean(item.boiling), Boolean(item.smoking), Boolean(item.burning));
             tool.setDigitalReading(`${Math.round((item.temperature_K ?? 298.15) - 273.15)} ℃`);
           }
         }
@@ -1760,6 +1770,10 @@ export class LabStage {
       if (m.isMesh) targets.push(m);
     });
     const hits = this.raycaster.intersectObjects(targets, false);
+    // 拾取按「射线距离 + 遮挡外壳折扣」择优：钟罩/炉体/防风罩不会盖住内部可见坩埚
+    hits.sort((a, b) =>
+      (a.distance + ((a.object.userData.pickPenalty as number | undefined) ?? 0))
+      - (b.distance + ((b.object.userData.pickPenalty as number | undefined) ?? 0)));
     for (const hit of hits) {
       const obj = hit.object as Mesh;
       if (obj.userData.pickId) return { instanceId: obj.userData.pickId as string };
@@ -1776,6 +1790,14 @@ export class LabStage {
       }
     }
     return null;
+  }
+
+  /** 记录起拖锚点偏移，保证 elevated 器材起拖瞬间不跳位。 */
+  private beginDragOf(instanceId: string, state: ReturnType<typeof useLab.getState>): void {
+    const item = state.items.find((i) => i.instance_id === instanceId);
+    this.grabOffset = grabOffsetOf(item, this.pointerToBench());
+    this.dragging = true;
+    this.hooks.onDragStart(instanceId);
   }
 
   private onPointerDown = (e: PointerEvent): void => {
@@ -1803,8 +1825,7 @@ export class LabStage {
         (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
         return;
       }
-      this.dragging = true;
-      this.hooks.onDragStart(hit.instanceId);
+      this.beginDragOf(hit.instanceId, state);
       (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
       return;
     }
@@ -1837,8 +1858,7 @@ export class LabStage {
         const id = this.dropper.id;
         this.dropper = null;
         this.hooks.onDropperHold(id, false);
-        this.dragging = true;
-        this.hooks.onDragStart(id);
+        this.beginDragOf(id, state);
       } else {
         return;
       }
@@ -1849,8 +1869,7 @@ export class LabStage {
         const id = this.scoop.id;
         this.scoop = null;
         this.hooks.onScoopHold(id, null);
-        this.dragging = true;
-        this.hooks.onDragStart(id);
+        this.beginDragOf(id, state);
       } else {
         this.hooks.onScoopHold(this.scoop.id, spoonFillFromHold((performance.now() - this.scoop.t0) / 1000));
         return;
@@ -1858,7 +1877,7 @@ export class LabStage {
     }
     if (state.mode === "dragging" && this.dragging) {
       const p = this.pointerToBench();
-      if (p) this.hooks.onDragTo(p.x, p.z);
+      if (p) this.hooks.onDragTo(p.x + this.grabOffset.x, p.z + this.grabOffset.z);
       return;
     }
     if (state.mode === "pouring" && state.pourSourceId) {
@@ -1895,7 +1914,7 @@ export class LabStage {
       const id = this.dropper.id;
       this.dropper = null;
       this.hooks.onDropperHold(id, false);
-      if (moved > 6) { this.dragging = true; this.hooks.onDragStart(id); }
+      if (moved > 6) { this.updatePointer(e); this.beginDragOf(id, state); }
       return;
     }
     if (this.scoop) {
@@ -1904,8 +1923,8 @@ export class LabStage {
         const id = this.scoop.id;
         this.scoop = null;
         this.hooks.onScoopHold(id, null);
-        this.dragging = true;
-        this.hooks.onDragStart(id);
+        this.updatePointer(e);
+        this.beginDragOf(id, state);
       } else {
         this.hooks.onScoopHold(this.scoop.id, spoonFillFromHold((performance.now() - this.scoop.t0) / 1000));
         return;

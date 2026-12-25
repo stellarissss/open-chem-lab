@@ -396,6 +396,26 @@
         "desiccant": {
           "type": "string",
           "description": "干燥器干燥剂（019：维持低水汽分压，驱动冷却期继续失水）"
+        },
+        "desiccant_mass_g": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "干燥剂装填质量 g（湿气账的硅胶基体质量）"
+        },
+        "desiccant_capacity_g_per_g": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "干燥剂饱和吸水比 g H2O/g（由事实层吸附等温线 100 %RH 端点签核）"
+        },
+        "flash_point_K": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "油浴介质闪点 K（达到即冒烟，不阻止操作）"
+        },
+        "autoignition_K": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "油浴介质自燃温度 K（达到即起火，燃烧放热进同一能量账）"
         }
       }
     },

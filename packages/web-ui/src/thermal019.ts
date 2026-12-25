@@ -9,10 +9,12 @@
 import {
   airProperties, AMBIENT_CO2_PARTIAL_PRESSURE_ATM, bathEnergyStep, bathHeatTransferCoeff,
   bathSelfEnergyStep, DESICCATOR_VAPOR_PRESSURE_KPA, dryingMassLossG, decompositionStep,
-  KELVIN_OFFSET_K, VAPOR_GAS_CONSTANT_J_PER_KGK,
+  hydrateEquilibriumPressureKPa, KELVIN_OFFSET_K, oilCombustionRateGPerS,
+  silicaGelVaporPressureKPa, VAPOR_GAS_CONSTANT_J_PER_KGK,
   type BathMediumKind, type BathMediumProps, type BathSelfResult, type DecompositionRule,
   type ThermalBathConstants,
 } from "./thermalBath";
+import { WATER_DENSITY_G_ML, WATER_MOLAR_MASS_G_MOL } from "./benchSolids";
 
 export interface ThermalApparatus {
   apparatus_id: string;
@@ -34,6 +36,10 @@ export interface ThermalApparatus {
     capacity_g?: number;
     draft_shield?: boolean;
     desiccant?: string;
+    desiccant_mass_g?: number;
+    desiccant_capacity_g_per_g?: number;
+    flash_point_K?: number;
+    autoignition_K?: number;
     thermal_shock_limit_K?: number;
   };
   render?: { height_mm?: number; width_mm?: number };
@@ -49,6 +55,7 @@ export interface ThermalItem {
   volume_mL?: number;
   temperature_K?: number;
   solids?: Array<{ compound_id: string; mass_g: number }>;
+  filter?: { holdUp_mL?: number };
   bath_of?: { bath_id: string; at_ms: number };
   /** 019 干燥与恒重账（含水/结晶水、称量序列、恒重判定） */
   dry_state?: {
@@ -56,7 +63,14 @@ export interface ThermalItem {
     weighings_g: number[];
     constant_weight: boolean;
     in_desiccator?: boolean;
+    desiccator_id?: string;
   };
+  /** 019 干燥器湿气账：硅胶吸附水 + 密闭空气水汽，物料守恒闭环 */
+  desiccant_state?: { water_g: number; capacity_g: number; silica_g: number };
+  /** 019 浴的相变/燃烧可见态 */
+  boiling?: boolean;
+  smoking?: boolean;
+  burning?: boolean;
   /** 019 热分解账（剩余可分解摩尔、累计进度、累计 CO₂） */
   decomposition?: {
     compound_id: string;
@@ -166,36 +180,97 @@ export function airConvectionCoeff(
 export interface DryingStepResult {
   /** 本拍失水 g（进物料账，扣持液/结晶水）。 */
   lost_g: number;
+  /** 自由水（滤饼持液）失水 g。 */
+  free_water_g: number;
+  /** 结晶水失水 g（由步阶平衡水汽压驱动）。 */
+  hydrate_water_g: number;
+  /** 本拍环境水汽分压 kPa（干燥器由硅胶湿气账派生）。 */
+  ambient_vapor_pressure_kPa: number;
   /** 是否进入恒重（药典 0.3 mg，连续两次称量差）。 */
   constant_weight: boolean;
 }
 
+/** 干燥器内水汽分压：由硅胶含水量沿事实层吸附等温线反推；无湿气账时取新鲜硅胶下限。 */
+export function desiccatorVaporPressureKPa(
+  desiccator: ThermalItem | undefined, temperature_K: number, constants: ThermalBathConstants,
+): number {
+  const ambient = constants.ambient_vapor_partial_pressure_kPa.value;
+  if (!desiccator?.desiccant_state) return DESICCATOR_VAPOR_PRESSURE_KPA;
+  const d = desiccator.desiccant_state;
+  if (d.capacity_g > 0 && d.water_g >= d.capacity_g) return ambient;
+  return Math.max(DESICCATOR_VAPOR_PRESSURE_KPA,
+    silicaGelVaporPressureKPa(d.water_g, d.silica_g, temperature_K, constants, ambient));
+}
+
+/** 干燥器建立湿气账（硅胶质量与饱和容量来自器材卡与事实层等温线）。 */
+export function ensureDesiccantState(
+  desiccator: ThermalItem, apparatus: readonly ThermalApparatus[],
+): ThermalItem["desiccant_state"] {
+  if (desiccator.desiccant_state) return desiccator.desiccant_state;
+  const ap = apparatus.find((a) => a.apparatus_id === desiccator.apparatus_id);
+  const silica_g = ap?.physics?.desiccant_mass_g ?? 0;
+  if (silica_g <= 0) return undefined;
+  const cap = silica_g * (ap?.physics?.desiccant_capacity_g_per_g ?? 0.40);
+  return { water_g: 0, capacity_g: cap, silica_g };
+}
+
 /**
- * 干燥一步：表面温度取容器实时热账，驱动力 p_sat(T) − p_env。
- * 干燥器内 p_env 降至 DESICCATOR_VAPOR_PRESSURE_KPA，冷却期仍继续失水。
+ * 干燥一步：自由水由 Antoine p_sat(T) − p_env 驱动；结晶水由步阶平衡压
+ * p_eq_hydrate(T) − p_env 驱动。两者分流且均受物料账硬边界限制：
+ * 常温 50 %RH 下 CuSO4·5H2O 的 p_eq=1.04 kPa < p_env=1.17 kPa，自发失水为零。
  */
 export function dryingStep(
   item: ThermalItem, apparatus: readonly ThermalApparatus[],
   constants: ThermalBathConstants, dt_s: number,
+  solidSpecs?: readonly { compound_id: string; hydrate_waters?: number; molar_mass_g_mol: number }[],
+  desiccator?: ThermalItem,
 ): DryingStepResult {
   const ds = item.dry_state;
-  if (!ds || ds.removable_water_g <= 0) return { lost_g: 0, constant_weight: ds?.constant_weight ?? false };
+  const empty: DryingStepResult = {
+    lost_g: 0, free_water_g: 0, hydrate_water_g: 0,
+    ambient_vapor_pressure_kPa: constants.ambient_vapor_partial_pressure_kPa.value,
+    constant_weight: ds?.constant_weight ?? false,
+  };
+  if (!ds || ds.removable_water_g <= 0 || dt_s <= 0) return empty;
   const ap = apparatus.find((a) => a.apparatus_id === item.apparatus_id);
   const radiusM = Math.max(0.005, (ap?.render?.width_mm ?? 40) / 2000);
-  const area_m2 = Math.PI * radiusM * radiusM;
+  const T = item.temperature_K ?? 298.15;
   const pEnv = ds.in_desiccator
-    ? DESICCATOR_VAPOR_PRESSURE_KPA
+    ? desiccatorVaporPressureKPa(desiccator, T, constants)
     : constants.ambient_vapor_partial_pressure_kPa.value;
-  const lost_g = dryingMassLossG({
-    surface_temperature_K: item.temperature_K ?? 298.15,
-    ambient_temperature_K: 298.15,
-    wet_area_m2: area_m2,
-    characteristic_length_m: radiusM * 2,
-    ambient_vapor_pressure_kPa: pEnv,
-    removable_water_g: ds.removable_water_g,
-    dt_s, constants,
-  });
-  return { lost_g, constant_weight: ds.constant_weight };
+  const base = {
+    surface_temperature_K: T, ambient_temperature_K: 298.15,
+    wet_area_m2: Math.PI * radiusM * radiusM, characteristic_length_m: radiusM * 2,
+    ambient_vapor_pressure_kPa: pEnv, dt_s, constants,
+  };
+  const freeG = Math.max(0, item.filter?.holdUp_mL ?? 0) * WATER_DENSITY_G_ML;
+  const freeLoss = freeG > 0
+    ? dryingMassLossG({ ...base, removable_water_g: Math.min(freeG, ds.removable_water_g) })
+    : 0;
+  let hydrateLoss = 0;
+  const remaining = Math.max(0, ds.removable_water_g - freeLoss);
+  const solids = item.solids ?? [];
+  if (remaining > 0 && solidSpecs && solids.length > 0) {
+    for (const s of solids) {
+      const spec = solidSpecs.find((x) => x.compound_id === s.compound_id);
+      const n = spec?.hydrate_waters ?? 0;
+      if (n <= 0 || !spec || spec.molar_mass_g_mol <= 0) continue;
+      const pEq = hydrateEquilibriumPressureKPa(s.compound_id, n, T, constants);
+      if (pEq === null) continue; // 未签核步阶的结晶水不进失水账
+      const waterG = s.mass_g * n * WATER_MOLAR_MASS_G_MOL / spec.molar_mass_g_mol;
+      hydrateLoss += dryingMassLossG({
+        ...base, surface_vapor_pressure_kPa: pEq,
+        removable_water_g: Math.min(waterG, Math.max(0, remaining - hydrateLoss)),
+      });
+    }
+  }
+  const free_water_g = Math.min(freeG, freeLoss);
+  const hydrate_water_g = Math.min(remaining, hydrateLoss);
+  return {
+    lost_g: Math.min(ds.removable_water_g, free_water_g + hydrate_water_g),
+    free_water_g, hydrate_water_g, ambient_vapor_pressure_kPa: pEnv,
+    constant_weight: ds.constant_weight,
+  };
 }
 
 /** 热分解一步：CO₂ 分压来自通用顶空气体账，反作用于平衡分解压。 */
@@ -264,9 +339,9 @@ export function bathSelfStep(
   const ap = apparatus.find((a) => a.apparatus_id === bath.apparatus_id)!;
   const props = bathPropsOf(ap, constants);
   const medium = bathMediumOf(ap);
-  const medium_mL = medium === "ice"
-    ? (bath.volume_mL ?? 350)
-    : (ap.physics?.bath_fill_mL ?? bath.volume_mL ?? 0);
+  const medium_mL = bath.volume_mL && bath.volume_mL > 0
+    ? bath.volume_mL
+    : (medium === "ice" ? 350 : (ap.physics?.bath_fill_mL ?? 0));
   const medium_mass_g = medium_mL * props.density_g_ml;
   const shell_cp = ap.physics?.material === "polypropylene"
     ? (constants.polypropylene_cp_J_per_gK?.value ?? 1.90)
@@ -286,6 +361,18 @@ export function bathSelfStep(
     radius_m, height_m, heater_power_W: heaterPowerW, heat_to_vessels_J: heatToVesselsJ,
     ice_mass_g, ice_latent_J_per_g: iceLatentJPerG,
     max_temperature_K: ap.max_temp_K,
+    boiling_point_K: medium === "water" ? constants.water_boiling_point_K?.value ?? 373.15 : undefined,
+    vaporization_enthalpy_J_per_g: medium === "water"
+      ? constants.water_enthalpy_vaporization_J_per_g?.value ?? 2256.4 : undefined,
+    flash_point_K: medium === "oil"
+      ? (ap.physics?.flash_point_K ?? constants.paraffin_oil_flash_point_K?.value) : undefined,
+    autoignition_K: medium === "oil"
+      ? (ap.physics?.autoignition_K ?? constants.paraffin_oil_autoignition_K?.value) : undefined,
+    combustion_enthalpy_J_per_g: medium === "oil"
+      ? constants.paraffin_oil_combustion_enthalpy_J_per_g?.value : undefined,
+    combustion_rate_g_per_s: medium === "oil"
+      ? oilCombustionRateGPerS(radius_m, height_m, bath.temperature_K ?? 298.15, constants)
+      : undefined,
     dt_s, constants,
   });
 }
@@ -339,6 +426,106 @@ export function co2PartialPressureAtm(
   if (total <= 0) return AMBIENT_CO2_PARTIAL_PRESSURE_ATM;
   const p_total_kPa = (total * 8.314462618 * Math.max(1, temperature_K)) / (headspace_mL * 1e-6) / 1000;
   return (gas.co2 / total) * (p_total_kPa / 101.325);
+}
+
+/** 宿主口径几何回调（由台面层注入，纯函数层不依赖场景常量）。 */
+export interface ContainmentGeometry {
+  bathMouthRadiusOf: (host: ThermalItem) => number;
+  desiccatorMouthRadiusOf: (host: ThermalItem) => number;
+  furnaceMouthRadiusOf: (host: ThermalItem) => number;
+}
+
+/**
+ * 关系重算（按位置派生，不靠手工清字段）：
+ * `bath_of` / `dry_state.in_desiccator` / `furnace_of` 一律由当前坐标重新判定，
+ * 杜绝拖出后出现炉膛关系残留或干燥器标记残留。
+ */
+export function reconcileContainment<T extends ThermalItem>(
+  items: readonly T[], apparatus: readonly ThermalApparatus[], geo: ContainmentGeometry,
+  at_ms = Date.now(),
+): T[] {
+  const clean = items.map((it) => ({
+    ...it,
+    bath_of: undefined,
+    furnace_of: undefined,
+    dry_state: it.dry_state
+      ? { ...it.dry_state, in_desiccator: false, desiccator_id: undefined }
+      : undefined,
+  }));
+  const baths = clean.filter((h) => isBathApparatus(apparatus.find((a) => a.apparatus_id === h.apparatus_id)));
+  const dryers = clean.filter((h) => isDesiccator(apparatus.find((a) => a.apparatus_id === h.apparatus_id)));
+  const furnaces = clean.filter((h) => isMuffleFurnace(apparatus.find((a) => a.apparatus_id === h.apparatus_id)));
+  return clean.map((it) => {
+    const ap = apparatus.find((a) => a.apparatus_id === it.apparatus_id);
+    if (!it || (it.kind !== "vessel" && it.kind !== "reagent_bottle") || isBathApparatus(ap)) return it;
+    const d = (h: ThermalItem) => Math.hypot(it.x_mm - h.x_mm, it.z_mm - h.z_mm);
+    const bath = baths.find((h) => d(h) <= geo.bathMouthRadiusOf(h)
+      && ((h.volume_mL ?? 0) > 1e-6 || (h.solids?.length ?? 0) > 0));
+    if (bath) return { ...it, bath_of: { bath_id: bath.instance_id, at_ms } };
+    const dryer = dryers.find((h) => d(h) <= geo.desiccatorMouthRadiusOf(h));
+    if (dryer) return {
+      ...it,
+      dry_state: it.dry_state
+        ? { ...it.dry_state, in_desiccator: true, desiccator_id: dryer.instance_id }
+        : { removable_water_g: 0, weighings_g: [], constant_weight: false,
+          in_desiccator: true, desiccator_id: dryer.instance_id },
+    };
+    const furnace = furnaces.find((h) => d(h) <= geo.furnaceMouthRadiusOf(h));
+    if (furnace) return { ...it, furnace_of: { furnace_id: furnace.instance_id } };
+    return it;
+  });
+}
+
+/** 浮标候选（距离 / 选中物 / 动作权重共同择优）。 */
+export interface NearbyCandidate {
+  kind: string;
+  sourceId: string;
+  targetId: string;
+  x_mm: number;
+  y_mm: number;
+  z_mm: number;
+  /** 动作基础权重（空间专用动作高，空盘辅助动作低）。 */
+  priority?: number;
+}
+
+/**
+ * 浮标择优：按「与当前选中物的距离 + 空间邻近度 + 动作权重」统一打分，
+ * 不再按固定优先级短路（空分析天平的防风罩不会吞掉靠近炉膛的装炉动作）。
+ */
+export function selectNearbyAction<T extends NearbyCandidate>(
+  candidates: readonly T[], selectedId: string | null, selectedPos?: { x_mm: number; z_mm: number },
+): T | null {
+  let best: T | null = null;
+  let bestScore = -Infinity;
+  for (const c of candidates) {
+    let score = c.priority ?? 0;
+    if (selectedPos) {
+      const d = Math.hypot(c.x_mm - selectedPos.x_mm, c.z_mm - selectedPos.z_mm);
+      score -= d / 100;
+    }
+    if (selectedId && (c.sourceId === selectedId || c.targetId === selectedId)) score += 30;
+    if (score > bestScore) { bestScore = score; best = c; }
+  }
+  return best;
+}
+
+/** 浮标锚点高度限制在可视区（避免投到屏幕边角无法点击）。 */
+export function clampNearbyAnchorY(y_mm: number, max_y_mm = 330): number {
+  return Math.max(40, Math.min(max_y_mm, y_mm));
+}
+
+/**
+ * 起拖锚点补偿：pointerToBench() 一律反算到 y=0 台面平面，
+ * 抓 elevated 器材（秤盘/浴口/干燥器底）时必须记录「器材坐标 − 指针台面坐标」，
+ * 全程加到 dragTo 上，否则起拖瞬间跳移（纯函数，供集成门禁判定）。
+ */
+export function grabOffsetOf(
+  item: { x_mm: number; z_mm: number } | undefined,
+  pointerBench: { x: number; z: number } | null,
+): { x: number; z: number } {
+  return item && pointerBench
+    ? { x: item.x_mm - pointerBench.x, z: item.z_mm - pointerBench.z }
+    : { x: 0, z: 0 };
 }
 
 /** 水蒸气气体常数与温度偏移导出（供前端气体账与读数显示）。 */

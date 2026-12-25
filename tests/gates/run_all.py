@@ -41,6 +41,7 @@ FORMAL_SCRIPTS = [
     "tests/immiscible/test.py",  # 018 液-液分层/乳化通用物理
     "tests/gates/cake_physics_gate.py",  # 018 滤饼厚度/排液持液（tsx 跑同源 TS）
     "tests/gates/thermal_bath_gate.py",  # 019 通用热浴/干燥/分解（tsx 跑同源 TS）
+    "tests/gates/thermal019_integration_gate.py",  # 019 台面级状态机与交互闭环（tsx 跑同源 TS）
 ]
 
 

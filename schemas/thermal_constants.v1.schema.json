@@ -73,6 +73,12 @@
           "required": [
             "values"
           ]
+        },
+        {
+          "required": [
+            "steps",
+            "convention"
+          ]
         }
       ],
       "description": "标量常数用 value+units；方程常数（如 Antoine）用 A/B/C+convention，二者至少满足其一",
@@ -121,9 +127,36 @@
         },
         "values": {
           "type": "object",
-          "description": "表型常数（如标准原子量表）：键为元素符号、值为数值。与标量/方程常数并列，三者至少满足其一。",
+          "description": "表型常数（如标准原子量表、吸附等温线）：键为表项、值为数值。与标量/方程常数并列，三者至少满足其一。",
           "additionalProperties": {
             "type": "number"
+          }
+        },
+        "steps": {
+          "type": "array",
+          "description": "多步阶平衡常数（如水合物逐级脱水 ln(P_kPa)=A−B/T+C），每步独立带来源与自检",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from_hydrate_waters", "to_hydrate_waters", "waters_released", "A", "B", "C", "convention", "source"],
+            "properties": {
+              "from_hydrate_waters": { "type": "integer", "minimum": 1 },
+              "to_hydrate_waters": { "type": "integer", "minimum": 0 },
+              "waters_released": { "type": "integer", "minimum": 1 },
+              "A": { "type": "number" },
+              "B": { "type": "number" },
+              "C": { "type": "number" },
+              "convention": { "type": "string" },
+              "valid_T_C": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "self_check": { "type": "string" },
+              "source": { "$ref": "#/$defs/Source" }
+            }
           }
         }
       }

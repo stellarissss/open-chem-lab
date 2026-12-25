@@ -62,6 +62,92 @@ export interface ThermalBathConstants {
   air_density_kg_per_m3?: { value: number };
   air_viscosity_Pa_s?: { value: number };
   air_cp_J_per_kgK?: { value: number };
+  water_boiling_point_K?: { value: number };
+  water_enthalpy_vaporization_J_per_g?: { value: number };
+  paraffin_oil_flash_point_K?: { value: number };
+  paraffin_oil_autoignition_K?: { value: number };
+  paraffin_oil_combustion_enthalpy_J_per_g?: { value: number };
+  silica_gel_adsorption_25C?: {
+    value?: number;
+    units?: string;
+    values?: Record<string, number>;
+  };
+  /** 水合物逐级平衡水汽压常数表：键 hydrate_equilibrium_<compound_id> */
+  [key: string]: unknown;
+}
+
+/** 水合物步阶（签核事实层，ln(P_kPa) = A − B/T + C）。 */
+export interface HydrateEquilibriumStep {
+  from_hydrate_waters: number;
+  to_hydrate_waters: number;
+  waters_released: number;
+  A: number;
+  B: number;
+  C: number;
+  convention: string;
+  valid_T_C?: [number, number];
+  self_check?: string;
+  source: { kind: string; ref: string };
+}
+
+/** 由事实层常数反查某物质在某结晶水数下的下一步脱水平衡水汽压 kPa；未签核返回 null。 */
+export function hydrateEquilibriumPressureKPa(
+  compound_id: string, hydrate_waters: number, temperature_K: number,
+  constants: ThermalBathConstants,
+): number | null {
+  const card = constants[`hydrate_equilibrium_${compound_id}`] as
+    | { steps?: HydrateEquilibriumStep[] } | undefined;
+  const step = card?.steps?.find((s) => s.from_hydrate_waters === hydrate_waters);
+  if (!step || temperature_K <= 0) return null;
+  const lnP = step.A - step.B / temperature_K + step.C;
+  return Math.max(0, Math.exp(lnP));
+}
+
+/**
+ * 硅胶平衡吸附等温线（25 ℃ 签核表，按 RH 插值）反推给定含水量下的水汽分压 kPa。
+ * 新鲜硅胶 θ≈0 → p≈0；吸附越多 p 越高，饱和（θ≥0.40）后失去干燥能力。
+ */
+export function silicaGelVaporPressureKPa(
+  water_g: number, silica_g: number, temperature_K: number,
+  constants: ThermalBathConstants, ambient_vapor_pressure_kPa: number,
+): number {
+  const table = constants.silica_gel_adsorption_25C?.values;
+  if (!table || silica_g <= 0 || temperature_K <= 0) return ambient_vapor_pressure_kPa;
+  const theta = Math.max(0, water_g / silica_g);
+  // 事实层表 `silica_gel_adsorption_25C.values` 的键是相对湿度 RH(%)、值是平衡吸附量
+  // (g H2O / g SiO2)；沿吸附量升序插值反推 RH，再按 Antoine 换算成水汽分压。
+  const entries = Object.entries(table)
+    .map(([rhKey, load]) => ({ rh: Number(rhKey), load: Number(load) }))
+    .filter((e) => Number.isFinite(e.rh) && Number.isFinite(e.load))
+    .sort((a, b) => a.load - b.load);
+  if (entries.length === 0) return ambient_vapor_pressure_kPa;
+  let rh = entries[entries.length - 1]!.rh;
+  for (let i = 1; i < entries.length; i++) {
+    const lo = entries[i - 1]!;
+    const hi = entries[i]!;
+    if (theta <= hi.load) {
+      const f = hi.load > lo.load ? (theta - lo.load) / (hi.load - lo.load) : 1;
+      rh = lo.rh + Math.max(0, Math.min(1, f)) * (hi.rh - lo.rh);
+      break;
+    }
+  }
+  // 干燥器起始水汽不超过环境；饱和硅胶的极限是环境分压，不能凭空高于环境
+  return Math.min(ambient_vapor_pressure_kPa,
+    (rh / 100) * waterVaporPressureKPa(temperature_K, constants.water_vapor_antoine));
+}
+
+/** 供氧扩散限制下的油浴燃烧速率 g/s：ṁ = Y_O2·ρ_air·Sh·D_O2·A / L。 */
+export function oilCombustionRateGPerS(
+  radius_m: number, height_m: number, temperature_K: number,
+  constants: ThermalBathConstants,
+): number {
+  const air = airProperties(constants);
+  const L = Math.max(1e-3, height_m);
+  const area_m2 = Math.PI * radius_m * radius_m;
+  const D_O2 = 2.0e-5; // O2–air 25 ℃ 分子扩散系数 m²/s（CRC Handbook）
+  const sh = sherwoodNaturalConvection(air, temperature_K - 298.15, L, D_O2, constants);
+  const rho_air_kg_m3 = air.density_g_ml * 1000;
+  return 0.231 * rho_air_kg_m3 * (sh * D_O2 / L) * area_m2 * 1000;
 }
 
 /** 空气物性（thermal.json 签核；标准干空气 20 °C）。 */
@@ -201,8 +287,10 @@ export interface DryingArgs {
   wet_area_m2: number;
   /** 特征长度 m（湿斑/坩埚口径，由几何派生）。 */
   characteristic_length_m: number;
-  /** 环境水汽分压 kPa（干燥器内取 DESICCATOR_VAPOR_PRESSURE_KPA）。 */
+  /** 环境水汽分压 kPa（干燥器内由湿气账派生；常温敞口由 RH 派生）。 */
   ambient_vapor_pressure_kPa: number;
+  /** 表面平衡水汽分压 kPa（自由水=Antoine p_sat；结晶水=步阶 p_eq_hydrate）。缺省取 p_sat(T)。 */
+  surface_vapor_pressure_kPa?: number;
   /** 本拍可失水质量上限 g（湿饼持液 + 水合物结晶水，物料账硬边界）。 */
   removable_water_g: number;
   dt_s: number;
@@ -216,7 +304,8 @@ export interface DryingArgs {
  */
 export function dryingMassLossG(args: DryingArgs): number {
   if (args.dt_s <= 0 || args.wet_area_m2 <= 0 || args.removable_water_g <= 0) return 0;
-  const pSat = waterVaporPressureKPa(args.surface_temperature_K, args.constants.water_vapor_antoine);
+  const pSat = args.surface_vapor_pressure_kPa ??
+    waterVaporPressureKPa(args.surface_temperature_K, args.constants.water_vapor_antoine);
   const drivingKPa = pSat - args.ambient_vapor_pressure_kPa;
   if (drivingKPa <= 0) return 0;
   const air = airProperties(args.constants);
@@ -327,29 +416,50 @@ export interface BathSelfArgs {
   /** 冰介质未熔冰质量 g 与熔化潜热 J/g（仅 medium==="ice" 时提供，来自 ice 卡）。 */
   ice_mass_g?: number;
   ice_latent_J_per_g?: number;
-  /** 器材卡/物性给出的上限温度 K（水浴沸点、油浴/沙浴额定上限）。 */
+  /** 器材卡/物性给出的额定上限温度 K（仅用于界面告警，不截断能量账）。 */
   max_temperature_K?: number;
+  /** 介质沸点 K（水浴由 Antoine 得 373.15 K；油/沙无正常沸点则不填）。 */
+  boiling_point_K?: number;
+  /** 介质汽化潜热 J/g（水 2256.4 J/g，与 water_enthalpy_vaporization 同源）。 */
+  vaporization_enthalpy_J_per_g?: number;
+  /** 闪点 K（达到即冒烟）与自燃点 K（达到且供氧足即起火）。 */
+  flash_point_K?: number;
+  autoignition_K?: number;
+  /** 介质燃烧热 J/g（液体石蜡 46000 J/g，签核值）。 */
+  combustion_enthalpy_J_per_g?: number;
+  /** 供氧扩散限制的燃烧速率 g/s（缺省由浴面空气自然传质派生）。 */
+  combustion_rate_g_per_s?: number;
   dt_s: number;
   constants: ThermalBathConstants;
 }
 
 export interface BathSelfResult {
   temperature_K: number;
-  /** 本拍净蓄热 J（= 输入 − 环境散热 − 向容器传热）。 */
+  /** 本拍净蓄热 J（= 输入 − 环境散热 − 向容器传热 + 燃烧放热），严格守恒不丢弃。 */
   stored_J: number;
   /** 向环境散热 J（空气自然对流，h 由 Nu(Ra,Pr) 派生）。 */
   heat_loss_J: number;
   /** 本拍熔化的冰质量 g（冰未化完钉在 273.15 K）。 */
   ice_melted_g: number;
+  /** 本拍沸腾汽化的介质质量 g（超额净热按汽化潜热消耗介质）。 */
+  vaporized_g: number;
+  /** 本拍燃烧消耗的介质质量 g（达自燃点后燃烧放热进同一能量账）。 */
+  burned_g: number;
+  boiling: boolean;
+  smoking: boolean;
+  burning: boolean;
+  /** 本拍结束时剩余介质质量 g（供上层扣减 volume_mL）。 */
+  medium_mass_g_after: number;
   h_ambient_W_per_m2K: number;
   capped: boolean;
 }
 
 /**
  * 浴自身能量账（通用，不区分水/油/沙/冰）：
- * C·dT = (P_in − h_amb·A_exposed·(T−T_env) − Σq_to_vessels)·dt − 潜热。
+ * C·dT = (P_in − h_amb·A_exposed·(T−T_env) − Σq_to_vessels + q_combustion)·dt − 潜热。
  * 冰浴的 0 ℃ 钉温是「冰潜热优先吃掉净热」的自然结果，不是恒温器特判；
- * 换介质只换卡上的 cp/密度/导热/黏度，整条热账随之改变。
+ * 水浴达沸点后超额净热按汽化潜热汽化介质（介质蒸干后才允许继续升温），
+ * 油浴越过闪点冒烟、达自燃点起火并消耗介质——所有后果均由同一能量/物料账涌现。
  */
 export function bathSelfEnergyStep(args: BathSelfArgs): BathSelfResult {
   const dt = Math.max(0, args.dt_s);
@@ -360,30 +470,87 @@ export function bathSelfEnergyStep(args: BathSelfArgs): BathSelfResult {
   const { h_W_per_m2K: hAmb } = bathHeatTransferCoeff("water", air, dT, L, args.constants);
   const area_m2 = Math.PI * args.radius_m ** 2 + 2 * Math.PI * args.radius_m * args.height_m;
   const heat_loss_J = hAmb * area_m2 * dT * dt;
-  const net_J = args.heater_power_W * dt - heat_loss_J - args.heat_to_vessels_J;
+  let net_J = args.heater_power_W * dt - heat_loss_J - args.heat_to_vessels_J;
+  const medium_mass_g = Math.max(0, args.medium_mass_g);
+  const shellCapacity = Math.max(1e-6, args.shell_mass_g * args.shell_cp_J_per_gK);
   const capacity_J_per_K = Math.max(1e-6,
-    args.medium_mass_g * args.medium_cp_J_per_gK + args.shell_mass_g * args.shell_cp_J_per_gK);
+    medium_mass_g * args.medium_cp_J_per_gK + shellCapacity);
+
+  // 闪点 / 自燃点后果：燃烧放热进同一能量账，介质等量消耗
+  let burned_g = 0;
+  let burning = false;
+  let smoking = Number.isFinite(args.flash_point_K) && T >= (args.flash_point_K as number);
+  if (Number.isFinite(args.autoignition_K) && T >= (args.autoignition_K as number)
+    && (args.combustion_enthalpy_J_per_g ?? 0) > 0 && medium_mass_g > 0) {
+    const rate = args.combustion_rate_g_per_s ??
+      oilCombustionRateGPerS(args.radius_m, args.height_m, T, args.constants);
+    burned_g = Math.min(medium_mass_g, Math.max(0, rate) * dt);
+    if (burned_g > 0) {
+      burning = true;
+      smoking = true;
+      net_J += burned_g * (args.combustion_enthalpy_J_per_g as number);
+    }
+  }
+  const medium_after_burn = Math.max(0, medium_mass_g - burned_g);
 
   let ice_melted_g = 0;
   let stored_J = net_J;
   let T_next = T;
   const ice_g = args.medium === "ice" ? (args.ice_mass_g ?? 0) : 0;
   const latent = args.ice_latent_J_per_g ?? 0;
+  let iceHeld = false;
   if (ice_g > 0 && latent > 0 && net_J > 0) {
     // 冰水共存：净热先按 333.55 J/g 熔冰，冰没化完温度不动。
     const melt = Math.min(ice_g, net_J / latent);
     ice_melted_g = melt;
     stored_J = melt * latent;
     T_next = 273.15;
-  } else {
-    T_next = T + net_J / capacity_J_per_K;
+    iceHeld = melt < ice_g - 1e-9;
+    if (!iceHeld) {
+      // 冰刚化完：余能按化冰后的总热容升温，不与熔冰潜热双重计数
+      const extra = Math.max(0, net_J - ice_g * latent);
+      const capAfter = Math.max(1e-6,
+        (medium_mass_g + ice_g) * args.medium_cp_J_per_gK + shellCapacity);
+      T_next = 273.15 + extra / capAfter;
+      stored_J = net_J;
+    }
+  } else if (ice_g > 0) {
     // 冰水共存：本片不建模结冰，净热为负也钉在三相点（能量记入 stored_J，不凭空消失）
-    if (ice_g > 0) T_next = 273.15;
+    T_next = 273.15;
   }
+
+  // 沸腾汽化：超额净热按汽化潜热汽化介质，介质蒸干后温度才允许越过沸点
+  let vaporized_g = 0;
+  let boiling = false;
   let capped = false;
-  if (Number.isFinite(args.max_temperature_K) && T_next > (args.max_temperature_K as number)) {
-    T_next = args.max_temperature_K as number;
-    capped = true;
+  const Tb = args.boiling_point_K;
+  const Lv = args.vaporization_enthalpy_J_per_g;
+  let medium_mass_g_after = medium_after_burn;
+  if (!iceHeld && Number.isFinite(Tb) && (Lv ?? 0) > 0) {
+    const tBoil = Tb as number;
+    const capBoil = Math.max(1e-6, medium_after_burn * args.medium_cp_J_per_gK + shellCapacity);
+    const T_raw = T + net_J / capBoil;
+    if (T_raw > tBoil && medium_after_burn > 0) {
+      const qToBoil = Math.max(0, (tBoil - T) * capBoil);
+      const qLatent = Math.max(0, net_J - qToBoil);
+      vaporized_g = Math.min(medium_after_burn, qLatent / (Lv as number));
+      medium_mass_g_after = Math.max(0, medium_after_burn - vaporized_g);
+      boiling = true;
+      capped = true;
+      const qExtra = Math.max(0, qLatent - vaporized_g * (Lv as number));
+      T_next = medium_mass_g_after > 1e-9 ? tBoil : tBoil + qExtra / shellCapacity;
+      smoking = smoking || T_next >= tBoil;
+    } else {
+      T_next = T_raw;
+    }
+  } else if (!iceHeld) {
+    T_next = T + net_J / capacity_J_per_K;
   }
-  return { temperature_K: T_next, stored_J, heat_loss_J, ice_melted_g, h_ambient_W_per_m2K: hAmb, capped };
+  if (Number.isFinite(args.flash_point_K) && T_next >= (args.flash_point_K as number)) smoking = true;
+
+  return {
+    temperature_K: T_next, stored_J, heat_loss_J, ice_melted_g,
+    vaporized_g, burned_g, boiling, smoking, burning, medium_mass_g_after,
+    h_ambient_W_per_m2K: hAmb, capped,
+  };
 }

@@ -91,9 +91,24 @@ export abstract class ToolBase {
     this.root.position.set(x, y, z);
   }
 
+  /** 状态自发光（如炉膛黑体辉光）与选中高亮叠加，互不覆盖。 */
+  protected syncEmissive(m: MeshStandardMaterial): void {
+    const base = m.userData.baseEmissive as Color | undefined;
+    const k = (m.userData.selectGlow as number | undefined) ?? 0;
+    const b = base ?? new Color(0, 0, 0);
+    m.emissive.setRGB(
+      b.r + TOOL_GLOW.r * k,
+      b.g + TOOL_GLOW.g * k,
+      b.b + TOOL_GLOW.b * k,
+    );
+  }
+
   setSelected(on: boolean, hover = false): void {
     const k = on ? 0.10 : hover ? 0.05 : 0;
-    for (const m of this.bodyMaterials) m.emissive.copy(TOOL_GLOW).multiplyScalar(k);
+    for (const m of this.bodyMaterials) {
+      m.userData.selectGlow = k;
+      this.syncEmissive(m);
+    }
   }
 
   pickTargets(): Mesh[] {

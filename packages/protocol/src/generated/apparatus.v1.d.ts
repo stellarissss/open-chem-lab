@@ -292,6 +292,22 @@ export interface Physics {
    * 干燥器干燥剂（019：维持低水汽分压，驱动冷却期继续失水）
    */
   desiccant?: string;
+  /**
+   * 干燥剂装填质量 g（湿气账的硅胶基体质量）
+   */
+  desiccant_mass_g?: number;
+  /**
+   * 干燥剂饱和吸水比 g H2O/g（由事实层吸附等温线 100 %RH 端点签核）
+   */
+  desiccant_capacity_g_per_g?: number;
+  /**
+   * 油浴介质闪点 K（达到即冒烟，不阻止操作）
+   */
+  flash_point_K?: number;
+  /**
+   * 油浴介质自燃温度 K（达到即起火，燃烧放热进同一能量账）
+   */
+  autoignition_K?: number;
 }
 /**
  * 正立面渲染尺寸锚点：真实外形尺寸 mm（容量/SVG 比例联合校准）+ SVG 液位锚点，驱动台面真实比例与液面/倾倒物理

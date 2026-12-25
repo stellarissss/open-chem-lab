@@ -25,11 +25,14 @@ export type { PrecipitateEntry, PrecipitateSpec, SolidSpec } from "./benchSolids
 
 import { EMPTY_VISUAL, transformVisual } from "./phenomenaVisual";
 import {
-  airConvectionCoeff, bathExchangeHOf, bathMediumOf, bathSelfStep, co2PartialPressureAtm, decompositionTick,
+  airConvectionCoeff, bathExchangeHOf, bathMediumOf, bathPropsOf, bathSelfStep,
+  co2PartialPressureAtm, decompositionTick,
   furnaceLoadStep,
-  dryingStep, hotLoadBalanceDriftG, isAnalyticalBalance, isBathApparatus,
-  isBathItem, isCrucible, isDesiccator, isMuffleFurnace, wettedGeometryOf,
-  type ThermalApparatus, type ThermalItem,
+  clampNearbyAnchorY, desiccatorVaporPressureKPa, dryingStep, ensureDesiccantState,
+  hotLoadBalanceDriftG, isAnalyticalBalance, isBathApparatus,
+  isBathItem, isCrucible, isDesiccator, isMuffleFurnace, reconcileContainment,
+  selectNearbyAction, wettedGeometryOf,
+  type ContainmentGeometry, type NearbyCandidate, type ThermalApparatus, type ThermalItem,
 } from "./thermal019";
 import {
   AMBIENT_CO2_PARTIAL_PRESSURE_ATM, constantWeightReached,
@@ -381,7 +384,14 @@ export interface BenchItem {
     weighings_g: number[];
     constant_weight: boolean;
     in_desiccator?: boolean;
+    desiccator_id?: string;
   };
+  /** 019 干燥器湿气账：硅胶吸附水与饱和容量，失水进本账，水汽分压由吸附等温线派生。 */
+  desiccant_state?: { water_g: number; capacity_g: number; silica_g: number };
+  /** 019 浴相变/燃烧可见态（沸腾、闪点冒烟、自燃起火）。 */
+  boiling?: boolean;
+  smoking?: boolean;
+  burning?: boolean;
   /** 019 热分解账：剩余可分解摩尔、累计进度、累计 CO₂ 摩尔（进顶空账并反作用平衡压）。 */
   decomposition?: {
     compound_id: string;
@@ -471,6 +481,8 @@ export interface NearbyAction {
   x_mm: number;
   y_mm: number;
   z_mm: number;
+  /** 动作权重（浮标择优打分用；值越大越优先，空盘辅助动作取负权重） */
+  priority?: number;
 }
 
 export interface DragState {
@@ -741,6 +753,26 @@ const DEFAULT_BURNER_POWER_W = 300;
 export function bathMouthRadiusOf(bath: BenchItem, apparatus: readonly ApparatusOption[]): number {
   const ap = apparatus.find((a) => a.apparatus_id === bath.apparatus_id);
   return Math.max(40, (ap?.render?.width_mm ?? 140) / 2 - 7);
+}
+
+/** 统一加热功率读取：自加热浴/炉取器材卡 ap.heating.power_W，传统热源回落 item.power_W。 */
+export function powerOf(heaterId: string | undefined, state = useLab.getState()): number {
+  if (!heaterId) return 0;
+  const item = state.items.find((i) => i.instance_id === heaterId);
+  if (!item) return 0;
+  const ap = state.apparatus.find((a) => a.apparatus_id === item.apparatus_id);
+  return ap?.heating?.power_W ?? item.power_W ?? 0;
+}
+
+/** 位置关系几何（供 reconcileContainment 统一按坐标派生，不手工清字段）。 */
+export function containmentGeometryOf(apparatus: readonly ApparatusOption[]): ContainmentGeometry {
+  return {
+    bathMouthRadiusOf: (host) => bathMouthRadiusOf(host as BenchItem, apparatus),
+    desiccatorMouthRadiusOf: (host) => Math.max(40,
+      ((apparatus.find((a) => a.apparatus_id === host.apparatus_id)?.render?.width_mm ?? 200) / 2) - 12),
+    furnaceMouthRadiusOf: (host) => Math.max(45,
+      ((apparatus.find((a) => a.apparatus_id === host.apparatus_id)?.render?.width_mm ?? 260) / 2) - 20),
+  };
 }
 
 /**
@@ -1571,8 +1603,8 @@ export function detectSelfHeatingNearby(items: BenchItem[], apparatus: readonly 
     const selfHeat = (isBathApparatus(ap) && bathMediumOf(ap) !== "ice") || isMuffleFurnace(ap);
     if (!selfHeat || isBroken(it)) continue;
     return {
-      sourceId: it.instance_id, targetId: it.instance_id, kind: "heat",
-      x_mm: it.x_mm, y_mm: (ap?.render?.height_mm ?? 110) + 36, z_mm: it.z_mm,
+      sourceId: it.instance_id, targetId: it.instance_id, kind: "heat", priority: 25,
+      x_mm: it.x_mm, y_mm: clampNearbyAnchorY((ap?.render?.height_mm ?? 110) + 36), z_mm: it.z_mm,
     };
   }
   return null;
@@ -1688,14 +1720,15 @@ export function detectWeighNearby(
     if (pan.length > 0) {
       const it = pan[0]!;
       return {
-        sourceId: balance.instance_id, targetId: it.instance_id, kind: "weigh",
-        x_mm: balance.x_mm, y_mm: (ap?.physics?.pan_height_mm ?? 95) + shapeOf(it).height_mm + 48,
+        sourceId: balance.instance_id, targetId: it.instance_id, kind: "weigh", priority: 72,
+        x_mm: balance.x_mm,
+        y_mm: clampNearbyAnchorY((ap?.physics?.pan_height_mm ?? 95) + shapeOf(it).height_mm + 48),
         z_mm: balance.z_mm,
       };
     }
     return {
-      sourceId: balance.instance_id, targetId: balance.instance_id, kind: "shield",
-      x_mm: balance.x_mm, y_mm: (ap?.render?.height_mm ?? 320) + 26, z_mm: balance.z_mm,
+      sourceId: balance.instance_id, targetId: balance.instance_id, kind: "shield", priority: -40,
+      x_mm: balance.x_mm, y_mm: clampNearbyAnchorY((ap?.render?.height_mm ?? 320) + 26), z_mm: balance.z_mm,
     };
   }
   return null;
@@ -1703,18 +1736,19 @@ export function detectWeighNearby(
 
 /** 019 坩埚靠近干燥器 → 放入冷却；靠近马弗炉 → 装入炉膛。 */
 export function detectDesiccatorNearby(
-  items: BenchItem[], apparatus: readonly ApparatusOption[], threshold = 115,
+  items: BenchItem[], apparatus: readonly ApparatusOption[], threshold?: number,
 ): NearbyAction | null {
+  const geo = containmentGeometryOf(apparatus);
   for (const d of items) {
-    if (!isDesiccator(apparatus.find((a) => a.apparatus_id === d.apparatus_id))) continue;
+    const dAp = apparatus.find((a) => a.apparatus_id === d.apparatus_id);
+    const radius = threshold ?? geo.desiccatorMouthRadiusOf(d) + 75;
     for (const c of items) {
       if (!isCrucible(apparatus.find((a) => a.apparatus_id === c.apparatus_id))) continue;
       if (c.dry_state?.in_desiccator) continue;
-      if (Math.hypot(c.x_mm - d.x_mm, c.z_mm - d.z_mm) > threshold) continue;
+      if (Math.hypot(c.x_mm - d.x_mm, c.z_mm - d.z_mm) > radius) continue;
       return {
-        sourceId: c.instance_id, targetId: d.instance_id, kind: "desiccator",
-        x_mm: d.x_mm, y_mm: (apparatus.find((a) => a.apparatus_id === d.apparatus_id)?.render?.height_mm ?? 220) + 36,
-        z_mm: d.z_mm,
+        sourceId: c.instance_id, targetId: d.instance_id, kind: "desiccator", priority: 65,
+        x_mm: d.x_mm, y_mm: clampNearbyAnchorY((dAp?.render?.height_mm ?? 220) + 36), z_mm: d.z_mm,
       };
     }
   }
@@ -1722,22 +1756,94 @@ export function detectDesiccatorNearby(
 }
 
 export function detectFurnaceNearby(
-  items: BenchItem[], apparatus: readonly ApparatusOption[], threshold = 160,
+  items: BenchItem[], apparatus: readonly ApparatusOption[], threshold?: number,
 ): NearbyAction | null {
+  const geo = containmentGeometryOf(apparatus);
   for (const f of items) {
-    if (!isMuffleFurnace(apparatus.find((a) => a.apparatus_id === f.apparatus_id))) continue;
+    const fAp = apparatus.find((a) => a.apparatus_id === f.apparatus_id);
+    // 阈值按炉体实际宽度派生：炉半宽 + 80 mm（260 mm 炉 → 210 mm），不是写死 160 mm。
+    const radius = threshold ?? geo.furnaceMouthRadiusOf(f) + 90;
     for (const c of items) {
       if (!isCrucible(apparatus.find((a) => a.apparatus_id === c.apparatus_id))) continue;
       if (c.furnace_of?.furnace_id === f.instance_id) continue;
-      if (Math.hypot(c.x_mm - f.x_mm, c.z_mm - f.z_mm) > threshold) continue;
+      if (Math.hypot(c.x_mm - f.x_mm, c.z_mm - f.z_mm) > radius) continue;
       return {
-        sourceId: c.instance_id, targetId: f.instance_id, kind: "furnace",
-        x_mm: f.x_mm, y_mm: (apparatus.find((a) => a.apparatus_id === f.apparatus_id)?.render?.height_mm ?? 260) + 36,
-        z_mm: f.z_mm,
+        sourceId: c.instance_id, targetId: f.instance_id, kind: "furnace", priority: 70,
+        x_mm: f.x_mm, y_mm: clampNearbyAnchorY((fAp?.render?.height_mm ?? 260) + 36), z_mm: f.z_mm,
       };
     }
   }
   return null;
+}
+
+/** 019 全部候选动作（供统一打分，消除固定优先级短路与浮标抢占）。 */
+function nearbyCandidatesOf(
+  items: BenchItem[], apparatus: readonly ApparatusOption[], joints: unknown, selectedId: string | null,
+): NearbyAction[] {
+  const out: NearbyAction[] = [];
+  // 每台分析天平：盘上有物才给称量，空盘防风罩仅在选中该天平时才给低权重候选
+  for (const balance of items) {
+    const ap = apparatus.find((a) => a.apparatus_id === balance.apparatus_id);
+    if (!isAnalyticalBalance(ap)) continue;
+    const pan = onPanOf(balance, items);
+    if (pan.length > 0) {
+      const it = pan[0]!;
+      out.push({
+        sourceId: balance.instance_id, targetId: it.instance_id, kind: "weigh", priority: 72,
+        x_mm: balance.x_mm,
+        y_mm: clampNearbyAnchorY((ap?.physics?.pan_height_mm ?? 95) + shapeOf(it).height_mm + 48),
+        z_mm: balance.z_mm,
+      });
+    } else if (selectedId === balance.instance_id) {
+      out.push({
+        sourceId: balance.instance_id, targetId: balance.instance_id, kind: "shield", priority: -10,
+        x_mm: balance.x_mm, y_mm: clampNearbyAnchorY((ap?.render?.height_mm ?? 320) + 26), z_mm: balance.z_mm,
+      });
+    }
+  }
+  const geo = containmentGeometryOf(apparatus);
+  for (const d of items) {
+    const dAp = apparatus.find((a) => a.apparatus_id === d.apparatus_id);
+    if (!isDesiccator(dAp)) continue;
+    const radius = geo.desiccatorMouthRadiusOf(d) + 75;
+    for (const c of items) {
+      if (!isCrucible(apparatus.find((a) => a.apparatus_id === c.apparatus_id))) continue;
+      if (c.dry_state?.in_desiccator) continue;
+      if (Math.hypot(c.x_mm - d.x_mm, c.z_mm - d.z_mm) > radius) continue;
+      out.push({
+        sourceId: c.instance_id, targetId: d.instance_id, kind: "desiccator", priority: 65,
+        x_mm: d.x_mm, y_mm: clampNearbyAnchorY((dAp?.render?.height_mm ?? 220) + 36), z_mm: d.z_mm,
+      });
+    }
+  }
+  for (const f of items) {
+    const fAp = apparatus.find((a) => a.apparatus_id === f.apparatus_id);
+    if (!isMuffleFurnace(fAp)) continue;
+    const radius = geo.furnaceMouthRadiusOf(f) + 90;
+    for (const c of items) {
+      if (!isCrucible(apparatus.find((a) => a.apparatus_id === c.apparatus_id))) continue;
+      if (c.furnace_of?.furnace_id === f.instance_id) continue;
+      if (Math.hypot(c.x_mm - f.x_mm, c.z_mm - f.z_mm) > radius) continue;
+      out.push({
+        sourceId: c.instance_id, targetId: f.instance_id, kind: "furnace", priority: 70,
+        x_mm: f.x_mm, y_mm: clampNearbyAnchorY((fAp?.render?.height_mm ?? 260) + 36), z_mm: f.z_mm,
+      });
+    }
+  }
+  for (const it of items) {
+    const ap = apparatus.find((a) => a.apparatus_id === it.apparatus_id);
+    const selfHeat = (isBathApparatus(ap) && bathMediumOf(ap) !== "ice") || isMuffleFurnace(ap);
+    if (!selfHeat || isBroken(it)) continue;
+    out.push({
+      sourceId: it.instance_id, targetId: it.instance_id, kind: "heat", priority: 25,
+      x_mm: it.x_mm, y_mm: clampNearbyAnchorY((ap?.render?.height_mm ?? 110) + 36), z_mm: it.z_mm,
+    });
+  }
+  const connect = detectConnectNearby(items, [...apparatus], joints as Parameters<typeof detectConnectNearby>[2]);
+  if (connect) out.push({ ...connect, priority: 50 });
+  const heating = detectHeatingNearby(items);
+  if (heating) out.push({ ...heating, priority: 20 });
+  return out;
 }
 
 /** 一件器材能接的端口（卡上的 `port_kinds`；没有就是不能接）。 */
@@ -2107,23 +2213,32 @@ function advance019(dtS: number, dev: DeviceState): void {
   const specs = new Map(st.solids.map((s) => [s.compound_id, s]));
   const patches = new Map<string, Partial<BenchItem>>();
   const heatDelta = new Map<string, number>();
+  const desiccantDelta = new Map<string, number>();
+  const geo = containmentGeometryOf(st.apparatus);
   for (const item of st.items) {
     if (isBroken(item) || (item.kind !== "vessel" && item.kind !== "reagent_bottle")) continue;
     let patch: Partial<BenchItem> = {};
     let changed = false;
 
-    // B · 干燥失水（传质通量 → 滤饼持液 / 水合物结晶水）
+    // B · 干燥失水（自由水 p_sat(T)、结晶水 p_eq_hydrate(T)，分别进物料账）
     if (item.dry_state && item.dry_state.removable_water_g > 0) {
-      const dry = dryingStep(item as ThermalItem & BenchItem, st.apparatus, constants, dtS);
+      const hostDes = item.dry_state?.in_desiccator
+        ? st.items.find((d) => d.instance_id === item.dry_state!.desiccator_id)
+          ?? st.items.find((d) => isDesiccator(st.apparatus.find((a) => a.apparatus_id === d.apparatus_id))
+            && Math.hypot(item.x_mm - d.x_mm, item.z_mm - d.z_mm) <= geo.desiccatorMouthRadiusOf(d))
+        : undefined;
+      const dry = dryingStep(item as ThermalItem & BenchItem, st.apparatus, constants, dtS,
+        st.solids, hostDes as (ThermalItem & BenchItem) | undefined);
       const lost = Math.min(dry.lost_g, item.dry_state.removable_water_g);
       if (lost > 1e-9) {
-        let rest = lost;
+        let rest = Math.min(lost, dry.free_water_g);
         let filter = item.filter;
         if (filter?.holdUp_mL && rest > 0) {
           const take = Math.min(rest, filter.holdUp_mL * WATER_DENSITY_G_ML);
           filter = { ...filter, holdUp_mL: Math.max(0, filter.holdUp_mL - take / WATER_DENSITY_G_ML) };
           rest -= take;
         }
+        rest = dry.hydrate_water_g;
         let solids = item.solids;
         if (rest > 1e-9) {
           solids = item.solids.map((s) => {
@@ -2134,6 +2249,11 @@ function advance019(dtS: number, dev: DeviceState): void {
             rest -= take;
             return { ...s, mass_g: Math.max(0, s.mass_g - take) };
           }).filter((s) => s.mass_g > 1e-9);
+        }
+        // 密闭干燥器：失水进硅胶湿气账，水汽不凭空消失
+        if (hostDes) {
+          const ds = ensureDesiccantState(hostDes as ThermalItem & BenchItem, st.apparatus);
+          if (ds) desiccantDelta.set(hostDes.instance_id, (desiccantDelta.get(hostDes.instance_id) ?? 0) + lost);
         }
         patch = {
           ...patch, solids, filter,
@@ -2186,6 +2306,15 @@ function advance019(dtS: number, dev: DeviceState): void {
       }
     }
     if (changed) patches.set(item.instance_id, patch);
+  }
+  // 干燥器湿气账：失水始终进硅胶，物料守恒使水汽分压随饱和度上升、干燥能力衰减
+  for (const [id, water] of desiccantDelta) {
+    const des = st.items.find((i) => i.instance_id === id);
+    if (!des) continue;
+    const ds = des.desiccant_state ?? ensureDesiccantState(des as ThermalItem & BenchItem, st.apparatus);
+    if (!ds) continue;
+    patches.set(id, { ...(patches.get(id) ?? {}),
+      desiccant_state: { ...ds, water_g: ds.water_g + water } });
   }
   if (patches.size > 0 || heatDelta.size > 0) {
     useLab.setState((s) => ({
@@ -2451,6 +2580,10 @@ export const useLab = create<LabState>((set, get) => ({
         // 019：分析天平防风罩默认敞开（真实操作就是要手动关罩）；马弗炉炉膛从室温起
         draft_shield_open: isAnalyticalBalance(ap) ? true : undefined,
         furnace_temperature_K: isMuffleFurnace(ap) ? ENV_TEMPERATURE_K : undefined,
+        desiccant_state: isDesiccator(ap) ? ensureDesiccantState(
+          { instance_id: "pending", apparatus_id: ap.apparatus_id, kind: "tool",
+            x_mm: 0, z_mm: 0 } as ThermalItem & BenchItem, get().apparatus) : undefined,
+        boiling: false, smoking: false, burning: false,
       };
       // 019 通用浴装填（冰浴/水浴/油浴/沙浴）：拖出来就是常备介质，介质质量与热容
       // 一律由卡上 bath_fill_mL × 签核密度/比热派生，不混进化学溶液账。
@@ -2667,31 +2800,26 @@ export const useLab = create<LabState>((set, get) => ({
     const dropped = st.items.find((i) => i.instance_id === draggedId);
     if (!dropped) return;
 
-    // 019 通用坐浴（泛化 016 冰浴）：把容器拖进任意浴口、松手就坐进去；拖出来就出浴。
-    // 「位置即关系」——不用额外的模式开关，和「集气瓶拖到水槽自动倒扣」同一套手势。
-    // 坐浴本身不降温：它只把容器的 env_temperature_K 指向浴温，
-    // 换热系数由 Nu(Ra,Pr) 与浸湿面积派生，浴温由浴自身能量账算出（D-016-12 / 019）。
+    // 019 通用坐浴 / 干燥器 / 炉膛关系（泛化 016 冰浴）：位置即关系，
+    // 统一由 reconcileContainment 按坐标重算，杜绝手工清字段造成的 furnace_of / in_desiccator 残留。
     const appForEnd = st.apparatus;
-    const droppedAp = appForEnd.find((a) => a.apparatus_id === dropped.apparatus_id);
-    if (dropped.kind === "vessel" && !isBathApparatus(droppedAp)) {
-      const bath = st.items.find((b) => isBathApparatus(appForEnd.find((a) => a.apparatus_id === b.apparatus_id))
-        && Math.hypot(dropped.x_mm - b.x_mm, dropped.z_mm - b.z_mm) <= bathMouthRadiusOf(b, appForEnd)
-        && (b.volume_mL > 1e-6 || b.solids.length > 0));
-      const inBath = dropped.bath_of?.bath_id ?? null;
-      const nextBath = bath?.instance_id ?? null;
-      if (inBath !== nextBath) {
-        set({
-          items: get().items.map((i) => i.instance_id === dropped.instance_id
-            ? { ...i, bath_of: nextBath ? { bath_id: nextBath, at_ms: Date.now() } : undefined }
-            : i),
-        });
-      }
-      // 离浴/离干燥器/离炉膛时清除容器级位置关系
-      if (!nextBath && (dropped.dry_state?.in_desiccator || dropped.furnace_temperature_K)) {
-        set({
-          items: get().items.map((i) => i.instance_id === dropped.instance_id
-            ? { ...i, dry_state: i.dry_state ? { ...i.dry_state, in_desiccator: false } : undefined }
-            : i),
+    set({ items: reconcileContainment(get().items, appForEnd, containmentGeometryOf(appForEnd)) as BenchItem[] });
+    // 直接把热坩埚拖进干燥器与点击「放入冷却」是同一非法操作，后果必须一致（不阻止，按真实热震开裂）
+    const moved = get().items.find((i) => i.instance_id === draggedId);
+    if (moved?.dry_state?.in_desiccator) {
+      const des = get().items.find((d) => d.instance_id === moved.dry_state!.desiccator_id);
+      const desAp = appForEnd.find((a) => a.apparatus_id === des?.apparatus_id);
+      const limit = desAp?.physics?.thermal_shock_limit_K ?? 60;
+      const dT = Math.abs(moved.temperature_K - ENV_TEMPERATURE_K);
+      if (des && des.status !== "cracked" && dT > limit) {
+        set((s) => ({
+          items: s.items.map((it) => it.instance_id === des.instance_id
+            ? { ...it, damage: Math.min(1, (it.damage ?? 0) + 0.5), status: "cracked" as const } : it),
+          error: `热坩埚（${Math.round(moved.temperature_K - 273.15)} ℃）直接拖入干燥器：温差 ${Math.round(dT)} K 超过器壁热震上限 ${limit} K，干燥器开裂`,
+        }));
+        void get().reportOp("desiccate", {
+          source_instance_id: moved.instance_id, target_instance_id: des.instance_id,
+          payload: { thermal_shock: true, delta_T_K: dT, via: "drag" },
         });
       }
     }
@@ -2706,10 +2834,15 @@ export const useLab = create<LabState>((set, get) => ({
     if (trough) get().submergeJar(dropped.instance_id, trough.instance_id);
   },
 
-  select: (instanceId) => set((s) => ({
-    selectedId: instanceId,
-    selectedPanel: instanceId ? (s.panelByContainer[instanceId] ?? null) : null,
-  })),
+  select: (instanceId) => {
+    set((s) => ({
+      selectedId: instanceId,
+      selectedPanel: instanceId ? (s.panelByContainer[instanceId] ?? null) : null,
+    }));
+    // 选中物改变时同步重算浮标：选中坩埚靠近炉膛应立刻出现「装炉」，
+    // 而不是等下一次拖拽才刷新（P1-5 / P1-7）。
+    get().refreshNearby();
+  },
 
   setHover: (instanceId) => set({ hoverId: instanceId }),
 
@@ -2727,27 +2860,23 @@ export const useLab = create<LabState>((set, get) => ({
     }
     if (mode === "idle" && !heating) {
       // 集气/验满这条链的浮标排在最前：它们只在自己那一对器材到位时才出现，
-      // 不会吃掉「倾倒/接合」——但一旦出现，玩家要做的就是那件事，不该被别的浮标盖住。
+      // 一旦出现，玩家要做的就是那件事，不该被别的浮标盖住。
       next = detectLiftNearby(items) ?? detectSubmergeNearby(items)
         ?? detectEmberNearby(items) ?? detectIgniteNearby(items);
-      // 接合优先：对准了才接，接不上才谈倒。两套阈值重叠的区间里
-      // 如果先报倾倒，玩家把塞子凑到瓶口只会看到「倾倒」——接合就永远学不会。
-      const { apparatus, joints } = get();
-      // 019 干燥/灼烧/称量动作：入口由空间涌现，不用模式开关
-      if (!next) next = detectWeighNearby(items, apparatus)
-        ?? detectDesiccatorNearby(items, apparatus)
-        ?? detectFurnaceNearby(items, apparatus)
-        ?? detectSelfHeatingNearby(items, apparatus);
-      if (!next) next = detectConnectNearby(items, apparatus, joints);
       if (!next) {
+        const { apparatus, joints } = get();
+        const candidates: NearbyCandidate[] = nearbyCandidatesOf(items, apparatus, joints, selectedId);
         outer: for (let i = 0; i < items.length; i++) {
           for (let j = i + 1; j < items.length; j++) {
             const a = detectNearby(items[i]!, items[j]!);
-            if (a) { next = a; break outer; }
+            if (a) { candidates.push({ ...a, priority: a.kind === "connect" ? 55 : 35 }); }
           }
         }
+        const selected = selectedId ? items.find((it) => it.instance_id === selectedId) : undefined;
+        const best = selectNearbyAction(candidates, selectedId,
+          selected ? { x_mm: selected.x_mm, z_mm: selected.z_mm } : undefined);
+        next = best as NearbyAction | null;
       }
-      if (!next) next = detectHeatingNearby(items);
     }
     const same = (!next && !nearby)
       || Boolean(next && nearby && next.kind === nearby.kind
@@ -3331,24 +3460,25 @@ export const useLab = create<LabState>((set, get) => ({
     const dT = Math.abs(item.temperature_K - ENV_TEMPERATURE_K);
     const limit = desAp?.physics?.thermal_shock_limit_K ?? 60;
     const thermalShock = dT > limit;
+    const nextItems = st.items.map((it) => {
+      if (it.instance_id === itemId) {
+        return {
+          ...it, x_mm: des.x_mm, z_mm: des.z_mm,
+          dry_state: {
+            removable_water_g: it.dry_state?.removable_water_g ?? removableWaterOf(it, st.solids),
+            weighings_g: it.dry_state?.weighings_g ?? [],
+            constant_weight: it.dry_state?.constant_weight ?? false,
+            in_desiccator: true, desiccator_id: desiccatorId,
+          },
+        };
+      }
+      if (it.instance_id === desiccatorId && thermalShock) {
+        return { ...it, damage: Math.min(1, (it.damage ?? 0) + 0.5), status: "cracked" as const };
+      }
+      return it;
+    });
     set({
-      items: st.items.map((it) => {
-        if (it.instance_id === itemId) {
-          return {
-            ...it, x_mm: des.x_mm, z_mm: des.z_mm, bath_of: undefined, furnace_of: undefined,
-            dry_state: {
-              removable_water_g: it.dry_state?.removable_water_g ?? removableWaterOf(it, st.solids),
-              weighings_g: it.dry_state?.weighings_g ?? [],
-              constant_weight: it.dry_state?.constant_weight ?? false,
-              in_desiccator: true,
-            },
-          };
-        }
-        if (it.instance_id === desiccatorId && thermalShock) {
-          return { ...it, damage: Math.min(1, (it.damage ?? 0) + 0.5), status: "cracked" as const };
-        }
-        return it;
-      }),
+      items: reconcileContainment(nextItems, st.apparatus, containmentGeometryOf(st.apparatus)) as BenchItem[],
       error: thermalShock ? `热坩埚（${Math.round(item.temperature_K - 273.15)} ℃）直接入干燥器：温差 ${Math.round(dT)} K 超过器壁热震上限 ${limit} K，干燥器开裂` : null,
     });
     void get().reportOp("desiccate", {
@@ -3369,19 +3499,18 @@ export const useLab = create<LabState>((set, get) => ({
     const shockLimit = itemAp?.physics?.thermal_shock_limit_K ?? Infinity;
     const furnaceT = furnace.furnace_temperature_K ?? ENV_TEMPERATURE_K;
     const thermalShock = Math.abs(furnaceT - item.temperature_K) > shockLimit;
+    const nextItems = st.items.map((it) => {
+      if (it.instance_id === itemId) {
+        return {
+          ...it, x_mm: furnace.x_mm, z_mm: furnace.z_mm,
+          furnace_of: { furnace_id: furnaceId, at_ms: Date.now() },
+          ...(thermalShock ? { damage: Math.min(1, (it.damage ?? 0) + 0.6), status: "cracked" as const } : {}),
+        };
+      }
+      return it;
+    });
     set({
-      items: st.items.map((it) => {
-        if (it.instance_id === itemId) {
-          return {
-            ...it, x_mm: furnace.x_mm, z_mm: furnace.z_mm,
-            bath_of: undefined,
-            dry_state: it.dry_state ? { ...it.dry_state, in_desiccator: false } : undefined,
-            furnace_of: { furnace_id: furnaceId, at_ms: Date.now() },
-            ...(thermalShock ? { damage: Math.min(1, (it.damage ?? 0) + 0.6), status: "cracked" as const } : {}),
-          };
-        }
-        return it;
-      }),
+      items: reconcileContainment(nextItems, st.apparatus, containmentGeometryOf(st.apparatus)) as BenchItem[],
       error: thermalShock ? `红热炉膛（${Math.round(furnaceT - 273.15)} ℃）中骤然放入冷坩埚：温差超过 ${shockLimit} K 热震上限，坩埚开裂` : null,
     });
     void get().reportOp("furnace_load", {
@@ -3923,30 +4052,48 @@ export const useLab = create<LabState>((set, get) => ({
   },
 
   toggleHeat: async (heaterId, vesselId) => {
+    // 019：电热浴/马弗炉「通电」是**设备持续态**，不是本生灯点火那种独占模态。
+    // 通电后玩家仍必须能拖拽容器入浴、取热坩埚、称量与装炉；只有真正点火才锁输入。
+    const isSelfPowered = (id: string) => {
+      const it = get().items.find((i) => i.instance_id === id);
+      const ap = get().apparatus.find((a) => a.apparatus_id === it?.apparatus_id);
+      return Boolean(ap && (isBathApparatus(ap) || isMuffleFurnace(ap)));
+    };
+    const selfPowered = isSelfPowered(heaterId);
+    const powerW = powerOf(heaterId);
     const cur = get().heatings.find((p) => p.heaterId === heaterId && p.vesselId === vesselId);
     if (cur) {
-      // 熄这一对；若还有别的火在烧，界面仍保持「加热中」
       const next = get().heatings.filter((p) => !(p.heaterId === heaterId && p.vesselId === vesselId));
+      const activeFlame = next.find((p) => !isSelfPowered(p.heaterId));
       set((s) => ({
-        heatings: next, heating: next[0] ?? null,
-        mode: next.length > 0 ? "heating" : "idle",
+        heatings: next,
+        heating: activeFlame ? { ...activeFlame } : null,
+        mode: activeFlame ? "heating" : "idle",
         items: s.items.map((it) => it.instance_id === heaterId ? { ...it, lit: false } : it),
       }));
-      await get().reportOp("extinguish", { source_instance_id: heaterId, target_instance_id: vesselId });
+      get().refreshNearby();
+      await get().reportOp("extinguish", {
+        source_instance_id: heaterId, target_instance_id: vesselId,
+        payload: { power_W: powerW, device_powered: selfPowered },
+      });
       return;
     }
     const vessel = get().items.find((i) => i.instance_id === vesselId);
     if (isBroken(vessel)) { set({ error: "容器已经碎了：碎玻璃上加热没有意义" }); return; }
-    // 第二盏灯不再把第一盏「偷偷留在画面上」：每一对都进 heatings，各自演化。
     const added = [...get().heatings.filter((p) => p.vesselId !== vesselId), { heaterId, vesselId }];
     set((s) => ({
-      heatings: added, heating: { heaterId, vesselId }, mode: "heating", nearby: null, selectedId: vesselId,
+      heatings: added,
+      heating: selfPowered ? s.heating : { heaterId, vesselId },
+      mode: selfPowered ? "idle" : "heating",
+      nearby: selfPowered ? s.nearby : null,
+      selectedId: selfPowered ? s.selectedId : vesselId,
       items: s.items.map((it) => it.instance_id === heaterId ? { ...it, lit: true } : it),
     }));
-    await get().reportFocus(vesselId, true);
+    if (!selfPowered) await get().reportFocus(vesselId, true);
+    get().refreshNearby();
     await get().reportOp("ignite", {
       source_instance_id: heaterId, target_instance_id: vesselId,
-      payload: { power_W: get().items.find((i) => i.instance_id === heaterId)?.power_W ?? 0 },
+      payload: { power_W: powerW, device_powered: selfPowered },
     });
   },
 
@@ -4008,7 +4155,7 @@ export const useLab = create<LabState>((set, get) => ({
       // 它们不是化学容器、没有 contents/solids，不能在这里被「空容器」检查拦掉。
       const selfAp = appNow.find((a) => a.apparatus_id === h.heaterId);
       if (h.heaterId === h.vesselId && (isBathApparatus(selfAp) || isMuffleFurnace(selfAp))) continue;
-      if (!vessel || (vessel.contents.length === 0 && vessel.solids.length === 0) || isBroken(vessel)) continue;
+      if (!vessel || isBroken(vessel)) continue;
       try {
       // 受热面积由容器几何派生（底面积 ∩ 加热网面积），不写死：
       // 烧杯 78 mm 外径 ≈ 4071 mm²；早期硬编码 0.01 m² 使升温速率虚高一倍以上。
@@ -4017,6 +4164,55 @@ export const useLab = create<LabState>((set, get) => ({
       const contactMm2 = Math.min(Math.PI * baseR * baseR, Math.PI * 36 * 36);
       // 019：坐浴容器的换热面积与 h 都由浴—容器几何与 Nu(Ra,Pr) 派生；
       // 炉膛内载荷由 Stefan–Boltzmann 辐射 + 空气自然对流供热，两项进同一能量账。
+      // 019 P0-2：空容器（空烧杯坐浴、空坩埚预热）同样必须参与热账。
+      // 求解器需要液柱/物种，空器皿改走与求解器同源的 Nu(Ra,Pr) 换热 + 器皿热容纯函数。
+      if (vessel.contents.length === 0 && vessel.solids.length === 0) {
+        if (h.heaterId) continue; // 外部明火空烧由干烧器壁模型负责，不混进坐浴账
+        const shape = shapeOf(vessel);
+        const ap = appNow.find((a) => a.apparatus_id === vessel.apparatus_id);
+        const cp = ap?.physics?.material === "stainless_steel"
+          ? (constants?.stainless_steel_cp_J_per_gK?.value ?? 0.50)
+          : ap?.physics?.material === "polypropylene"
+            ? (constants?.polypropylene_cp_J_per_gK?.value ?? 1.90)
+            : (constants?.porcelain_cp_J_per_gK?.value ?? 0.85);
+        const C = Math.max(1e-6, emptyMassOf(vessel) * cp);
+        const hostBath = vessel.bath_of
+          ? itemsNow.find((b) => b.instance_id === vessel.bath_of!.bath_id) : undefined;
+        const hostFurnace = vessel.furnace_of
+          ? itemsNow.find((f) => f.instance_id === vessel.furnace_of!.furnace_id) : undefined;
+        const envK = hostBath ? (hostBath.temperature_K ?? ENV_TEMPERATURE_K)
+          : envTemperatureKOf(vessel, itemsNow);
+        let qIn = 0;
+        if (hostBath && constants) {
+          const wet = wettedGeometryOf(hostBath, vessel, appNow);
+          const bathH = bathExchangeHOf(hostBath, vessel, appNow, constants);
+          qIn = bathH * wet.area_mm2 * 1e-6 * (envK - vessel.temperature_K) * dtS;
+          const bathId = hostBath.instance_id;
+          set((s) => ({ bathHeatJ: { ...s.bathHeatJ, [bathId]: (s.bathHeatJ[bathId] ?? 0) - qIn } }));
+        } else if (hostFurnace && constants) {
+          const r = furnaceLoadStep({
+            furnace_temperature_K: hostFurnace.furnace_temperature_K ?? ENV_TEMPERATURE_K,
+            load_temperature_K: vessel.temperature_K,
+            load_mass_g: emptyMassOf(vessel),
+            load_cp_J_per_gK: cp,
+            load_area_m2: Math.PI * (shape.width_mm / 2000) ** 2,
+            emissivity: 0.8, dt_s: dtS, constants,
+          });
+          qIn = r.q_J;
+          furnaceDrawJ[hostFurnace.instance_id] = (furnaceDrawJ[hostFurnace.instance_id] ?? 0) + qIn;
+        } else {
+          const hAmb = constants ? airConvectionCoeff(Math.abs(envK - vessel.temperature_K), 0.08, constants) : 10;
+          qIn = hAmb * Math.PI * (shape.width_mm / 2000) ** 2 * 1.4 * (envK - vessel.temperature_K) * dtS;
+        }
+        const owedJ = get().pendingHeatJ[vessel.instance_id] ?? 0;
+        const nextT = Math.max(100, vessel.temperature_K + (qIn - owedJ) / C);
+        set((s) => ({
+          items: s.items.map((it) => it.instance_id === vessel.instance_id
+            ? { ...it, temperature_K: nextT } : it),
+          ...(owedJ ? { pendingHeatJ: { ...s.pendingHeatJ, [vessel.instance_id]: 0 } } : {}),
+        }));
+        continue;
+      }
       const hostBath = vessel.bath_of
         ? itemsNow.find((b) => b.instance_id === vessel.bath_of!.bath_id) : undefined;
       const wet = hostBath && constants ? wettedGeometryOf(hostBath, vessel, appNow) : null;
@@ -4056,7 +4252,7 @@ export const useLab = create<LabState>((set, get) => ({
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
           container_id: vessel.instance_id, substances: vessel.contents,
-          temperature_K: vessel.temperature_K, power_W: heater?.power_W ?? 0,
+          temperature_K: vessel.temperature_K, power_W: powerOf(heater?.instance_id),
           // 溶解/结晶热随热源一起结算（正=放热，故取 dissolveStep 焦耳数的相反数）；
           // 炉膛辐射/对流热作为额外输入进同一本能量账（炉膛侧等量扣减）。
           extra_heat_J: -(get().pendingHeatJ[vessel.instance_id] ?? 0),
@@ -4197,12 +4393,18 @@ export const useLab = create<LabState>((set, get) => ({
         const heatToVesselsJ = -(bathHeat[b.instance_id] ?? 0);
         const r = bathSelfStep(b as ThermalItem & BenchItem, appNow, constants,
           powerW, heatToVesselsJ, dtS, iceLatent);
-        const patch: Partial<BenchItem> = { temperature_K: r.temperature_K };
+        const patch: Partial<BenchItem> = {
+          temperature_K: r.temperature_K,
+          boiling: r.boiling, smoking: r.smoking, burning: r.burning,
+        };
         if (r.ice_melted_g > 0) {
           const rho = constants.water_density_g_ml?.value ?? 0.9982;
           patch.solids = b.solids.map((s) => s.compound_id === "ice"
             ? { ...s, mass_g: Math.max(0, s.mass_g - r.ice_melted_g) } : s);
-          patch.volume_mL = b.volume_mL + r.ice_melted_g / rho;
+          patch.volume_mL = (b.volume_mL ?? 0) + r.ice_melted_g / rho;
+        } else if (r.vaporized_g > 0 || r.burned_g > 0) {
+          const rho = bathPropsOf(ap, constants).density_g_ml;
+          patch.volume_mL = Math.max(0, (b.volume_mL ?? 0) - (r.vaporized_g + r.burned_g) / rho);
         }
         patches.set(b.instance_id, patch);
         if (bathHeat[b.instance_id]) clearBathIds.push(b.instance_id);

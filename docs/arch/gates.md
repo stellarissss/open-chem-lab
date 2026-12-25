@@ -38,8 +38,9 @@
 - **018 返修接入（2026-12-22）**：
   - `gate-immiscible-physics`（key，`tests/immiscible/test.py`）：液-液分层/乳化全链由通用物性派生——密度升序、Fresnel/Antonow/毛细长度、`log` 归一、Stokes 域、τ 随 ω/ρc 单调、连续相密度参数化；`--selfcheck` 注入相序反转/密度参数失效/写死秒数三类缺陷必判红。
   - `gate-cake-physics`（key，`tests/gates/cake_physics_gate.py`）：以 `tsx` 跑 `tests/web-ui/cake-physics.test.mts`（14 项）——厚度 `m/(ρ_bulk·A_cone)`、湿干色分离、Kozeny–Carman→达西 τ→厚度持液因子、有效输入边界；`--selfcheck` 注入固定权重/τ 非单调等缺陷必判红。
-- **019 接入（2026-12-23）**：
-  - `gate-thermal-bath`（key，`tests/gates/thermal_bath_gate.py`）：以 `tsx` 跑 `tests/thermal-bath/test.mts`（28 项断言）——浴—容器 `Nu(Ra,Pr)` 与浸湿面积、浴自身能量账与冰潜热钉温、Antoine 蒸气压传质失水、药典 0.3 mg 恒重、平衡分解压 + Arrhenius 动力学与 CO₂ 自抑制；`--selfcheck` 注入「去掉 CO₂ 自抑制」与「去掉 Nu(Ra) 物性依赖」两处缺陷必判红。
+- **019 接入（2026-12-23；2026-12-25 返修扩充）**：
+  - `gate-thermal-bath`（key，`tests/gates/thermal_bath_gate.py`）：以 `tsx` 跑 `tests/thermal-bath/test.mts`（28 项断言）——浴—容器 `Nu(Ra,Pr)` 与浸湿面积、浴自身能量账与冰潜热钉温、水沸腾汽化潜热与油浴燃烧放热、水合物步阶平衡压与干燥器硅胶吸附等温线、药典 0.3 mg 恒重、平衡分解压 + Arrhenius 动力学与 CO₂ 自抑制；`--selfcheck` 注入「去掉 CO₂ 自抑制」与「去掉 Nu(Ra) 物性依赖」两处缺陷必判红。
+  - `gate-thermal019-integration`（key，`tests/gates/thermal019_integration_gate.py`）：以 `tsx` 跑 `tests/thermal-bath/integration.test.mts`（12 项台面级断言）——空容器坐浴升温、自加热通电不进独占模态且事件 `power_W` 与器材卡同源、水浴沸腾介质下降且钉温、起拖 `grabOffset` 补偿、拖出后关系清空与热坩埚入干燥器热震、空分析天平不抢占装炉浮标、25 ℃/50% RH 五水硫酸铜不自发失水、干燥器湿气账与油浴自燃后果；`--selfcheck` 注入「空容器跳过」「功率恒 0」「grabOffset 置零」三处缺陷必判红。
 - **018 返修扩检**：
   - `visual_gate` 扩展（P2-4）：新增标签触边裁切与刻度文字几何两道独立检查，对**全部**截图（含 EXACT）执行；`write_baseline` 写前检查拒绝缺陷图；`--selfcheck` 五类注入缺陷（色偏/翻转/空白帧/标签触边/刻度叠印）全红。刻度几何检查实跑 `tests/web-ui/ticks-layout.test.mts`（同源 `makeTickTexture`）。
   - 性能口径：30 件器材在 Xvfb + SwiftShader 下约 396 ms 为软件渲染结果，无 GPU 不能判定达标，待真机复测（诚实标注，不进预算结论）。

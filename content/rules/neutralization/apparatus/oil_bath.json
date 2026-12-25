@@ -7,7 +7,7 @@
   },
   "type": "bath",
   "capacity_mL": 1000,
-  "max_temp_K": 523.15,
+  "max_temp_K": 573.15,
   "sealable": false,
   "physics": {
     "wall_thickness_mm": 2.0,
@@ -23,12 +23,14 @@
     "bath_viscosity_mPa_s": 170.0,
     "bath_expansion_per_K": 0.0007,
     "bath_fill_mL": 700,
-    "notes": "1000 mL 不锈钢电热油浴锅（常备 700 mL 液体石蜡）；cp=1.88 J/(g·K) 多源签核；高黏度使自然对流 Nu 显著低于水浴；超过闪点按真实后果冒烟/起火，不阻止"
+    "flash_point_K": 483.15,
+    "autoignition_K": 543.15,
+    "notes": "1000 mL 不锈钢电热油浴锅（常备 700 mL 液体石蜡）；cp=1.88 J/(g·K)、闪点 210 ℃/自燃 270 ℃、燃烧热 46.0 MJ/kg 多源签核（见 physics/thermal_bath.json）；高黏度使自然对流 Nu 显著低于水浴；超过闪点冒烟、达自燃点起火并计入燃烧热与介质消耗，不阻止"
   },
   "heating": {
     "power_W": 800,
     "kind": "oil_bath",
-    "applicability": "电热油浴：液体石蜡闪点 200–235 ℃，超过闪点产生冒烟与起火后果",
+    "applicability": "电热油浴：液体石蜡闪点 210 ℃（483.15 K）冒烟、自燃点 270 ℃（543.15 K）起火并消耗介质，按真实后果发生不阻止",
     "source": {
       "kind": "asset_spec",
       "ref": "实验室常规器材规格（019 通用热浴/干燥灼烧套件，尺寸与物性逐条来源见 physics/thermal_bath.json）",
@@ -74,5 +76,5 @@
     "date": "2026-12-23",
     "ai_crosscheck": "019 器材规格与物性按多权威源交叉签核，驱动程序化几何与通用热账"
   },
-  "rule_revision": 1
+  "rule_revision": 2
 }

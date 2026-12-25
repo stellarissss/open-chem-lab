@@ -16,6 +16,8 @@
     "empty_mass_g": 1200,
     "material": "soda_lime",
     "desiccant": "silica_gel",
+    "desiccant_mass_g": 150,
+    "desiccant_capacity_g_per_g": 0.40,
     "notes": "φ200 mm 玻璃干燥器，底部硅胶干燥剂维持低水汽分压；灼烧/干燥后的热坩埚放此处冷却至室温再称量，热坩埚直接入内会损坏器壁"
   },
   "render": {

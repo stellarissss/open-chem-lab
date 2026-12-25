@@ -243,6 +243,20 @@ GATES: list[dict[str, Any]] = [
         "selfcheck": "thermal_bath_selfcheck", "script": "tests/gates/thermal_bath_gate.py",
         "protects": ["涌现", "数值正确", "诚实计算"],
     },
+    # REASON: 019 返工新增台面级集成门禁（P2-2），覆盖 lab.ts 状态机、关系派生、
+    # 交互锚点与浮标择优等纯函数门禁盲区；含三处缺陷注入自检，不改既有阈值。
+    {
+        "id": "gate-thermal019-integration", "name": "019 台面级状态机与交互闭环", "family": "B", "wave": "W2",
+        "oracle": "O2", "grade": "key",
+        "dims": {"scope": "holistic", "trigger": "triggered", "nature": "dynamic",
+                 "autonomy": "automated", "temporal": "none"},
+        "rationale": "把纯函数物理接入真实台面状态机：空容器坐浴升温、通电不锁拖拽、沸腾汽化失水、"
+                     "功率同源、grabOffset 起拖补偿、关系派生清理、热坩埚热震、浮标择优、水合物稳定性与"
+                     "干燥器湿气账；以 tsx 驱动与前端同源的 useLab 状态机，含三处缺陷可证伪自检",
+        "selfcheck": "thermal019_integration_selfcheck",
+        "script": "tests/gates/thermal019_integration_gate.py",
+        "protects": ["涌现", "自由", "诚实计算", "数值正确"],
+    },
 ]
 
 

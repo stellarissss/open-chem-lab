@@ -259,6 +259,135 @@
         "ref": "ACS Sustainable Chem. Eng. 2018, Table 2：a₂=1160 1/s, E₂=180 kJ/mol",
         "snapshot_date": "2026-12-23"
       }
+    },
+    "water_boiling_point_K": {
+      "value": 373.15,
+      "units": "K",
+      "condition": "水在正常大气压 101.325 kPa 下的沸点（Antoine 常数的自检点：760 mmHg → 100.0 ℃）",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "NIST Chemistry WebBook, Water Antoine 参数自检（同卡 water_vapor_antoine）；IAPWS 饱和压 101.325 kPa @373.15 K",
+        "snapshot_date": "2026-12-24"
+      }
+    },
+    "water_enthalpy_vaporization_J_per_g": {
+      "value": 2256.4,
+      "units": "J/g",
+      "condition": "水在 373.15 K 的汽化潜热 = 40.65 kJ/mol ÷ 18.01528 g/mol（与 physics/thermal.json 同源）",
+      "source": {
+        "kind": "authoritative_db",
+        "ref": "IAPWS / NIST：水 100 ℃ 蒸发焓 40.65 kJ/mol（2257 kJ/kg）",
+        "snapshot_date": "2026-12-24"
+      }
+    },
+    "paraffin_oil_flash_point_K": {
+      "value": 483.15,
+      "units": "K",
+      "condition": "液体石蜡/白油闪点 210 ℃；交叉 Sigma light liquid paraffin >180 ℃、ILO ICSC 1597 开杯 >115 ℃（工业级下限）",
+      "source": {
+        "kind": "literature",
+        "ref": "液体石蜡理化数据（闪点 210–224 ℃，自燃温度 270 ℃）；交叉 ILO ICSC 1597 石蜡油（闪点 >115 ℃ 开杯，自燃 260–371 ℃）与 Sigma 1.07174（闪点 >180 ℃，自燃 >300 ℃）",
+        "snapshot_date": "2026-12-24"
+      }
+    },
+    "paraffin_oil_autoignition_K": {
+      "value": 543.15,
+      "units": "K",
+      "condition": "液体石蜡自燃温度 270 ℃；交叉 ILO ICSC 1597 260–371 ℃、Sigma >300 ℃",
+      "source": {
+        "kind": "literature",
+        "ref": "液体石蜡自燃温度 270 ℃；ILO ICSC 1597 石蜡油自燃温度 260–371 ℃",
+        "snapshot_date": "2026-12-24"
+      }
+    },
+    "paraffin_oil_combustion_enthalpy_J_per_g": {
+      "value": 46000.0,
+      "units": "J/g",
+      "condition": "煤油/液体石蜡低位燃烧热 46.0 MJ/kg（交叉科普中国燃料热值：煤油 43.11、柴油 46.04 MJ/kg；Oxford Dictionary of Mechanical Engineering：kerosene 46.4 MJ/kg）",
+      "source": {
+        "kind": "literature",
+        "ref": "Oxford University Press, A Dictionary of Mechanical Engineering (2013), kerosene (paraffin) gross calorific value 46,400 kJ/kg；交叉科普中国燃料热值与 IEA Energy Statistics Manual 柴油 43.38 MJ/kg",
+        "snapshot_date": "2026-12-24"
+      }
+    },
+    "hydrate_equilibrium_copper_sulfate_pentahydrate": {
+      "convention": "ln(P_H2O[kPa]) = A - B/T[K] + C；CuSO4 水合物逐级脱水/水合平衡水汽压，25 ℃ 与 50 ℃ 两点 Clausius–Clapeyron 拟合",
+      "self_check": "298.15 K：5→3=1.04 kPa，3→1=0.75 kPa，1→0=0.107 kPa；323.15 K：6.05 / 4.12 / 0.60 kPa",
+      "steps": [
+        {
+          "from_hydrate_waters": 5,
+          "to_hydrate_waters": 3,
+          "waters_released": 2,
+          "A": 22.799,
+          "B": 6786.1,
+          "C": 0.0,
+          "convention": "ln(P_H2O[kPa]) = A - B/T[K] + C；CuSO4·5H2O(s) ⇌ CuSO4·3H2O(s)+2H2O(g)",
+          "valid_T_C": [25, 50],
+          "self_check": "298.15 K → 1.04 kPa（33 % RH）；323.15 K → 6.05 kPa；50 % RH（1.17 kPa）下五水合物稳定不失水",
+          "source": {
+            "kind": "literature",
+            "ref": "无机化学水合物平衡压表：CuSO4·5H2O⇌3H2O 298 K=1.04 kPa / 323 K=6.05 kPa；交叉结晶水合物平衡压数据（25 ℃ 1040 Pa）与 Sorensen/Wendlandt 脱水温度 65 ℃",
+            "snapshot_date": "2026-12-24"
+          }
+        },
+        {
+          "from_hydrate_waters": 3,
+          "to_hydrate_waters": 1,
+          "waters_released": 2,
+          "A": 21.732,
+          "B": 6565.2,
+          "C": 0.0,
+          "convention": "ln(P_H2O[kPa]) = A - B/T[K] + C；CuSO4·3H2O(s) ⇌ CuSO4·H2O(s)+2H2O(g)",
+          "valid_T_C": [25, 50],
+          "self_check": "298.15 K → 0.75 kPa；323.15 K → 4.12 kPa；交叉 25 ℃ 747 Pa",
+          "source": {
+            "kind": "literature",
+            "ref": "无机化学水合物平衡压表：CuSO4·3H2O⇌H2O 298 K=0.75 kPa / 323 K=4.12 kPa；交叉结晶水合物平衡压 25 ℃ 747 Pa 与 Sorensen/Wendlandt 90 ℃",
+            "snapshot_date": "2026-12-24"
+          }
+        },
+        {
+          "from_hydrate_waters": 1,
+          "to_hydrate_waters": 0,
+          "waters_released": 1,
+          "A": 20.051,
+          "B": 6644.5,
+          "C": 0.0,
+          "convention": "ln(P_H2O[kPa]) = A - B/T[K] + C；CuSO4·H2O(s) ⇌ CuSO4(s)+H2O(g)",
+          "valid_T_C": [25, 50],
+          "self_check": "298.15 K → 0.107 kPa（107 Pa）；323.15 K → 0.60 kPa",
+          "source": {
+            "kind": "literature",
+            "ref": "无机化学水合物平衡压表：CuSO4·H2O⇌CuSO4 298 K=0.107 kPa / 323 K=0.60 kPa；交叉结晶水合物平衡压 25 ℃ 107 Pa 与 Sorensen/Wendlandt 220 ℃",
+            "snapshot_date": "2026-12-24"
+          }
+        }
+      ],
+      "source": {
+        "kind": "literature",
+        "ref": "CuSO4 水合物逐级平衡水汽压表（298 K/323 K 三点）与 Sorensen/Wendlandt 脱水温度交叉签核",
+        "snapshot_date": "2026-12-24"
+      }
+    },
+    "silica_gel_adsorption_25C": {
+      "value": 0.26,
+      "units": "g H2O / g SiO2",
+      "condition": "25 ℃、50 % RH 平衡吸附量（蓝色指示硅胶典型值 20–26 % w/w）；干燥器水汽分压由等温线插值反推，硅胶饱和后干燥能力自然衰减",
+      "values": {
+        "0": 0.0,
+        "10": 0.07,
+        "20": 0.10,
+        "35": 0.14,
+        "50": 0.22,
+        "80": 0.32,
+        "90": 0.36,
+        "100": 0.40
+      },
+      "source": {
+        "kind": "literature",
+        "ref": "Farnell Non-Indicating Silica Gel TDS（25 ℃：20 %RH>12 %、50 %RH>27 %、80 %RH>36 %）；交叉 Hengsan Silica Gel Blue TDS（20 %RH≥8.5 %、35 %RH≥14 %、50 %RH≥22 %）与 DDC Silica Gel White（25 %/35 %）",
+        "snapshot_date": "2026-12-24"
+      }
     }
   },
   "source": {
@@ -268,13 +397,13 @@
   },
   "confidence": {
     "level": "crosschecked",
-    "note": "019 物性多源交叉签核：石蜡油 cp 1.88（Holman 实测，交叉 ToolBox 与经验式）；换热系数由 Nu(Ra,Pr) 物性派生不写死介质常数；分解平衡压与动力学常数逐条带来源"
+    "note": "019 物性多源交叉签核：石蜡油 cp 1.88；换热系数由 Nu(Ra,Pr) 物性派生不写死介质常数；分解平衡压与动力学、水合物逐级平衡水汽压、硅胶吸附等温线、油浴闪点/燃点/燃烧热逐条带来源"
   },
   "review": {
     "status": "signed_off",
     "reviewer": "stellarisssa",
-    "date": "2026-12-23",
-    "ai_crosscheck": "跨权威源交叉：cp 1.88/1.82/2.13/1.67；石英砂 0.753 vs 0.74；CaCO₃ 898–910°C@1atm 与 log10 p_eq=7.079−8308/T 自检一致；ΔH°298=+178 kJ/mol 三源一致"
+    "date": "2026-12-24",
+    "ai_crosscheck": "跨权威源交叉：cp 1.88/1.82/2.13/1.67；石英砂 0.753 vs 0.74；CaCO₃ 898–910°C@1atm 与 log10 p_eq 自检一致；CuSO4 五/三/一水合物 25 ℃ 1.04/0.75/0.107 kPa（50 ℃ 6.05/4.12/0.60 kPa）两源一致；石蜡油闪点 210 ℃ / 自燃 270 ℃ / 燃烧热 46.0 MJ/kg 与 ICSC/Sigma/Oxford 交叉；硅胶 50 %RH 吸附 22–27 % w/w 三源一致"
   },
-  "rule_revision": 1
+  "rule_revision": 2
 }
