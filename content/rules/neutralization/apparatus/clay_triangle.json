@@ -5,6 +5,7 @@
     "zh": "泥三角",
     "en": "Clay triangle"
   },
+  "asset": "assets/apparatus/clay_triangle.svg",
   "type": "clay_triangle",
   "max_temp_K": 1773.15,
   "sealable": false,

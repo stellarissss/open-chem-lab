@@ -16,6 +16,7 @@ import {
   recommendationsFor, sortEntries, type CabinetEntry,
 } from "./cabinetCatalog";
 import { apparatusDoc, reagentDoc, solidDoc } from "./labThumbs";
+import { apparatusThumb, reagentThumb, solidThumb } from "./scene/thumbRenderer";
 import LabThumb from "./LabThumb";
 import { apparatusThumbOf } from "./apparatusThumbs.generated";
 
@@ -36,27 +37,33 @@ function take(entry: CabinetEntry, onDone: () => void): void {
 }
 
 function Thumb({ entry }: { entry: CabinetEntry }) {
+  // 同源 3D 离屏渲染：与主场景共用器材工厂、PBR 材质与光照
   if (entry.kind === "reagent") {
     const r = entry.reagent as ReagentOption;
-    return (
-      <LabThumb
-        title={`${entry.name} 缩略图`}
-        doc={reagentDoc({
-          capacityMl: entry.capacityMl ?? 250,
-          volumeMl: entry.capacityMl ?? 250,
-          color: r.solution_color,
-          category: entry.category,
-        })}
-      />
-    );
+    const src = reagentThumb({
+      capacityMl: entry.capacityMl ?? 250,
+      volumeMl: entry.capacityMl ?? 250,
+      color: r.solution_color,
+      category: entry.category,
+    });
+    if (src) return <img className="cab__fallback" src={src} alt="" draggable={false} />;
+    return <LabThumb title={`${entry.name} 缩略图`} doc={reagentDoc({
+      capacityMl: entry.capacityMl ?? 250, volumeMl: entry.capacityMl ?? 250,
+      color: r.solution_color, category: entry.category,
+    })} />;
   }
   if (entry.kind === "solid") {
-    return <LabThumb title={`${entry.name} 缩略图`} doc={solidDoc({ color: entry.color ?? "#e0e0e0" })} />;
+    const color = entry.color ?? "#e0e0e0";
+    const src = solidThumb({ color });
+    if (src) return <img className="cab__fallback" src={src} alt="" draggable={false} />;
+    return <LabThumb title={`${entry.name} 缩略图`} doc={solidDoc({ color })} />;
   }
+  const src = apparatusThumb(entry.key);
+  if (src) return <img className="cab__fallback" src={src} alt="" draggable={false} />;
   const doc = apparatusDoc(entry.key);
   if (doc) return <LabThumb title={`${entry.name} 缩略图`} doc={doc} />;
-  const src = apparatusThumbOf(entry.key);
-  if (src) return <img className="cab__fallback" src={src} alt="" draggable={false} />;
+  const svg = apparatusThumbOf(entry.key);
+  if (svg) return <img className="cab__fallback" src={svg} alt="" draggable={false} />;
   return <span className="cab__glyph" aria-hidden="true">{entry.name.slice(0, 1)}</span>;
 }
 

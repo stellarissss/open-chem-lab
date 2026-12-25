@@ -5,6 +5,7 @@
     "zh": "水浴锅",
     "en": "Water bath"
   },
+  "asset": "assets/apparatus/water_bath.svg",
   "type": "bath",
   "capacity_mL": 1000,
   "max_temp_K": 373.15,

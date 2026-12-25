@@ -59,6 +59,8 @@ export interface ThermalBathConstants {
   porcelain_cp_J_per_gK?: { value: number };
   cast_iron_cp_J_per_gK?: { value: number };
   stefan_boltzmann_W_per_m2K4?: { value: number };
+  bath_surface_emissivity?: { value: number };
+  oil_flame_heat_to_bath_fraction?: { value: number };
   air_density_kg_per_m3?: { value: number };
   air_viscosity_Pa_s?: { value: number };
   air_cp_J_per_kgK?: { value: number };
@@ -429,16 +431,22 @@ export interface BathSelfArgs {
   combustion_enthalpy_J_per_g?: number;
   /** 供氧扩散限制的燃烧速率 g/s（缺省由浴面空气自然传质派生）。 */
   combustion_rate_g_per_s?: number;
+  /** 浴槽外表面发射率（Stefan–Boltzmann 辐射散热，缺省取事实层）。 */
+  surface_emissivity?: number;
+  /** 扩散火焰释放热中传入浴体的比例（其余随火焰离开体系，缺省取事实层）。 */
+  combustion_heat_to_bath_fraction?: number;
   dt_s: number;
   constants: ThermalBathConstants;
 }
 
 export interface BathSelfResult {
   temperature_K: number;
-  /** 本拍净蓄热 J（= 输入 − 环境散热 − 向容器传热 + 燃烧放热），严格守恒不丢弃。 */
+  /** 本拍净蓄热 J（= 输入 + 燃烧入浴热 − 环境散热 − 向容器传热），严格守恒不丢弃。 */
   stored_J: number;
-  /** 向环境散热 J（空气自然对流，h 由 Nu(Ra,Pr) 派生）。 */
+  /** 向环境散热 J（空气自然对流 + Stefan–Boltzmann 辐射 + 火焰未入浴热）。 */
   heat_loss_J: number;
+  /** 其中 Stefan–Boltzmann 辐射散热 J（高温下按 T⁴ 增长，抑制热失控）。 */
+  heat_loss_radiation_J: number;
   /** 本拍熔化的冰质量 g（冰未化完钉在 273.15 K）。 */
   ice_melted_g: number;
   /** 本拍沸腾汽化的介质质量 g（超额净热按汽化潜热消耗介质）。 */
@@ -469,17 +477,23 @@ export function bathSelfEnergyStep(args: BathSelfArgs): BathSelfResult {
   const L = Math.max(1e-3, args.height_m);
   const { h_W_per_m2K: hAmb } = bathHeatTransferCoeff("water", air, dT, L, args.constants);
   const area_m2 = Math.PI * args.radius_m ** 2 + 2 * Math.PI * args.radius_m * args.height_m;
-  const heat_loss_J = hAmb * area_m2 * dT * dt;
-  let net_J = args.heater_power_W * dt - heat_loss_J - args.heat_to_vessels_J;
+  // 高温辐射散热：ε·σ·A·(T⁴−T_env⁴)·dt。事实上自由对流的 h 在千开尔文量级不足，
+  // 辐射才是抑制热失控的主导项；常数来自事实层，不写死温度天花板。
+  const sigma = args.constants.stefan_boltzmann_W_per_m2K4?.value ?? 5.670374419e-8;
+  const emissivity = args.surface_emissivity ?? args.constants.bath_surface_emissivity?.value ?? 0.85;
+  const heat_loss_radiation_J = emissivity * sigma * area_m2
+    * (T ** 4 - args.ambient_temperature_K ** 4) * dt;
+  let heat_loss_J = hAmb * area_m2 * dT * dt + heat_loss_radiation_J;
   const medium_mass_g = Math.max(0, args.medium_mass_g);
   const shellCapacity = Math.max(1e-6, args.shell_mass_g * args.shell_cp_J_per_gK);
   const capacity_J_per_K = Math.max(1e-6,
     medium_mass_g * args.medium_cp_J_per_gK + shellCapacity);
 
-  // 闪点 / 自燃点后果：燃烧放热进同一能量账，介质等量消耗
+  // 闪点 / 自燃点后果：燃烧放热按事实层分配入浴/随火焰逸散，介质等量消耗
   let burned_g = 0;
   let burning = false;
   let smoking = Number.isFinite(args.flash_point_K) && T >= (args.flash_point_K as number);
+  let qCombToBath = 0;
   if (Number.isFinite(args.autoignition_K) && T >= (args.autoignition_K as number)
     && (args.combustion_enthalpy_J_per_g ?? 0) > 0 && medium_mass_g > 0) {
     const rate = args.combustion_rate_g_per_s ??
@@ -488,9 +502,14 @@ export function bathSelfEnergyStep(args: BathSelfArgs): BathSelfResult {
     if (burned_g > 0) {
       burning = true;
       smoking = true;
-      net_J += burned_g * (args.combustion_enthalpy_J_per_g as number);
+      const qCombTotal = burned_g * (args.combustion_enthalpy_J_per_g as number);
+      const fraction = args.combustion_heat_to_bath_fraction
+        ?? args.constants.oil_flame_heat_to_bath_fraction?.value ?? 0.12;
+      qCombToBath = qCombTotal * Math.max(0, Math.min(1, fraction));
+      heat_loss_J += qCombTotal - qCombToBath;
     }
   }
+  let net_J = args.heater_power_W * dt - heat_loss_J - args.heat_to_vessels_J + qCombToBath;
   const medium_after_burn = Math.max(0, medium_mass_g - burned_g);
 
   let ice_melted_g = 0;
@@ -539,7 +558,6 @@ export function bathSelfEnergyStep(args: BathSelfArgs): BathSelfResult {
       capped = true;
       const qExtra = Math.max(0, qLatent - vaporized_g * (Lv as number));
       T_next = medium_mass_g_after > 1e-9 ? tBoil : tBoil + qExtra / shellCapacity;
-      smoking = smoking || T_next >= tBoil;
     } else {
       T_next = T_raw;
     }
@@ -549,7 +567,7 @@ export function bathSelfEnergyStep(args: BathSelfArgs): BathSelfResult {
   if (Number.isFinite(args.flash_point_K) && T_next >= (args.flash_point_K as number)) smoking = true;
 
   return {
-    temperature_K: T_next, stored_J, heat_loss_J, ice_melted_g,
+    temperature_K: T_next, stored_J, heat_loss_J, heat_loss_radiation_J, ice_melted_g,
     vaporized_g, burned_g, boiling, smoking, burning, medium_mass_g_after,
     h_ambient_W_per_m2K: hAmb, capped,
   };

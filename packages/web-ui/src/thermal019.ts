@@ -373,6 +373,8 @@ export function bathSelfStep(
     combustion_rate_g_per_s: medium === "oil"
       ? oilCombustionRateGPerS(radius_m, height_m, bath.temperature_K ?? 298.15, constants)
       : undefined,
+    surface_emissivity: constants.bath_surface_emissivity?.value,
+    combustion_heat_to_bath_fraction: constants.oil_flame_heat_to_bath_fraction?.value,
     dt_s, constants,
   });
 }

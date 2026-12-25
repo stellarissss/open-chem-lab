@@ -127,6 +127,40 @@ near(iceSelf.temperature_K, 273.15, 1e-9, "冰未化完钉在 273.15 K");
 near(iceSelf.ice_melted_g, iceSelf.stored_J / 333.55, 1e-9, "冰熔化质量 = 净吸热 / 潜热");
 ok(iceSelf.ice_melted_g > 1000 / 333.55, "环境向 0 °C 浴传热 + 容器放热共同熔冰");
 
+// ---------- A3 · 辐射散热、火焰反馈热分配与现象通道分离 ----------
+const emissivity = C.bath_surface_emissivity?.value;
+const burnFraction = C.oil_flame_heat_to_bath_fraction?.value;
+ok(typeof emissivity === "number" && emissivity > 0 && emissivity <= 1, "事实层给出浴槽表面发射率");
+ok(typeof burnFraction === "number" && burnFraction > 0 && burnFraction < 1,
+  "事实层给出火焰入浴热量分配比例（其余随羽流离开体系）");
+const hotBath = {
+  ...bathSelfBase, bath_temperature_K: 900, ambient_temperature_K: 298.15,
+  combustion_enthalpy_J_per_g: 46000, combustion_rate_g_per_s: 0.1,
+  flash_point_K: 560, autoignition_K: 620, dt_s: 5,
+};
+const withRadiation = bathSelfEnergyStep(hotBath);
+const withoutRadiation = bathSelfEnergyStep({ ...hotBath, surface_emissivity: 0 });
+ok(withRadiation.heat_loss_radiation_J > 0, "高温浴槽存在 Stefan–Boltzmann 辐射散热");
+ok(withRadiation.temperature_K < withoutRadiation.temperature_K,
+  "辐射散热越强，同功率下温升越低（蜕变不变量）");
+const sigma = 5.670374419e-8;
+const area = Math.PI * 0.087 ** 2 + 2 * Math.PI * 0.087 * 0.115;
+near(withRadiation.heat_loss_radiation_J,
+  (emissivity as number) * sigma * area * (900 ** 4 - 298.15 ** 4) * 5, 0.01,
+  "辐射散热 = ε·σ·A·(T⁴−T_env⁴)·dt");
+const lowFeedback = bathSelfEnergyStep({ ...hotBath, combustion_heat_to_bath_fraction: 0.05 });
+const highFeedback = bathSelfEnergyStep({ ...hotBath, combustion_heat_to_bath_fraction: 0.8 });
+ok(highFeedback.temperature_K > lowFeedback.temperature_K,
+  "燃烧入浴热比例越高，浴温越高（其余随羽流离开体系）");
+const waterBoil = bathSelfEnergyStep({
+  ...bathSelfBase, medium: "water", bath_temperature_K: 373.15,
+  heater_power_W: 900, boiling_point_K: 373.15, vaporization_enthalpy_J_per_g: 2256.4,
+  flash_point_K: 560, autoignition_K: 620,
+});
+ok(waterBoil.boiling && waterBoil.vaporized_g > 0, "水浴到沸点按汽化潜热沸腾蒸发");
+ok(!waterBoil.smoking && !waterBoil.burning, "水浴白蒸汽不与油浴黑烟/火焰通道混淆");
+ok(withRadiation.smoking && withRadiation.burning, "油浴越过闪点冒烟、越过自燃点起火");
+
 // ---------- C · 平衡分解压 + 动力学 ----------
 near(decompositionEquilibriumPressureAtm(1171.15, RULE), 1.0, 0.06, "898°C 平衡分解压约 1 atm");
 const pEq600 = decompositionEquilibriumPressureAtm(873.15, RULE);

@@ -27,7 +27,8 @@ import {
   metalFlame, outletBubble, reactionBubble,
   reactionBubbleAt, TROUGH_CLEARANCE_MM,
 } from "../lab";
-import { ApparatusObject, isApparatusType } from "./apparatus";
+import { ApparatusObject } from "./apparatus";
+import { createToolObject } from "./factory";
 import { grabOffsetOf, isBathApparatus } from "../thermal019";
 import {
   BalanceObject, DropperObject, JarObject, MagnifierObject, PhMeterObject, RodObject, SpatulaObject,
@@ -281,6 +282,7 @@ export class LabStage {
   private dragging = false;
   /** 起拖锚点补偿：抓的是 elevated 器材（盘上/浴中/炉内），拖动全程补偿指针落点与台面投影之差 */
   private grabOffset = { x: 0, z: 0 };
+  private dragPlaneY = 0;
   private panning = false;
   private panStart = { x: 0, y: 0, panX: 0, panY: 0 };
   private hoverId: string | null = null;
@@ -558,65 +560,9 @@ export class LabStage {
     this.scene.add(front);
   }
 
-  /** 器材卡里工具类需要的物理字段（尺寸/分辨率/勺容/时间常数）。 */
-  private toolCard(apparatusId: string): ToolCard | undefined {
-    const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === apparatusId);
-    if (!ap) return undefined;
-    return {
-      width_mm: ap.render?.width_mm,
-      height_mm: ap.render?.height_mm,
-      wall_thickness_mm: ap.physics?.wall_thickness_mm,
-      resolution_g: ap.physics?.resolution_g,
-      capacity_g: ap.physics?.capacity_g,
-      pan_height_mm: ap.physics?.pan_height_mm,
-      capacity_mL: ap.capacity_mL,
-      spoon_volume_mL: ap.physics?.spoon_volume_mL,
-      tip_outer_mm: ap.physics?.tip_outer_mm,
-      response_tau_s: ap.physics?.response_tau_s,
-    };
-  }
-
+  /** 器材对象由共享工厂创建，主场景与离屏缩略图同源。 */
   private createTool(apparatusId: string, id: string): ToolObjectLike | null {
-    const ap = useLab.getState().apparatus.find((a) => a.apparatus_id === apparatusId);
-    // 装置类（铁架台/铁圈/三脚架/石棉网/漏斗/滤纸/胶塞/导管/橡胶管/水槽/毛玻璃片/肥皂水/抹布）
-    // 走独立的几何工厂：它们没有读数，但有接口与装配关系
-    if (isApparatusType(ap?.type)) {
-      return new ApparatusObject(id, apparatusId, {
-        type: ap?.type,
-        width_mm: ap?.render?.width_mm,
-        height_mm: ap?.render?.height_mm,
-        capacity_mL: ap?.capacity_mL,
-        wall_thickness_mm: ap?.physics?.wall_thickness_mm,
-        empty_mass_g: ap?.physics?.empty_mass_g,
-        port_kinds: ap?.physics?.port_kinds,
-        stopper_bottom_mm: ap?.physics?.stopper_bottom_mm,
-        stopper_height_mm: ap?.physics?.stopper_height_mm,
-        stopper_holes: ap?.physics?.stopper_holes,
-        neck_inner_mm: ap?.physics?.neck_inner_mm,
-        tube_length_mm: ap?.physics?.tube_length_mm,
-        tube_inner_mm: ap?.physics?.tube_inner_mm,
-        filter_pore_um: ap?.physics?.filter_pore_um,
-        filter_area_mm2: ap?.physics?.filter_area_mm2,
-        cloth_area_mm2: ap?.physics?.cloth_area_mm2,
-        stopper_hold_kPa: ap?.physics?.stopper_hold_kPa,
-        bath_medium: ap?.physics?.bath_medium,
-        bath_color: ap?.physics?.bath_medium ? bathLiquidColorOf(String(ap.physics.bath_medium)) : undefined,
-        liquid_top_frac: (ap?.render as { liquid_top_frac?: number } | undefined)?.liquid_top_frac,
-      });
-    }
-    const card = this.toolCard(apparatusId);
-    switch (apparatusId) {
-      case "electronic_balance": return new BalanceObject(id, card);
-      case "spatula": return new SpatulaObject(id, card);
-      case "stirring_rod": return new RodObject(id, card);
-      case "digital_thermometer": return new ThermometerObject(id, card);
-      case "ph_meter_pen": return new PhMeterObject(id, card);
-      case "dropper": return new DropperObject(id, card);
-      case "wooden_splint": return new SplintObject(id, card);
-      case "magnifier_50mm": return new MagnifierObject(id, card);
-      case "reagent_jar": return new JarObject(id, card, shapeFor("reagent_jar", 250));
-      default: return null;
-    }
+    return createToolObject(apparatusId, id) as ToolObjectLike | null;
   }
 
   /** 容器里的未溶固体：按休止角堆在杯底（质量来自 store，形状来自事实层粒径/堆密度）。 */
@@ -1736,11 +1682,12 @@ export class LabStage {
     );
   }
 
-  /** 指针 → 台面平面（y=0）上的世界坐标。 */
-  private pointerToBench(): Vector3 | null {
+  /** 指针 → 指定高度水平面上的世界坐标（拖拽时使用起拖命中高度，消除 elevated 器材的投影歧义）。 */
+  private pointerToBench(heightMm = 0): Vector3 | null {
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hit = new Vector3();
-    return this.raycaster.ray.intersectPlane(this.benchPlane, hit) ? hit : null;
+    const plane = heightMm === 0 ? this.benchPlane : new Plane(new Vector3(0, 1, 0), -heightMm);
+    return this.raycaster.ray.intersectPlane(plane, hit) ? hit : null;
   }
 
   /**
@@ -1759,7 +1706,11 @@ export class LabStage {
   }
 
   /** 拾取：台面实例优先，其次货架陈列与试剂瓶。 */
-  private pick(): { instanceId?: string; shelf?: { kind: "reagent" | "apparatus" | "solid"; id: string } } | null {
+  private pick(): {
+    instanceId?: string;
+    shelf?: { kind: "reagent" | "apparatus" | "solid"; id: string };
+    hitY?: number;
+  } | null {
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const targets: Mesh[] = [];
     for (const rt of this.vessels.values()) targets.push(...rt.vessel.pickTargets());
@@ -1776,7 +1727,7 @@ export class LabStage {
       - (b.distance + ((b.object.userData.pickPenalty as number | undefined) ?? 0)));
     for (const hit of hits) {
       const obj = hit.object as Mesh;
-      if (obj.userData.pickId) return { instanceId: obj.userData.pickId as string };
+      if (obj.userData.pickId) return { instanceId: obj.userData.pickId as string, hitY: hit.point.y };
       const solidId = obj.userData.shelfSolid as string | undefined;
       if (solidId) return { shelf: { kind: "solid", id: solidId } };
       const shelf = obj.userData.shelfApparatus as string | undefined;
@@ -1792,10 +1743,11 @@ export class LabStage {
     return null;
   }
 
-  /** 记录起拖锚点偏移，保证 elevated 器材起拖瞬间不跳位。 */
-  private beginDragOf(instanceId: string, state: ReturnType<typeof useLab.getState>): void {
+  /** 记录起拖锚点偏移与命中高度平面，保证 elevated 器材起拖不跳位、落点不偏移。 */
+  private beginDragOf(instanceId: string, state: ReturnType<typeof useLab.getState>, grabY = 0): void {
     const item = state.items.find((i) => i.instance_id === instanceId);
-    this.grabOffset = grabOffsetOf(item, this.pointerToBench());
+    this.dragPlaneY = grabY;
+    this.grabOffset = grabOffsetOf(item, this.pointerToBench(grabY));
     this.dragging = true;
     this.hooks.onDragStart(instanceId);
   }
@@ -1825,7 +1777,7 @@ export class LabStage {
         (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
         return;
       }
-      this.beginDragOf(hit.instanceId, state);
+      this.beginDragOf(hit.instanceId, state, hit.hitY ?? 0);
       (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
       return;
     }
@@ -1876,7 +1828,7 @@ export class LabStage {
       }
     }
     if (state.mode === "dragging" && this.dragging) {
-      const p = this.pointerToBench();
+      const p = this.pointerToBench(this.dragPlaneY);
       if (p) this.hooks.onDragTo(p.x + this.grabOffset.x, p.z + this.grabOffset.z);
       return;
     }

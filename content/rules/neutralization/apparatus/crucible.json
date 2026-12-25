@@ -5,6 +5,7 @@
     "zh": "瓷坩埚",
     "en": "Porcelain crucible"
   },
+  "asset": "assets/apparatus/crucible.svg",
   "type": "crucible",
   "capacity_mL": 30,
   "max_temp_K": 1773.15,

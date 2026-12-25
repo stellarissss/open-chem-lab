@@ -5,6 +5,7 @@
     "zh": "油浴锅",
     "en": "Oil bath"
   },
+  "asset": "assets/apparatus/oil_bath.svg",
   "type": "bath",
   "capacity_mL": 1000,
   "max_temp_K": 573.15,

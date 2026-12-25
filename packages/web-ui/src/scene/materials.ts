@@ -4,9 +4,64 @@
  * 一切材质参数取自 04 §4.1；颜色令牌见 04 §4.3。液体颜色不在此定义——只能来自求解指令。
  */
 import {
-  CanvasTexture, Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial,
-  LinearFilter, SRGBColorSpace, RepeatWrapping,
+  CanvasTexture, Color, DoubleSide, LinearFilter, MeshPhysicalMaterial, MeshStandardMaterial,
+  RepeatWrapping, SRGBColorSpace, Texture, TextureLoader,
 } from "three";
+
+/** PBR 贴图缓存：CC0  micro-surface + SVG 派生局部细节，全部载于 /pbr（ASSETS.csv 逐项署名）。 */
+const pbrLoader = new TextureLoader();
+const pbrCache = new Map<string, Promise<Texture>>();
+export function pbrTexture(name: string): Promise<Texture> {
+  let p = pbrCache.get(name);
+  if (!p) {
+    p = new Promise<Texture>((resolve, reject) => {
+      pbrLoader.load(`/pbr/${name}.jpg`, (t) => {
+        t.wrapS = RepeatWrapping;
+        t.wrapT = RepeatWrapping;
+        t.minFilter = LinearFilter;
+        t.magFilter = LinearFilter;
+        t.anisotropy = 4;
+        resolve(t);
+      }, undefined, reject);
+    });
+    pbrCache.set(name, p);
+  }
+  return p;
+}
+
+/** 首帧前等待全部 PBR 贴图就绪，保证黄金截图可复现。 */
+export async function preloadPbrTextures(): Promise<void> {
+  const names = [
+    "brushed-steel-normalgl", "brushed-steel-roughness",
+    "turned-metal-normalgl", "turned-metal-roughness",
+    "firebrick-normalgl", "firebrick-roughness", "firebrick-ambientocclusion",
+    "rubber-normalgl", "rubber-roughness",
+    "wood-normalgl", "wood-roughness",
+    ...["graduations", "nameplate", "knurl", "firebrick", "vent", "mesh"].flatMap(
+      (d) => [`detail-${d}-normalgl`, `detail-${d}-roughness`]),
+  ];
+  await Promise.all(names.map(pbrTexture));
+}
+
+/** 给材质挂 PBR 法线/粗糙度贴图（基色由令牌锚定，纹理只提供微表面）。 */
+export function applySurfaceMaps(
+  mat: MeshStandardMaterial,
+  normalName: string,
+  roughName: string,
+  normalScale = 0.04,
+  repeat: [number, number] = [1, 1],
+): void {
+  void Promise.all([pbrTexture(normalName), pbrTexture(roughName)]).then(([n, r]) => {
+    mat.normalMap = n.clone();
+    mat.roughnessMap = r.clone();
+    for (const t of [mat.normalMap, mat.roughnessMap]) {
+      t.repeat.set(repeat[0], repeat[1]);
+      t.needsUpdate = true;
+    }
+    mat.normalScale.set(normalScale, normalScale);
+    mat.needsUpdate = true;
+  });
+}
 
 /** 色彩令牌（04 §4.3）。 */
 export const TOKEN = {
@@ -72,7 +127,7 @@ function seeded(seed: number): () => number {
  */
 export function glassMaterial(opts: { tint?: string; thickness?: number; transmission?: boolean } = {}): MeshPhysicalMaterial {
   const useTransmission = opts.transmission ?? false;
-  return new MeshPhysicalMaterial({
+  const mat = new MeshPhysicalMaterial({
     color: new Color(opts.tint ?? "#c6d2ce"),
     transmission: useTransmission ? 0.97 : 0,
     ior: 1.5,
@@ -91,6 +146,8 @@ export function glassMaterial(opts: { tint?: string; thickness?: number; transmi
     envMapIntensity: 1.5,
     specularIntensity: 1.25,
   });
+  mat.userData.isGlass = true;
+  return mat;
 }
 
 /**
@@ -144,7 +201,7 @@ export function solutionMaterial(color: Color, opts: { attenuationDistance?: num
  * 釉面高光靠 clearcoat，不靠 roughness——瓷是「亮而不镜」，粗糙度 0.34 正好。
  */
 export function porcelainMaterial(): MeshPhysicalMaterial {
-  return new MeshPhysicalMaterial({
+  const mat = new MeshPhysicalMaterial({
     color: new Color("#f4f2ec"),
     roughness: 0.34,
     metalness: 0,
@@ -157,11 +214,15 @@ export function porcelainMaterial(): MeshPhysicalMaterial {
     side: DoubleSide,
     envMapIntensity: 1.0,
   });
+  applySurfaceMaps(mat, "detail-graduations-normalgl", "detail-graduations-roughness", 0.008, [2, 2]);
+  return mat;
 }
 
 export function benchMaterial(): MeshStandardMaterial {
   // 04 §4.1：粗糙度 0.65、金属度 0、色 #d9d2c4。台面是哑光实心理化板，不是塑料亮面
-  return new MeshStandardMaterial({ color: new Color(TOKEN.bench), roughness: 0.65, metalness: 0, envMapIntensity: 0.35 });
+  const mat = new MeshStandardMaterial({ color: new Color(TOKEN.bench), roughness: 0.65, metalness: 0, envMapIntensity: 0.35 });
+  applySurfaceMaps(mat, "wood-normalgl", "wood-roughness", 0.012, [3, 1]);
+  return mat;
 }
 
 export function cabinetMaterial(): MeshStandardMaterial {
@@ -170,6 +231,7 @@ export function cabinetMaterial(): MeshStandardMaterial {
   // 层压板（理化板）的竖向细纹：**均值 ≈ 1.0**，只给大面一点肌理，颜色仍只由 color 锚定令牌
   const map = cabinetGrainTexture();
   mat.map = map;
+  applySurfaceMaps(mat, "wood-normalgl", "wood-roughness", 0.018, [2, 2]);
   return mat;
 }
 
@@ -312,6 +374,7 @@ export function shelfWoodMaterial(): MeshStandardMaterial {
   const map = woodGrainTexture();
   map.repeat.set(3, 1);
   mat.map = map;
+  applySurfaceMaps(mat, "wood-normalgl", "wood-roughness", 0.025, [3, 1]);
   return mat;
 }
 
@@ -319,10 +382,12 @@ export function metalMaterial(color: string = TOKEN.metal, roughness = 0.3): Mes
   // 04 §4.1：metalness 0.85、roughness 0.3、color #9aa0a4。
   // envMapIntensity 压到 0.55：金属的颜色 = 基色 × 反射环境，环境一满就发白
   // （实测立柱成 #b8bfc4，ΔE 11 偏离令牌）；压住环境后回到 #9aa0a4 附近，
-  // 高光仍由主光/补光给。
-  return new MeshStandardMaterial({
+  // 高光仍由主光/补光给。CC0 拉丝法线/粗糙度提供微表面，不覆盖令牌基色。
+  const mat = new MeshStandardMaterial({
     color: new Color(color), roughness, metalness: 0.85, envMapIntensity: 0.55,
   });
+  applySurfaceMaps(mat, "brushed-steel-normalgl", "brushed-steel-roughness", 0.045, [2, 2]);
+  return mat;
 }
 
 /** 背景：柔和垂直渐变（04 §4.2），交给场景背景贴图，随视口拉伸。 */

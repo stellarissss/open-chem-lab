@@ -5,6 +5,7 @@
     "zh": "沙浴锅",
     "en": "Sand bath"
   },
+  "asset": "assets/apparatus/sand_bath.svg",
   "type": "bath",
   "capacity_mL": 1200,
   "max_temp_K": 873.15,

@@ -5,6 +5,7 @@
     "zh": "分析天平（0.5 mg）",
     "en": "Analytical balance"
   },
+  "asset": "assets/apparatus/analytical_balance.svg",
   "type": "analytical_balance",
   "max_temp_K": 313.15,
   "sealable": false,

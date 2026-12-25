@@ -5,6 +5,7 @@
     "zh": "马弗炉",
     "en": "Muffle furnace"
   },
+  "asset": "assets/apparatus/muffle_furnace.svg",
   "type": "muffle_furnace",
   "capacity_mL": 2000,
   "max_temp_K": 1473.15,

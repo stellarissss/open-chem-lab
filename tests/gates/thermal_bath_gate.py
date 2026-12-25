@@ -36,7 +36,7 @@ def _probe(tmp: Path) -> subprocess.CompletedProcess[str]:
     """用注入缺陷后的临时 thermalBath.ts 跑关键物理不变量探针。"""
     probe = tmp / "probe.mts"
     probe.write_text(
-        'import { bathHeatTransferCoeff, decompositionEquilibriumPressureAtm, decompositionStep } '
+        'import { bathHeatTransferCoeff, bathSelfEnergyStep, decompositionEquilibriumPressureAtm, decompositionStep } '
         'from "./thermalBath.ts";\n'
         'import { readFileSync } from "node:fs";\n'
         'const root = process.cwd() + "/";\n'
@@ -56,6 +56,11 @@ def _probe(tmp: Path) -> subprocess.CompletedProcess[str]:
         'const hW = bathHeatTransferCoeff("water", water, 40, 0.06, C).h_W_per_m2K;\n'
         'const hCp = bathHeatTransferCoeff("water", {...water, cp_J_per_gK: 3.5}, 40, 0.06, C).h_W_per_m2K;\n'
         'if (!(Math.abs(hW - hCp) > 1e-6)) failed.push("物性蜕变");\n'
+        'const hot = bathSelfEnergyStep({ bath_temperature_K: 900, ambient_temperature_K: 298.15, '
+        'medium: "oil", medium_mass_g: 602, medium_cp_J_per_gK: 1.88, shell_mass_g: 1600, '
+        'shell_cp_J_per_gK: 0.50, radius_m: 0.087, height_m: 0.115, heater_power_W: 800, '
+        'heat_to_vessels_J: 0, dt_s: 5, constants: C });\n'
+        'if (!(hot.heat_loss_radiation_J > 0)) failed.push("辐射散热");\n'
         'if (failed.length) { console.log("DEFECT_CAUGHT:" + failed.join(",")); process.exit(1); }\n'
         'console.log("DEFECT_MISSED"); process.exit(0);\n',
         encoding="utf-8",
@@ -75,6 +80,9 @@ def selfcheck() -> int:
         ("Nu(Ra) 物性依赖",
          r"return 0\.68 \+ 0\.670 \* rayleigh \*\* 0\.25[\s\S]*?;",
          "return 0.68;"),
+        ("Stefan–Boltzmann 辐射散热",
+         r"const heat_loss_radiation_J = emissivity \* sigma \* area_m2",
+         "const heat_loss_radiation_J = 0 * emissivity * sigma * area_m2"),
     ]
     caught: list[str] = []
     for label, pattern, repl in mutations:

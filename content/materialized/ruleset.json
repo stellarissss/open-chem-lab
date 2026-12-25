@@ -4913,6 +4913,7 @@
         "zh": "分析天平（0.5 mg）",
         "en": "Analytical balance"
       },
+      "asset": "assets/apparatus/analytical_balance.svg",
       "type": "analytical_balance",
       "max_temp_K": 313.15,
       "sealable": false,
@@ -5096,6 +5097,7 @@
         "zh": "泥三角",
         "en": "Clay triangle"
       },
+      "asset": "assets/apparatus/clay_triangle.svg",
       "type": "clay_triangle",
       "max_temp_K": 1773.15,
       "sealable": false,
@@ -5255,6 +5257,7 @@
         "zh": "瓷坩埚",
         "en": "Porcelain crucible"
       },
+      "asset": "assets/apparatus/crucible.svg",
       "type": "crucible",
       "capacity_mL": 30,
       "max_temp_K": 1773.15,
@@ -5371,6 +5374,7 @@
         "zh": "干燥器",
         "en": "Desiccator"
       },
+      "asset": "assets/apparatus/desiccator.svg",
       "type": "desiccator",
       "capacity_mL": 1000,
       "max_temp_K": 333.15,
@@ -6361,6 +6365,7 @@
         "zh": "马弗炉",
         "en": "Muffle furnace"
       },
+      "asset": "assets/apparatus/muffle_furnace.svg",
       "type": "muffle_furnace",
       "capacity_mL": 2000,
       "max_temp_K": 1473.15,
@@ -6430,6 +6435,7 @@
         "zh": "油浴锅",
         "en": "Oil bath"
       },
+      "asset": "assets/apparatus/oil_bath.svg",
       "type": "bath",
       "capacity_mL": 1000,
       "max_temp_K": 573.15,
@@ -6956,6 +6962,7 @@
         "zh": "沙浴锅",
         "en": "Sand bath"
       },
+      "asset": "assets/apparatus/sand_bath.svg",
       "type": "bath",
       "capacity_mL": 1200,
       "max_temp_K": 873.15,
@@ -7299,6 +7306,7 @@
         "zh": "水浴锅",
         "en": "Water bath"
       },
+      "asset": "assets/apparatus/water_bath.svg",
       "type": "bath",
       "capacity_mL": 1000,
       "max_temp_K": 373.15,
@@ -7574,11 +7582,31 @@
         "stefan_boltzmann_W_per_m2K4": {
           "value": 5.670374419e-08,
           "units": "W/(m²·K⁴)",
-          "condition": "Stefan–Boltzmann 常数（马弗炉炉膛高温辐射换热，SI 精确定义值）",
+          "condition": "Stefan–Boltzmann 常数（马弗炉炉膛高温辐射换热与浴槽表面辐射散热，SI 精确定义值）",
           "source": {
             "kind": "official_doc",
             "ref": "BIPM SI Brochure / CODATA 2018 精确定义 σ=5.670374419×10⁻⁸ W/(m²·K⁴)",
             "snapshot_date": "2026-12-23"
+          }
+        },
+        "bath_surface_emissivity": {
+          "value": 0.85,
+          "units": "1",
+          "condition": "氧化不锈钢/搪瓷浴槽外表面全发射率（高温辐射散热项 ε·σ·A·(T⁴−T_env⁴)）",
+          "source": {
+            "kind": "literature",
+            "ref": "Incropera & DeWitt, Fundamentals of Heat and Mass Transfer, Table 1.3：oxidized stainless steel ε≈0.85、enamel/painted metal ε≈0.8–0.9",
+            "snapshot_date": "2026-12-25"
+          }
+        },
+        "oil_flame_heat_to_bath_fraction": {
+          "value": 0.12,
+          "units": "1",
+          "condition": "敞口油浴扩散火焰释放热传入浴体/浴液的比例；其余随浮力羽流向上对流与辐射离开体系（故起火后浴温由能量账自然收敛，不设温度天花板）",
+          "source": {
+            "kind": "literature",
+            "ref": "Incropera & DeWitt, Fundamentals of Heat and Mass Transfer, 扩散火焰浮力羽流能量分配；Drysdale, An Introduction to Fire Dynamics, 敞口池火反馈热通量约占燃烧释热的 10–20%",
+            "snapshot_date": "2026-12-25"
           }
         },
         "paraffin_oil_conductivity_W_per_mK": {
@@ -8757,5 +8785,5 @@
       "rule_revision": 1
     }
   ],
-  "ruleset_sha256": "f3d66e7345adb3c0f78f8e5bafe2f07a572ed77b547811253515cdb1ee1b5c1f"
+  "ruleset_sha256": "5d18ddce26d5e887f0ca4dde4ffcca3db59d469414699a4326035c9be80ca9ae"
 }

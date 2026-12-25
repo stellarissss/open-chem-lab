@@ -33,7 +33,7 @@
 | 名称 | 《ST实验室》/ `ST Crucible`；仓库 `open-chem-lab`（仓库名 ≠ 产品名） |
 | 形态 | 前后端常驻的本地服务器，浏览器访问；**Windows + Linux 双平台**硬约束 |
 | 主视图 | **正立面 2.5D 实验台**：下部柜体（唯一取用层）+ 中部台面（实体一律刚体）+ 上部常用架 6 位；x 左右、y 高度、重力竖直向下；无侧栏 UI |
-| 视觉 | Three.js 正交 2.5D（1 unit = 1 mm、程序化旋转体、PBR 玻璃/液体）；禁俯视沙盒平面、纯 DOM 主视图、落沙网格 |
+| 视觉 | Three.js 正交 2.5D（1 unit = 1 mm、程序化旋转体与结构件、PBR 玻璃/液体与 CC0 微表面贴图、SVG 派生局部细节、稳定线稿、同源离屏缩略图）；禁俯视沙盒平面、纯 DOM 主视图、落沙网格 |
 | 核心玩法 | **手动操作一切**：取放/倾倒/逐滴/加热/搅拌/称量/测温；后果写实发生、绝不弹窗阻止 |
 | 化学库 | 真实库；1000+ 可验算物种起步、长线不封顶；难实时求解的反应走**终态半定量 + 定性现象**诚实出口 |
 | 内容组织 | 以**物质**为本体（物质卡 → 性质与典型反应）；不设「实验/关卡/课题」会话单位 |
@@ -65,7 +65,7 @@ flowchart LR
 2. **现象由状态派生**：一切现象来自求解的客观状态（pH、温度、过饱和度），事实层只提供物性参数；**无状态源不得凭空绘制**。
 3. **现象画在台面容器本体上**，不存在与台面割裂的独立现象面板。
 
-**明确不采用**（勿留死代码）：Service Worker、IndexedDB、PWA 离线、落沙像素网格、俯视沙盒、双视图、「实验」会话单位、Yjs 多人协作、自定义物质编辑器、程序化 3D 器材。
+**明确不采用**（勿留死代码）：Service Worker、IndexedDB、PWA 离线、落沙像素网格、俯视沙盒、双视图、「实验」会话单位、Yjs 多人协作、自定义物质编辑器、可自由旋转的 3D 场景。
 
 ## 四、技术栈（全文与理由见 [`arch/stack.md`](arch/stack.md)）
 
@@ -75,7 +75,7 @@ flowchart LR
 | 前端 | React + Vite + Zustand + **Three.js 0.187**（正交 2.5D）+ **`@dimforge/rapier2d`**（台面刚体，XY 平面、Apache-2.0） |
 | 定量求解 | **phreeqpython**（水溶液主引擎）+ SciPy LSODA + chempy 对拍 + Cantera（瞬态）+ reaktoro-service（多相，可选微服务） |
 | 网关 / 数据 | **Fastify**（REST+WS）；PostgreSQL / Redis（可选） |
-| 资产 | tikz-chemlab 编译输出物（场景器材轮廓）、**open-lab-components**（抽屉卡片缩略图，MIT）、`assets/attribution/` 逐项署名 |
+| 资产 | Three.js 正交 2.5D 程序化器材几何（主）+ ambientCG CC0 PBR 微表面贴图 + SVG 派生局部细节贴图；抽屉卡片缩略图由主场景同源离屏渲染；tikz-chemlab 编译输出物与自绘 SVG 用于柜卡线稿；`assets/attribution/` 逐项署名 |
 
 **全链许可须兼容 LGPL-3.0**；数据库按「只读基线 + 增量 overlay」组织（见 [`arch/database.md`](arch/database.md)）——缺物种靠扩展层补齐，**不换库、不搁置**。
 

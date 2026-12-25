@@ -100,10 +100,43 @@ def main() -> int:
         if used not in by_used_in:
             fail(f"{card.name}: asset={asset} 对应 SVG 无署名（缺 used_in={used}）")
 
+    # 规则 7：PBR 贴图（CC0 + SVG 派生）逐文件署名与许可闭合
+    pbr_dir = root / "packages" / "web-ui" / "public" / "pbr"
+    pbr_rows = [r for r in rows if (r.get("used_in") or "").strip() == "scene/pbr"]
+    pbr_stems = {(r.get("asset_id") or "").strip() for r in pbr_rows}
+    pbr_files = sorted(pbr_dir.glob("*.jpg")) if pbr_dir.is_dir() else []
+    file_stems = {f.stem for f in pbr_files}
+    for f in pbr_files:
+        if f.stem not in pbr_stems:
+            fail(f"{f.name} 未在 ASSETS.csv 署名（used_in=scene/pbr）")
+    for r in pbr_rows:
+        if (r.get("license") or "").strip() not in LICENSE_WHITELIST:
+            fail(f"{r.get('asset_id')}: PBR license 不在白名单：{r.get('license')!r}")
+        if (r.get("asset_id") or "").strip() not in file_stems:
+            fail(f"{r.get('asset_id')}: PBR 署名对应文件不存在")
+
+    # 规则 8：SVG 派生细节贴图源文件闭合（04 §4.1.1）
+    detail_svg_dir = root / "tools" / "detail-svg"
+    generator = root / "tools" / "gen-detail-maps.py"
+    if not generator.is_file():
+        fail("缺 tools/gen-detail-maps.py（SVG 派生细节贴图生成器）")
+    detail_svg_stems = {f.stem for f in sorted(detail_svg_dir.glob("*.svg"))} if detail_svg_dir.is_dir() else set()
+    derived_stems = {f.stem.removeprefix("detail-").removesuffix("-normalgl").removesuffix("-roughness")
+                     for f in pbr_files if f.stem.startswith("detail-")}
+    for name in sorted(derived_stems):
+        if name not in detail_svg_stems:
+            fail(f"detail-{name}-* 贴图缺对应源 SVG（tools/detail-svg/{name}.svg）")
+    for name in sorted(detail_svg_stems):
+        if name not in derived_stems:
+            fail(f"tools/detail-svg/{name}.svg 未派生 NormalGL/Roughness 贴图")
+        for suffix in ("normalgl", "roughness"):
+            if f"detail-{name}-{suffix}" not in pbr_stems:
+                fail(f"detail-{name}-{suffix} 未在 ASSETS.csv 署名")
+
     if errors:
         print(f"[asset-attribution] 失败：{len(errors)} 项", file=sys.stderr)
         return 1
-    print(f"[asset-attribution] 通过：{len(svgs)} 个 SVG 全部署名、许可合规、纯 path、路径闭合（{len(cards)} 张器材卡）")
+    print(f"[asset-attribution] 通过：{len(svgs)} 个 SVG、{len(pbr_files)} 张 PBR 贴图全部署名、许可合规、路径闭合（{len(cards)} 张器材卡）")
     return 0
 
 

@@ -32,7 +32,9 @@ export interface ToolCard {
 }
 
 /** 数显面板贴图（读数由状态驱动；EEEE 是真实天平的超量程表现，不是错误码伪装）。 */
-export function displayTexture(text: string, opts: { w?: number; h?: number; fg?: string } = {}): CanvasTexture {
+export function displayTexture(text: string, opts: {
+  w?: number; h?: number; fg?: string; bg?: string; size?: number; align?: CanvasTextAlign;
+} = {}): CanvasTexture {
   const W = 256;
   const H = 96;
   const canvas = document.createElement("canvas");
@@ -40,13 +42,13 @@ export function displayTexture(text: string, opts: { w?: number; h?: number; fg?
   canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (ctx) {
-    ctx.fillStyle = "#101a16";
+    ctx.fillStyle = opts.bg ?? "#101a16";
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = opts.fg ?? "#8ef0c0";
-    ctx.font = "600 58px ui-monospace, SFMono-Regular, Consolas, monospace";
-    ctx.textAlign = "right";
+    ctx.font = `600 ${opts.size ?? 58}px ui-monospace, SFMono-Regular, Consolas, monospace`;
+    ctx.textAlign = opts.align ?? "right";
     ctx.textBaseline = "middle";
-    ctx.fillText(text, W - 14, H / 2 + 2);
+    ctx.fillText(text, opts.align === "center" ? W / 2 : W - 14, H / 2 + 2);
   }
   const tex = new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;

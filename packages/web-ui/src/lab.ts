@@ -798,7 +798,7 @@ export function mixTemperatureK(tA: number, mA: number, tB: number, mB: number):
 const ACID_IDS = new Set(["hcl", "hno3", "sulfuric_acid_conc", "acetic_acid"]);
 
 /** 工具类器材的 apparatus 卡 type（不装液体、无腔体，交互各自定义）。 */
-const TOOL_TYPES = new Set([
+export const TOOL_TYPES = new Set([
   "balance", "analytical_balance", "desiccator", "clay_triangle", "bath", "muffle_furnace",
   "spatula", "stirrer", "thermometer", "ph_meter", "dropper", "splint", "magnifier",
 ]);
@@ -811,7 +811,7 @@ const ANALYTICAL_BALANCE_RESOLUTION_G = 0.0005;
  * （kind = "tool" → 用卡里的 render 尺寸判占地、按 toolBaseYOf 落位），
  * 几何由 `scene/apparatus.ts` 生成，而不是容器路径——否则铁架台会被画成一个烧杯。
  */
-const RIG_TYPES = new Set([
+export const RIG_TYPES = new Set([
   "retort_stand", "clamp", "iron_ring", "tripod", "wire_gauze", "funnel", "filter_paper",
   "stopper", "glass_tube", "rubber_tubing", "pneumatic_trough", "glass_plate",
   "soap_bottle", "cleaning_cloth",
